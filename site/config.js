@@ -40,6 +40,21 @@ export const CONFIG = {
   // peintre (balade/inkami.js ; utm_medium=balade, puis le lieu et le tableau).
   boutique: { adresse: 'https://inkami.art/', langues: ['fr', 'ja'] },
 
+  // --- Contact (pour les collaborations) ------------------------------------
+  // La fenêtre « Contact » : en haut à droite, entre « Mes tableaux » et la langue ; sur téléphone, une ligne du menu.
+  // email : ton adresse pro, en deux morceaux (avant et après le @) : la carte les recolle, et les robots qui ramassent
+  // les adresses dans les fichiers des sites ne la trouvent pas d'un coup. email: null pour ne pas en afficher.
+  // reseaux : tes comptes, dans l'ordre affiché (nom : TikTok, YouTube, Instagram, X ou Facebook, pour le logo) ;
+  // un réseau sans adresse ne s'affiche pas.
+  contact: {
+    email: ['contact', 'randomjapanplace.com'],
+    reseaux: [
+      { nom: 'TikTok', compte: '@random_japan_place', adresse: 'https://www.tiktok.com/@random_japan_place' },
+      { nom: 'YouTube', compte: '@random_japan_place', adresse: 'https://www.youtube.com/@random_japan_place' },
+      { nom: 'Instagram', compte: '', adresse: '' }, // à remplir avec le nom exact du compte
+    ],
+  },
+
   // --- Mode développeur ------------------------------------------------
   // Les outils qui ne sont pas pour les visiteurs (plongeon, affiche, jeu pas encore sorti) n'apparaissent que dans
   // un navigateur où le lien secret (…/?dev=<code>) a été ouvert une fois. Ici, seulement le condensé
@@ -194,6 +209,17 @@ export const TEXTES = {
     suivre: 'Follow on TikTok',
     boutique: 'My paintings',
     boutiqueTitre: 'My hand-made paintings, in my Inkami shop (opens in a new tab)',
+    contact: 'Contact',
+    contactTitre: 'Contact me: collaborations, partnerships, press',
+    contactTete: 'Contact me',
+    contactTexte: 'A collaboration, a partnership, a press request? Write to me.',
+    contactEcrire: 'Write to me',
+    contactEcrireTitre: 'Write to me (opens your e-mail app)',
+    contactCopier: 'Copy',
+    contactCopierTitre: 'Copy the e-mail address',
+    contactCopie: 'Copied!',
+    contactReseaux: 'My accounts',
+    contactOuvre: 'opens in a new tab',
     aide: 'Click a place to watch its video · Right-click to rotate & tilt',
     aideTel: 'Tap a place to watch its video',
     navigateurSur: 'For a smoother map',
@@ -727,6 +753,17 @@ export const TEXTES = {
     suivre: 'Suivre sur TikTok',
     boutique: 'Mes tableaux',
     boutiqueTitre: 'Mes tableaux faits main, dans ma boutique Inkami (s’ouvre dans un nouvel onglet)',
+    contact: 'Contact',
+    contactTitre: 'Me contacter : collaborations, partenariats, presse',
+    contactTete: 'Me contacter',
+    contactTexte: 'Une collaboration, un partenariat, la presse ? Écris-moi.',
+    contactEcrire: 'M’écrire',
+    contactEcrireTitre: 'M’écrire (ouvre ta messagerie)',
+    contactCopier: 'Copier',
+    contactCopierTitre: 'Copier l’adresse e-mail',
+    contactCopie: 'Copié !',
+    contactReseaux: 'Mes réseaux',
+    contactOuvre: 's’ouvre dans un nouvel onglet',
     aide: 'Clique sur un lieu pour voir sa vidéo · Clic droit pour tourner et incliner',
     aideTel: 'Touche un lieu pour voir sa vidéo',
     navigateurSur: 'Pour une meilleure fluidité',
@@ -1257,6 +1294,17 @@ export const TEXTES = {
     suivre: 'TikTokをフォロー',
     boutique: '私の作品',
     boutiqueTitre: '手作りの作品：Inkamiのショップ（新しいタブで開きます）',
+    contact: 'Contact',
+    contactTitre: 'Contact：お問い合わせ（コラボ・タイアップ・取材）',
+    contactTete: 'お問い合わせ',
+    contactTexte: 'コラボ・タイアップ・取材のご依頼は、メールでお気軽にどうぞ。',
+    contactEcrire: 'メールする',
+    contactEcrireTitre: 'メールを送る（メールアプリが開きます）',
+    contactCopier: 'コピー',
+    contactCopierTitre: 'メールアドレスをコピー',
+    contactCopie: 'コピーしました',
+    contactReseaux: 'SNS',
+    contactOuvre: '新しいタブで開きます',
     aide: '場所をクリックして動画を見よう・右クリックで回転と傾き',
     aideTel: '場所をタップして動画を見よう',
     navigateurSur: 'もっとなめらかに',

@@ -134,6 +134,71 @@ body:not(.mode-dev) .dev { display: none !important; }
 .boutique-sortie { width: 12px; height: 12px; flex: none; align-self: flex-start; margin: 8px 0 0 -3px; color: var(--encre-3); }
 body.mode-film .boutique { display: none; }
 
+/* ---------- Contact (app.js, majContact ; CONFIG.contact), 2026-12-01 : entre « Mes tableaux » et la langue ----------
+   Le mot « Contact » dans les trois langues (les sites japonais l'écrivent aussi) : une largeur fixe, et « Mes tableaux »
+   se pousse d'autant vers la gauche (seulement quand le bouton se voit). La fenêtre tombe dessous, alignée à droite.
+   Sur un écran d'ordinateur étroit (≤ 900 px), l'enveloppe seule ; de 721 à 745 px, le compteur de visites s'efface
+   (sinon le titre touchait « Mes tableaux » en français). Pas sous la langue, à côté de la musique : la rangée des
+   boutons (Catégories, Au hasard…) passe par-dessus. Sur téléphone, une ligne du menu (voir plus bas). */
+:root { --largeur-contact: 112px; }
+.contact {
+  position: fixed; top: var(--haut); right: 166px; z-index: 5;
+  display: flex; flex-direction: column; align-items: flex-end;
+}
+.contact[hidden], #menu-contact[hidden] { display: none; }
+.contact:has(> .menu:not([hidden])) { z-index: 9; }
+body.mode-film .contact { display: none; }
+.contact-bouton {
+  width: var(--largeur-contact); height: 40px; padding: 0 10px;
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  color: var(--encre); font: 400 15px var(--police-titre); white-space: nowrap; transition: background-color .2s;
+}
+.contact-bouton svg { width: 19px; height: 19px; flex: none; color: var(--rouge); }
+.contact-bouton:hover, .contact-bouton[aria-expanded="true"] { background-color: var(--papier-fonce); }
+.contact-bouton[aria-expanded="true"] { border-color: var(--encre-2); }
+@media not all and (max-width: 720px) {
+  .contact:not([hidden]):not(.dev) ~ .boutique, body.mode-dev .contact.dev:not([hidden]) ~ .boutique { right: calc(177px + var(--largeur-contact)); }
+}
+@media (max-width: 900px) {
+  :root { --largeur-contact: 42px; }
+  .contact-bouton { padding: 0; }
+  .contact-bouton span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+@media (min-width: 721px) and (max-width: 745px) { .entete .visites { display: none; } }
+.contact > .menu { width: min(330px, calc(100vw - 24px)); }
+.contact-tete { margin: 2px 34px 6px 2px; font: 400 20px/1.2 var(--police-titre); color: var(--encre); }
+.contact-texte { margin: 0 2px 12px; font-size: 14px; line-height: 1.45; color: var(--encre-2); }
+.contact-adresse {
+  margin: 0 0 8px; padding: 9px 11px; border: 1px solid var(--trait); border-radius: var(--rayon);
+  background: var(--papier-clair); color: var(--encre); font-size: 15px; font-weight: 600; text-align: center;
+  overflow-wrap: anywhere; user-select: all;
+}
+.contact-actions { display: flex; gap: 6px; }
+.contact-ecrire, .contact-copier {
+  flex: 1; display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 40px; padding: 0 12px;
+  border-radius: var(--rayon); font: 600 14px var(--police); text-decoration: none; transition: background .2s;
+}
+.contact-ecrire svg, .contact-copier svg { width: 18px; height: 18px; flex: none; }
+.contact-ecrire { border: 1px solid var(--rouge-survol); background: var(--rouge); color: var(--papier-clair); }
+.contact-ecrire:hover { background: var(--rouge-survol); }
+.contact-copier { border: 1px solid var(--trait); background: var(--papier-clair); color: var(--encre); }
+.contact-copier:hover, .contact-copier.fait { background: var(--papier-fonce); }
+.contact-etiquette { margin: 16px 2px 4px; font-size: 13px; color: var(--encre-2); }
+.contact-reseaux { list-style: none; margin: 0; padding: 0; }
+.contact-reseaux a {
+  display: flex; align-items: center; gap: 10px; min-height: 42px; padding: 0 8px; border-radius: var(--rayon);
+  color: var(--encre); text-decoration: none; transition: background .2s;
+}
+.contact-reseaux li + li a { border-top: 1px solid rgba(138, 107, 69, .3); }
+.contact-reseaux a:hover { background: var(--papier-fonce); }
+.contact-reseaux svg { width: 20px; height: 20px; flex: none; }
+.contact-reseau-nom { font-weight: 600; font-size: 14px; }
+.contact-reseau-compte {
+  flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right;
+  font-size: 13px; color: var(--encre-2);
+}
+.contact-reseaux .boutique-sortie { width: 12px; height: 12px; margin: 0; align-self: center; color: var(--encre-3); }
+
 /* ---------- Musique (musique.js) : le bouton juste sous la langue, son panneau en dessous ---------- */
 .musique {
   position: fixed; top: calc(var(--haut) + 48px); right: 12px; z-index: 5;
@@ -1748,6 +1813,8 @@ body.en-jeu .filtres, body.en-jeu .bandeau, body.en-jeu .aide { display: none; }
   .menu-boutique > img { width: 17px; height: auto; flex: none; margin: 0 2.5px; }
   .menu-boutique > small { color: var(--encre-3); font-size: 13px; }
   .menu-boutique > .boutique-sortie { width: 13px; height: 13px; margin: 0 2px 0 -8px; align-self: center; }
+  /* le contact : sa ligne du menu ouvre la fenêtre, qui monte du bas comme les autres ; pas de bouton en haut */
+  .contact-bouton { display: none; }
 
   /* le lien de la boutique : un sceau rond en bas à gauche, au-dessus de la bulle des sources (ouverte au départ),
      à l'écart de la barre du bas et du conseil du premier passage ; son nom dessous, comme ceux de la barre */
@@ -1871,7 +1938,7 @@ body.en-jeu .filtres, body.en-jeu .bandeau, body.en-jeu .aide { display: none; }
   #resume-itineraire:not([hidden]) ~ .resume-pres, #resume-saison:not([hidden]) ~ .resume-pres { top: calc(var(--haut) + 104px); }
   #resume-itineraire:not([hidden]) ~ #resume-saison:not([hidden]) ~ .resume-pres { top: calc(var(--haut) + 150px); }
   /* les panneaux : des feuilles qui montent du bas, sur toute la largeur */
-  .filtres > .menu, .musique > .menu, .menu-mobile {
+  .filtres > .menu, .musique > .menu, .contact > .menu, .menu-mobile {
     position: fixed; z-index: 20; left: 0; right: 0; bottom: 0; width: auto; max-width: none; max-height: 82dvh; margin: 0;
     border-bottom: 0; border-radius: 10px 10px 0 0; padding: 14px 16px calc(var(--bas) + 14px);
     animation: monte .28s var(--ease);

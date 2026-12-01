@@ -25,7 +25,7 @@ import { preparerAmbiance } from './ambiance.js';
 import { reglerHiverNoel } from './phenologie.js';
 import { niveauDeDepart, brancherQualite } from './qualite.js';
 import { lireSaisons, blocFiche, contenuPanneau, lieuxDuMois, nomMois, iconeDuMois } from './saisons.js';
-import { echapper, envoyer, retirerParametres, tactile, jourDuDefi, croixPanneau, typoFr } from './commun.js';
+import { echapper, envoyer, retirerParametres, tactile, jourDuDefi, croixPanneau, typoFr, ICONES_RESEAUX } from './commun.js';
 
 const $ = (id) => document.getElementById(id);
 // Pendant l'enregistrement du plongeon (enregistrement.js), c'est le format du film qui compte : vertical comme un
@@ -1225,6 +1225,7 @@ const PANNEAUX = {
   'panneau-musique': ['btn-musique', ouvrirMusique],
   'panneau-halloween': ['btn-halloween', ouvrirHalloween],
   'panneau-noel': ['btn-noel', ouvrirNoel],
+  'panneau-contact': ['btn-contact', ouvrirContact],
   'panneau-menu': ['btn-menu-mobile', ouvrirMenuMobile],
 };
 
@@ -2620,6 +2621,7 @@ function appliquerLangue() {
   $('recherche').placeholder = t('chercher');
   $('lien-liste').href = `${langue}/`;
   majBoutique();
+  majContact();
   for (const m of MERS) {
     m.el.lang = langue;
     m.el.textContent = enLangue(m.nom);
@@ -2672,6 +2674,64 @@ function majBoutique() {
   }
 }
 
+// Contact (CONFIG.contact, 2026-12-01). Le propriétaire : « une page contact directement sur la carte avec mon adresse
+// mail pro et mes différents réseaux pour pouvoir me contacter pour une collaboration ». L'adresse est rangée en deux
+// morceaux dans config.js et recollée ici, à l'ouverture de la page. Rien à montrer : le bouton et la ligne du menu
+// se cachent. Refaite à chaque changement de langue (la croix revient seule, brancherBoutons).
+const ICONES_CONTACT = {
+  mail: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5.5" width="18" height="13" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="m3.6 6.6 8.4 6.9 8.4-6.9"/></svg>',
+  copier: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8.5" y="8.5" width="11.5" height="11.5" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M15.5 8.5V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v7.5a2 2 0 0 0 2 2h2.5"/></svg>',
+  sortie: '<svg class="boutique-sortie" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M9.5 6H18v8.5M18 6 6.5 17.5"/></svg>',
+};
+
+function adresseContact() {
+  const e = CONFIG.contact?.email;
+  return Array.isArray(e) && e.length === 2 && e.every(Boolean) ? e.join('@') : '';
+}
+
+function majContact() {
+  const email = adresseContact();
+  const reseaux = (CONFIG.contact?.reseaux || []).filter((r) => r.adresse);
+  const vide = !email && !reseaux.length;
+  $('contact').hidden = vide;
+  $('menu-contact').hidden = vide;
+  if (vide) return;
+  const ouvre = t('contactOuvre');
+  const mail = email ? `<p class="contact-adresse" translate="no">${echapper(email)}</p>
+    <div class="contact-actions">
+      <a class="contact-ecrire" href="mailto:${echapper(email)}" title="${echapper(t('contactEcrireTitre'))}">${ICONES_CONTACT.mail}<span>${echapper(t('contactEcrire'))}</span></a>
+      <button type="button" class="contact-copier" data-copier title="${echapper(t('contactCopierTitre'))}">${ICONES_CONTACT.copier}<span aria-live="polite">${echapper(t('contactCopier'))}</span></button>
+    </div>` : '';
+  const liens = reseaux.length ? `<p class="contact-etiquette">${echapper(t('contactReseaux'))}</p>
+    <ul class="contact-reseaux">${reseaux.map((r) => `<li><a href="${echapper(r.adresse)}" target="_blank" rel="noopener me" title="${echapper(`${r.nom} (${ouvre})`)}">${ICONES_RESEAUX[r.nom.toLowerCase()] || ''}<span class="contact-reseau-nom">${echapper(r.nom)}</span><span class="contact-reseau-compte" translate="no">${echapper(r.compte || '')}</span>${ICONES_CONTACT.sortie}</a></li>`).join('')}</ul>` : '';
+  $('panneau-contact').innerHTML = `<h2 class="contact-tete" id="contact-tete">${echapper(t('contactTete'))}</h2>
+    <p class="contact-texte">${echapper(t('contactTexte'))}</p>${mail}${liens}`;
+}
+
+function ouvrirContact(ouvrir) {
+  $('panneau-contact').hidden = !ouvrir;
+  $('btn-contact').setAttribute('aria-expanded', String(ouvrir));
+  if (ouvrir) fermerPanneaux('panneau-contact');
+}
+
+/** « Copier » : l'adresse dans le presse-papiers ; sans presse-papiers (refusé), elle est sélectionnée, prête pour Ctrl+C. */
+async function copierContact(bouton) {
+  const texte = bouton.querySelector('span');
+  try {
+    await navigator.clipboard.writeText(adresseContact());
+  } catch {
+    getSelection().selectAllChildren(bouton.closest('.panneau').querySelector('.contact-adresse'));
+    return;
+  }
+  texte.textContent = t('contactCopie');
+  bouton.classList.add('fait');
+  clearTimeout(copierContact.minuteur);
+  copierContact.minuteur = setTimeout(() => {
+    texte.textContent = t('contactCopier');
+    bouton.classList.remove('fait');
+  }, 2000);
+}
+
 // ---------------------------------------------------------------- Démarrage
 function brancherBoutons() {
   $('titre').textContent = CONFIG.titre;
@@ -2719,6 +2779,10 @@ function brancherBoutons() {
     $('recherche').focus();
   });
   $('menu-mobile-fermer').addEventListener('click', () => ouvrirMenuMobile(false));
+  $('panneau-contact').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-copier]');
+    if (b) copierContact(b);
+  });
   $('panneau-menu').addEventListener('click', (e) => {
     const b = e.target.closest('[data-ouvre]');
     if (!b) return;
