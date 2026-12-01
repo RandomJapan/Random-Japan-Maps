@@ -137,8 +137,43 @@ function matieres(P) {
   return t;
 }
 
-/** Le style (options de la page : ciel). */
-export function creerStyle({ ciel } = {}) {
+/**
+ * Le style « doux » (2026-12-01 ; le propriétaire : « j'aimerais que les graphismes se rapprochent le plus possible du jeu Pokémon Let's Go
+ * Pikachu », sept captures à l'appui, « tout en gardant de bons FPS »). Ce qu'on prend à ces images, c'est une recette de rendu, jamais leurs
+ * personnages, leurs bâtiments ni leurs logos (pas de marque Pokémon dans la balade) :
+ * - plus de trait d'encre (trait: null : ni coque ni matière de trait ; un tiers de triangles et d'appels de dessin en moins) ;
+ * - des formes peintes sans facettes (modeles3d.js, ateliers(…, { doux }) : la teinte de chaque sommet, plus celle de chaque triangle) ;
+ * - une lumière plus franche : un soleil plus chaud et plus fort, un ciel plus bleu qui éclaire moins (les ombres tirent vers le bleu-vert,
+ *   comme sur les captures : l'herbe au soleil #92c156, à l'ombre #447056), un passage plus long de la lumière à l'ombre (rampe) ;
+ * - l'ombre au creux des choses (rendu.creux : là où deux surfaces se rejoignent, au pied des murs, sous les avant-toits, entre les
+ *   touffes des arbres ; c'est elle qui détache les formes, à la place du trait) ;
+ * - un halo doux sur ce qui est clair au soleil (rendu.halo), des couleurs un peu plus vives.
+ */
+const DOUX = {
+  lumiere: { ciel: '#c2dcff', sol: '#dfd3a4', ambiance: 1.5, soleil: '#fff0cf', force: 2.5 },
+  trait: null,
+  // l'herbe du sol et ses touffes : leur vert, quel qu'il soit dans le lieu, tiré vers le vert clair et jaune des captures (au soleil #94c343
+  // à #a6c64d ; celle du style « encre » : #61a838). Ce par quoi on multiplie sa couleur : rouge, vert, bleu
+  herbe: [1.75, 1.16, 1.25],
+  // (ses touffes en 3D : d'un vert plus frais et un peu plus sombre que ce sol clair, où elles se détachent)
+  touffes: [1.2, 1.12, 0.95],
+  // (et le liseré des pelouses : la part des cases du bord de l'herbe, au demi-mètre, qui portent une touffe ; ailleurs, une sur cinq)
+  lisere: 0.6,
+  // la verdure à l'ombre : ce que la lumière du ciel (celle qui reste à l'ombre) donne à l'herbe et aux feuillages — moins de rouge, un peu
+  // plus de bleu. Au soleil l'herbe reste jaune-vert ; à l'ombre elle passe à un vert plus froid, comme sur les captures (#94c343 → #4f9f34),
+  // au lieu d'un vert olive
+  verdure: [0.6, 1.0, 1.15],
+  // la rampe d'éclairage (rampe : l'ombre, la lumière, où le passage commence et finit, de 0 dos au soleil à 1 face à lui)
+  rampe: { decor: [0.5, 1, 0.3, 0.72], perso: [0.62, 1, 0.36, 0.6] },
+  // creux : l'ombre au creux des choses (passeFinale) ; halo : ce qui est clair au soleil déborde un peu (le seuil et la force, jour puis nuit)
+  rendu: {
+    flou: { debut: 90, fin: 260, force: 0.85 }, saturation: 1.12, vignette: 0.1,
+    creux: { rayon: 0.85, force: 4, teinte: [0.42, 0.48, 0.62] }, halo: { seuil: [0.78, 0.55], force: [0.42, 0.82] },
+  },
+};
+
+/** Le style (options de la page : ciel ; doux : le style doux, sinon le style « encre » d'origine). */
+export function creerStyle({ ciel, doux = false } = {}) {
   const palette = { ...PALETTE, ...(ciel === 'parchemin' ? PARCHEMIN : {}) };
   return {
     palette, repeindre: repeindre(palette), matieres: matieres(palette),
@@ -148,9 +183,12 @@ export function creerStyle({ ciel } = {}) {
     // le trait : en px CSS pour un écran de 800 px de haut (plus épais sur un grand écran), et sa teinte
     // (une teinte plus sombre de la couleur de l'objet)
     trait: { px: 2.0, perso: 2.6, teinte: 0.3 },
+    rampe: { decor: [0.6, 1, 0.4, 0.66], perso: null },
     peinture: true,
     // le lointain flou (de debut à fin, en mètres), un peu plus de couleur, un soupçon de vignette
     rendu: { flou: { debut: 90, fin: 260, force: 0.85 }, saturation: 1.08, vignette: 0.1 },
+    doux,
+    ...(doux ? DOUX : {}),
   };
 }
 
@@ -584,6 +622,35 @@ const PEINDRE_GLSL = `
   }`;
 
 /**
+ * Les feuilles des arbres et des buissons, dans le style doux (2026-12-01) : sur un feuillage (l'attribut saison : feuillus, érables,
+ * cerisiers, conifères, buissons, forêt persistante, houppiers), la couche des feuilles (textures.js, COUCHES_DOUX.feuilles) à la place de
+ * la matière de sa couleur. Les trois projections mêlées selon la forme lissée de la touffe (vLisse : pas de couture d'une face à l'autre),
+ * lues là où le feuillage est au repos (vRepos : le vent le penche, les feuilles peintes ne glissent pas dessus). Les aiguilles des
+ * conifères : les mêmes rosettes, deux fois plus petites. Et le volume : ce qui regarde le ciel plus clair et plus jaune, le dessous plus
+ * sombre et plus bleu (les captures : l'herbe au soleil #92c156, à l'ombre #447056). Le reste se peint comme avant (peindre).
+ */
+const FEUILLES_GLSL = `
+  vec3 feuilles(vec3 base, float couche, vec3 nf) {
+    float s = floor(vSaison.x + 0.5);
+    if (s > 20.5) s -= 20.0;
+    bool feuillage = (s > 0.5 && s < 4.5) || abs(s - 11.0) < 0.5 || abs(s - 12.0) < 0.5;
+    vec3 c;
+    if (feuillage && dot(vLisse, vLisse) > 0.01) {
+      vec3 n = normalize(vLisse);
+      vec3 w = pow(abs(n), vec3(6.0));
+      w /= w.x + w.y + w.z;
+      float e = echelles[${MATIERES.feuilles}] * (abs(s - 4.0) < 0.5 ? 0.5 : 1.0);
+      w *= step(vec3(0.03), w);
+      vec4 t = vec4(0.0);
+      if (w.y > 0.0) t += w.y * texture(details, vec3(vRepos.xz / e, ${MATIERES.feuilles}.0));
+      if (w.x > 0.0) t += w.x * texture(details, vec3(vRepos.zy / e, ${MATIERES.feuilles}.0));
+      if (w.z > 0.0) t += w.z * texture(details, vec3(vRepos.xy / e, ${MATIERES.feuilles}.0));
+      c = base * t.rgb * (2.0 / (w.x + w.y + w.z)) * mix(vec3(0.7, 0.84, 0.94), vec3(1.1, 1.08, 0.92), smoothstep(-0.7, 0.85, n.y));
+    } else c = peindre(base, couche, vCoupe, nf, vPan);
+    return c;
+  }`;
+
+/**
  * Peindre le sol : comme peindre, mais les trois projections (de dessus, de face, de côté) mêlées selon la normale
  * lissée du terrain. Avec la normale de chaque triangle, une pente raide (la paroi du cratère d'Aogashima, aux
  * triangles de 4 m) passait d'une projection à l'autre d'un triangle au suivant : des facettes, comme pixelisées
@@ -743,7 +810,12 @@ const SOL_SAISON_GLSL = `
     vec3 pr = c, au = c;
     if (couche == ${MATIERES.herbe}.0) {
       pr = c * vec3(0.98, 1.1, 0.85) + vec3(0.02, 0.04, 0.0);
-      au = c * vec3(1.2, 1.0, 0.58);
+      // (STYLE_DOUX : l'herbe du style doux est déjà plus claire et plus jaune, style.herbe ; dorée autant, elle virait au citron)
+      #ifdef STYLE_DOUX
+        au = c * vec3(1.06, 0.9, 0.62);
+      #else
+        au = c * vec3(1.2, 1.0, 0.58);
+      #endif
     } else if (couche == ${MATIERES.sousBois}.0) au = mix(c, vec3(0.74, 0.43, 0.2), 0.65);
     // sous les arbres : les pétales (printemps), les feuilles mortes (automne) ; pas sur le sable mouillé
     if (couche != ${MATIERES.estran}.0 && couche != ${MATIERES.sable}.0 && saisons.x + saisons.y > 0.001) {
@@ -782,6 +854,9 @@ const SOL_SAISON_GLSL = `
     return c + (pr - c) * saisons.x + (au - c) * saisons.y + (hi - c) * saisons.z;
   }`;
 
+/** La teinte de la verdure à l'ombre (style.verdure), écrite pour un shader. */
+export const VERDURE = (style) => `vec3(${style.verdure.map((v) => v.toFixed(3)).join(', ')})`;
+
 /** Une rampe d'éclairage (gradientMap de MeshToonMaterial) : de l'ombre (bas) à la lumière (haut). */
 function rampe(THREE, bas, haut, debut, fin) {
   const n = 32, d = new Uint8Array(n);
@@ -801,12 +876,13 @@ function rampe(THREE, bas, haut, debut, fin) {
  * personnages (deux tons nets), leur trait, et le sol (la carte du sol, les matières peintes).
  */
 export function matieresStyle(THREE, style, { anisotropie = 4 } = {}) {
-  const details = texturesDetail(THREE, anisotropie);
+  const doux = !!style.doux;
+  const details = texturesDetail(THREE, anisotropie, doux);
   const communs = { details: { value: details }, echelles: { value: ECHELLES } };
   // l'œil et la poitrine du joueur (balade.js les met à jour à chaque image), communs à toutes les matières du décor
   const coupe = { oeil: { value: new THREE.Vector3(0, -1e4, 0) }, cible: { value: new THREE.Vector3(0, -1e4, 0) } };
   const uniformesCoupe = (sphere, marge) => ({ coupeOeil: coupe.oeil, coupeCible: coupe.cible, coupeSphere: { value: sphere }, coupeMarge: { value: marge } });
-  const douce = rampe(THREE, 0.6, 1, 0.4, 0.66);
+  const douce = rampe(THREE, ...style.rampe.decor);
   // le vent (balade.js règle le temps, la direction et la force du lieu), commun au décor, à son trait, à ses ombres et à l'herbe
   const vent = { ventTemps: { value: 0 }, ventDir: { value: new THREE.Vector2(0, 1) }, ventForce: { value: 1 } };
   // les lumières du décor (attribut saison des modèles) : les lanternes et les fenêtres (« lumiere ») s'allument
@@ -830,7 +906,7 @@ export function matieresStyle(THREE, style, { anisotropie = 4 } = {}) {
   corps.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, uniformesCoupe(0.6, 0), communs, vent, abri, { lueur, saisons });
     s.vertexShader = s.vertexShader
-      .replace('#include <common>', `#include <common>\nattribute float matiere;\nattribute vec3 saison;\nattribute vec3 contour;\nuniform vec3 saisons;\nvarying float vMatiere;\nvarying float vLueur;\nvarying vec3 vCoupe;\nvarying vec3 vCoupeN;\nvarying vec3 vLisse;\nvarying vec3 vSaison;\nvarying vec2 vPan;${VENT_GLSL}${CHUTE_GLSL}`)
+      .replace('#include <common>', `#include <common>\nattribute float matiere;\nattribute vec3 saison;\nattribute vec3 contour;\nuniform vec3 saisons;\nvarying float vMatiere;\nvarying float vLueur;\nvarying vec3 vCoupe;\nvarying vec3 vCoupeN;\nvarying vec3 vLisse;\nvarying vec3 vSaison;\nvarying vec2 vPan;${doux ? '\nvarying vec3 vRepos;' : ''}${VENT_GLSL}${CHUTE_GLSL}`)
       // (les tuiles et le chaume : leur normale arrive telle qu'est leur face (balade.js, lisser ne la lisse pas) ; vCoupeN la
       // garde, et la lumière la lisse ici, comme lisser le fait pour le reste : même règle, même rendu. Les autres arrivent déjà
       // lissées : vCoupeN, comme avant. vPan : la direction de son pan pour peindre leurs rangs (modeles3d.js, pansDeRangs)
@@ -846,11 +922,12 @@ export function matieresStyle(THREE, style, { anisotropie = 4 } = {}) {
             if (cl > 0.74) objectNormal = contour / lc;
           }
         }`)
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed += souffleObjet(transformed, saison);\nif (tombee(saison)) transformed = vec3(0.0);')
+      // (doux : vRepos, la place du sommet dans le monde sans le vent ; les feuilles peintes y tiennent, elles ne glissent pas sur l'arbre qui bouge)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>${doux ? '\nvRepos = (modelMatrix * vec4(transformed, 1.0)).xyz;' : ''}\ntransformed += souffleObjet(transformed, saison);\nif (tombee(saison)) transformed = vec3(0.0);`)
       .replace('#include <project_vertex>', '#include <project_vertex>\nvLisse = mat3(modelMatrix) * contour;\nvSaison = saison;\nvMatiere = matiere;\nvLueur = abs(saison.x - 8.0) < 0.5 ? 1.0 : abs(saison.x - 9.0) < 0.5 ? 2.0 : abs(saison.x - 10.0) < 0.5 ? 3.0 : abs(saison.x - 14.0) < 0.5 ? 4.0 : 0.0;\nvCoupe = (modelMatrix * vec4(transformed, 1.0)).xyz;');
     eclairerParLampes(s, lampes);
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying float vMatiere;\nvarying float vLueur;\nvarying vec3 vLisse;\nvarying vec3 vSaison;\nvarying vec2 vPan;\nuniform float lueur;${COUPE_GLSL}${PEINDRE_GLSL}${SAISONS_GLSL}${ABRI_GLSL}`)
+      .replace('#include <common>', `#include <common>\nvarying float vMatiere;\nvarying float vLueur;\nvarying vec3 vLisse;\nvarying vec3 vSaison;\nvarying vec2 vPan;\nuniform float lueur;${COUPE_GLSL}${PEINDRE_GLSL}${SAISONS_GLSL}${ABRI_GLSL}${doux ? `\nvarying vec3 vRepos;${FEUILLES_GLSL}` : ''}`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         // (les croisillons des shōji, la nuit : de loin, ils prennent un peu de la lumière du papier, la fenêtre devient
         // une vitre de papier allumée ; de près, ils restent sombres)
@@ -859,16 +936,23 @@ export function matieresStyle(THREE, style, { anisotropie = 4 } = {}) {
         else if (vLueur > 1.5) totalEmissiveRadiance += diffuseColor.rgb * (0.75 + 0.5 * lueur);
         else if (vLueur > 0.5) totalEmissiveRadiance += mix(diffuseColor.rgb, vec3(1.0, 0.78, 0.45), 0.55 * (1.0 - clamp(diffuseColor.r - diffuseColor.b, 0.0, 1.0))) * 1.1 * lueur;`)
       .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\ncoupe();')
-      .replace('#include <aomap_fragment>', REFLETS_DECOR)
+      // (le style doux : les feuillages et l'herbe des modèles à l'ombre, d'un vert plus froid, style.verdure)
+      .replace('#include <aomap_fragment>', REFLETS_DECOR + (style.verdure ? `
+        {
+          float sv = floor(vSaison.x + 0.5);
+          if (sv > 20.5) sv -= 20.0;
+          if ((sv > 0.5 && sv < 5.5) || abs(sv - 11.0) < 0.5 || abs(sv - 12.0) < 0.5) reflectedLight.indirectDiffuse *= ${VERDURE(style)};
+        }` : ''))
       .replace('#include <color_fragment>', `#include <color_fragment>
         {
           vec3 nf = normalize(cross(dFdx(vCoupe), dFdy(vCoupe)));
           float couche = floor(vMatiere + 0.5);
           diffuseColor.rgb = feuillageSaison(diffuseColor.rgb, vSaison.x, vSaison.z, vSaison.y, vCoupe, true);
-          diffuseColor.rgb = neigeFeuillage(peindre(diffuseColor.rgb, couche, vCoupe, nf, vPan), vSaison.x, nf, vLisse, vCoupe, saisons.z > 0.001 ? abrite(vCoupe) : 0.0);
+          ${doux ? 'vec3 peint = feuilles(diffuseColor.rgb, couche, nf);' : 'vec3 peint = peindre(diffuseColor.rgb, couche, vCoupe, nf, vPan);'}
+          diffuseColor.rgb = neigeFeuillage(peint, vSaison.x, nf, vLisse, vCoupe, saisons.z > 0.001 ? abrite(vCoupe) : 0.0);
         }`);
   };
-  corps.customProgramCacheKey = () => 'corps-decor';
+  corps.customProgramCacheKey = () => (doux ? 'corps-decor-doux' : 'corps-decor');
   // l'ombre du décor bouge avec lui (les feuillages)
   const profondeur = new THREE.MeshDepthMaterial();
   profondeur.onBeforeCompile = (s) => {
@@ -880,7 +964,10 @@ export function matieresStyle(THREE, style, { anisotropie = 4 } = {}) {
   profondeur.customProgramCacheKey = () => 'profondeur-vent';
   // les personnages : deux tons nets (la rampe par défaut de three.js, adoucie sur un pixel), jamais effacés ;
   // les lampes les éclairent aussi
-  const corpsPerso = new THREE.MeshToonMaterial({ vertexColors: true });
+  // (le style doux : une rampe à eux, un passage un peu adouci, style.rampe.perso ; sans trait pour les cerner, deux tons trop nets
+  // découpaient chaque rondeur en taches)
+  const rampePerso = style.rampe.perso ? rampe(THREE, ...style.rampe.perso) : null;
+  const corpsPerso = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: rampePerso });
   corpsPerso.onBeforeCompile = (s) => { eclairerParLampes(s, lampes, 0.5); lumierePerso(s); };
   corpsPerso.customProgramCacheKey = () => 'perso-lampes';
 
@@ -903,12 +990,15 @@ export function matieresStyle(THREE, style, { anisotropie = 4 } = {}) {
       .replace('#include <common>', '#include <common>\nattribute float motif;\nvarying float vMotif;\nvarying vec3 vMonde;\nvarying vec3 vMondeN;')
       .replace('#include <project_vertex>', '#include <project_vertex>\nvMotif = motif;\nvMonde = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvMondeN = mat3(modelMatrix) * objectNormal;');
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying float vMotif;\nvarying vec3 vMonde;\nvarying vec3 vMondeN;${BRUIT_GLSL}${PEINDRE_GLSL}${PEINDRE_SOL_GLSL}${CARTE_SOL_GLSL}${ABRI_GLSL}${SOL_SAISON_GLSL}${CAUSTIQUES_GLSL}${OMBRE_SOL_GLSL}${DUNES_GLSL}`)
+      .replace('#include <common>', `#include <common>\n${doux ? '#define STYLE_DOUX\n' : ''}varying float vMotif;\nvarying vec3 vMonde;\nvarying vec3 vMondeN;${style.verdure ? '\nfloat coucheSol = 0.0;' : ''}${BRUIT_GLSL}${PEINDRE_GLSL}${PEINDRE_SOL_GLSL}${CARTE_SOL_GLSL}${ABRI_GLSL}${SOL_SAISON_GLSL}${CAUSTIQUES_GLSL}${OMBRE_SOL_GLSL}${DUNES_GLSL}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
         {
           float couche = floor(vMotif + 0.5);
           vec3 couleur;
           if (lireCarteSol(vMonde.xz, couleur, couche)) diffuseColor.rgb = couleur;
+          ${style.herbe ? `// (le style doux : l'herbe plus claire et plus jaune, style.herbe)
+          if (couche == ${MATIERES.herbe}.0) diffuseColor.rgb *= vec3(${style.herbe.map((v) => v.toFixed(3)).join(', ')});` : ''}
+          ${style.verdure ? 'coucheSol = couche;' : ''}
           // de grandes taches plus ou moins claires : la texture ne se voit pas se répéter
           diffuseColor.rgb *= 0.94 + 0.12 * bruitLisse(vMonde.xz * 0.13);
           // (la normale lissée du terrain, pas celle de chaque triangle : pas de facettes)
@@ -919,15 +1009,17 @@ export function matieresStyle(THREE, style, { anisotropie = 4 } = {}) {
           diffuseColor.rgb *= lireOmbreSol(vMonde.xz);
         }`)
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += caustiques(vMonde);');
+    // (le style doux : l'herbe à l'ombre, d'un vert plus froid, style.verdure)
+    if (style.verdure) s.fragmentShader = s.fragmentShader.replace('#include <aomap_fragment>', `#include <aomap_fragment>\nif (coucheSol == ${MATIERES.herbe}.0) reflectedLight.indirectDiffuse *= ${VERDURE(style)};`);
   };
-  sol.customProgramCacheKey = () => 'sol-carte';
+  sol.customProgramCacheKey = () => (doux ? 'sol-carte-doux' : 'sol-carte');
 
   // Le trait : la « coque inversée » des modèles 3D (attribut contour), gonflée d'un nombre fixe de pixels à
   // l'écran (un peu moins au loin), d'une teinte plus sombre que la couleur de l'objet
   const brume = { couleur: { value: new THREE.Color(style.palette.horizon) }, debut: { value: 60 }, fin: { value: 900 } };
   const ecran = { value: new THREE.Vector2(1, 1) };
   const epaisseurs = { decor: { value: 1 }, perso: { value: 1 } };
-  const creerTrait = (avecCoupe, epaisseur) => new THREE.ShaderMaterial({
+  const creerTrait = (avecCoupe, epaisseur) => style.trait && new THREE.ShaderMaterial({
     side: THREE.BackSide,
     vertexColors: true,
     uniforms: {
@@ -1009,7 +1101,7 @@ export function matieresStyle(THREE, style, { anisotropie = 4 } = {}) {
    */
   const persoMouille = (peau = null) => {
     const u = { mouille: { value: 0 }, ligne: { value: 0 }, pied: { value: 0 }, peau: { value: new THREE.Color(peau || '#000000') }, avecPeau: { value: peau ? 1 : 0 } };
-    const m = new THREE.MeshToonMaterial({ vertexColors: true });
+    const m = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: rampePerso });
     m.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, u);
       eclairerParLampes(s, lampes, 0.5);
@@ -1041,8 +1133,10 @@ export function matieresStyle(THREE, style, { anisotropie = 4 } = {}) {
  * l'écran : le lointain flou, un peu plus de couleur, un soupçon de vignette.
  * echantillons : l'anticrénelage (0 : aucun) ; flou : false pour s'en passer.
  */
-export function passeFinale(THREE, style, { echantillons = 4, flou = true, zInverse = false } = {}) {
+export function passeFinale(THREE, style, { echantillons = 4, flou = true, zInverse = false, creux = true } = {}) {
   const R = style.rendu;
+  // (le style doux : l'ombre au creux des choses, rendu.creux, plus bas ; ?creux=0 pour s'en passer, ?creux=voir pour ne voir qu'elle)
+  const K = (creux && R.creux) || null, voirCreux = creux === 'voir';
   const profondeur = new THREE.DepthTexture(1, 1, zInverse ? THREE.FloatType : THREE.UnsignedIntType);
   const image = new THREE.WebGLRenderTarget(1, 1, { samples: echantillons, depthTexture: profondeur });
   image.texture.colorSpace = THREE.SRGBColorSpace;
@@ -1067,6 +1161,7 @@ export function passeFinale(THREE, style, { echantillons = 4, flou = true, zInve
       if (leCiel(d)) return 0.0;
       return smoothstep(debut, fin, metres(d));
     }`;
+  const PLUS_LOIN = zInverse ? 'min' : 'max';
   const SOMMET = `
     in vec3 position;
     out vec2 vUv;
@@ -1103,7 +1198,9 @@ export function passeFinale(THREE, style, { echantillons = 4, flou = true, zInve
   // floutée en deux passes (horizontale, verticale : un flou gaussien de neuf points lus en cinq), ajoutée à l'image.
   const lumA = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false });
   const lumB = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false });
-  const seuil = { value: 0.97 }, forceLueur = { value: 0.25 };
+  // (le halo du style doux, rendu.halo : le seuil et la force, le jour puis la nuit ; sinon ceux d'origine)
+  const H = R.halo || { seuil: [0.97, 0.55], force: [0.25, 0.82] };
+  const seuil = { value: H.seuil[0] }, forceLueur = { value: H.force[0] };
   const clairs = passe(`
     precision highp float;
     uniform sampler2D image;
@@ -1140,6 +1237,85 @@ export function passeFinale(THREE, style, { echantillons = 4, flou = true, zInve
       c += (texture(source, vUv + sens * 3.2307692).rgb + texture(source, vUv - sens * 3.2307692).rgb) * 0.0702703;
       sortie = vec4(c, 1.0);
     }`, { source: { value: lumA.texture }, sens });
+  /**
+   * L'ombre au creux des choses (2026-12-01, le style doux, rendu.creux { rayon, force, teinte : ce qui reste de la lumière au plus creux, rouge, vert, bleu }) : là où deux surfaces se rejoignent — le
+   * pied d'un mur, d'un tronc, d'un personnage, le dessous d'un avant-toit, l'entre-deux des touffes d'un arbre, un coin de pièce —, le ciel
+   * éclaire moins : l'image s'y assombrit doucement. C'est ce qui détache les formes sans trait d'encre, comme l'ombre de contact des jeux
+   * d'aujourd'hui. Tout se calcule d'après la profondeur de l'image, à la moitié de sa taille, en trois petites passes :
+   * - la profondeur réduite : en mètres, la plus lointaine des quatre sous chaque pixel de la demi-image. Ce qui est plus fin que deux pixels
+   *   (un brin d'herbe, un fil, un barreau au loin) n'y est pas : il ne ferait qu'un semis de points sombres, qui grésillerait dès que la
+   *   caméra bouge (la règle du projet : aucun scintillement) ;
+   * - l'ombre : la normale de la surface d'après ses voisins, puis huit points autour d'elle, dans un disque de « rayon » mètres (un dixième
+   *   de la hauteur de l'écran au plus) : ceux qui dépassent de la surface, et sont près d'elle, la cachent au ciel. Le disque tourne d'un
+   *   pixel à l'autre, seize façons dans chaque carré de 4 × 4 ;
+   * - le flou : la moyenne de ce carré de 4 × 4 (la trame des seize façons s'y efface exactement), entre pixels de profondeurs proches
+   *   seulement (l'ombre d'un fond ne bave pas sur ce qui passe devant).
+   * La passe finale en assombrit l'image (teinte : un rien bleutée). Rien au-delà de 200 m, ni sur le ciel.
+   */
+  const demiImage = { type: THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, generateMipmaps: false };
+  const zReduit = K && new THREE.WebGLRenderTarget(1, 1, { ...demiImage, format: THREE.RedFormat });
+  const creuxBrut = K && new THREE.WebGLRenderTarget(1, 1, { ...demiImage, format: THREE.RGFormat });
+  const creuxDoux = K && new THREE.WebGLRenderTarget(1, 1, { depthBuffer: false, generateMipmaps: false });
+  const texelDemi = { value: new THREE.Vector2(1, 1) }, demiChamp = { value: new THREE.Vector2(1, 1) };
+  const reduireZ = K && passe(`
+    precision highp float;
+    uniform sampler2D profondeur;
+    uniform vec2 texel;
+    ${LINEAIRE}
+    in vec2 vUv;
+    out vec4 sortie;
+    void main() {
+      float d = ${PLUS_LOIN}(${PLUS_LOIN}(texture(profondeur, vUv + vec2(-0.5, -0.5) * texel).r, texture(profondeur, vUv + vec2(0.5, -0.5) * texel).r),
+        ${PLUS_LOIN}(texture(profondeur, vUv + vec2(-0.5, 0.5) * texel).r, texture(profondeur, vUv + vec2(0.5, 0.5) * texel).r));
+      sortie = vec4(leCiel(d) ? 9000.0 : metres(d), 0.0, 0.0, 1.0);
+    }`, { profondeur: { value: profondeur }, texel, pres, loin, debut, fin });
+  const ombrer = K && passe(`
+    precision highp float;
+    uniform sampler2D z;
+    uniform vec2 texelDemi, demiChamp;
+    uniform float rayon, force;
+    in vec2 vUv;
+    out vec4 sortie;
+    // la place d'un pixel devant la caméra (x à droite, y en haut, z vers l'œil), d'après sa profondeur
+    vec3 place(vec2 uv) { float d = texture(z, uv).r; return vec3((uv * 2.0 - 1.0) * demiChamp * d, -d); }
+    void main() {
+      float d0 = texture(z, vUv).r, a = 1.0;
+      if (d0 < 200.0) {
+        vec3 p = vec3((vUv * 2.0 - 1.0) * demiChamp * d0, -d0);
+        // (de chaque côté, le voisin le plus proche en profondeur : au bord d'une chose, pas celui du fond)
+        vec3 xp = place(vUv + vec2(texelDemi.x, 0.0)) - p, xm = p - place(vUv - vec2(texelDemi.x, 0.0));
+        vec3 yp = place(vUv + vec2(0.0, texelDemi.y)) - p, ym = p - place(vUv - vec2(0.0, texelDemi.y));
+        vec3 n = normalize(cross(abs(xp.z) < abs(xm.z) ? xp : xm, abs(yp.z) < abs(ym.z) ? yp : ym));
+        vec2 r = rayon / (2.0 * d0 * demiChamp);
+        r *= min(1.0, 0.1 / r.y);
+        ivec2 q = ivec2(gl_FragCoord.xy) & 3;
+        float tour = (float(((q.x * 4 + q.y) * 7) & 15) + 0.5) * 0.3927, s = 0.0;
+        for (int i = 0; i < 8; i++) {
+          float fi = float(i), angle = tour + fi * 2.39996;
+          vec3 v = place(vUv + vec2(cos(angle), sin(angle)) * sqrt((fi + 0.5) / 8.0) * r) - p;
+          float d2 = dot(v, v);
+          s += max(0.0, dot(n, v) * inversesqrt(d2 + 1e-4) - 0.16) * max(0.0, 1.0 - d2 / (rayon * rayon * 2.2));
+        }
+        a = 1.0 - clamp(s * 0.125 * force, 0.0, 1.0) * (1.0 - smoothstep(120.0, 200.0, d0));
+      }
+      sortie = vec4(a, d0, 0.0, 1.0);
+    }`, { z: { value: zReduit?.texture }, texelDemi, demiChamp, rayon: { value: K?.rayon }, force: { value: K?.force } });
+  const adoucir = K && passe(`
+    precision highp float;
+    uniform sampler2D source;
+    in vec2 vUv;
+    out vec4 sortie;
+    void main() {
+      ivec2 ici = ivec2(gl_FragCoord.xy), bord = textureSize(source, 0) - 1;
+      float z0 = texelFetch(source, ici, 0).g, s = 0.0, w = 0.0;
+      for (int j = -2; j < 2; j++) for (int i = -2; i < 2; i++) {
+        vec2 c = texelFetch(source, clamp(ici + ivec2(i, j), ivec2(0), bord), 0).rg;
+        float k = max(0.0, 1.0 - abs(c.g - z0) / (0.05 * z0 + 0.2));
+        s += c.r * k;
+        w += k;
+      }
+      sortie = vec4(vec3(w > 0.0 ? s / w : 1.0), 1.0);
+    }`, { source: { value: creuxBrut?.texture } });
   // la brume de la vallée (2026-10-24, Gokayama) : au loin, une nappe de brume posée au fond de la vallée (de bas à
   // haut, en mètres), d'où sortent les montagnes. La position de chaque pixel dans le monde vient de sa profondeur
   // (inverse de la projection et de la caméra).
@@ -1150,6 +1326,7 @@ export function passeFinale(THREE, style, { echantillons = 4, flou = true, zInve
   const finale = passe(`
     precision highp float;
     uniform sampler2D image, profondeur, reduite, lueur;
+    ${K ? 'uniform sampler2D creux;\n    uniform vec3 teinteCreux;' : ''}
     uniform vec2 texel, texelReduit, ecran;
     uniform float force, saturation, vignette, forceLueur;
     uniform mat4 inverse;
@@ -1182,11 +1359,13 @@ export function passeFinale(THREE, style, { echantillons = 4, flou = true, zInve
         float m = valleeForce * smoothstep(valleeDebut, valleeDebut * 3.0, d) * (1.0 - smoothstep(valleeBas, valleeHaut, p.y));
         c = mix(c, valleeCouleur, clamp(m, 0.0, 1.0));
       }
+      ${K ? '// (l\'ombre au creux des choses ; lue un demi-pixel de la demi-image plus loin : son flou de 4 × 4 penche d\'autant)\n      c *= mix(teinteCreux, vec3(1.0), texture(creux, vUv + texel).r);' : ''}
       if (forceLueur > 0.0) c += texture(lueur, vUv).rgb * forceLueur;
       float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
       c = max(mix(vec3(l), c, saturation), 0.0);
       vec2 v = vUv - 0.5;
       c *= 1.0 - vignette * smoothstep(0.45, 0.95, length(v * vec2(ecran.x / ecran.y, 1.0)) / 1.1);
+      ${K && voirCreux ? 'c = vec3(texture(creux, vUv + texel).r); c *= c;' : ''}
       // en sRGB pour l'écran
       c = mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c));
       sortie = vec4(clamp(c, 0.0, 1.0), 1.0);
@@ -1195,6 +1374,7 @@ export function passeFinale(THREE, style, { echantillons = 4, flou = true, zInve
     texel, texelReduit, ecran: { value: new THREE.Vector2(1, 1) }, force: { value: flou ? R.flou.force : 0 },
     saturation: { value: R.saturation }, vignette: { value: R.vignette }, pres, loin, debut, fin,
     lueur: { value: lumA.texture }, forceLueur, ...vallee,
+    ...(K ? { creux: { value: creuxDoux.texture }, teinteCreux: { value: new THREE.Vector3(...K.teinte) } } : {}),
   });
   const texelLueur = new THREE.Vector2(1, 1);
   // (la nuit, la lueur passe deux fois par le flou : plus large, plus douce)
@@ -1214,13 +1394,20 @@ export function passeFinale(THREE, style, { echantillons = 4, flou = true, zInve
       // (le flou de la lueur : un pas d'un texel et demi du quart, la même largeur à l'écran quelle que soit sa taille)
       texelLueur.set(1.5 / lq, 1.5 / hq).multiplyScalar(Math.max(0.6, Math.min(1.6, h / 900)));
       finale.materiel.uniforms.ecran.value.set(l, h);
+      if (K) {
+        const ld = Math.max(1, Math.round(l / 2)), hd = Math.max(1, Math.round(h / 2));
+        zReduit.setSize(ld, hd);
+        creuxBrut.setSize(ld, hd);
+        creuxDoux.setSize(ld, hd);
+        texelDemi.value.set(1 / ld, 1 / hd);
+      }
     },
     /** La lueur selon la nuit (0 le jour : seuls les éclats et le soleil ; 1 la nuit : les lanternes, les fenêtres). */
     nuit(v) {
       // (2026-10-24 : plus douce la nuit, le propriétaire trouvait que la lueur des fenêtres scintillait ; avant, un seuil
       // de 0,5 et une force de 0,9)
-      seuil.value = 0.97 + (0.55 - 0.97) * v;
-      forceLueur.value = 0.25 + (0.82 - 0.25) * v;
+      seuil.value = H.seuil[0] + (H.seuil[1] - H.seuil[0]) * v;
+      forceLueur.value = H.force[0] + (H.force[1] - H.force[0]) * v;
       lueurNuit = v;
       // (la brume de la vallée, plus légère la nuit : elle noyait les fenêtres éclairées du village)
       vallee.valleeForce.value = valleeBase * (1 - 0.6 * v);
@@ -1245,6 +1432,16 @@ export function passeFinale(THREE, style, { echantillons = 4, flou = true, zInve
       if (flou) {
         rendu.setRenderTarget(reduite);
         rendu.render(reduction.scene, camera);
+      }
+      if (K) {
+        // (le demi-champ de la caméra : ce que vaut un pas d'écran, en mètres, à un mètre d'elle)
+        demiChamp.value.set(1 / cam.projectionMatrix.elements[0], 1 / cam.projectionMatrix.elements[5]);
+        rendu.setRenderTarget(zReduit);
+        rendu.render(reduireZ.scene, camera);
+        rendu.setRenderTarget(creuxBrut);
+        rendu.render(ombrer.scene, camera);
+        rendu.setRenderTarget(creuxDoux);
+        rendu.render(adoucir.scene, camera);
       }
       if (forceLueur.value > 0) {
         rendu.setRenderTarget(lumA);

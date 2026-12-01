@@ -2,14 +2,16 @@
 """La fluidité de lieux à leur départ, et en d'autres endroits, dans les mêmes conditions.
 Téléphone (390 × 844, ×2, processeur ÷ 4, la caméra qui tourne) : médiane, p95, processeur par image.
 Carte graphique (3200 × 1800, image figée) : ms, triangles, appels de dessin.
-    python -u outils/balade/fluidite.py --lieux iiyama,tottori [--vues "place=iiyama:0,30,3.14;village=iiyama:0,-322,3.14"] [--nuit] [--sans-tel] [--sans-gpu]
-(--vues : nom=lieu:x,z,cap, le cap en radians ; mesurer aussi l'ancienne version d'un lieu du même coup pour comparer, comme le veut la règle)"""
+    python -u outils/balade/fluidite.py --lieux iiyama,tottori [--vues "place=iiyama:0,30,3.14;village=iiyama:0,-322,3.14"] [--nuit] [--sans-tel] [--sans-gpu] [--styles encre,doux]
+(--vues : nom=lieu:x,z,cap, le cap en radians ; mesurer aussi l'ancienne version d'un lieu du même coup pour comparer, comme le veut la règle)
+(--styles : les styles de graphismes à mesurer l'un après l'autre à chaque vue, ?style=encre et ?style=doux ; sans lui, celui du mode développeur)"""
 import sys, statistics, math
 from playwright.sync_api import sync_playwright
 sys.stdout.reconfigure(encoding='utf-8')
 ARGS = sys.argv[1:]
 opt = lambda n, d=None: ARGS[ARGS.index(n) + 1] if n in ARGS else d
 NUIT = '--nuit' in ARGS
+STYLES = (opt('--styles') or '').split(',')
 # nom : lieu, x, z, cap (None : le départ du lieu, tel quel)
 VUES = {f'{l} départ': (l, None) for l in (opt('--lieux') or '').split(',') if l}
 for v in (opt('--vues') or '').split(';'):
@@ -32,10 +34,10 @@ GPU = """async () => {
   return [+res[2].toFixed(2), tri, appels];
 }"""
 
-def ouvrir(nav, lieu, tel):
+def ouvrir(nav, lieu, tel, style=''):
     ctx = nav.new_context(viewport={'width': 390, 'height': 844}, device_scale_factor=2, is_mobile=True, has_touch=True) if tel else nav.new_context(viewport={'width': 1600, 'height': 900})
     p = ctx.new_page()
-    U = f"http://localhost:8123/balade/?lieu={lieu}&perso=fille&langue=fr&compagnon=kon"
+    U = f"http://localhost:8123/balade/?lieu={lieu}&perso=fille&langue=fr&compagnon=kon" + (f'&style={style}' if style else '')
     p.goto(U); p.evaluate("localStorage.clear(); localStorage.setItem('modeDev', 'oui'); localStorage.setItem('baladeYakushima', 'oui')")
     p.goto(U); p.wait_for_function('window.__pret === true', timeout=150000)
     charge = p.evaluate('performance.now()')
@@ -51,10 +53,10 @@ def ouvrir(nav, lieu, tel):
 
 with sync_playwright() as pw:
     nav = pw.chromium.launch(channel='msedge', headless=True, args=['--enable-gpu', '--use-angle=d3d11', '--ignore-gpu-blocklist'])
-    for nom, (lieu, vue) in VUES.items():
-        ligne = f'{nom:34s}'
+    for nom, (lieu, vue), style in [(n, v, s) for n, v in VUES.items() for s in STYLES]:
+        ligne = f'{nom + (" (" + style + ")" if style else ""):34s}'
         if '--sans-tel' not in ARGS:
-            ctx, p, charge = ouvrir(nav, lieu, True)
+            ctx, p, charge = ouvrir(nav, lieu, True, style)
             cdp = ctx.new_cdp_session(p)
             cdp.send('Emulation.setCPUThrottlingRate', {'rate': 4}); cdp.send('Performance.enable')
             if vue: p.evaluate(ALLER, list(vue))
@@ -66,7 +68,7 @@ with sync_playwright() as pw:
             ligne += f' | téléphone : médiane {statistics.median(t):5.1f} ms, p95 {t[int(len(t) * 0.95)]:5.1f}, processeur {1000 * (m1["TaskDuration"] - m0["TaskDuration"]) / n:5.2f} ms/image, chargé en {charge / 1000:4.1f} s'
             ctx.close()
         if '--sans-gpu' not in ARGS:
-            ctx, p, _ = ouvrir(nav, lieu, False)
+            ctx, p, _ = ouvrir(nav, lieu, False, style)
             if vue: p.evaluate(ALLER, list(vue))
             p.wait_for_timeout(1800)
             v = p.evaluate(GPU)

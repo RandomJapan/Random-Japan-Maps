@@ -29,7 +29,7 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.module.min.js';
 import { ateliers } from '../modeles3d.js';
 import { MATIERES } from './textures.js';
-import { creerStyle, matieresStyle, eclairerParLampes, LAMPES_GLSL, EAU_GLSL, passeFinale, rafale, VENT_GLSL, VITESSE_RAFALE, PENTE_NEIGE, QUART_ABRI, DIRECTIONS_NEIGE } from './styles.js';
+import { creerStyle, matieresStyle, eclairerParLampes, LAMPES_GLSL, EAU_GLSL, passeFinale, rafale, VENT_GLSL, VITESSE_RAFALE, PENTE_NEIGE, QUART_ABRI, DIRECTIONS_NEIGE, VERDURE } from './styles.js';
 import { creerHeros, creerPersonnage, creerCompagnon, COMPAGNONS, COMPAGNONS_SECRETS, creerDaim, creerMarchand } from './personnages.js';
 import { creerPassant, avancerPassant, tourner, lisse, pointDuBanc, ASSIS } from './monde.js';
 import { creerEtiquettes } from './etiquettes.js';
@@ -99,6 +99,13 @@ const PHOTO = params.get('photo');
 const DEMO = params.has('demo');
 const ARRIVEE = params.get('arrivee') === 'bateau';
 const LIEU = LIEUX[params.get('lieu')] ? params.get('lieu') : 'itsukushima';
+// Les graphismes « doux » (2026-12-01 ; le propriétaire, avec sept captures : « j'aimerais que les graphismes se rapprochent le plus possible du
+// jeu Pokémon Let's Go Pikachu… tout en gardant de bons FPS et une bonne fluidité ») : plus de trait d'encre, des formes lissées et peintes sans
+// facettes, une lumière plus chaude aux ombres bleutées, l'ombre au creux des choses, un halo doux (styles.js, creerStyle({ doux }) : tout y est dit).
+// En essai : en mode développeur seulement, comme un nouveau lieu ; un visiteur garde le style « encre » d'avant, au pixel près. ?style=doux ou
+// ?style=encre l'impose (pour comparer). Pour le sortir pour tout le monde : GRAPHISMES_EN_ESSAI à false.
+const GRAPHISMES_EN_ESSAI = true;
+const DOUX = params.get('style') === 'doux' || (params.get('style') !== 'encre' && (!GRAPHISMES_EN_ESSAI || modeDev()));
 /** Les pièces de tenue qu'on voit : sans celles des lieux en essai, pour un visiteur ; les pièces d'hiver du calendrier de l'Avent de
  *  la carte (tenues.js, noel), seulement celles qu'il a ouvertes (toutes en mode développeur) : rien à chercher ici, ni après Noël. */
 const PIECES_VUES = PIECES.filter((p) => (!p.lieu || LIEUX[p.lieu]) && (!p.noel || gagnee(p)));
@@ -189,7 +196,7 @@ const cam = { lacet: 0, tangage: 0.24, distance: 6.4 };
 const vue = { tangage: 0.24, distance: 6.4, leve: 0 };
 
 function construire() {
-  const style = creerStyle({ ciel: params.get('ciel') });
+  const style = creerStyle({ ciel: params.get('ciel'), doux: DOUX });
   const P = style.palette;
   const mats = matieresStyle(THREE, style, { anisotropie: Math.min(8, rendu.capabilities.getMaxAnisotropy()) });
   const groupe = new THREE.Group();
@@ -197,19 +204,20 @@ function construire() {
   // (trait : false, pas de trait d'encre : la forêt lointaine de Gokayama, où il ne faisait plus qu'un pixel)
   // (facesExactes : les tuiles et le chaume gardent la normale de leur face, la matière du décor les lisse elle-même, lisser)
   const maillageDe = (corpsM, traitM, profondeur = null, facesExactes = false) => ({ geometrie }, ombre = true, trait = true) => {
-    lisser(geometrie, facesExactes);
+    lisser(geometrie, facesExactes, style.doux);
     const g = new THREE.Group();
     const corps = new THREE.Mesh(geometrie, corpsM);
     corps.castShadow = ombre;
     corps.receiveShadow = true;
     if (profondeur) corps.customDepthMaterial = profondeur; // (l'ombre des feuillages bouge au vent avec eux)
     g.add(corps);
-    if (trait) g.add(new THREE.Mesh(geometrie, traitM));
+    // (traitM null : le style doux, sans trait d'encre)
+    if (trait && traitM) g.add(new THREE.Mesh(geometrie, traitM));
     return g;
   };
   const maillage = maillageDe(mats.corps, mats.trait, mats.profondeur, true);
   // (sortesNuit : les couleurs du lieu qui s'allument ou s'illuminent la nuit, styles.js)
-  const ctx = { THREE, atelier: ateliers(THREE, style.repeindre, style.matieres, LIEUX[LIEU].sortesNuit?.(P)), P, peinture: style.peinture, maillage };
+  const ctx = { THREE, atelier: ateliers(THREE, style.repeindre, style.matieres, LIEUX[LIEU].sortesNuit?.(P), { doux: style.doux }), P, peinture: style.peinture, maillage };
   const ctxPerso = { ...ctx, maillage: maillageDe(mats.corpsPerso, mats.traitPerso) };
   // le joueur et son compagnon se mouillent dans l'eau : chacun sa matière (les passants restent secs)
   const mouilleJoueur = mats.persoMouille(P.peau), mouilleKon = mats.persoMouille();
@@ -278,7 +286,7 @@ function construire() {
   // (le sable d'une dune : ses rides, styles.js, sableDunes ; le sens du vent qui les dessine)
   if (lieu.dunes) mats.dunes.value.set(1, ...lieu.dunes.vent, 0);
   groupe.add(terrain(lieu, mats, lieu.etendue, 0, lieu.etendue.fin), terrain(lieu, mats, lieu.etendue.fin, 0.03, null, carte));
-  const touffes = creerTouffes(lieu, carte, mats);
+  const touffes = creerTouffes(lieu, carte, mats, style);
   groupe.add(touffes.groupe);
   const ciel = creerCiel(P, lieu.soleil);
   const eau = lieu.eau ? creerEau(lieu, P, mats.lampes, ciel, carteContactEau(decor, lieu)) : null;
@@ -440,7 +448,7 @@ function construire() {
   M = {
     carte, effets, lueurs, betes, mouilleJoueur, mouilleKon, feuillage: densiteFeuillage(lieu), bruitage: creerBruitage({ oiseaux: lieu.oiseaux || [], ambiances: lieu.ambiances || [], betes: [...(lieu.betes?.chats?.length ? ['miaou', 'ronron'] : []), ...(lieu.betes?.chiens?.length ? ['ouaf'] : [])], extras: lieu.sons || [] }), musique: creerMusique(lieu.id), focale: 800,
     marchand, feux, chutes, barque, miroir, sac: new Set(), trace: null, saison: 'ete', flash: { v: 0, c: new THREE.Color() }, hemiBase: { intensite: 0, couleur: new THREE.Color() },
-    style, jour, ctx, mats, lieu, groupe, decor, decorsDedans, traitsDecor, voyageurs, compagnons, kon: null, cadre: null, passants, daims, mouettes, eau, courants, ciel, soleil, hemi, etoiles, vapeurs, rais, touffes, finale: passeFinale(THREE, style, { zInverse: rendu.capabilities.reversedDepthBuffer, echantillons: params.get('aa') === '0' ? 0 : 4, flou: params.get('flou') !== '0' }), cible: null, sauvage: null, nuit: { v: 0, cible: 0, fin: null } };
+    style, jour, ctx, mats, lieu, groupe, decor, decorsDedans, traitsDecor, voyageurs, compagnons, kon: null, cadre: null, passants, daims, mouettes, eau, courants, ciel, soleil, hemi, etoiles, vapeurs, rais, touffes, finale: passeFinale(THREE, style, { zInverse: rendu.capabilities.reversedDepthBuffer, echantillons: params.get('aa') === '0' ? 0 : 4, flou: params.get('flou') !== '0', creux: params.get('creux') === 'voir' ? 'voir' : params.get('creux') !== '0' }), cible: null, sauvage: null, nuit: { v: 0, cible: 0, fin: null } };
   // (lieu.flou : [début, fin] du lointain flou, en mètres ; 2026-10-29, Motonosumi : « le fond est un peu flou », ses falaises
   // à 50–150 m)
   if (lieu.flou) M.finale.reglerFlou(...lieu.flou);
@@ -469,16 +477,21 @@ function construire() {
  * face pour peindre leurs rangs (2026-10-31 : d'après la normale lissée, ou celle des dérivées, ils tremblaient).
  */
 const lissees = new WeakSet();
-function lisser(geo, facesExactes = false) {
+function lisser(geo, facesExactes = false, doux = false) {
   if (lissees.has(geo)) return;
   lissees.add(geo);
   const n = geo.attributes.normal?.array, c = geo.attributes.contour?.array, m = facesExactes ? geo.attributes.matiere?.array : null;
   if (!n || !c) return;
+  // (doux, le style doux : un feuillage — l'attribut saison : feuillus, érables, cerisiers, conifères, buissons, forêt, houppiers — s'éclaire
+  // toujours d'après sa forme lissée, quel que soit l'écart : une touffe de vingt faces, un étage de cèdre n'ont plus de facettes)
+  const s = doux ? geo.attributes.saison?.array : null;
   for (let i = 0; i < n.length; i += 3) {
     if (m && (m[i / 3] === MATIERES.tuiles || m[i / 3] === MATIERES.chaume)) continue;
     const l = Math.hypot(c[i], c[i + 1], c[i + 2]);
     if (l < 0.5) continue;
-    if ((n[i] * c[i] + n[i + 1] * c[i + 1] + n[i + 2] * c[i + 2]) / l > 0.74) { n[i] = c[i] / l; n[i + 1] = c[i + 1] / l; n[i + 2] = c[i + 2] / l; }
+    let feuillage = false;
+    if (s) { const k = Math.round(s[i]) % 20; feuillage = (k >= 1 && k <= 4) || k === 11 || k === 12; }
+    if (feuillage || (n[i] * c[i] + n[i + 1] * c[i + 1] + n[i + 2] * c[i + 2]) / l > 0.74) { n[i] = c[i] / l; n[i + 1] = c[i + 1] / l; n[i + 2] = c[i + 2] / l; }
   }
   geo.attributes.normal.needsUpdate = true;
 }
@@ -576,8 +589,8 @@ function carteCanopee(decor, f, pas = 1) {
  * plancher, un mur ou un rocher. Elles ondulent au vent, et rapetissent jusqu'à disparaître au-delà de 30 m.
  * Par carrés de 24 m (chacun une forme instanciée) : ceux qui sont hors de l'écran ne se dessinent pas.
  */
-function creerTouffes(lieu, carte, mats) {
-  const monde = lieu.monde;
+function creerTouffes(lieu, carte, mats, style) {
+  const monde = lieu.monde, herbeDouce = style.touffes || null, bordure = style.lisere || 0;
   // une touffe : sept brins (un triangle chacun) en éventail, penchés vers l'extérieur
   const pos = [], col = [];
   for (let b = 0; b < 7; b++) {
@@ -596,7 +609,7 @@ function creerTouffes(lieu, carte, mats) {
     Object.assign(sh.uniforms, { temps, oeil }, mats.vent);
     eclairerParLampes(sh, mats.lampes);
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', `#include <common>\nuniform float temps;\nuniform vec3 oeil;${VENT_GLSL}`)
+      .replace('#include <common>', `#include <common>\nuniform float temps;\nuniform vec3 oeil;${style.doux ? '\nattribute vec3 sol;' : ''}${VENT_GLSL}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
         vec3 pied = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
         transformed *= 1.0 - smoothstep(22.0, 32.0, distance(pied, oeil));
@@ -606,8 +619,15 @@ function creerTouffes(lieu, carte, mats) {
         vec3 sens = vec3(ventDir.x, 0.0, ventDir.y) * mat3(instanceMatrix);
         sens /= max(dot(sens, sens), 1e-4);
         transformed += (sens * 0.6 * b + vec3(0.1, 0.0, 0.07) * sin(ventTemps * 7.0 + pied.x * 3.0 + pied.z * 2.0)) * f * position.y;`);
+    // (le style doux : de 6 à 20 m, la touffe prend peu à peu la couleur du sol où elle pousse, l'attribut sol. Ses brins d'un vert plus
+    // sombre que la pelouse claire, fins de moins d'un pixel à cette distance, scintillaient quand la caméra bougeait : un cinquième de
+    // scintillements en plus que le style « encre » dans les mêmes vues, tous sur eux ; outils/balade/scintille.py, 2026-12-01)
+    if (style.doux) sh.vertexShader = sh.vertexShader.replace('#include <color_vertex>', `#include <color_vertex>
+        vColor.rgb = mix(vColor.rgb, sol, 0.9 * smoothstep(6.0, 20.0, distance((modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz, oeil)));`);
+    // (le style doux : à l'ombre, un vert plus froid, comme l'herbe du sol ; styles.js, style.verdure)
+    if (style.verdure) sh.fragmentShader = sh.fragmentShader.replace('#include <aomap_fragment>', `#include <aomap_fragment>\nreflectedLight.indirectDiffuse *= ${VERDURE(style)};`);
   };
-  mat.customProgramCacheKey = () => 'touffes';
+  mat.customProgramCacheKey = () => (style.verdure ? 'touffes-doux' : 'touffes');
   // où elles poussent : un texel de la carte sur cinq environ, d'herbe ou de sous-bois, loin des obstacles
   const libre = (x, z) => {
     const y = lieu.terrain(x, z);
@@ -625,23 +645,35 @@ function creerTouffes(lieu, carte, mats) {
   for (let j = 0; j < carte.nz; j++) {
     for (let i = 0; i < carte.nx; i++) {
       const [teinte, m] = carte.lire(i, j);
-      if ((m !== MATIERES.herbe && m !== MATIERES.sousBois) || hasard(i, j, 1) > (m === MATIERES.herbe ? 0.2 : 0.14)) continue;
-      const x = carte.x0 + (i + hasard(i, j, 2) - 0.5) * carte.pas, z = carte.z0 + (j + hasard(i, j, 3) - 0.5) * carte.pas;
+      if (m !== MATIERES.herbe && m !== MATIERES.sousBois) continue;
       // pas tout près de la bordure d'une autre matière (un chemin) : les touffes restent dans l'herbe
       const voisin = (di, dj) => carte.lire(Math.min(carte.nx - 1, Math.max(0, i + di)), Math.min(carte.nz - 1, Math.max(0, j + dj)))[1] === m;
-      if (!voisin(1, 0) || !voisin(-1, 0) || !voisin(0, 1) || !voisin(0, -1) || !libre(x, z)) continue;
+      const bord = !voisin(1, 0) || !voisin(-1, 0) || !voisin(0, 1) || !voisin(0, -1);
+      // (le style doux, style.lisere : au contraire, l'herbe d'une pelouse est plus drue à son bord, où ses touffes débordent un peu sur le
+      // chemin : le liseré feuillu des pelouses, sur les captures du propriétaire ; plus d'une case de bord sur deux en a une)
+      const lisere = bord && bordure && m === MATIERES.herbe;
+      if (hasard(i, j, 1) > (lisere ? bordure : m === MATIERES.herbe ? 0.2 : 0.14) || (bord && !lisere)) continue;
+      const x = carte.x0 + (i + hasard(i, j, 2) - 0.5) * carte.pas, z = carte.z0 + (j + hasard(i, j, 3) - 0.5) * carte.pas;
+      if (!libre(x, z)) continue;
       const cle = `${Math.floor(x / CARRE)},${Math.floor(z / CARRE)}`;
       if (!cases.has(cle)) cases.set(cle, []);
       c.setHex(teinte);
+      // (le style doux : la couleur du sol sous la touffe, que la touffe prend au loin ; l'herbe du sol y est plus claire, style.herbe)
+      const H = m === MATIERES.herbe && style.herbe, sol = [c.r * (H ? H[0] : 1), c.g * (H ? H[1] : 1), c.b * (H ? H[2] : 1)];
+      // (le style doux : les touffes d'un vert plus frais que le sol clair où elles poussent, style.touffes)
+      if (herbeDouce && m === MATIERES.herbe) c.setRGB(c.r * herbeDouce[0], c.g * herbeDouce[1], c.b * herbeDouce[2]);
       const k = 0.9 + hasard(i, j, 4) * 0.2;
-      cases.get(cle).push([x, lieu.terrain(x, z) - 0.02, z, hasard(i, j, 5) * 6.3, 0.75 + hasard(i, j, 6) * 0.6, c.r * k, c.g * k, c.b * k]);
+      cases.get(cle).push([x, lieu.terrain(x, z) - 0.02, z, hasard(i, j, 5) * 6.3, 0.75 + hasard(i, j, 6) * 0.6, c.r * k, c.g * k, c.b * k, ...sol]);
     }
   }
   const groupe = new THREE.Group();
   const o = new THREE.Object3D();
   let n = 0;
   for (const liste of cases.values()) {
-    const im = new THREE.InstancedMesh(geo, mat, liste.length);
+    // (le style doux : chaque carré a sa copie de la forme, pour l'attribut sol de ses touffes)
+    const forme = style.doux ? geo.clone() : geo;
+    if (style.doux) forme.setAttribute('sol', new THREE.InstancedBufferAttribute(new Float32Array(liste.flatMap((q) => q.slice(8, 11))), 3));
+    const im = new THREE.InstancedMesh(forme, mat, liste.length);
     liste.forEach(([x, y, z, ry, e, r, g, b], k) => {
       o.position.set(x, y, z);
       o.rotation.set(0, ry, 0);
@@ -4433,8 +4465,10 @@ function dimensionner() {
   M.mats.ecran.value.set(tw, th);
   // le trait : quelques pixels CSS, un peu plus épais sur un grand écran (un trait de 1 px sur 4K ne se voit plus)
   const echelle = Math.min(1.6, Math.max(0.85, Math.min(l, h * 1.6) / 1100));
-  M.mats.epaisseurs.decor.value = M.style.trait.px * echelle * pr;
-  M.mats.epaisseurs.perso.value = M.style.trait.perso * echelle * pr;
+  if (M.style.trait) {
+    M.mats.epaisseurs.decor.value = M.style.trait.px * echelle * pr;
+    M.mats.epaisseurs.perso.value = M.style.trait.perso * echelle * pr;
+  }
   M.etoiles.material.uniforms.echelle.value = pr;
   M.focale = th / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2));
   if (M.vapeurs) M.vapeurs.material.uniforms.hauteurEcran.value = th;

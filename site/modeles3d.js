@@ -270,7 +270,7 @@ function pansDeRangs(p, debut, matiere, saison, rangs) {
  * matieres.rangs, les deux matières peintes par rangs le long de leurs pans (pansDeRangs) ;
  * sortes : { couleur → sorte (SORTES) } en plus de SORTE_COULEUR (la balade 3D : ce qui s'allume la nuit dans un lieu).
  */
-export function ateliers(THREE, repeindre = null, matieres = null, sortes = null) {
+export function ateliers(THREE, repeindre = null, matieres = null, sortes = null, { doux = false } = {}) {
   const couleur = new THREE.Color();
   const PI = Math.PI;
   const teintes = new Map(); // « #rrggbb » → [r, g, b], lu une seule fois
@@ -874,7 +874,8 @@ export function ateliers(THREE, repeindre = null, matieres = null, sortes = null
           const p = m.pos;
           pos.set(p, i);
           // normales lissées de la pièce (sommets au même endroit réunis) : la coque du trait gonfle sans se déchirer
-          if (m.trait) {
+          // (doux : pour toutes les pièces, même sans trait ; la balade s'en sert pour éclairer les rondeurs sans facettes, lisser)
+          if (m.trait || doux) {
             const somme = new Map();
             // la position arrondie au 1/10 000, en un seul nombre (exact : moins de 2^53)
             const cle = (k) => ((Math.round(p[k] * 1e4) + 32768) * 65536 + Math.round(p[k + 1] * 1e4) + 32768) * 65536 + Math.round(p[k + 2] * 1e4) + 32768;
@@ -914,9 +915,14 @@ export function ateliers(THREE, repeindre = null, matieres = null, sortes = null
             for (let s = 0; s < 9; s += 3) {
               const y = p[k + s + 1] + decalage;
               const sol = peinture ? 0.74 + 0.26 * lisse(-0.06, 0.32, y) : 1;
-              col[i + k + s] = r * lavis * sol;
-              col[i + k + s + 1] = g * lavis * sol;
-              col[i + k + s + 2] = b * lavis * sol;
+              // (doux, le style doux de la balade : la teinte de chaque sommet, d'après sa place et non celle de son triangle. Des sommets au
+              // même endroit ont la même : plus de facettes de couleur. Le lavis d'un triangle à l'autre s'en va — une nuance lente à sa place,
+              // deux sinus par sommet, ne se voyait pas sous les matières peintes et coûtait 130 ms au chargement —, le volume d'une touffe
+              // devient un dégradé)
+              const peint = doux ? (vol ? 0.72 + 0.36 * lisse(-1, 0.9, (p[k + s + 1] - vol[1]) / vol[3]) : 1) : lavis;
+              col[i + k + s] = r * peint * sol;
+              col[i + k + s + 1] = g * peint * sol;
+              col[i + k + s + 2] = b * peint * sol;
               saison[i + k + s] = sorte;
               saison[i + k + s + 1] = matiere ? graine : lavis * sol;
               saison[i + k + s + 2] = tirage;

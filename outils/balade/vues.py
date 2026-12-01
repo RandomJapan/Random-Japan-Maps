@@ -1,8 +1,9 @@
 # -*- coding: utf-8 -*-
 """Des vues d'un lieu, sur une planche.
-    python outils/balade/vues.py sortie.jpg --lieu iiyama [--nuit] [--tel] [--port 8123] [--col 3] [--l 640] VUE...
+    python outils/balade/vues.py sortie.jpg --lieu iiyama [--nuit] [--tel] [--port 8123] [--col 3] [--l 640] [--style encre|doux] VUE...
 VUE :  nom=x,y,z>x,y,z[@champ]   la caméra posée (de > vers) ; un y écrit +1.6 est compté depuis le sol à cet endroit
        nom=jeu:x,z,cap            le voyageur posé là, tourné vers cap, la caméra du jeu derrière lui
+--style : les graphismes (?style=encre, ceux d'origine ; ?style=doux) ; sans lui, ceux du mode développeur.
 Les erreurs de la page sont affichées."""
 import sys, math, json
 from pathlib import Path
@@ -20,7 +21,7 @@ def drapeau(n):
     return False
 LIEU, PORT, COL, LARG = (opt('--lieu') or sys.exit(__doc__)), opt('--port', '8123'), int(opt('--col', '3')), int(opt('--l', '640'))
 NUIT, TEL = drapeau('--nuit'), drapeau('--tel')
-ATTENTE = int(opt('--attente', '700'))
+ATTENTE, STYLE = int(opt('--attente', '700')), opt('--style')
 SORTIE = Path(ARGS[0]); VUES = ARGS[1:]
 
 def point(p, s):
@@ -37,7 +38,7 @@ with sync_playwright() as pw:
     p = ctx.new_page()
     p.on('pageerror', lambda e: print('ERREUR page :', e))
     p.on('console', lambda m: print('console :', m.text[:300]) if m.type == 'error' and 'supported source' not in m.text else None)
-    url = f'http://localhost:{PORT}/balade/?lieu={LIEU}&perso=garcon&langue=fr&compagnon=kon'
+    url = f'http://localhost:{PORT}/balade/?lieu={LIEU}&perso=garcon&langue=fr&compagnon=kon' + (f'&style={STYLE}' if STYLE else '')
     p.goto(url)
     p.evaluate("localStorage.clear(); localStorage.setItem('modeDev', 'oui'); localStorage.setItem('baladeYakushima', 'oui')")
     p.goto(url)

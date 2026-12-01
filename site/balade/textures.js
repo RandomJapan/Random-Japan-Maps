@@ -11,9 +11,11 @@
 /** Les matières (le numéro de leur couche). Le sol (aspectSol des lieux) et les objets (matiereDe). */
 // (le Pavillon d'or, 2026-10-26 : la feuille d'or, or ; la mousse des jardins de Kyoto, mousse)
 // (la fête de la neige d'Iiyama, 2026-11-20 : la neige, neige — le sol du lieu, ses congères, ses sculptures et ses kamakura)
-export const MATIERES = { sable: 1, herbe: 2, estran: 3, dalles: 4, terre: 5, roche: 6, route: 7, sousBois: 8, bois: 9, tuiles: 10, pierre: 11, enduit: 12, feuillage: 13, laque: 14, tole: 15, chaume: 16, or: 17, mousse: 18, neige: 19 };
+// (le style doux, 2026-12-01 : les feuilles, feuilles — les rosettes de feuilles des arbres et des buissons, que la matière du décor pose
+// elle-même sur les feuillages, styles.js ; aucune couleur ne la demande, et le style « encre » ne la dessine pas)
+export const MATIERES = { sable: 1, herbe: 2, estran: 3, dalles: 4, terre: 5, roche: 6, route: 7, sousBois: 8, bois: 9, tuiles: 10, pierre: 11, enduit: 12, feuillage: 13, laque: 14, tole: 15, chaume: 16, or: 17, mousse: 18, neige: 19, feuilles: 20 };
 /** La taille d'une répétition de chaque couche, en mètres (la couche 0 ne change rien). */
-export const ECHELLES = [1, 1.3, 1.7, 2.6, 3, 2, 3.2, 2.2, 1.8, 1.3, 1, 1.6, 2.2, 1.1, 2, 1, 2.4, 1.09, 1.5, 2.7];
+export const ECHELLES = [1, 1.3, 1.7, 2.6, 3, 2, 3.2, 2.2, 1.8, 1.3, 1, 1.6, 2.2, 1.1, 2, 1, 2.4, 1.09, 1.5, 2.7, 2.1];
 
 const N = 256; // texels par côté
 
@@ -32,6 +34,9 @@ function lineaire(hex) {
   const v = parseInt(hex.slice(1), 16);
   return [v >> 16, (v >> 8) & 255, v & 255].map((c) => ((c / 255) <= 0.04045 ? c / 255 / 12.92 : ((c / 255 + 0.055) / 1.055) ** 2.4));
 }
+
+/** Le profil d'une feuille pointue (lame) : sa demi-largeur de 0 à 1 le long d'elle, la plus large vers ses deux cinquièmes ; lu dans une table, pas calculé à chaque texel. */
+const PROFIL_LAME = Float32Array.from({ length: 64 }, (_, i) => Math.sin(Math.PI * (i / 63) ** 0.75) ** 0.8);
 
 /** Une feuille de dessin qui se replie sur ses bords : des multiplicateurs (m) et des couleurs posées (c, a). */
 function feuille(graine) {
@@ -62,6 +67,12 @@ function feuille(graine) {
       if (typeof k === 'number') k = [k, k, k];
       for (let n = 0; n < 3; n++) m[i + n] *= 1 + (k[n] - 1) * couv;
     },
+    /** Met le multiplicateur du texel à k (ou [kr, kg, kb]), au lieu de le multiplier : ce qu'on peint par-dessus cache ce qui est dessous. */
+    fixer(x, y, k, couv = 1) {
+      const i = ix(x, y) * 3;
+      if (typeof k === 'number') k = [k, k, k];
+      for (let n = 0; n < 3; n++) m[i + n] += (k[n] - m[i + n]) * couv;
+    },
     /** Pose une couleur (linéaire) sur le texel, avec une couverture de 0 à 1. */
     poser(x, y, col, couv = 1) {
       const j = ix(x, y), i = j * 3;
@@ -91,6 +102,23 @@ function feuille(graine) {
           const u = (dx * co + dy * si) / rx, v = (-dx * si + dy * co) / ry, d = Math.hypot(u, v);
           const couv = Math.min(1, Math.max(0, (1 - d) * Math.min(rx, ry) + 0.5));
           if (couv > 0) fn(x, y, couv, u, v);
+        }
+      }
+    },
+    /**
+     * Une feuille pointue : de son pied (x0, y0), longue de L dans la direction t, large de 2 l au plus (vers ses deux cinquièmes) :
+     * fn(x, y, couverture, s le long de la feuille de 0 à 1, w en travers de −1 à 1).
+     */
+    lame(x0, y0, L, l, t, fn) {
+      // (la boîte de la feuille au plus juste : du pied à la pointe, sa demi-largeur autour)
+      const co = Math.cos(t), si = Math.sin(t), xt = x0 + co * L * 1.04, yt = y0 + si * L * 1.04, m = l + 1.5;
+      for (let y = Math.floor(Math.min(y0, yt) - m); y <= Math.max(y0, yt) + m; y++) {
+        for (let x = Math.floor(Math.min(x0, xt) - m); x <= Math.max(x0, xt) + m; x++) {
+          const dx = x + 0.5 - x0, dy = y + 0.5 - y0, s = (dx * co + dy * si) / L, w = -dx * si + dy * co;
+          if (s < -0.04 || s > 1.04) continue;
+          const sc = Math.min(1, Math.max(0, s)), demi = l * PROFIL_LAME[Math.round(sc * 63)];
+          const couv = Math.min(1, Math.max(0, demi - Math.abs(w) + 0.5)) * Math.min(1, Math.max(0, (1.04 - s) * L));
+          if (couv > 0) fn(x, y, couv, sc, demi > 1e-6 ? w / demi : 0);
         }
       }
     },
@@ -386,15 +414,82 @@ const COUCHES = {
   },
 };
 
-/** La texture en couches (THREE.DataArrayTexture) : la couche 0 est neutre. */
-export function texturesDetail(THREE, anisotropie = 1) {
+/**
+ * Les couches du style doux (2026-12-01, « que les graphismes se rapprochent le plus possible de Pokémon Let's Go Pikachu ») : celles qui
+ * remplacent une couche du style « encre » (le même nom), et les siennes. Sur les captures du propriétaire, un feuillage est fait de grandes
+ * feuilles lisibles, pas d'un grain : des rosettes de feuilles pointues, jaune-vert au cœur, vertes au bout, l'ombre bleutée entre elles.
+ */
+const COUCHES_DOUX = {
+  // l'herbe : un vert presque uni (de larges taches à peine plus claires ou plus sombres), des touffes peintes çà et là (trois à cinq brins en
+  // éventail, sombres au pied, clairs au bout) et quelques petites fleurs ; plus les mille brins serrés du style « encre », qui grisaient le vert
+  herbe(f) {
+    marbrer(f, 0.045, 0.012, 4);
+    const h = f.hasard, q = 6;
+    for (let j = 0; j < q; j++) {
+      for (let i = 0; i < q; i++) {
+        if (h() < 0.22) continue;
+        const cx = (i + 0.5 + (h() - 0.5) * 0.8) * N / q, cy = (j + 0.5 + (h() - 0.5) * 0.8) * N / q, t0 = h() * 6.283, n = 3 + Math.floor(h() * 3);
+        for (let k = 0; k < n; k++) {
+          const t = t0 + (k - (n - 1) / 2) * 0.5 + (h() - 0.5) * 0.2;
+          f.lame(cx, cy, 9 + h() * 7, 1.7 + h() * 0.8, t, (x, y, couv, s) => f.mul(x, y, [0.8 + 0.4 * s, 0.84 + 0.34 * s, 0.82 + 0.2 * s], couv * 0.9));
+        }
+      }
+    }
+    const sortes = [['#ffffff', '#ffd23f'], ['#ffe45c', '#f0a020'], ['#ffd0e0', '#ffffff']].map((c) => c.map(lineaire));
+    for (let i = 0; i < 4; i++) {
+      const [petale, coeur] = sortes[Math.floor(h() * sortes.length)], x = h() * N, y = h() * N;
+      for (let k = 0; k < 1 + Math.floor(h() * 3); k++) {
+        const fx = x + (h() - 0.5) * 14, fy = y + (h() - 0.5) * 14, r = 1.6 + h() * 0.6;
+        f.disque(fx + 0.8, fy + 1.4, r + 1, (px, py, couv) => f.mul(px, py, 0.8, couv * 0.6));
+        for (let p = 0; p < 5; p++) {
+          const u = (p / 5) * Math.PI * 2 + h();
+          f.disque(fx + Math.cos(u) * r, fy + Math.sin(u) * r, r * 0.75, (px, py, couv) => f.poser(px, py, petale, couv));
+        }
+        f.disque(fx, fy, r * 0.6, (px, py, couv) => f.poser(px, py, coeur, couv));
+      }
+    }
+  },
+  // la terre d'un chemin : unie, de larges taches douces, de rares petits cailloux ronds (plus le semis de cailloux serrés d'avant, qui la criblait de trous)
+  terre(f) {
+    marbrer(f, 0.07, 0.02, 4);
+    const h = f.hasard, g = f.grille(8);
+    for (let i = 0; i < 14; i++) f.disque(h() * N, h() * N, 7 + h() * 12, (px, py, couv) => f.mul(px, py, 0.93, couv * (0.3 + g(px, py) * 0.5)));
+    for (let i = 0; i < 16; i++) caillou(f, h() * N, h() * N, 1.3 + h() * 1.9, 0.96 + h() * 0.14);
+  },
+  // les feuilles des arbres et des buissons : trois épaisseurs de rosettes (celles du dessous dans l'ombre, celles du dessus au soleil),
+  // sur un fond sombre et bleuté ; chaque feuille porte une ombre sur celles du dessous, a sa nervure et son bord
+  feuilles(f) {
+    const h = f.hasard, g = f.grille(4);
+    f.partout((x, y) => { const v = 0.6 + (g(x, y) - 0.5) * 0.14; return [v * 0.86, v, v * 1.1]; });
+    const rosette = (cx, cy, R, clair) => {
+      const n = 7 + Math.floor(h() * 3), t0 = h() * 6.283;
+      for (let k = 0; k < n; k++) {
+        const t = t0 + (k / n) * 6.283 + (h() - 0.5) * 0.35, L = R * (0.8 + h() * 0.35), l = L * (0.21 + h() * 0.06), ton = clair * (0.92 + h() * 0.16);
+        f.lame(cx + 1.2, cy + 1.7, L, l + 1.3, t, (x, y, couv) => f.mul(x, y, [0.78, 0.85, 0.93], couv * 0.6));
+        f.lame(cx, cy, L, l, t, (x, y, couv, s, w) => {
+          const v = ton * (1.2 - 0.32 * s) * (1 - 0.14 * w * w) * (Math.abs(w) < 0.14 ? 1.07 : 1);
+          f.fixer(x, y, [v * (1.1 - 0.14 * s), v, v * (0.72 + 0.2 * s)], couv);
+        });
+      }
+      f.disque(cx, cy, R * 0.12, (x, y, couv) => f.fixer(x, y, [clair * 1.3, clair * 1.22, clair * 0.78], couv));
+    };
+    for (const [q, R, clair] of [[7, 21, 0.76], [6, 20, 0.96], [5, 18, 1.14]]) {
+      for (let j = 0; j < q; j++) for (let i = 0; i < q; i++) rosette((i + 0.5 + (h() - 0.5) * 0.9) * N / q, (j + 0.5 + (h() - 0.5) * 0.9) * N / q, R * (0.85 + h() * 0.3), clair);
+    }
+  },
+};
+
+/** La texture en couches (THREE.DataArrayTexture) : la couche 0 est neutre. doux : les couches du style doux (COUCHES_DOUX). */
+export function texturesDetail(THREE, anisotropie = 1, doux = false) {
   const noms = Object.keys(MATIERES);
   const couches = noms.length + 1;
   const data = new Uint8Array(N * N * 4 * couches);
   for (let j = 0; j < N * N; j++) data.set([128, 128, 128, 255], j * 4);
   noms.forEach((nom, i) => {
+    const dessiner = (doux && COUCHES_DOUX[nom]) || COUCHES[nom];
+    if (!dessiner) return; // (une couche du seul style doux : neutre dans l'autre)
     const f = feuille(1000 + i * 77);
-    COUCHES[nom](f);
+    dessiner(f);
     f.octets(data, N * N * 4 * MATIERES[nom]);
   });
   const t = new THREE.DataArrayTexture(data, N, N, couches);
