@@ -500,7 +500,7 @@ def filmer_fins(lieux):
                     except Exception as ex:  # noqa: BLE001
                         print(f"  {l['nom']} : la prise de carte a raté ({ex})", flush=True)
                         if essai == 2:
-                            l['fin'] = False
+                            l['fin'], l['fin_ratee'] = False, True
             nav.close()
 
 
@@ -688,7 +688,9 @@ def main():
         if not l:
             continue
         deja = l['dossier'] / '.empreinte'
-        if not refaire and deja.exists() and deja.read_text() == l['empreinte']:
+        # un écran de fin voulu mais absent (sa prise de carte a raté la dernière fois) : on refait le lieu
+        fin_manquante = l['fin'] and not (l['dossier'] / f"{propre(l['nom'])} - fin.mp4").exists()
+        if not refaire and not fin_manquante and deja.exists() and deja.read_text() == l['empreinte']:
             print(f"  {l['nom']} : déjà fait (supprime le dossier « {l['dossier']} » pour le refaire)")
             continue
         lieux.append(l)
@@ -722,7 +724,7 @@ def main():
         except Exception as ex:  # noqa: BLE001
             print(f"  pas d'écran de fin cette fois ({ex})")
             for l in fins:
-                l['fin'] = False
+                l['fin'], l['fin_ratee'] = False, True
         for l in fins:
             if l['fin']:
                 fps = float(l['fps'])
@@ -774,7 +776,9 @@ def main():
                  *([f"Style : {l['style']}", f"Accroche : {l['accroche']}" + (' (proposée par l\'outil)' if l['proposee'] else '')]
                    if l['captcha'] else ["Captcha : non (pour en faire un : « | captcha » sur la ligne du lieu dans ta liste)"]),
                  f"Cadence : {texte_cadence(l['fps'])} images/s",
-                 "Écran de fin : " + ('oui' if l['fin'] else "non" if 'lat' in l else
+                 "Écran de fin : " + ('oui' if l['fin'] else
+                                      "non (la carte n'a pas pu être filmée cette fois : relance l'outil de préparation, il "
+                                      "refera l'écran de fin)" if 'lat' in l and l.get('fin_ratee') else "non" if 'lat' in l else
                                       "non (le lieu n'est pas encore dans le Google Sheet : ajoute ses coordonnées GPS à sa ligne "
                                       "dans ta liste, « Nom - 日本語 - Préfecture - 34.2275, 131.3036 »)"),
                  *l.get('note', [])]
