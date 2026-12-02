@@ -22,6 +22,26 @@ The owner asked on 2026-10-26 to split the instructions by subject, so a session
 - The section on the 3D model workshop (`site/modeles3d.js`, « 3D place models ») is in both `carte.md` and `balade.md`: the map's models and the walk's scenery are built with it. Change both copies together.
 - Write what you learn into the file of its subject, never back here: this file keeps only what every subject needs (the project, the local server, deploying, testing in headless Edge, measuring smoothness, the site's address and the commit author).
 
+## Décisions en vigueur
+
+La liste est dans `decisions-en-vigueur.md`, un fichier privé (exclu de GitHub par `.git/info/exclude`, comme `Marketing/`), chargé ici par import :
+
+@decisions-en-vigueur.md
+
+## Règles des décisions
+- Seules MES décisions vont dans `decisions-en-vigueur.md`, c'est-à-dire ce que j'ai validé explicitement. Tant que je ne l'ai pas validée, une recommandation de ta part reste une proposition, notée comme telle dans le journal.
+- Dès qu'une décision est prise, changée ou annulée, dans n'importe quelle session :
+  - écris-la dans le journal du sujet (historique : on n'y efface rien) ;
+  - mets à jour `decisions-en-vigueur.md` tout de suite, sans attendre la fin de la session :
+    - nouvelle décision importante → ajoute une ligne ;
+    - décision remplacée → remplace sa ligne (pas de doublon, pas de « ancien : … ») ;
+    - décision annulée, réalisée ou dont l'échéance est passée → supprime sa ligne.
+- N'ajoute que ce qui changerait le travail d'une autre session : pas d'idées en cours, pas de tâches, pas de détails techniques.
+- Une ligne courte par décision ; le détail reste dans le journal cité en source.
+- Au-delà de 30 lignes, fusionne ou supprime les moins utiles avant d'en ajouter.
+- Si une demande contredit une décision en vigueur, ne l'exécute pas directement : cite la ligne concernée, explique le conflit en une phrase, et demande-moi si on remplace la décision ou si on abandonne la demande.
+- À la fin de chaque tâche, ajoute 2 lignes au journal du sujet : où on en est, et la prochaine étape.
+
 ## Commands
 
 There is no build step, bundler, package.json, linter or test suite. The site is plain ES modules, and its libraries come from CDNs.
@@ -61,5 +81,5 @@ The owner asked on 2026-10-02 for smoother zooming on phones. The method that fo
 ## Gotchas
 
 - The live site is https://map.randomjapanplace.com/ (repo `RandomJapan/Random-Japan-Maps`, Pages build type "workflow"). The old https://randomjapan.github.io/Random-Japan-Maps/ redirects there. These hold absolute URLs to that address, to update if the address changes: the canonical link, `og:url` and `og:image` in `index.html`; `ADRESSE` in `outils/fabriquer_pages.py`; and the three share pages `site/legendes/{en,fr,ja}.html`. All other paths in `site/` are relative, so the site works under any path.
-- The domain randomjapanplace.com was bought by the owner at OVH on 2026-10-02 (renewal every October, no payment method on file: they pay OVH's invoice). Its OVH DNS zone holds `map` CNAME `randomjapan.github.io.` and a root TXT `google-site-verification=…` (Search Console Domain property). The custom domain is set in the repo's Pages settings (`gh api -X PUT repos/RandomJapan/Random-Japan-Maps/pages -f cname=…`): with workflow builds, a `CNAME` file is ignored. The root domain is kept for the planned Shopify shop.
+- The domain randomjapanplace.com was bought by the owner at OVH on 2026-10-02 (renewal every October, no payment method on file: they pay OVH's invoice). Its OVH DNS zone holds `map` CNAME `randomjapan.github.io.` and a root TXT `google-site-verification=…` (Search Console Domain property). The custom domain is set in the repo's Pages settings (`gh api -X PUT repos/RandomJapan/Random-Japan-Maps/pages -f cname=…`): with workflow builds, a `CNAME` file is ignored. The domain serves the map's site (`map.randomjapanplace.com`); the Inkami shop has its own domain, inkami.art, since 2026-10-30.
 - Commit as `RandomJapan <334664814+RandomJapan@users.noreply.github.com>` (already set in the repo's local git config) so the owner's personal email never lands in public history.
