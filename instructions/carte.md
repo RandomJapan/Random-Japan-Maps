@@ -822,6 +822,15 @@ The owner, after the Kaijin error: « Oui, vérifie les 152 lieux et ajoute les 
 
 The scripts that built the initial Sheet (My Maps KML import, TikTok comparison, geocoding, the `.xlsx` uploaded as the Google Sheet) and their JSON sources were removed on 2026-10-12: the Sheet is the source now, and they are in git history if ever needed. To refresh the backup CSVs, use `sauvegarder_tableau.py`.
 
+**The map's QR code (`qr_code.py`, 2026-12-02).** The owner: « fais moi un qr code stylisé pour la carte qui donne accès à la carte quand on le scanne ». `python outils/qr_code.py [link] [name]` (local server on 8123 for the posters) writes to `videos/carte/qr-code/` (not in git):
+- `qr-carte.png` (2048 px) and `qr-carte.svg` (vector, logo embedded, for printing): ink dots, red eyes, the logo in a crest ring, the panels' double rule;
+- `qr-carte-affiche-en.png` / `-fr.png` (9:16, 2160 × 3840): the real day map, north up, with a title plate and a QR plate (call, address on a red ribbon, the three networks).
+- The encoder is in the file (byte mode, level H, versions 1–6, no library); the map's link gives version 4 (33 × 33).
+- Every image is read back by OpenCV (`QRCodeDetector` and `QRCodeDetectorAruco`) at 1600/900/500/320 px, sharp and blurred.
+- Gotchas:
+  - Rounded eyes (corner radius 2 modules) stop OpenCV decoding, even with square modules: it builds its grid on the eyes' corners. Keep radii ≤ 0.6 module.
+  - The capture needs `reduced_motion: reduce` (otherwise the starting turntable rotates the map) and `setMaxBounds(null)` (on a 1920 px high view, `maxBounds` blocks the centre).
+
 ### Review of 2026-10-24 (Vercel's guidelines)
 
 The owner installed Vercel's agent skills and asked to review the map's interface with `web-design-guidelines` and `writing-guidelines` (rules fetched from `vercel-labs/web-interface-guidelines` and `vercel-labs/writing-guidelines`; the documentation-only rules, like Title Case and page plans, were left out). Fixed: the closed card is `inert`; `theme-color` follows night; `preconnect` (with `crossorigin`: modules and `fetch` are uncredentialed) to `cdn.jsdelivr.net`, `docs.google.com` and `tiles.mapterhorn.com`; `touch-action: manipulation` on `a, button, label, input, select, summary` (it can only remove double-tap zoom: the effective touch-action is the intersection with the ancestors, and the map's container is `none`) and no tap highlight; a real `h1` for the title (same look); names for the search field and the zoom buttons in the three languages; a visible focus ring in the category sub-lists; « label : value » screen-reader names per language (`deuxPoints`). Texts: the English is American spelling (Favorites, colors, license, traveler), curly quotes, error messages say what to do next, « Quand pars-tu ? » (the only « vous » left), « Lire la vidéo TikTok de chaque lieu » (« passer » read as « skip »).
