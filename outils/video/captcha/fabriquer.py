@@ -22,6 +22,11 @@ Le nom, la préfecture et la catégorie viennent du Sheet de secours (site/data/
 proposée dépend de la catégorie (ou des mots du nom), le style est tiré au hasard (le même à chaque fois pour un lieu).
 Il faut Node (le montage Remotion de montage/, npm install), ffmpeg, Python avec numpy et Pillow ; pour l'écran de fin, Edge et
 Playwright (le moteur des vidéos d'Halloween, halloween/rushes.py, qui filme la vraie carte servie ici même).
+
+Depuis le 02/12/2026, plus de captcha par défaut (le propriétaire : « change l'outil sans le captcha » ; ses deux vidéos avec
+captcha ont fait 13 et 21 % de spectateurs encore là à 3 s, contre 29 à 36 % avant, et ~640 vues) : une demande sans
+« captcha: true » ne donne que le nom (transparent), l'écran de fin et l'aperçu (le plan avec le nom, puis la fin). La vidéo du
+propriétaire commence alors directement sur son plus beau plan, le nom par-dessus dès la première image.
 """
 import csv
 import functools
@@ -529,19 +534,26 @@ def encoder_transparent(dossier, fps, sortie):
 
 
 def apercu(l, fichiers):
-    """L'intro, puis 2,5 s du plan avec le nom par-dessus, puis l'écran de fin : pour juger la jointure sans DaVinci."""
+    """L'intro (seulement avec un captcha), puis le plan avec le nom par-dessus (2,5 s, ou les 3 s du nom sans captcha), puis
+    l'écran de fin : pour juger le résultat sans DaVinci."""
     fps = texte_cadence(l['fps'])
-    plan = ['-loop', '1', '-t', '2.5', '-i', l['atelier'] / 'image0.png'] if l['photo'] else \
-        ['-ss', f"{l['debut']:.3f}", '-t', '2.5', '-i', l['plan']]
-    entrees = ['-i', fichiers['intro'], *plan, '-i', fichiers['nom'], '-f', 'lavfi', '-t', '2.5', '-i', 'anullsrc=r=48000:cl=stereo']
-    graphe = (f'[1:v]scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},fps={fps},format=yuv420p,setsar=1[p];'
-              f'[2:v]fps={fps}[n];[p][n]overlay=0:0:eof_action=pass,format=yuv420p[pn];'
-              f'[0:v]setsar=1[i];[0:a]aresample=48000[ia];')
+    duree = 2.5 if l['captcha'] else DUREE_NOM
+    plan = ['-loop', '1', '-t', f'{duree}', '-i', l['atelier'] / 'image0.png'] if l['photo'] else \
+        ['-ss', f"{l['debut']:.3f}", '-t', f'{duree}', '-i', l['plan']]
+    entrees = [*plan, '-i', fichiers['nom'], '-f', 'lavfi', '-t', f'{duree}', '-i', 'anullsrc=r=48000:cl=stereo']
+    graphe = (f'[0:v]scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},fps={fps},format=yuv420p,setsar=1[p];'
+              f'[1:v]fps={fps}[n];[p][n]overlay=0:0:eof_action=pass,format=yuv420p[pn];')
+    morceaux = ['[pn][2:a]']
+    if l['captcha']:
+        entrees += ['-i', fichiers['intro']]
+        graphe += '[3:v]setsar=1[i];[3:a]aresample=48000[ia];'
+        morceaux.insert(0, '[i][ia]')
     if l['fin']:
+        k = len(morceaux) + 2  # l'entrée de l'écran de fin : après le plan, le nom, le silence et l'intro s'il y en a une
         entrees += ['-i', fichiers['fin'], '-f', 'lavfi', '-t', f'{DUREE_FIN}', '-i', 'anullsrc=r=48000:cl=stereo']
-        graphe += f'[4:v]setsar=1[f];[i][ia][pn][3:a][f][5:a]concat=n=3:v=1:a=1[v][a]'
-    else:
-        graphe += '[i][ia][pn][3:a]concat=n=2:v=1:a=1[v][a]'
+        graphe += f'[{k}:v]setsar=1[f];'
+        morceaux.append(f'[f][{k + 1}:a]')
+    graphe += f"{''.join(morceaux)}concat=n={len(morceaux)}:v=1:a=1[v][a]"
     lancer([ffmpeg(), '-hide_banner', '-loglevel', 'error', '-y', *entrees, '-filter_complex', graphe, '-map', '[v]', '-map', '[a]',
             '-c:v', 'libx264', '-preset', 'medium', '-crf', '18', *COULEURS, '-r', fps, '-c:a', 'aac', '-b:a', '160k',
             '-movflags', '+faststart', verifier_sortie(fichiers['apercu'])])
@@ -603,6 +615,7 @@ def completer(lieu, reglages, sheet):
     lieu['style'] = style
     lieu['proposee'] = not lieu['accroche']
     lieu['accroche'] = lieu['accroche'] or accroche_proposee(style, lieu['categorie'], lieu['nom'])
+    lieu['captcha'] = lieu.get('captcha', True)  # lieux.txt : toujours ; une demande de l'Outil Prépa : seulement si demandé
     lieu['fin'] = reglages['fin'] and lieu.get('fin', True) and 'lng' in lieu
     ident = re.sub(r'[^a-z0-9]+', '-', normal(lieu['nom']) or 'lieu')
     lieu['ident'] = ident
@@ -631,12 +644,14 @@ def demandes(fichier):
     """Les lieux demandés par un autre outil (l'Outil Prépa TikTok du propriétaire, qui choisit le plan d'une vidéo qu'il vient
     de préparer) : une liste JSON de {plan (chemin), debut, nom, nom_jp, prefecture, lat, lng (écrits par le propriétaire dans
     sa liste : ils passent avant le Sheet ; les coordonnées donnent l'écran de fin d'un lieu pas encore dans le Sheet), sortie
-    (le dossier où écrire), style, accroche, cadrage, fin, note (des lignes de plus pour infos.txt)}."""
+    (le dossier où écrire), captcha (false par défaut depuis le 02/12/2026 : le nom, l'écran de fin et l'aperçu seulement),
+    style, accroche, cadrage (pour le captcha), fin, note (des lignes de plus pour infos.txt)}."""
     reglages, liste = {'cadence': Fraction(30), 'fin': True}, []
     for k, d in enumerate(json.loads(Path(fichier).read_text(encoding='utf-8')), 1):
         liste.append({'ligne': k, 'texte': json.dumps({c: d.get(c) for c in ('plan', 'debut', 'nom', 'nom_jp', 'prefecture', 'lat', 'lng',
-                                                                          'style', 'accroche', 'cadrage', 'fin')},
+                                                                          'captcha', 'style', 'accroche', 'cadrage', 'fin')},
                                                       ensure_ascii=False, sort_keys=True),
+                      'captcha': bool(d.get('captcha')),
                       'plan': Path(d['plan']), 'debut': float(d.get('debut') or 0), 'nom': d.get('nom') or '',
                       'nom_jp': d.get('nom_jp') or '',
                       'prefecture': d.get('prefecture') or '', 'accroche': d.get('accroche') or '', 'style': (d.get('style') or '').lower(),
@@ -685,17 +700,19 @@ def main():
     for l in lieux:
         l['atelier'].mkdir(parents=True, exist_ok=True)
         image0(l['plan'], l['debut'], l['sonde'], l['atelier'] / 'image0.png')
-        props, evenements = props_intro(l, l['fps'], f"{l['ident']}/image0.png")
-        l['props'] = props
-        (l['atelier'] / 'props-intro.json').write_text(json.dumps(props, indent=1), encoding='utf-8')
-        sons.mixer(evenements, props['duree'], l['atelier'] / 'sons.wav')
         fps = float(l['fps'])
-        travaux.append({'composition': 'Intro', 'props': props, 'dossier': str(l['atelier'] / 'images-intro')})
+        if l['captcha']:
+            props, evenements = props_intro(l, l['fps'], f"{l['ident']}/image0.png")
+            l['props'] = props
+            (l['atelier'] / 'props-intro.json').write_text(json.dumps(props, indent=1), encoding='utf-8')
+            sons.mixer(evenements, props['duree'], l['atelier'] / 'sons.wav')
+            travaux.append({'composition': 'Intro', 'props': props, 'dossier': str(l['atelier'] / 'images-intro')})
         nom = {'fps': fps, 'duree': round(DUREE_NOM * fps) / fps, 'nom': l['nom'], 'prefecture': l['prefecture'], 'nomJp': l['nom_jp'],
                'prefectureJp': l['prefecture_jp'], 'anime': True}
         travaux.append({'composition': 'Nom', 'props': nom, 'dossier': str(l['atelier'] / 'images-nom')})
-        print(f"  {l['nom']} ({l['prefecture'] or 'préfecture inconnue'}) : {l['style']}, « {l['accroche']} »"
-              f"{' (proposée)' if l['proposee'] else ''}, {texte_cadence(l['fps'])} images/s", flush=True)
+        quoi = (f"captcha {l['style']}, « {l['accroche']} »{' (proposée)' if l['proposee'] else ''}" if l['captcha']
+                else f"le nom{' japonais' if l['nom_jp'] else ''} et l'écran de fin, sans captcha")
+        print(f"  {l['nom']} ({l['prefecture'] or 'préfecture inconnue'}) : {quoi}, {texte_cadence(l['fps'])} images/s", flush=True)
 
     fins = [l for l in lieux if l['fin']]
     if fins:
@@ -733,10 +750,15 @@ def main():
         d.mkdir(parents=True, exist_ok=True)
         fichiers = {'intro': d / f'{n} - intro.mp4', 'sans': d / f'{n} - intro sans son.mp4', 'nom': d / f'{n} - nom (transparent).mov',
                     'nom_png': d / f'{n} - nom (transparent).png', 'fin': d / f'{n} - fin.mp4', 'apercu': d / f'{n} - aperçu.mp4'}
-        numeroter(a / 'images-intro')
-        encoder(a / 'images-intro', l['fps'], fichiers['intro'], son=a / 'sons.wav')
-        lancer([ffmpeg(), '-hide_banner', '-loglevel', 'error', '-y', '-i', fichiers['intro'], '-c:v', 'copy', '-an', '-movflags', '+faststart',
-                verifier_sortie(fichiers['sans'])])
+        if l['captcha']:
+            numeroter(a / 'images-intro')
+            encoder(a / 'images-intro', l['fps'], fichiers['intro'], son=a / 'sons.wav')
+            lancer([ffmpeg(), '-hide_banner', '-loglevel', 'error', '-y', '-i', fichiers['intro'], '-c:v', 'copy', '-an',
+                    '-movflags', '+faststart', verifier_sortie(fichiers['sans'])])
+        else:
+            for vieux in (fichiers['intro'], fichiers['sans']):  # un captcha d'une fois précédente : il tromperait au montage
+                if vieux.exists():
+                    verifier_sortie(vieux).unlink()
         k = numeroter(a / 'images-nom')
         encoder_transparent(a / 'images-nom', l['fps'], fichiers['nom'])
         shutil.copy2(a / 'images-nom' / f'{k - 1:05d}.png', verifier_sortie(fichiers['nom_png']))
@@ -749,12 +771,20 @@ def main():
         infos = [f"Lieu : {l['nom']}", f"Nom japonais : {l['nom_jp'] or '(aucun : écris-le dans ta liste, « Nom - 日本語 - Préfecture », ou dans le Google Sheet)'}",
                  f"Préfecture : {l['prefecture'] or '(inconnue : écris-la dans ta liste)'}" + (f" ({l['prefecture_jp']})" if l['prefecture_jp'] else ''),
                  f"Plan : {l['plan']}" + (f" (à partir de {l['debut']:g} s)" if l['debut'] else ''),
-                 f"Style : {l['style']}", f"Accroche : {l['accroche']}" + (' (proposée par l\'outil)' if l['proposee'] else ''),
+                 *([f"Style : {l['style']}", f"Accroche : {l['accroche']}" + (' (proposée par l\'outil)' if l['proposee'] else '')]
+                   if l['captcha'] else ["Captcha : non (pour en faire un : « | captcha » sur la ligne du lieu dans ta liste)"]),
                  f"Cadence : {texte_cadence(l['fps'])} images/s",
                  "Écran de fin : " + ('oui' if l['fin'] else "non" if 'lat' in l else
                                       "non (le lieu n'est pas encore dans le Google Sheet : ajoute ses coordonnées GPS à sa ligne "
                                       "dans ta liste, « Nom - 日本語 - Préfecture - 34.2275, 131.3036 »)"),
                  *l.get('note', [])]
+        if not l['captcha']:
+            infos += ['', 'Au montage :',
+                      "  1. ta vidéo commence directement sur le plan écrit plus haut, dès sa première image ;",
+                      f"  2. pose « {fichiers['nom'].name} » au-dessus, dès la première image (le nom s'écrit en 0,6 s ; "
+                      f"pour le garder après ses 3 s, mets « {fichiers['nom_png'].name} » à la suite) ;"]
+            if l['fin']:
+                infos.append(f"  3. mets « {fichiers['fin'].name} » à la toute fin (la carte, l'épingle et l'adresse).")
         (d / 'infos.txt').write_text('\n'.join(infos) + '\n', encoding='utf-8')
         (d / '.empreinte').write_text(l['empreinte'])
         for sous in ('images-intro', 'images-nom', 'images-fin'):
