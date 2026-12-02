@@ -324,14 +324,25 @@ export function preparerAmbiance() {
     function majHorloge() {
       const date = maintenant();
       const lang = deps.langue();
-      const heure = new Intl.DateTimeFormat(lang, { timeZone: FUSEAU, hour: lang === 'en' ? 'numeric' : '2-digit', minute: '2-digit' }).format(date);
+      const format = new Intl.DateTimeFormat(lang, { timeZone: FUSEAU, hour: lang === 'en' ? 'numeric' : '2-digit', minute: '2-digit' });
+      const heure = format.format(date);
+      // En anglais, « 11:59 PM » : sur téléphone « PM » s'écrit petit, et sur les plus petits écrans l'heure passe en
+      // 24 h, comme en français (2026-12-02 : « 11:59 PM » passait sous le bouton « 3D » de la rangée du haut ; style.css)
+      let affichee = heure;
+      const parties = format.formatToParts(date);
+      const periode = parties.find((p) => p.type === 'dayPeriod');
+      if (periode) {
+        const chiffres = parties.slice(0, parties.indexOf(periode)).map((p) => p.value).join('').trim();
+        const h24 = new Intl.DateTimeFormat('en-GB', { timeZone: FUSEAU, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(date);
+        affichee = `<span class="h12">${chiffres}<span class="ampm">\u202f${periode.value}</span></span><span class="h24">${h24}</span>`;
+      }
       const phase = phaseDe(reel); // l'heure et le moment réels au Japon…
       const vue = phaseDe(m); // … et ce que montre la carte
       const [avant, apres] = deps.t('heureJapon');
       horloge.dataset.phase = phase;
       horloge.dataset.vue = vue === 'nuit' ? 'nuit' : vue === 'jour' ? 'jour' : 'crepuscule';
       horloge.classList.toggle('force', !!force);
-      textes.innerHTML = `<span>${avant}<b>${heure}</b>${apres}</span><small>${deps.t(`moment_${phase}`)}</small>`;
+      textes.innerHTML = `<span>${avant}<b>${affichee}</b>${apres}</span><small>${deps.t(`moment_${phase}`)}</small>`;
       textes.setAttribute('aria-label', `${avant}${heure}${apres} · ${deps.t(`moment_${phase}`)}`);
       interrupteur.querySelector('.jn-curseur').innerHTML = ICONES[horloge.dataset.vue];
       interrupteur.setAttribute('aria-checked', String(vue === 'nuit'));

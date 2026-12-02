@@ -1306,6 +1306,8 @@ body.en-visite .resume-itineraire, body.en-jeu .resume-itineraire { display: non
 .heure-textes { display: flex; flex-direction: column; font-size: 12.5px; line-height: 1.2; color: var(--encre-2); }
 .heure-textes b { font: 400 16px var(--police-titre); color: var(--encre); font-variant-numeric: tabular-nums; }
 .heure-textes small { font-size: 11.5px; color: var(--encre-3); }
+/* l'heure en anglais (ambiance.js) : « 11:59 PM » ; la copie 24 h ne sert que sur les plus petits téléphones */
+.heure-textes .h24 { display: none; }
 /* l'interrupteur : le soleil à gauche, la lune à droite ; le bouton rond glisse sur ce que montre la carte */
 .jour-nuit { flex: none; padding: 0; border: 0; background: none; border-radius: 16px; cursor: pointer; }
 .jn-piste {
@@ -1900,6 +1902,13 @@ body.en-jeu .filtres, body.en-jeu .bandeau, body.en-jeu .aide { display: none; }
   body.noel :is(#btn-noel, #btn-favoris) > svg { width: 20px; height: 20px; }
 }
 @media (max-width: 350px) {
+  /* l'horloge plus serrée (2026-12-02 : à 320–344 px, même « 23:59 » touchait les raccourcis pendant Noël) : l'heure
+     anglaise en 24 h, l'interrupteur plus étroit (le rond glisse de 18 px au lieu de 26), plus près du logo */
+  .heure-textes .h12 { display: none; }
+  .heure-textes .h24 { display: inline; }
+  body .controles .heure-japon { left: 67px; padding-right: 8px; gap: 5px; } /* (« body » : le bloc téléphone vient après) */
+  .jn-piste { width: 48px; padding: 0 6px; }
+  .heure-japon[data-vue="nuit"] .jn-curseur { transform: translateX(18px); }
   /* les plus petits téléphones : la barre du bas plus serrée, à l'écart des boutons de droite */
   .barre-mobile { gap: 8px; }
   .btn-rond .rond { width: 46px; height: 46px; }
@@ -1943,8 +1952,14 @@ body.en-jeu .filtres, body.en-jeu .bandeau, body.en-jeu .aide { display: none; }
   .marque-textes, .visites, .langues, .bandeau { display: none; }
   .controles .heure-japon { position: fixed; top: var(--haut); left: 70px; right: auto; bottom: auto; padding: 4px 10px 4px 4px; gap: 7px; }
   .heure-textes small { display: none; }
-  /* le réglage de la date (mode développeur) s'ouvre sous l'horloge, au bord gauche de l'écran */
-  .controles .reglage-ambiance { top: calc(100% + 8px); bottom: auto; left: -62px; right: auto; width: min(264px, calc(100vw - 16px)); }
+  /* « 11:59 PM » : « PM » petit (2026-12-02 : en anglais, l'heure passait sous le bouton « 3D ») */
+  .heure-textes .ampm { font-size: 11px; letter-spacing: .02em; }
+  /* Le bouton du réglage de la date (mode développeur) pend sous l'horloge, à sa droite : dans la rangée, il poussait
+     l'horloge sous les raccourcis. Son réglage s'ouvre dessous, au bord gauche de l'écran. */
+  .controles .heure-japon .heure-reglage {
+    position: absolute; right: 6px; top: calc(100% - 8px); margin: 0; box-shadow: 0 1px 3px rgba(53, 37, 26, .35);
+  }
+  .controles .reglage-ambiance { top: calc(100% + 26px); bottom: auto; left: -62px; right: auto; width: min(264px, calc(100vw - 16px)); }
   .controles .panneau-qualite { bottom: 110px; } /* Fluidité (mode développeur) : au-dessus de la barre du bas */
   body.en-visite .heure-japon, body.video-visible .heure-japon { display: none; } /* la vidéo de la visite est en haut */
   /* sa musique en cours : le bouton rouge reste, sous les raccourcis, pour la couper */
