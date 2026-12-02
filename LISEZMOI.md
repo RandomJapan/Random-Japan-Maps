@@ -528,6 +528,11 @@ Il fonctionne avec **GoatCounter**, un site de statistiques gratuit qui ne met p
 - **Tes statistiques détaillées** (visites par jour, pays, d'où viennent les gens, par exemple TikTok) : connecte-toi sur ton adresse GoatCounter.
 - **Le chiffre sur la carte** se met à jour toutes les quelques heures (c'est la règle de GoatCounter). Les chiffres à la minute près sont sur ton tableau de bord.
 - Une visite = une personne qui ouvre la carte. Si elle recharge la page juste après, ça ne compte pas deux fois ; si elle revient plus tard, ça compte à nouveau.
+- **Tes propres visites ne comptent pas** (depuis le 2 décembre 2026) : un appareil où tu as ouvert un jour le mode développeur avec ton lien secret n'est plus compté, même en carte normale. Sur un appareil où tu ne l'as jamais ouvert (un autre téléphone, l'appli sur iPhone), ouvre ton lien secret une fois. Les vérifications automatiques de Claude ne comptent pas non plus.
+- **D'où viennent les visiteurs** : mets dans chaque bio un lien avec une étiquette, que le visiteur ne remarque pas. Dans ton tableau de bord GoatCounter, la liste des provenances (« Referrers ») montre alors « tiktok », « insta » ou « yt » :
+  - TikTok : `https://map.randomjapanplace.com/?ref=tiktok`
+  - Instagram : `https://map.randomjapanplace.com/?ref=insta`
+  - YouTube : `https://map.randomjapanplace.com/?ref=yt`
 - Le code de ton compte est écrit dans `site/config.js` (`goatcounter`). Si on le vide, il n'y a plus ni comptage ni compteur.
 
 ## Le dé « Au hasard »

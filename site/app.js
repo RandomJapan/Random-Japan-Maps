@@ -11,7 +11,7 @@ import { animerMer, reglerMer } from './mer.js';
 import { brancherOiseaux, choisirOiseaux } from './oiseaux.js';
 import { brancherMusique } from './musique.js';
 import { brancherNomsRegions } from './noms-regions.js';
-import { brancherCompteur } from './compteur.js';
+import { brancherCompteur, nePasCompterCeNavigateur } from './compteur.js';
 import { lireFavoris, ecrireFavoris, ordreDeVoyage, liensItineraire } from './favoris.js';
 import { brancherItineraire, MODES } from './itineraire.js';
 import { brancherVisite } from './visite.js';
@@ -1919,6 +1919,7 @@ function lireDev() {
 
 function basculerDev(actif) {
   try { localStorage.setItem(MEMO_DEV, actif ? 'oui' : 'non'); } catch { /* pas grave */ }
+  nePasCompterCeNavigateur(); // un appareil du propriétaire, même en carte normale (compteur.js)
   document.body.classList.add('dev-permis');
   document.body.classList.toggle('mode-dev', actif);
   $('btn-dev').setAttribute('aria-pressed', String(actif));
@@ -2930,6 +2931,7 @@ let compteur = null; // compteur de visites (compteur.js), s'il y a un code Goat
 
 async function demarrer() {
   if (CONFIG.goatcounter && !enLive) { // (le live n'est pas une visite)
+    if (lireDev()) nePasCompterCeNavigateur(); // avant que count.js parte : l'appareil du propriétaire ne compte pas
     compteur = brancherCompteur({ code: CONFIG.goatcounter, afficher: !estTelephone(), t, langue: () => langue });
   }
   brancherBoutons();

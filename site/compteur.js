@@ -6,10 +6,24 @@
 //    puis la visite en cours s'ajoute (+1).
 //  GoatCounter ne recalcule ce total public que toutes les quelques heures (sa règle, pour ménager
 //  ses serveurs) : les chiffres à la minute près sont sur le tableau de bord du compte.
+//  - D'où vient le visiteur : count.js envoie l'adresse avec sa visite, et GoatCounter range un paramètre
+//    ?ref=… (ou ?utm_source=…) comme sa provenance. Les liens de bio (2026-12-02, première action du conseil
+//    sur le trafic) : …/?ref=tiktok, …/?ref=insta, …/?ref=yt. Rien ne les retire de l'adresse.
+//  - Ce qui ne compte pas (2026-12-02, le propriétaire : « que le compteur ne compte plus mes propres
+//    visites ni les vérifications automatiques ») : les appareils du propriétaire (ceux où le mode
+//    développeur a été ouvert un jour par le lien secret) sont marqués « skipgc », la règle de count.js
+//    pour ignorer un navigateur, valable aussi pour les pages des lieux (/en/…/) ; les essais en local
+//    (localhost) ; les navigateurs pilotés par un programme (navigator.webdriver : Edge sans fenêtre de
+//    Playwright), que count.js signale comme robots et que GoatCounter écarte.
 // ================================================================
 
 const DUREE_DEFILEMENT = 1600; // ms, de 0 jusqu'au total
 const ENTRE_RELEVES = 15 * 60 * 1000; // on redemande le total toutes les 15 minutes si la page reste ouverte
+
+/** Ce navigateur est celui du propriétaire : GoatCounter ne le compte plus (ni la carte, ni les pages des lieux). */
+export function nePasCompterCeNavigateur() {
+  try { localStorage.setItem('skipgc', 't'); } catch { /* navigation privée : pas grave */ }
+}
 
 /**
  * code : le code du compte GoatCounter (monsite pour monsite.goatcounter.com).
