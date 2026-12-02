@@ -58,7 +58,8 @@ LISTE = TRAVAIL / 'lieux.txt'
 LIEUX = RACINE / 'site' / 'data' / 'secours-lieux.csv'
 # les dossiers du propriétaire où l'outil n'écrit jamais rien
 PROTEGES = [Path(r'D:\Vidéos\Tik Tok\Vidéo lieux random japon'), Path(r'D:\Montage')]
-VERSION = 2  # à changer quand l'allure des intros change : tout se refait (2 : le nom en style japonais, 26/11/2026)
+VERSION = 3  # à changer quand l'allure des intros change : tout se refait (2 : le nom en style japonais, 26/11/2026 ; 3 : le nom
+             # et l'écran de fin selon les règles de montage du propriétaire, 02/12/2026)
 IMAGES = {'.jpg', '.jpeg', '.png', '.webp', '.bmp', '.tif', '.tiff'}
 VIDEOS = {'.mp4', '.mov', '.m4v', '.mkv', '.avi', '.mts'}
 CADENCES = [Fraction(24000, 1001), Fraction(24), Fraction(25), Fraction(30000, 1001), Fraction(30), Fraction(50),
