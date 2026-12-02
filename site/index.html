@@ -421,7 +421,7 @@
       <span data-t="boutique">My paintings</span>
       <small>inkami.art</small><svg class="boutique-sortie" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M9.5 6H18v8.5M18 6 6.5 17.5"/></svg>
     </a>
-    <button type="button" class="menu-mobile-ligne dev" data-ouvre="btn-contact" id="menu-contact">
+    <button type="button" class="menu-mobile-ligne" data-ouvre="btn-contact" id="menu-contact">
       <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5.5" width="18" height="13" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="m3.6 6.6 8.4 6.9 8.4-6.9"/></svg>
       <span data-t="contactTete">Contact me</span>
     </button>
@@ -466,9 +466,10 @@
 
   <!-- Contact (2026-12-01) : l'adresse pro et les réseaux, pour les collaborations (CONFIG.contact ; la fenêtre est
        remplie par app.js, majContact). Sur ordinateur, « Contact » entre « Mes tableaux » et la langue ; sur téléphone,
-       une ligne du menu. En mode développeur (class="dev", ici et sur la ligne du menu) tant que l'adresse n'existe pas.
+       une ligne du menu. Pour tout le monde depuis le 02/12/2026, l'adresse créée chez OVH (avant : class="dev", ici et
+       sur la ligne du menu, mode développeur).
        Avant #lien-boutique : style.css pousse « Mes tableaux » à sa gauche. -->
-  <div class="contact dev" id="contact">
+  <div class="contact" id="contact">
     <button type="button" class="contact-bouton panneau" id="btn-contact" aria-expanded="false" aria-controls="panneau-contact" data-t-titre="contactTitre">
       <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5.5" width="18" height="13" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="m3.6 6.6 8.4 6.9 8.4-6.9"/></svg>
       <span data-t="contact">Contact</span>

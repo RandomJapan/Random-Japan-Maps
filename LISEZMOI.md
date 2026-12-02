@@ -338,10 +338,10 @@ Un petit lien **« Mes tableaux »**, avec le sceau rouge 墨紙 de ta marque, m
 
 ## La page Contact (pour les collaborations)
 
-Demandée le 1er décembre 2026 : une fenêtre **« Contact »** pour qu'une marque, un média ou un créateur puisse t'écrire. Elle montre ton adresse pro, un bouton rouge **« M'écrire »** (il ouvre la messagerie du visiteur), un bouton **« Copier »** (l'adresse va dans son presse-papiers : utile sur ordinateur, où « M'écrire » n'ouvre parfois rien), puis **tes réseaux** (TikTok, YouTube, et Instagram quand son nom de compte sera écrit), chacun dans un nouvel onglet.
+Demandée le 1er décembre 2026 : une fenêtre **« Contact »** pour qu'une marque, un média ou un créateur puisse t'écrire. Elle montre ton adresse pro, un bouton rouge **« M'écrire »** (il ouvre la messagerie du visiteur), un bouton **« Copier »** (l'adresse va dans son presse-papiers : utile sur ordinateur, où « M'écrire » n'ouvre parfois rien), puis **tes réseaux** (TikTok, YouTube et Instagram, @random_japan_place), chacun dans un nouvel onglet.
 - **Sur ordinateur :** en haut à droite, « ✉ Contact » entre « Mes tableaux » et la langue (l'enveloppe seule sur un petit écran).
 - **Sur téléphone :** une ligne **« Me contacter »** dans le **Menu**, sous « Mes tableaux » ; la fenêtre monte du bas.
-- **Seulement en mode développeur pour l'instant**, tant que l'adresse **contact@randomjapanplace.com** n'existe pas chez OVH. Quand elle marche, dis-le à Claude : il la rend visible pour tout le monde.
+- **Visible par tout le monde depuis le 2 décembre 2026**, le jour où tu as créé la boîte **contact@randomjapanplace.com** chez OVH (5 Go, incluse avec ton domaine ; tu la lis dans le webmail d'OVH, ou tu l'ajoutes à ton téléphone).
 - **Changer l'adresse ou les réseaux :** le réglage `contact` de `site/config.js`. L'adresse y est écrite en deux morceaux (avant et après le @) : la carte les recolle, et les robots qui ramassent les adresses sur les sites pour envoyer du spam la trouvent moins facilement.
 
 ## Le mode développeur (rien que pour toi)

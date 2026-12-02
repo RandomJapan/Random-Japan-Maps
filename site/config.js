@@ -51,7 +51,7 @@ export const CONFIG = {
     reseaux: [
       { nom: 'TikTok', compte: '@random_japan_place', adresse: 'https://www.tiktok.com/@random_japan_place' },
       { nom: 'YouTube', compte: '@random_japan_place', adresse: 'https://www.youtube.com/@random_japan_place' },
-      { nom: 'Instagram', compte: '', adresse: '' }, // à remplir avec le nom exact du compte
+      { nom: 'Instagram', compte: '@random_japan_place', adresse: 'https://www.instagram.com/random_japan_place/' },
     ],
   },
 
