@@ -30,7 +30,10 @@ STOCKAGE = {
     'baladePerso': 'fille', 'baladeCompagnon': 'kon', 'baladeMarchandVu': 'oui',
     'baladeAchats': json.dumps(['danse', 'traces', 'accessoires', 'feux', 'masque', 'happi', 'yukata', 'photo', 'gao', 'fuwa', 'saya',
                                 'calendrier', 'kimonoOr', 'armure']),
+    # les cinq pièces d'hiver du calendrier de l'Avent de la carte (cases 5, 11, 16, 19, 24), pour le carrousel du calendrier
+    'noelTenue': json.dumps(['echarpe', 'lunettes', 'sac', 'lanterne', 'bonnet']),
 }
+HIVER = {'tete': 'bonnetNoel', 'yeux': 'flocons', 'cou': 'echarpe', 'dos': 'hotte', 'main': 'lanterne'}
 
 # Les poses. qui : 'duo' (les deux voyageurs et Kon, cadrés par le jeu lui-même), 'fille', 'garcon', un compagnon, 'bunbuku'.
 # tenue : {place: id} portée par la voyageuse pour cette pose (remise par défaut après). vue : la caméra autour du personnage,
@@ -53,6 +56,9 @@ POSES = {
     'oni': {'qui': 'fille', 'tenue': {'tete': 'cornes'}, 'vue': [20, 3.2, 0.95, 0.62, 30]},
     'kimono': {'qui': 'fille', 'tenue': {'habit': 'kimonoOr'}, 'vue': [20, 3.2, 0.95, 0.62, 30]},
     'loup': {'qui': 'fille', 'tenue': {'dos': 'loup', 'tete': 'nue'}, 'vue': [140, 3.4, 1.0, 0.66, 30]},
+    # (2026-12-02) la tenue d'hiver entière, de trois quarts face et de trois quarts dos (le sac de cadeaux)
+    'hiver': {'qui': 'fille', 'tenue': HIVER, 'vue': [30, 3.3, 0.95, 0.64, 30]},
+    'hiver-dos': {'qui': 'fille', 'tenue': HIVER, 'vue': [140, 3.4, 1.05, 0.66, 30]},
 }
 
 DETOURER = """async ({ qui, tenue, vue }) => {

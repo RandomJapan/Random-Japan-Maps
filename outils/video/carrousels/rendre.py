@@ -16,7 +16,7 @@ from playwright.sync_api import sync_playwright
 ICI = Path(__file__).resolve().parent
 RACINE = ICI.parents[2]
 SORTIE = RACINE / 'videos' / 'carte' / 'carrousels'
-NOMS = {'carte': 'carte-japon', 'balade': 'balade-3d', 'jeu': 'devine-le-lieu'}
+NOMS = {'carte': 'carte-japon', 'balade': 'balade-3d', 'jeu': 'devine-le-lieu', 'noel': 'calendrier-avent'}
 
 
 def main():

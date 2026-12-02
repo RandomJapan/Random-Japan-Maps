@@ -72,6 +72,16 @@
   .koban span { font-family: var(--titre); font-size: 52px; color: #3a2508; writing-mode: vertical-rl; letter-spacing: 6px; }
   .bulle { position: absolute; background: var(--creme); color: var(--encre); border-radius: 26px; padding: 22px 30px 24px; font-weight: 800; font-size: 44px; line-height: 1.15; box-shadow: 0 14px 30px rgba(0,0,0,0.3); text-align: center; }
   .bulle em { font-style: normal; color: var(--rouge); }
+
+  /* le calendrier de l'Avent (2026-12-02) : de la neige sur les images sombres, des téléphones pour les fonds d'écran */
+  .noel.sombre .neige { position: absolute; inset: 0; opacity: 0.55;
+    background-image: radial-gradient(circle, #fff 0 2.6px, transparent 3.2px), radial-gradient(circle, #fff 0 1.8px, transparent 2.3px), radial-gradient(circle, #fff 0 3.4px, transparent 4px);
+    background-size: 173px 197px, 109px 127px, 251px 283px; background-position: 17px 41px, 61px 9px, 131px 151px; }
+  .tirage.tel { background: #15100c; padding: 11px; border-radius: 40px; }
+  .tirage.tel .im { border-radius: 30px; }
+  .legende-libre { position: absolute; text-align: center; font-family: var(--titre); font-size: 36px; line-height: 1.1; }
+  .sombre .legende-libre { color: var(--creme); }
+  .credit { position: absolute; left: 0; right: 0; text-align: center; font-size: 19px; letter-spacing: 0.3px; color: #8f7550; }
 </style>
 </head>
 <body>
@@ -94,7 +104,7 @@ const el = (cls, html = '') => { const e = document.createElement('div'); e.clas
 
 /** Un tirage : src (images/…), x, y, w, h, r ; pos (background-position) ; polaroid + legende ; etiquette [texte, x, y, classe]. */
 function tirage(o) {
-  const e = pose(el(`tirage${o.legende != null ? ' polaroid' : ''}`), o);
+  const e = pose(el(`tirage${o.legende != null ? ' polaroid' : ''}${o.cls ? ` ${o.cls}` : ''}`), o);
   const im = el('im');
   im.style.backgroundImage = `url(${I(o.src)})`;
   im.style.backgroundPosition = o.pos || 'center';
@@ -292,6 +302,68 @@ const CARROUSELS = {
       { t: 'html', html: '<div class="ruban" style="top:1180px;background:var(--encre);font-size:50px">link in bio</div>' },
     ] },
   ],
+
+  // ======================================================== le calendrier de l'Avent (2026-12-02, le propriétaire : « Fait
+  // moi un carrousel pour le calendrier ») : les vrais cadeaux (site/noel/), les plans du propriétaire, la carte jour après jour
+  noel: [
+    { fond: 'sombre', couverture: true, elements: [
+      { t: 'html', html: '<div class="raisons"><b>24</b> GIFTS</div>' },
+      { t: 'html', html: '<div class="sous" style="top:372px">hidden in my <em>Japan map</em> 🎄</div>' },
+      ...[['n-grue', 'center 30%'], ['fond-fuji', 'center 22%'], ['nengajo', '62% 40%'], ['fond-prenom-emma.png', 'center 56%'], ['n-traineau', '38% 44%'],
+        ['n-mur', '30% 30%'], ['origami', 'center 32%'], ['fond-gokayama', 'center 50%'], ['n-kanji', 'center 30%'], ['fond-nuit', 'center 45%']]
+        .map(([n, pos], i) => {
+          const a = (-90 + 36 * i) * Math.PI / 180;
+          return { t: 'rond', src: `noel/${n.includes('.') ? n : `${n}.jpg`}`, cx: 540 + 342 * Math.cos(a), cy: 865 + 342 * Math.sin(a), d: 140, pos };
+        }),
+      { t: 'tirage', src: 'noel/portes.png', x: 340, y: 665, w: 400, h: 400, r: -3 },
+      { t: 'html', html: '<div class="ruban" style="top:1028px;font-size:40px;padding:10px 30px 12px;z-index:6">DEC 1 → 24 · FREE</div>' },
+      fleche,
+    ] },
+    { fond: 'clair', titre: '*One box a day*, until\n*Christmas Eve*', elements: [
+      { t: 'tirage', src: 'noel/panneau.png', x: 55, y: 445, w: 590, h: 678, r: -3, pos: 'center top' },
+      { t: 'tirage', src: 'noel/portes-ouvertes.png', x: 575, y: 700, w: 450, h: 450, r: 4, etiquette: ['BEHIND THE DOORS', 18, -22] },
+      { t: 'html', html: '<div class="bulle" style="left:70px;top:1165px;width:470px;transform:rotate(-2deg);z-index:6">Missed a day?<br>Open it <em>later</em> 🎁</div>' },
+    ] },
+    { fond: 'sombre', titre: 'Real gifts you can\n*print* and *keep*', elements: [
+      { t: 'tirage', src: 'noel/n-mur.jpg', x: 50, y: 440, w: 470, h: 640, r: -4, pos: 'center 62%', legende: '2027 calendar', etiquette: ['DEC 3', 18, 18] },
+      { t: 'tirage', src: 'noel/n-voeux.jpg', x: 560, y: 450, w: 470, h: 400, r: 4, pos: 'center 42%', legende: 'New Year card', etiquette: ['DEC 15', 18, 18] },
+      { t: 'tirage', src: 'noel/n-papier.jpg', x: 555, y: 900, w: 470, h: 330, r: -3, pos: 'center 40%', legende: 'Origami paper', etiquette: ['DEC 9', 18, 18] },
+      { t: 'html', html: '<div class="sous" style="left:40px;right:auto;width:500px;top:1170px;font-size:36px;line-height:1.25">+ gift tags, winter words,<br>a <em>Christmas cake</em> recipe…</div>' },
+    ] },
+    { fond: 'clair', titre: 'Fold a *paper crane*\nwith my map\'s paper', elements: [
+      { t: 'tirage', src: 'noel/n-grue.jpg', x: 45, y: 440, w: 600, h: 840, r: -3, pos: 'center 40%' },
+      { t: 'tirage', src: 'noel/origami.jpg', x: 660, y: 460, w: 370, h: 523, r: 4, pos: 'center top' },
+      { t: 'html', html: '<div class="sceau" style="left:705px;top:1050px;width:290px;height:170px;font-size:72px;transform:rotate(-6deg);z-index:6">12<span style="font-size:40px;margin-left:12px">steps</span></div>' },
+    ] },
+    { fond: 'sombre', titre: '*Your name* in Japanese\n+ *winter wallpapers*', titreMax: 920, elements: [
+      ...[['fond-prenom-emma.png', 'DEC 1', 'Your name'], ['fond-fuji.jpg', 'DEC 6', 'Mount Fuji'], ['fond-gokayama.jpg', 'DEC 13', 'Gokayama'],
+        ['fond-nuit.jpg', 'DEC 20', 'Christmas<br>night']].flatMap(([src, jour, nom], i) => [
+        { t: 'tirage', cls: 'tel', src: `noel/${src}`, x: 32 + 248 * i, y: [500, 470, 470, 500][i], w: 268, h: 580, r: [-6, -2, 2, 6][i], z: i + 1,
+          etiquette: [jour, 22, 22] },
+        { t: 'html', html: `<div class="legende-libre" style="left:${32 + 248 * i}px;width:268px;top:${[1110, 1080, 1080, 1110][i]}px">${nom}</div>` },
+      ]),
+      { t: 'html', html: '<div class="credit" style="bottom:118px">Photos: Alpsdake (Mount Fuji), Solarisjapan (Gokayama) · Wikimedia Commons · CC BY-SA 4.0</div>' },
+    ] },
+    { fond: 'clair', titre: 'My map *changes*\n*every day*', elements: [
+      { t: 'tirage', src: 'noel/n-traineau.jpg', x: 45, y: 440, w: 530, h: 776, r: -3, pos: 'center 42%', legende: 'Santa\'s sleigh', etiquette: ['DEC 24', 18, 18] },
+      { t: 'tirage', src: 'noel/n-kanji.jpg', x: 605, y: 445, w: 420, h: 360, r: 4, pos: 'center 72%', legende: 'Kanji of the year', etiquette: ['DEC 14', 18, 18] },
+      { t: 'tirage', src: 'noel/n-cartes.jpg', x: 600, y: 870, w: 420, h: 300, r: -3, pos: '22% 43%', taille: '210%', legende: 'New Year cards', etiquette: ['DEC 15', 18, 18] },
+    ] },
+    { fond: 'sombre', titre: '*Winter outfits*\nfor my *3D walk*', elements: [
+      { t: 'decoupe', src: 'hiver', x: 15, y: 440, h: 860 },
+      { t: 'decoupe', src: 'hiver-dos', x: 610, y: 470, h: 800 },
+      { t: 'html', html: [
+        ['DEC 24 · SANTA HAT', 330, 470], ['DEC 11 · GLASSES', 40, 760], ['DEC 5 · SCARF', 360, 930], ['DEC 19 · LANTERN', 20, 1140],
+        ['DEC 16 · SACK OF GIFTS', 640, 1210]].map(([t, x, y]) => `<div class="etiquette" style="left:${x}px;top:${y}px;z-index:6">${t}</div>`).join('') },
+    ] },
+    { fond: 'clair', fin: true, titre: 'It\'s *free*: open\ntoday\'s box', elements: [
+      { t: 'rond', src: 'logo.jpg', cx: 450, cy: 700, d: 460 },
+      { t: 'decoupe', src: 'hiver', x: 640, y: 470, h: 480, z: 3 },
+      { t: 'html', html: '<div class="sous" style="top:975px;color:var(--encre);font-size:48px">On my Japan map, tap <em style="color:var(--rouge)">🎁</em></div>' },
+      { t: 'html', html: '<div class="ruban" style="top:1070px;font-family:var(--titre);font-weight:400;font-size:46px">map.randomjapanplace.com</div>' },
+      { t: 'html', html: '<div class="ruban" style="top:1180px;background:var(--encre);font-size:50px">link in bio</div>' },
+    ] },
+  ],
 };
 
 // ---------------------------------------------------------------- dessiner une image
@@ -300,11 +372,15 @@ const nom = q.get('c') || 'carte', n = Number(q.get('n') || 0);
 const def = CARROUSELS[nom][n];
 const racine = document.getElementById('image');
 racine.className = `image ${def.fond} ${nom}`;
-racine.append(el('grille'), el('grain'), el('halo'));
+racine.append(el('grille'), el('grain'), el('halo'), el('neige'));
 if (!def.couverture && !def.fin) {
   racine.append(el('num haut', String(n)), el('num bas', String(n)));
 }
-if (def.titre) racine.append(el('titre', mots(def.titre)));
+if (def.titre) {
+  const t = el('titre', mots(def.titre));
+  if (def.titreMax) t.style.maxWidth = px(def.titreMax); // un titre un peu plus long (le bandeau s'élargit)
+  racine.append(t);
+}
 for (const o of def.elements) {
   if (o.t === 'tirage') racine.append(tirage(o));
   else if (o.t === 'decoupe') racine.append(decoupe(o));

@@ -71,6 +71,28 @@ PHOTOS = {
 }
 
 
+# le carrousel du calendrier de l'Avent (2026-12-02) : images/noel/
+CAL = V / 'carte' / 'calendrier' / 'public'
+NOEL_IMAGES = {
+    # les plans du propriétaire (déjà recadrés pour la promo : ni la boîte aux lettres de 0010, ni la boîte LEGO de 0007)
+    'n-calendrier': (CAL / 'clips' / 'p-calendrier.mp4', 0.8), 'n-mur': (CAL / 'clips' / 'p-crayon.mp4', 0.4),
+    'n-voeux': (CAL / 'clips' / 'p-voeux-carte.mp4', 0.5), 'n-papier': (CAL / 'clips' / 'p-papier.mp4', 1.0),
+    'n-grue': (CAL / 'clips' / 'p-grue.mp4', 1.8), 'n-grue-main': (CAL / 'clips' / 'p-grue-finie.mp4', 1.5),
+    # la carte, de nuit, jour après jour (cv-jours : la page change de jour pendant la prise)
+    'n-lanternes': (CAL / 'rushes' / 'cv-jours.mp4', 4.7), 'n-cygnes': (CAL / 'rushes' / 'cv-jours.mp4', 11.6),
+    'n-kanji': (CAL / 'rushes' / 'cv-jours.mp4', 21.6), 'n-cartes': (CAL / 'rushes' / 'cv-jours.mp4', 25.0),
+    'n-traineau': (CAL / 'rushes' / 'cv-jours.mp4', 44.6), 'n-grues-carte': (CAL / 'rushes' / 'cv-papier.mp4', 3.1),
+}
+NOEL_COPIES = {  # les vrais cadeaux (site/noel/) et le calendrier (ses captures)
+    **{n: RACINE / 'site' / 'noel' / f for n, f in {
+        'fond-fuji': 'fond-fuji-hiver.jpg', 'fond-gokayama': 'fond-gokayama-neige.jpg', 'fond-nuit': 'fond-nuit-de-noel-en.jpg',
+        'nengajo': 'nengajo-2027-en.jpg', 'origami': 'origami-en-apercu.jpg', 'calendrier-2027': 'calendrier-2027-en-apercu.jpg',
+        'etiquettes': 'etiquettes-en-apercu.jpg', 'mots': 'mots-hiver-en-apercu.jpg', 'recette': 'recette-en-apercu.jpg'}.items()},
+    'portes': CAL / 'cases' / 'portes-fermees.png', 'portes-ouvertes': CAL / 'cases' / 'portes-ouvertes.png',
+    'panneau': CAL / 'cases' / 'panneau.png',
+}
+
+
 def liserer(src, rayon, sortie, hauteur_max=1300):
     im = Image.open(src).convert('RGBA')
     if im.height > hauteur_max:
@@ -113,6 +135,16 @@ def main():
     Image.open(UI / 'route.png').convert('RGB').resize((1080, 1920), Image.LANCZOS).save(SORTIE / 'plans' / 'c-route.jpg', quality=92)
     shutil.copy(V / 'carte' / 'promo30' / 'public' / 'img' / 'logo-carre.jpg', SORTIE / 'logo.jpg')
     shutil.copy(V / 'carte' / 'calendrier' / 'public' / 'ui' / 'grain.jpg', SORTIE / 'grain.jpg')
+    # le calendrier de l'Avent (le fond d'écran du prénom, « Emma » : fond_prenom de la session, le vrai bouton de la case 1)
+    N = SORTIE / 'noel'
+    N.mkdir(exist_ok=True)
+    for nom, (prise, t) in NOEL_IMAGES.items():
+        subprocess.run(['ffmpeg', '-v', 'error', '-y', '-ss', f'{t:.2f}', '-i', str(prise), '-frames:v', '1', '-q:v', '2', str(N / f'{nom}.jpg')],
+                       check=True)
+    for nom, src in NOEL_COPIES.items():
+        shutil.copy(src, N / f'{nom}{src.suffix}')
+    for nom in ('hiver', 'hiver-dos'):
+        liserer(D / f'{nom}.png', 20, SORTIE / 'decoupes' / f'{nom}.png')
     print('ok', SORTIE)
 
 
