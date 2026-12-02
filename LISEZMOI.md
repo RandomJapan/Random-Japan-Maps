@@ -351,6 +351,10 @@ Demandée le 2 décembre 2026. On peut mettre la carte sur l'écran d'accueil du
   - **Sur Android (Chrome)**, un appui ouvre directement la fenêtre « Installer l'application ? » du navigateur.
   - **Sur iPhone**, ou quand le navigateur ne propose pas l'installation, une petite fenêtre explique les gestes : le bouton Partager puis « Sur l'écran d'accueil » sur iPhone, le menu ⋮ puis « Installer l'application » sur Android.
   - **Dans le navigateur de TikTok ou d'Instagram**, on ne peut pas installer : la fenêtre dit d'abord d'ouvrir la carte dans le vrai navigateur.
+- **La bulle à l'arrivée :** sur téléphone, dès qu'on arrive sur la carte, une bulle sous la rangée du haut propose « La carte en appli » avec un bouton **Installer** (il fait comme la ligne du menu) et une croix.
+  - Fermée avec la croix, ou une fois « Installer » touché, elle ne revient qu'**une semaine plus tard**. Après une installation, elle ne revient plus.
+  - Elle n'apparaît pas sur ordinateur, ni dans l'appli elle-même, ni dans le navigateur de TikTok ou d'Instagram (on ne peut pas y installer, et le conseil d'ouvrir le vrai navigateur est déjà affiché).
+  - Dans GoatCounter, « appli-bulle » compte les appuis sur son bouton.
 - **Le nom sous l'icône :** « Japan Map ». Pour le changer, demande à Claude : il est écrit à trois endroits.
 - **Pour tout le monde** depuis le 2 décembre 2026 (quelques heures en mode développeur avant).
 - **Rien à mettre à jour :** l'appli est la même carte que le site. Les nouveaux lieux du tableau y apparaissent comme d'habitude.

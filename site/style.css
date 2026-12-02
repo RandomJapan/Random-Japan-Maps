@@ -239,6 +239,43 @@ body.mode-film .contact { display: none; }
 }
 .installer-partager { color: #0a7aff; }
 .installer-partager svg { width: 17px; height: 17px; }
+/* La bulle qui propose l'appli à l'arrivée sur téléphone (appli.js, proposer) : sous la rangée du haut, comme le
+   bandeau d'appli des sites (la croix, l'icône, le nom, « Installer »). Sous la fiche (8) et les feuilles (20). */
+.bulle-appli {
+  position: fixed; z-index: 7; top: calc(var(--haut) + 60px); left: 10px; right: 10px; max-width: 440px; margin: 0 auto;
+  display: flex; align-items: center; gap: 9px; padding: 8px 10px 8px 3px; animation: conseil-arrive .35s var(--ease);
+}
+.bulle-appli[hidden], body.en-visite .bulle-appli, body.en-jeu .bulle-appli, body.mode-film .bulle-appli,
+body.enregistre .bulle-appli { display: none; }
+/* en mode développeur, le bouton du réglage de la date pend sous l'horloge : la bulle descend un peu */
+body.mode-dev .bulle-appli { top: calc(var(--haut) + 67px); }
+.bulle-appli-fermer {
+  flex: none; width: 32px; height: 44px; margin-right: -4px; display: grid; place-items: center;
+  border: 0; border-radius: var(--rayon); background: none; color: var(--encre-2);
+}
+.bulle-appli-fermer svg { width: 16px; height: 16px; }
+.bulle-appli-icone {
+  flex: none; width: 46px; height: 46px; border-radius: 11px; object-fit: cover;
+  box-shadow: 0 0 0 1px rgba(53, 37, 26, .18), 0 2px 6px rgba(53, 37, 26, .25);
+}
+.bulle-appli-textes { flex: 1; min-width: 0; }
+.bulle-appli-titre { margin: 0; font: 400 16.5px/1.2 var(--police-titre); color: var(--encre); }
+.bulle-appli-texte { margin: 2px 0 0; font-size: 12.5px; line-height: 1.35; color: var(--encre-2); }
+.bulle-appli-installer {
+  flex: none; min-width: 56px; padding: 10px 14px; border: 0; border-radius: var(--rayon); background: var(--rouge); color: var(--papier-clair);
+  font-weight: 700; font-size: 14px; box-shadow: 0 2px 6px rgba(52, 36, 18, .3); transition: background .15s;
+}
+.bulle-appli-installer:hover { background: var(--rouge-survol); }
+@media (prefers-reduced-motion: reduce) { .bulle-appli { animation: none; } }
+/* petits téléphones : tout un peu plus serré, pour garder le titre sur une ligne et le texte sur deux */
+@media (max-width: 360px) {
+  .bulle-appli { gap: 7px; padding-right: 8px; }
+  .bulle-appli-fermer { width: 26px; }
+  .bulle-appli-icone { width: 38px; height: 38px; border-radius: 9px; }
+  .bulle-appli-titre { font-size: 15px; }
+  .bulle-appli-texte { font-size: 12px; }
+  .bulle-appli-installer { padding: 9px 10px; font-size: 13.5px; }
+}
 
 /* ---------- Musique (musique.js) : le bouton juste sous la langue, son panneau en dessous ---------- */
 .musique {

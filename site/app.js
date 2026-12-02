@@ -1032,7 +1032,7 @@ $('conseil-navigateur-rester').addEventListener('click', () => {
 });
 
 // La carte comme une appli (appli.js, 2026-12-02) : la ligne « Installer l'appli » du menu du téléphone et sa feuille
-const appli = brancherAppli({ t, echapper, integre: NAVIGATEUR_INTEGRE, fermerPanneaux, afficherMessage });
+const appli = brancherAppli({ t, echapper, integre: NAVIGATEUR_INTEGRE, fermerPanneaux, afficherMessage, telephone: estTelephone });
 function ouvrirInstaller(oui) { appli.ouvrir(oui); }
 
 // ---------------------------------------------------------------- Épingles
@@ -2977,6 +2977,7 @@ async function demarrer() {
     }
     setTimeout(replierSources, 5000);
     setTimeout(montrerConseilNavigateur, 1200);
+    setTimeout(appli.proposer, 1500); // la bulle « La carte en appli » (appli.js)
     if (location.hash.length > 1) ouvrirDepuisAdresse();
     else if (rotation) {
       setTimeout(() => {

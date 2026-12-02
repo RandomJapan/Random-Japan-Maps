@@ -516,6 +516,17 @@
     <button type="button" class="btn-secondaire" id="conseil-navigateur-rester" data-t="navigateurRester"></button>
   </div>
 
+  <!-- La carte en appli, proposée à l'arrivée sur téléphone, sous la rangée du haut (appli.js, proposer) -->
+  <div class="bulle-appli panneau" id="bulle-appli" role="region" aria-labelledby="bulle-appli-titre" hidden>
+    <button type="button" class="bulle-appli-fermer" id="bulle-appli-fermer" data-t-titre="fermer" data-t-aria="fermer"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" d="M7 7l10 10M17 7 7 17"/></svg></button>
+    <img class="bulle-appli-icone" src="img/icone-180.png" alt="" width="46" height="46" loading="lazy">
+    <div class="bulle-appli-textes">
+      <p class="bulle-appli-titre" id="bulle-appli-titre" data-t="installerTete"></p>
+      <p class="bulle-appli-texte" data-t="bulleAppliTexte"></p>
+    </div>
+    <button type="button" class="bulle-appli-installer" id="bulle-appli-installer" data-t="bulleAppliBouton"></button>
+  </div>
+
   <!-- Un voyage reçu par un lien …/?voyage= : sa route est sur la carte ; le garder dans ses favoris ou lancer la visite (app.js) -->
   <div class="voyage-recu panneau" id="voyage-recu" role="region" aria-labelledby="voyage-recu-titre" hidden>
     <button type="button" class="voyage-recu-fermer" id="voyage-recu-fermer" data-t-titre="fermer" data-t-aria="fermer"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" d="M7 7l10 10M17 7 7 17"/></svg></button>

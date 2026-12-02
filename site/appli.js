@@ -11,12 +11,17 @@
 //  - quand le navigateur le permet (Chrome sous Android : beforeinstallprompt, après une trentaine de secondes de
 //    visite et un appui), elle ouvre directement sa fenêtre « Installer l'application ? » ;
 //  - sinon (iPhone, Firefox, avant ces 30 s, navigateur de TikTok ou d'Instagram), une feuille explique les gestes.
+//  À l'arrivée sur téléphone, une bulle sous la rangée du haut propose aussi l'appli (2026-12-02, le propriétaire :
+//  « ajoute une bulle qui propose l'appli aux visiteurs dès qu'ils rentrent sur le site ») : « Installer » fait comme la
+//  ligne du menu. Fermée (ou servie), elle ne revient qu'une semaine plus tard ; jamais après une installation, ni
+//  dans le navigateur de TikTok ou d'Instagram (on ne peut pas y installer, et le conseil d'en sortir est déjà là).
 //  Ouverte en appli, la carte cache cette ligne. Elle se recharge aussi si elle revient après 6 h en arrière-plan : une
 //  appli web reprend là où on l'avait laissée (sur iPhone, parfois des jours), et ne verrait pas les nouveaux lieux.
 // ================================================================
 
 const NOM_ICONE = 'Japan Map'; // le nom sous l'icône : short_name du manifeste, apple-mobile-web-app-title
 const RECHARGER_APRES = 6 * 3600 * 1000;
+const REPROPOSER_APRES = 7 * 24 * 3600 * 1000; // la bulle fermée revient une semaine plus tard
 
 const ua = navigator.userAgent;
 // un iPad récent se dit « Macintosh », mais il a un écran tactile
@@ -41,11 +46,12 @@ function compter(chemin) {
 
 /**
  * t, echapper : les textes d'app.js ; integre : NAVIGATEUR_INTEGRE ({ app, menu } dans TikTok ou Instagram, sinon
- * null) ; fermerPanneaux, afficherMessage : ceux d'app.js. Renvoie { ouvrir(oui), majLangue() }.
+ * null) ; fermerPanneaux, afficherMessage, telephone : ceux d'app.js. Renvoie { ouvrir(oui), majLangue(), proposer() }.
  */
-export function brancherAppli({ t, echapper, integre, fermerPanneaux, afficherMessage }) {
+export function brancherAppli({ t, echapper, integre, fermerPanneaux, afficherMessage, telephone }) {
   const ligne = document.getElementById('menu-installer');
   const panneau = document.getElementById('panneau-installer');
+  const bulle = document.getElementById('bulle-appli');
   let invite = null; // l'évènement beforeinstallprompt de Chrome, gardé pour l'appui sur la ligne
 
   ligne.hidden = estAppli();
@@ -58,6 +64,8 @@ export function brancherAppli({ t, echapper, integre, fermerPanneaux, afficherMe
     invite = null;
     ouvrir(false);
     ligne.hidden = true; // installée : plus rien à proposer dans cet onglet
+    bulle.hidden = true;
+    try { localStorage.setItem('appliInstallee', '1'); } catch { /* pas grave */ }
     afficherMessage(t('installerFait'));
     compter('appli-installee');
   });
@@ -93,6 +101,7 @@ export function brancherAppli({ t, echapper, integre, fermerPanneaux, afficherMe
   }
 
   function ouvrir(oui) {
+    if (oui && !bulle.hidden) rangerBulle(); // la feuille ouverte par le menu : la bulle a fait son travail
     if (oui && invite) {
       // Chrome ouvre sa propre fenêtre « Installer l'application ? ». Une invite ne sert qu'une fois : refusée, Chrome
       // en redonne une plus tard, et en attendant la ligne ouvre la feuille des gestes.
@@ -109,5 +118,28 @@ export function brancherAppli({ t, echapper, integre, fermerPanneaux, afficherMe
     remplir();
   }
 
-  return { ouvrir, majLangue: () => { if (!panneau.hidden) remplir(); } };
+  /** La bulle a servi (fermée, ou « Installer » touché) : elle s'en va, et ne revient qu'une semaine plus tard. */
+  function rangerBulle() {
+    bulle.hidden = true;
+    try { localStorage.setItem('appliBulle', String(Date.now())); } catch { /* pas grave */ }
+  }
+  // sans stopPropagation, le clic remonterait jusqu'au document, dont fermerPanneaux fermerait aussitôt la feuille
+  bulle.addEventListener('click', (e) => e.stopPropagation());
+  document.getElementById('bulle-appli-fermer').addEventListener('click', rangerBulle);
+  document.getElementById('bulle-appli-installer').addEventListener('click', () => {
+    compter('appli-bulle');
+    ouvrir(true);
+  });
+
+  /** À l'arrivée (app.js, une fois la carte chargée) : la bulle, sur téléphone, si rien ne s'y oppose. */
+  function proposer() {
+    if (estAppli() || integre || !telephone()) return;
+    try {
+      if (localStorage.getItem('appliInstallee')) return;
+      if (Date.now() - (Number(localStorage.getItem('appliBulle')) || 0) < REPROPOSER_APRES) return;
+    } catch { /* sans mémoire, on la propose */ }
+    bulle.hidden = false;
+  }
+
+  return { ouvrir, proposer, majLangue: () => { if (!panneau.hidden) remplir(); } };
 }
