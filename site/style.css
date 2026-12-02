@@ -199,6 +199,47 @@ body.mode-film .contact { display: none; }
 }
 .contact-reseaux .boutique-sortie { width: 12px; height: 12px; margin: 0; align-self: center; color: var(--encre-3); }
 
+/* ---------- La carte comme une appli (appli.js), 2026-12-02 : la ligne du menu du téléphone et sa feuille ----------
+   Sur téléphone la feuille monte du bas comme les autres (plus bas) ; ici, au milieu de l'écran, au cas où la fenêtre
+   s'élargit pendant qu'elle est ouverte. */
+#menu-installer[hidden] { display: none; }
+.installer > .menu {
+  position: fixed; z-index: 20; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  width: min(380px, calc(100vw - 24px)); margin: 0;
+}
+.installer-haut { display: flex; gap: 14px; align-items: flex-start; margin-right: 30px; }
+.installer-apercu { display: flex; flex-direction: column; align-items: center; gap: 5px; flex: none; width: 70px; }
+.installer-apercu img {
+  width: 58px; height: 58px; border-radius: 14px; object-fit: cover;
+  box-shadow: 0 0 0 1px rgba(53, 37, 26, .18), 0 3px 8px rgba(53, 37, 26, .28);
+}
+.installer-apercu span { font-size: 12px; line-height: 1.2; color: var(--encre-2); white-space: nowrap; }
+.installer-tete { margin: 2px 0 6px; font: 400 20px/1.2 var(--police-titre); color: var(--encre); }
+.installer-texte { margin: 0; font-size: 14px; line-height: 1.45; color: var(--encre-2); }
+.installer-integre {
+  margin: 14px 0 0; padding: 9px 11px; border-left: 3px solid var(--rouge); border-radius: 0 6px 6px 0;
+  background: rgba(168, 50, 31, .08); font-size: 14px; line-height: 1.5; color: var(--encre);
+}
+.installer-etapes { list-style: none; counter-reset: etape; margin: 12px 0 0; padding: 0; }
+.installer-etapes.apres { opacity: .8; }
+.installer-etapes li {
+  counter-increment: etape; position: relative; padding: 9px 2px 9px 38px;
+  font-size: 14.5px; line-height: 1.5; color: var(--encre);
+}
+.installer-etapes li + li { border-top: 1px solid rgba(138, 107, 69, .3); }
+.installer-etapes li::before {
+  content: counter(etape); position: absolute; left: 2px; top: 9px; width: 24px; height: 24px; border-radius: 50%;
+  background: var(--rouge); color: var(--papier-clair); font: 600 13px/24px var(--police); text-align: center;
+}
+/* l'icône à toucher, dans le texte : ⋯, ⋮ ou le bouton Partager d'iOS */
+.installer-icone {
+  display: inline-flex; align-items: center; justify-content: center; min-width: 26px; height: 24px; padding: 0 5px;
+  margin: 0 1px; vertical-align: -6px; border: 1px solid var(--trait); border-radius: 6px;
+  background: var(--papier-clair); color: var(--encre); font-weight: 700; line-height: 1;
+}
+.installer-partager { color: #0a7aff; }
+.installer-partager svg { width: 17px; height: 17px; }
+
 /* ---------- Musique (musique.js) : le bouton juste sous la langue, son panneau en dessous ---------- */
 .musique {
   position: fixed; top: calc(var(--haut) + 48px); right: 12px; z-index: 5;
@@ -1938,11 +1979,12 @@ body.en-jeu .filtres, body.en-jeu .bandeau, body.en-jeu .aide { display: none; }
   #resume-itineraire:not([hidden]) ~ .resume-pres, #resume-saison:not([hidden]) ~ .resume-pres { top: calc(var(--haut) + 104px); }
   #resume-itineraire:not([hidden]) ~ #resume-saison:not([hidden]) ~ .resume-pres { top: calc(var(--haut) + 150px); }
   /* les panneaux : des feuilles qui montent du bas, sur toute la largeur */
-  .filtres > .menu, .musique > .menu, .contact > .menu, .menu-mobile {
+  .filtres > .menu, .musique > .menu, .contact > .menu, .installer > .menu, .menu-mobile {
     position: fixed; z-index: 20; left: 0; right: 0; bottom: 0; width: auto; max-width: none; max-height: 82dvh; margin: 0;
     border-bottom: 0; border-radius: 10px 10px 0 0; padding: 14px 16px calc(var(--bas) + 14px);
     animation: monte .28s var(--ease);
   }
+  .installer > .menu { top: auto; transform: none; }
   /* la recherche descend du haut, sous la rangée du haut cachée : le clavier ne la cache pas */
   .filtres > #menu-categories {
     top: var(--haut); bottom: auto; left: 8px; right: 8px; max-height: calc(100dvh - var(--haut) - 24px);

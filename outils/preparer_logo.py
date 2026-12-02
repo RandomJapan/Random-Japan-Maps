@@ -43,12 +43,17 @@ def main():
     rond(carre, 64).save(IMG / "favicon.png", optimize=True)
     # Icône quand on ajoute le site à l'écran d'accueil du téléphone
     carre.resize((180, 180), Image.LANCZOS).save(IMG / "icone-180.png", optimize=True)
+    # Icônes de l'appli (manifest.webmanifest, 2026-12-02) : Chrome demande du PNG en 192 et 512. Le logo remplit
+    # tout le carré, donc la même image sert aussi d'icône « maskable » (Android la découpe en rond ou en carré
+    # arrondi : le centre, la carte du Japon, reste entier).
+    for cote in (192, 512):
+        carre.resize((cote, cote), Image.LANCZOS).save(IMG / f"icone-{cote}.png", optimize=True)
     # Aperçu quand on partage le lien (TikTok, Instagram, WhatsApp, Discord…)
     recadrer(large, 1200 / 630).resize((1200, 630), Image.LANCZOS).save(
         IMG / "partage.jpg", quality=84, optimize=True, progressive=True
     )
 
-    for f in ("logo.jpg", "favicon.png", "icone-180.png", "partage.jpg"):
+    for f in ("logo.jpg", "favicon.png", "icone-180.png", "icone-192.png", "icone-512.png", "partage.jpg"):
         print(f"{f}: {(IMG / f).stat().st_size // 1024} Ko")
 
 

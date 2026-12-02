@@ -26,6 +26,7 @@ import { reglerHiverNoel } from './phenologie.js';
 import { niveauDeDepart, brancherQualite } from './qualite.js';
 import { lireSaisons, blocFiche, contenuPanneau, lieuxDuMois, nomMois, iconeDuMois } from './saisons.js';
 import { echapper, envoyer, retirerParametres, tactile, jourDuDefi, croixPanneau, typoFr, ICONES_RESEAUX } from './commun.js';
+import { brancherAppli } from './appli.js';
 
 const $ = (id) => document.getElementById(id);
 // Pendant l'enregistrement du plongeon (enregistrement.js), c'est le format du film qui compte : vertical comme un
@@ -1030,6 +1031,10 @@ $('conseil-navigateur-rester').addEventListener('click', () => {
   try { sessionStorage.setItem('conseilNavigateur', '1'); } catch { /* pas grave */ }
 });
 
+// La carte comme une appli (appli.js, 2026-12-02) : la ligne « Installer l'appli » du menu du téléphone et sa feuille
+const appli = brancherAppli({ t, echapper, integre: NAVIGATEUR_INTEGRE, fermerPanneaux, afficherMessage });
+function ouvrirInstaller(oui) { appli.ouvrir(oui); }
+
 // ---------------------------------------------------------------- Épingles
 let lieux = [];
 let categories = [];
@@ -1226,6 +1231,7 @@ const PANNEAUX = {
   'panneau-halloween': ['btn-halloween', ouvrirHalloween],
   'panneau-noel': ['btn-noel', ouvrirNoel],
   'panneau-contact': ['btn-contact', ouvrirContact],
+  'panneau-installer': ['menu-installer', ouvrirInstaller],
   'panneau-menu': ['btn-menu-mobile', ouvrirMenuMobile],
 };
 
@@ -2622,6 +2628,7 @@ function appliquerLangue() {
   $('lien-liste').href = `${langue}/`;
   majBoutique();
   majContact();
+  appli.majLangue();
   for (const m of MERS) {
     m.el.lang = langue;
     m.el.textContent = enLangue(m.nom);

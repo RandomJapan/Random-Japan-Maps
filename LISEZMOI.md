@@ -344,6 +344,18 @@ Demandée le 1er décembre 2026 : une fenêtre **« Contact »** pour qu'une mar
 - **Visible par tout le monde depuis le 2 décembre 2026**, le jour où tu as créé la boîte **contact@randomjapanplace.com** chez OVH (5 Go, incluse avec ton domaine ; tu la lis dans le webmail d'OVH, ou tu l'ajoutes à ton téléphone).
 - **Changer l'adresse ou les réseaux :** le réglage `contact` de `site/config.js`. L'adresse y est écrite en deux morceaux (avant et après le @) : la carte les recolle, et les robots qui ramassent les adresses sur les sites pour envoyer du spam la trouvent moins facilement.
 
+## La carte en appli (sur l'écran d'accueil du téléphone)
+
+Demandée le 2 décembre 2026. On peut mettre la carte sur l'écran d'accueil du téléphone avec son icône (ton logo), comme une vraie appli, sans passer par un store. Elle s'ouvre alors en plein écran, sans la barre du navigateur.
+- **Où :** dans le **Menu** du téléphone, la ligne **« Installer l'appli »**, sous « Me contacter ».
+  - **Sur Android (Chrome)**, un appui ouvre directement la fenêtre « Installer l'application ? » du navigateur.
+  - **Sur iPhone**, ou quand le navigateur ne propose pas l'installation, une petite fenêtre explique les gestes : le bouton Partager puis « Sur l'écran d'accueil » sur iPhone, le menu ⋮ puis « Installer l'application » sur Android.
+  - **Dans le navigateur de TikTok ou d'Instagram**, on ne peut pas installer : la fenêtre dit d'abord d'ouvrir la carte dans le vrai navigateur.
+- **Le nom sous l'icône :** « Japan Map ». Pour le changer, demande à Claude : il est écrit à trois endroits.
+- **En mode développeur pour l'instant :** il n'y a que toi qui vois la ligne. Dis « mets l'appli pour tout le monde » pour la montrer aux visiteurs.
+- **Rien à mettre à jour :** l'appli est la même carte que le site. Les nouveaux lieux du tableau y apparaissent comme d'habitude.
+- **Dans tes statistiques GoatCounter :** « appli-installee » compte les installations, « appli-ouverte » les ouvertures depuis l'icône.
+
 ## Le mode développeur (rien que pour toi)
 
 Tes outils qui ne sont pas pour les visiteurs (pas encore, ou jamais) : le **plongeon**, le **point à point** et l'**affiche à incruster** (onglets Plongeon et Point à point de la visite). Le jeu et le défi du jour y étaient aussi, jusqu'à leur sortie le 10 novembre 2026 ; le lien « Mes tableaux » vers ta boutique et Sumi, le peintre de la balade 3D, jusqu'à l'ouverture de ta boutique le 19 novembre.
