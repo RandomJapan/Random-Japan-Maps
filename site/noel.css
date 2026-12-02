@@ -131,6 +131,23 @@ body.noel #carte.loin .repere-tete::after { width: auto; height: auto; backgroun
 .noel-fichier .btn-lancer { width: 100%; }
 .noel-fichier a.btn-lancer { text-decoration: none; box-sizing: border-box; } /* le lien des PDF */
 .noel-credit { margin: 0; font-size: 12px; line-height: 1.45; color: var(--encre-2); text-align: center; }
+
+/* case 9 : le tuto vidéo (l'image de la vidéo, puis le lecteur de TikTok au même endroit, en 9:16) */
+.noel-tuto { gap: 8px; }
+.noel-tuto-cadre {
+  justify-self: center; width: min(100%, 270px); aspect-ratio: 9 / 16; overflow: hidden; border-radius: 10px; background: #000;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--trait) 55%, transparent), 0 2px 8px rgba(40, 26, 12, .3);
+}
+.noel-tuto-cadre iframe { display: block; width: 100%; height: 100%; border: 0; }
+.noel-tuto-lancer { position: relative; display: block; width: 100%; height: 100%; padding: 0; border: 0; background: none; cursor: pointer; }
+.noel-tuto-lancer img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.noel-tuto-jouer {
+  position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); display: flex; align-items: center; gap: 7px;
+  padding: 9px 16px 9px 12px; border-radius: 999px; background: var(--rouge); color: var(--papier-clair);
+  font: 600 14px var(--police); white-space: nowrap; box-shadow: 0 3px 10px rgba(0, 0, 0, .35); transition: background .2s;
+}
+.noel-tuto-jouer svg { width: 18px; height: 18px; flex: none; }
+.noel-tuto-lancer:hover .noel-tuto-jouer { background: var(--rouge-survol); }
 .noel-credit a { color: inherit; }
 
 /* les cases de la boutique Inkami */

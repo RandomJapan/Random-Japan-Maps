@@ -52,6 +52,9 @@ const TEXTES = {
     creditSource: ', Wikimedia Commons, ',
     creditSuite: ', cropped. This wallpaper is shared under the same licence.',
     pdfTelecharger: 'Download the PDF',
+    tutoTitre: 'The video tutorial',
+    tutoRegarder: 'Watch the tutorial',
+    tutoTiktok: 'Open it on TikTok',
     imageTelecharger: 'Download the image',
     partageTexte: 'A Christmas gift from the 3D map of Japan',
     code: 'Code',
@@ -118,6 +121,9 @@ const TEXTES = {
     creditSource: ', Wikimedia Commons, ',
     creditSuite: ', recadrée. Ce fond d’écran est sous la même licence.',
     pdfTelecharger: 'Télécharger le PDF',
+    tutoTitre: 'Le tuto en vidéo',
+    tutoRegarder: 'Regarder le tuto',
+    tutoTiktok: 'L’ouvrir sur TikTok',
     imageTelecharger: 'Télécharger l’image',
     partageTexte: 'Un cadeau de Noël de la carte 3D du Japon',
     code: 'Code',
@@ -184,6 +190,9 @@ const TEXTES = {
     creditSource: '、Wikimedia Commons、',
     creditSuite: '（トリミング）。この壁紙も同じライセンスで公開しています。',
     pdfTelecharger: 'PDFをダウンロード',
+    tutoTitre: '動画で見る折り方',
+    tutoRegarder: '動画を見る',
+    tutoTiktok: 'TikTokで開く',
     imageTelecharger: '画像をダウンロード',
     partageTexte: '日本の3Dマップからのクリスマスプレゼント',
     code: 'コード',
@@ -361,6 +370,8 @@ const CASES = [
       ja: '温泉で湖が凍らない岸辺で、オオハクチョウが冬を過ごします。' } },
   { j: 9, k: 'telecharger', lieu: 'kegon-falls', pret: true,
     fichier: { apercu: 'noel/origami-{l}-apercu.jpg', url: 'noel/origami-{l}.pdf', nom: 'origami-grue.pdf', forme: 'page', bouton: 'pdf' },
+    // le tuto du propriétaire, plié avec ce papier (sa vidéo TikTok, 2 min 19 ; ajouté le 2026-12-02)
+    tuto: { tiktok: '7712182918210161942', apercu: 'noel/tuto-grue.jpg', duree: '2:19' },
     cadeau: { en: 'The map’s origami paper', fr: 'Le papier origami de la carte', ja: 'マップ柄の折り紙' },
     texte: { en: 'Two square sheets to print in the map’s colours (waves and hemp leaves), and how to fold the crane in 12 steps, the hardest one shown step by step.',
       fr: 'Deux feuilles carrées à imprimer aux couleurs de la carte (les vagues et les feuilles de chanvre), et le pliage de la grue en 12 étapes, avec la plus difficile expliquée pas à pas.',
@@ -732,6 +743,7 @@ export function brancherNoel(outils) {
     if (c.special === 'yuzu' || c.special === 'jizo') s.append(blocProgres(c.special));
     if (c.tenue) s.append(blocBalade(c));
     if (c.fichier) s.append(blocFichier(c.fichier));
+    if (c.tuto) s.append(blocTuto(c.tuto));
     if (c.code || c.page) s.append(blocBoutique(c));
     if (!c.pret && estDev()) s.append(creer('p', 'noel-preparation', tx('enPreparation')));
 
@@ -942,6 +954,39 @@ export function brancherNoel(outils) {
 
   // ---- Les cadeaux à télécharger : un aperçu et le bouton (fabriqués une fois : scratchpad/noel/fabriquer.py,
   //      fond_noel.py, fond_fuji.py de la session du 2026-11-10). {l} : la langue du visiteur (fr, en, ja).
+  // ---- Case 9 : le tuto vidéo de la grue (le propriétaire, 2026-12-02 : « Rajoute le tuto sur la page de la case 9 »).
+  //      D'abord l'image de la vidéo (rien n'est demandé à TikTok) ; un appui met à sa place le lecteur de TikTok, comme
+  //      la vidéo d'un lieu dans sa fiche (app.js, lancerVideo). La musique de la carte se tait pendant ce temps, et le
+  //      lecteur s'arrête quand le calendrier se ferme (sinon le son continuerait, panneau caché).
+  function blocTuto(v) {
+    const div = creer('div', 'noel-bloc noel-tuto');
+    const cadre = creer('div', 'noel-tuto-cadre');
+    const b = creer('button', 'noel-tuto-lancer');
+    b.type = 'button';
+    b.innerHTML = `<img src="${v.apercu}" alt="" loading="lazy"><span class="noel-tuto-jouer">${LECTURE}<span>${echapper(tx('tutoRegarder'))} · ${echapper(v.duree)}</span></span>`;
+    const arreter = () => {
+      if (!cadre.querySelector('iframe')) return;
+      cadre.replaceChildren(b);
+      musique?.retrait('noel', false);
+    };
+    const guet = new MutationObserver(() => {
+      if (panneau.hidden || !div.isConnected) arreter();
+      if (!div.isConnected) { musique?.retrait('noel', false); guet.disconnect(); }
+    });
+    b.addEventListener('click', () => {
+      cadre.innerHTML = `<iframe src="https://www.tiktok.com/player/v1/${v.tiktok}?autoplay=1&music_info=1&description=0&rel=0" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" title="TikTok"></iframe>`;
+      musique?.retrait('noel', true);
+      guet.observe(panneau, { attributes: true, attributeFilter: ['hidden'], childList: true });
+    });
+    cadre.append(b);
+    const a = creer('a', 'noel-aller', tx('tutoTiktok'));
+    a.href = `${CONFIG.tiktokProfil}/video/${v.tiktok}`;
+    a.target = '_blank';
+    a.rel = 'noopener';
+    div.append(creer('span', 'noel-etiquette', tx('tutoTitre')), cadre, a);
+    return div;
+  }
+
   function blocFichier(f) {
     const l = ['fr', 'en', 'ja'].includes(langue()) ? langue() : 'en';
     const en = (s) => s.replace('{l}', l);
