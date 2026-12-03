@@ -533,6 +533,11 @@ Il fonctionne avec **GoatCounter**, un site de statistiques gratuit qui ne met p
   - TikTok : `https://map.randomjapanplace.com/?ref=tiktok`
   - Instagram : `https://map.randomjapanplace.com/?ref=insta`
   - YouTube : `https://map.randomjapanplace.com/?ref=yt`
+- **Est-ce que les visiteurs reviennent ?** (depuis le 3 décembre 2026) Trois compteurs apparaissent dans la liste des pages de GoatCounter, marqués « event » :
+  - **retour** : un visiteur revenu un autre jour que sa visite d'avant (au plus un par jour et par téléphone ou ordinateur). Son appareil garde seulement la date de sa dernière visite : rien ne dit qui il est. Les visiteurs venus avant le 3 décembre comptent à partir de leur prochain retour ;
+  - **avent-case-ouverte** : une case du calendrier de l'Avent ouverte pour la première fois ;
+  - **defi-joue** : une partie du défi du jour commencée (une par jour et par appareil).
+- Ces compteurs ne sont pas des visites. Le chiffre affiché sur la carte les retire. Dans ton tableau de bord, les vraies visites sont les lignes des pages (« / » et les pages des lieux), pas le grand total en haut.
 - Le code de ton compte est écrit dans `site/config.js` (`goatcounter`). Si on le vide, il n'y a plus ni comptage ni compteur.
 
 ## Le dé « Au hasard »

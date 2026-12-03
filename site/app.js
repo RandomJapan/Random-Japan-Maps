@@ -11,7 +11,7 @@ import { animerMer, reglerMer } from './mer.js';
 import { brancherOiseaux, choisirOiseaux } from './oiseaux.js';
 import { brancherMusique } from './musique.js';
 import { brancherNomsRegions } from './noms-regions.js';
-import { brancherCompteur, nePasCompterCeNavigateur } from './compteur.js';
+import { brancherCompteur, nePasCompterCeNavigateur, noterRetour } from './compteur.js';
 import { lireFavoris, ecrireFavoris, ordreDeVoyage, liensItineraire } from './favoris.js';
 import { brancherItineraire, MODES } from './itineraire.js';
 import { brancherVisite } from './visite.js';
@@ -2933,6 +2933,7 @@ async function demarrer() {
   if (CONFIG.goatcounter && !enLive) { // (le live n'est pas une visite)
     if (lireDev()) nePasCompterCeNavigateur(); // avant que count.js parte : l'appareil du propriétaire ne compte pas
     compteur = brancherCompteur({ code: CONFIG.goatcounter, afficher: !estTelephone(), t, langue: () => langue });
+    noterRetour(); // l'évènement « retour » : ce navigateur est déjà venu un autre jour (compteur.js)
   }
   brancherBoutons();
   brancherDev();

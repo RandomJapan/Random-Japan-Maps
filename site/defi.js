@@ -16,6 +16,7 @@
 import { echapper, kmEntre, cap, jourDuDefi, debutDuJour } from './commun.js';
 import { identite } from './amis.js';
 import { adresseServeur } from './reseau.js';
+import { compterEvenement } from './compteur.js';
 
 const ESSAIS = 6;
 const TROUVE_KM = 20; // plus près, le lieu est trouvé
@@ -208,6 +209,7 @@ export function brancherDefi(map, maplibregl, outils) {
     etat.choix = null;
     oublierEpingle();
     const e = ajouterEssai({ lng, lat });
+    if (etat.essais.length === 1) compterEvenement('defi-joue'); // GoatCounter (compteur.js) : une partie commencée par jour
     ecrire(MEMO, { jour: etat.jour, essais: etat.essais.map(({ lng: x, lat: y }) => ({ lng: x, lat: y })), fini: false });
     if (e.d <= TROUVE_KM || etat.essais.length >= ESSAIS) {
       etat.trouve = e.d <= TROUVE_KM;

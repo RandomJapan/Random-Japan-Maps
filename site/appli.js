@@ -18,6 +18,7 @@
 //  Ouverte en appli, la carte cache cette ligne. Elle se recharge aussi si elle revient après 6 h en arrière-plan : une
 //  appli web reprend là où on l'avait laissée (sur iPhone, parfois des jours), et ne verrait pas les nouveaux lieux.
 // ================================================================
+import { compterEvenement } from './compteur.js';
 
 const NOM_ICONE = 'Japan Map'; // le nom sous l'icône : short_name du manifeste, apple-mobile-web-app-title
 const RECHARGER_APRES = 6 * 3600 * 1000;
@@ -34,15 +35,8 @@ const PARTAGER = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" 
 export const estAppli = () => matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches
   || navigator.standalone === true;
 
-/** Un évènement pour GoatCounter (combien installent, combien ouvrent l'appli) ; son script arrive après la page. */
-function compter(chemin) {
-  let essais = 0;
-  const envoyer = () => {
-    if (window.goatcounter?.count) window.goatcounter.count({ path: chemin, title: chemin, event: true });
-    else if (++essais < 20) setTimeout(envoyer, 1500);
-  };
-  envoyer();
-}
+/** Un évènement pour GoatCounter (combien installent, combien ouvrent l'appli) : compteur.js. */
+const compter = compterEvenement;
 
 /**
  * t, echapper : les textes d'app.js ; integre : NAVIGATEUR_INTEGRE ({ app, menu } dans TikTok ou Instagram, sinon

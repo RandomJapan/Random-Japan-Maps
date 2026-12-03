@@ -8,6 +8,7 @@ import { echapper, typoFr, partagerFichier, telecharger, tactile } from './commu
 import { chargerImage } from './bravo-image.js';
 import { DESSINS } from './legendes-dessins.js';
 import { CONFIG } from './config.js';
+import { compterEvenement } from './compteur.js';
 
 const MEMOIRE = 'calendrierOuvert'; // les cases ouvertes (numéros des jours)
 const MEMOIRE_ESSAI = 'calendrierOuvertEssai'; // les mêmes, quand le mode développeur simule un jour
@@ -693,7 +694,10 @@ export function brancherNoel(outils) {
       b.addEventListener('click', () => {
         if (c.j > jour()) { afficherMessage(tx('pasEncore', c.j)); return; }
         const deja = ouvertes().has(c.j);
-        if (!deja) marquerOuverte(c.j);
+        if (!deja) {
+          marquerOuverte(c.j);
+          if (!estSimule()) compterEvenement('avent-case-ouverte'); // GoatCounter (compteur.js) : une case ouverte, une fois par appareil
+        }
         choisie = c.j;
         if (!deja && !sansMouvement) {
           b.classList.add('ouverte'); // le battant pivote, puis la case s'affiche dessous

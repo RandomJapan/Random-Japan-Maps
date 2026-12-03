@@ -25,6 +25,40 @@ export function nePasCompterCeNavigateur() {
   try { localStorage.setItem('skipgc', 't'); } catch { /* navigation privée : pas grave */ }
 }
 
+// ---------------------------------------------------------------- Les évènements (ce qui n'est pas une visite)
+// GoatCounter les range avec les pages, marqués « event ». Ils comptent pourtant dans son TOTAL (la somme de tous les
+// chemins, lu dans son code, hit_list.go : SiteTotalUTC) : le total affiché sur la carte les retire (relever, plus bas).
+// Les trois derniers (2026-12-03, le propriétaire : « mets en place les trois compteurs ») disent si les visiteurs
+// reviennent, et ce qui les ramène :
+// - retour : un visiteur qui revient un autre jour que sa visite d'avant (au plus un par jour et par appareil) ;
+// - avent-case-ouverte : une case du calendrier de l'Avent ouverte pour la première fois sur cet appareil (noel.js) ;
+// - defi-joue : une partie du défi du jour commencée, au premier essai validé (une par jour et par appareil, defi.js).
+export const EVENEMENTS = ['appli-ouverte', 'appli-installee', 'appli-bulle', 'retour', 'avent-case-ouverte', 'defi-joue'];
+const MEMO_VISITE = 'derniereVisite'; // localStorage : la date de la dernière visite (AAAA-MM-JJ), rien d'autre
+
+/** Un évènement pour GoatCounter. Son script arrive après la page : on l'attend un peu. Les appareils du propriétaire
+ *  (skipgc), le local et les robots ne comptent pas, comme pour les visites. */
+export function compterEvenement(chemin) {
+  let essais = 0;
+  const envoyer = () => {
+    if (window.goatcounter?.count) window.goatcounter.count({ path: chemin, title: chemin, event: true });
+    else if (++essais < 20) setTimeout(envoyer, 1500);
+  };
+  envoyer();
+}
+
+/** « retour » si ce navigateur est déjà venu un autre jour. Il ne garde que la date de sa dernière visite : rien ne
+ *  dit qui il est. Les visiteurs d'avant le 3 décembre 2026 n'ont pas cette date : leur retour compte à partir du suivant. */
+export function noterRetour() {
+  const aujourdhui = new Date().toLocaleDateString('sv'); // AAAA-MM-JJ, à l'heure du visiteur
+  let avant = null;
+  try {
+    avant = localStorage.getItem(MEMO_VISITE);
+    localStorage.setItem(MEMO_VISITE, aujourdhui);
+  } catch { return; } // navigation privée : pas de mémoire, pas de retour à compter
+  if (avant && avant !== aujourdhui) compterEvenement('retour');
+}
+
 /**
  * code : le code du compte GoatCounter (monsite pour monsite.goatcounter.com).
  * afficher : faux sur téléphone (on compte la visite, sans montrer le total).
@@ -75,11 +109,17 @@ export function brancherCompteur({ code, afficher, t, langue }) {
     animation = requestAnimationFrame(pas);
   }
 
-  async function relever() {
-    // TOTAL = toutes les pages du site (seule la carte envoie des visites)
-    const reponse = await fetch(`https://${code}.goatcounter.com/counter/TOTAL.json`);
+  async function lireCompte(chemin) {
+    const reponse = await fetch(`https://${code}.goatcounter.com/counter/${encodeURIComponent(chemin)}.json`);
+    if (reponse.status === 404 && chemin !== 'TOTAL') return 0; // évènement pas encore arrivé une seule fois
     if (!reponse.ok) throw new Error(`compteur : ${reponse.status}`);
     return Number(String((await reponse.json()).count).replace(/\D/g, '')) || 0;
+  }
+
+  async function relever() {
+    // TOTAL = tous les chemins du site, évènements compris : on retire ceux-ci, il ne reste que les visites
+    const [total, ...evenements] = await Promise.all(['TOTAL', ...EVENEMENTS].map(lireCompte));
+    return Math.max(0, total - evenements.reduce((a, b) => a + b, 0));
   }
 
   async function demarrer() {
