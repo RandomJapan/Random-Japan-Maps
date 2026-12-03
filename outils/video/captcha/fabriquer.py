@@ -41,6 +41,8 @@ import shutil
 import subprocess
 import sys
 import threading
+import time
+import traceback
 import unicodedata
 import urllib.request
 from fractions import Fraction
@@ -462,13 +464,47 @@ class Serveur:
         self.httpd.shutdown()
 
 
+def noter_erreur(l, quoi):
+    """Ce qui a raté dans une prise de carte, en entier, dans l'atelier du lieu (fin-erreur.txt) : la console de l'Outil Prépa
+    se ferme, et le 02 et le 03/12/2026 deux écrans de fin ont raté sans qu'on puisse savoir pourquoi."""
+    with open(l['atelier'] / 'fin-erreur.txt', 'a', encoding='utf-8') as f:
+        f.write(f"[{time.strftime('%Y-%m-%d %H:%M:%S')}] {quoi} (Python : {sys.executable})\n{traceback.format_exc()}\n")
+
+
 def filmer_fins(lieux):
-    """La prise de carte de chaque écran de fin (fin.js), à la cadence de son intro."""
+    """La prise de carte de chaque écran de fin, en trois essais au plus, Edge relancé à chaque fois : une prise peut s'arrêter
+    au chargement de la carte, et Edge ou Playwright peuvent ne pas démarrer (le 02 et le 03/12/2026, chez le propriétaire, la
+    prise ratait en moins d'une demi-seconde, avant même d'ouvrir Edge : sans doute un Python sans Playwright, voir
+    python_intros() dans l'Outil Prépa). Ceux qui ratent trois fois n'ont pas d'écran de fin cette fois (fin_ratee)."""
+    for l in lieux:
+        (l['atelier'] / 'fin-erreur.txt').unlink(missing_ok=True)
+    restants = list(lieux)
+    for essai in (1, 2, 3):
+        if essai > 1:
+            time.sleep(3)
+        try:
+            restants = filmer_fins_une_fois(restants, essai)
+        except Exception as ex:  # noqa: BLE001  (Playwright absent, Edge qui ne démarre pas…)
+            print(f"  la carte de l'écran de fin n'a pas pu être filmée (essai {essai}/3 : {ex})", flush=True)
+            for l in restants:
+                noter_erreur(l, f'essai {essai}/3')
+        if not restants:
+            break
+    for l in restants:
+        l['fin'], l['fin_ratee'] = False, True
+
+
+def filmer_fins_une_fois(lieux, essai):
+    """Un essai : le site servi ici, Edge sans fenêtre, la prise de chaque lieu (fin.js) à la cadence de son intro. Rend les
+    lieux dont la prise a raté."""
+    rates = []
     with Serveur() as site:
         os.environ['SITE_LOCAL'] = site
-        sys.path.insert(0, str(ICI.parent / 'halloween'))
+        if sys.path[0] != str(ICI.parent / 'halloween'):  # devant daily/ (qui a aussi un rushes.py)
+            sys.path.insert(0, str(ICI.parent / 'halloween'))
         from playwright.sync_api import sync_playwright
-        from rushes import tourner  # le moteur des vidéos d'Halloween (il lit SITE_LOCAL)
+        import rushes  # le moteur des vidéos d'Halloween
+        rushes.SITE = site  # (il lit SITE_LOCAL une seule fois, au premier import : le serveur change à chaque essai)
 
         class Navigateur:
             def __init__(self, nav, cap):
@@ -482,27 +518,28 @@ def filmer_fins(lieux):
         with sync_playwright() as pw:
             nav = pw.chromium.launch(channel='msedge', headless=True,
                                      args=['--enable-gpu', '--use-angle=d3d11', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'])
-            for l in lieux:
-                cap = {'plan': 'fin-carte', 'lng': l['lng'], 'lat': l['lat'], 'duree': DUREE_FIN,
-                       **({'epingle': l['epingle']} if l.get('epingle') else {})}
-                ips = max(30, round(float(l['fps'])))
-                # la même prise sert tant que le lieu, la cadence et fin.js ne changent pas (refaire une intro ne la refilme pas)
-                marque = json.dumps([cap, ips, hashlib.sha1((ICI / 'fin.js').read_bytes()).hexdigest()])
-                deja = l['atelier'] / 'fin-carte.txt'
-                if (l['atelier'] / 'fin-carte.mp4').exists() and deja.exists() and deja.read_text() == marque:
-                    continue
-                reglages = {'scripts': ['captcha/fin.js'], 'halloween': False, 'heure': '11:00', 'date': '2026-11-25',
-                            'page': (432, 768), 'echelle': 2.5, 'sortie': verifier_sortie(l['atelier'])}
-                for essai in (1, 2):  # une prise peut s'arrêter au chargement de la carte
+            try:
+                for l in lieux:
+                    cap = {'plan': 'fin-carte', 'lng': l['lng'], 'lat': l['lat'], 'duree': DUREE_FIN,
+                           **({'epingle': l['epingle']} if l.get('epingle') else {})}
+                    ips = max(30, round(float(l['fps'])))
+                    # la même prise sert tant que le lieu, la cadence et fin.js ne changent pas (refaire une intro ne la refilme pas)
+                    marque = json.dumps([cap, ips, hashlib.sha1((ICI / 'fin.js').read_bytes()).hexdigest()])
+                    deja = l['atelier'] / 'fin-carte.txt'
+                    if (l['atelier'] / 'fin-carte.mp4').exists() and deja.exists() and deja.read_text() == marque:
+                        continue
+                    reglages = {'scripts': ['captcha/fin.js'], 'halloween': False, 'heure': '11:00', 'date': '2026-11-25',
+                                'page': (432, 768), 'echelle': 2.5, 'sortie': verifier_sortie(l['atelier'])}
                     try:
-                        tourner(Navigateur(nav, cap), 'fin-carte', reglages, vertical=True, ips=ips)
+                        rushes.tourner(Navigateur(nav, cap), 'fin-carte', reglages, vertical=True, ips=ips)
                         deja.write_text(marque)
-                        break
                     except Exception as ex:  # noqa: BLE001
-                        print(f"  {l['nom']} : la prise de carte a raté ({ex})", flush=True)
-                        if essai == 2:
-                            l['fin'], l['fin_ratee'] = False, True
-            nav.close()
+                        print(f"  {l['nom']} : la prise de carte a raté (essai {essai}/3 : {ex})", flush=True)
+                        noter_erreur(l, f'essai {essai}/3')
+                        rates.append(l)
+            finally:
+                nav.close()
+    return rates
 
 
 # ---------------------------------------------------------------- les encodages
