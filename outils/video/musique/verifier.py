@@ -16,6 +16,7 @@ qui écrit le mix et les pistes séparées) :
     python outils/video/musique/verifier.py                  # ancien Japon
     python outils/video/musique/verifier.py jpop_energique
     python outils/video/musique/verifier.py city_pop_nuit
+    python outils/video/musique/verifier.py grande_aventure
 """
 import importlib
 import math

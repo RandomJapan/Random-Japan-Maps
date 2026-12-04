@@ -430,6 +430,26 @@ The owner then asked: « Fait 2 autres musiques avec une ambiance différente à
 - Sent as MP3 on 2026-12-04. The owner: « pas mal », but the sound that came back every second (« tss, tss, tss », the snare) was too loud: « si tu pourrais la remplacer, ce serait un peu mieux ». The stems confirmed it: the snare and the clap made 40–60 % of the mix above 5 kHz. Replaced the same day (see the engine) and set 8 dB under the melody instead of 5. The treble on beats 2 and 4 now stands 0.7 dB (J-pop) and 3.6 dB (city pop) over beats 1 and 3, instead of 4.8 and 9.2. 
 - **The owner's verdict** after listening again: « c'est mieux, ajoute-les aux musiques des vidéos ». Since then a video's music is chosen by its theme among the three (a line in `decisions-en-vigueur.md`): « ancien Japon » for calm places (temples, nature, old Japan), « J-pop énergique » for fast videos (lists, the game, cities, festivals), « City pop de nuit » for cities at night, neon, trains, cafés. Use them like « ancien Japon »: the WAV at about −20 LUFS, cut on its beats. J-pop: a beat every 0.375 s, a bar every 1.5 s, the chorus hook from 0 s and the full chorus at 24 s. City pop: a beat every 0.6 s, a bar every 2.4 s, the chorus at 4.8 s and again at 43.2 s.
 
+### The « Grande aventure » theme (`outils/video/musique/grande_aventure.py`, 2026-12-04)
+
+The owner then asked: « fais une 4e musique plus dans un style aventure ». An orchestral, heroic theme, same rules: original melody, no rights, at about −20 LUFS in an edit.
+- **The piece** (`videos/musique/grande-aventure.wav`, 64 s plus the reverb tail, 71 s in all). F major, then G major; 120 BPM (beat 0.5 s, bar 2 s); 32 bars: a fanfare from second 0 (2) · the theme at 4 s (8) · a softer exploration at 20 s (8) · a climb at 36 s (4) · the theme a tone higher, with the choir, at 44 s (8) · the end at 60 s (2).
+  - Harmony: heroic chords borrowed from the minor (♭VI–♭VII–I: D♭ E♭ F, later E♭ F G). The exploration is in Lydian (G/F over F).
+  - Orchestration: the violins carry the whole melody and the horns double it an octave lower. The violas gallop (an eighth and two sixteenths on every beat), and the timpani and a taiko (low tom) push. The exploration has harp arpeggios and celesta; the last theme adds a choir and a glockenspiel.
+  - For travel, hikes, islands, volcanoes, lost or spectacular places, the 3D walk.
+- **Instruments**:
+  - The oboe and the clarinet have the flute's growing vibrato (`sin(2π(f + vib)·t)`), like the trumpet: not used.
+  - Violin, viola, cello, double bass, string ensemble, French horn, brass, timpani, harp, celesta, glockenspiel and choir are all measured within 0.1 cent.
+  - No snare on beats 2 and 4: at 120 BPM that is the « tss » every second the owner disliked. The snare only rolls before the last theme, and the crash marks the four big entrances only.
+- **Balance**: the first render had the timpani as loud as the melody, and too much low end. Fixes:
+  - the timpani went down 6 dB;
+  - the violins took the fanfare and the climb too;
+  - the stereo was narrowed (sides from 8 to 11 dB under the centre);
+  - a 4 kHz low-pass on the timpani and a 7 kHz one on the harp removed the mallet and pluck ticks the click detector found.
+
+  Its brightness (1.3 kHz) and its share of mids match « ancien Japon ». It is an orchestra, darker than the J-pop (3.4 kHz) and the city pop (2.2 kHz).
+- Sent as MP3 on 2026-12-04, awaiting the owner's ear. It is not yet one of the videos' musics: if they validate it, the music line of `decisions-en-vigueur.md` gets a fourth theme.
+
 ### The YouTube Shorts robot (`outils/youtube_shorts.py`, 2026-11-22)
 
 The owner asked on 2026-11-22 for « un petit robot » that publishes the place videos as YouTube Shorts automatically (170 places on TikTok, 3 Shorts on YouTube, 2 of them « Bloquée » for their Radwimps music), 3–4 a day, « pour rattraper assez vite le retard ». Facts checked that day:
