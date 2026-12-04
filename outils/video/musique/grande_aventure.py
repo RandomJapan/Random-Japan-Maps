@@ -1,23 +1,38 @@
 """« Grande aventure » : quatrième musique des vidéos, composée avec PyTheory.
 
 Demande du propriétaire (2026-12-04) : « fais une 4e musique plus dans un
-style aventure ». Un thème héroïque d'orchestre, pour les vidéos de voyage,
-de randonnée, d'îles, de volcans, de lieux perdus ou spectaculaires, de la
-balade 3D : les cors et les violons chantent, les altos galopent, les
-timbales et un taiko poussent (la touche japonaise).
+style aventure ». Pour les vidéos de voyage, de randonnée, d'îles, de
+volcans, de lieux perdus ou spectaculaires, de la balade 3D.
+
+Ses écoutes :
+1. à 120 BPM : « vraiment pas mal, juste si tu pourrais la rendre un peu plus
+   rapide au niveau du rythme » → 132 BPM (+10 %) ;
+2. à 132 BPM : « Fait en sorte que la musique ressemble moins à "une musique
+   de jeu vidéo" et ce sera bon » → réécrite comme une musique de film, de
+   documentaire de voyage :
+   - l'harmonie : plus de ♭VI – ♭VII – I (ré♭ mi♭ fa, mi♭ fa sol), la cadence
+     de victoire des jeux Nintendo, ni de mode lydien (sol/fa sur fa), l'autre
+     cliché des jeux d'aventure. À la place : une basse qui descend (fa, mi,
+     ré, si♭ : I – V6 – vi – IV), ii – V – I, une cadence rompue (do → ré
+     mineur) avant l'exploration, une modulation par le ii (la mineur, ré) ;
+   - les timbres : plus de glockenspiel ni de célesta (des jouets), plus de
+     fanfare ni de coups de cuivres, plus d'altos au galop. Un piano en
+     croches porte le rythme (l'ostinato des musiques de film et de
+     documentaire), groupées 3 + 3 + 2 comme les violoncelles et le taiko ;
+     l'exploration est chantée par un violoncelle seul sous des arpèges de
+     piano ;
+   - le jeu : chaque phrase enfle et retombe, le second thème plus fort que le
+     premier, et deux notes voisines n'ont jamais tout à fait la même force ;
+   - l'orchestre grandit : le premier thème aux violons sur le piano ; le
+     second avec les altos à l'octave, les cors tenus et le chœur.
 
 Écriture : fa majeur puis sol majeur, 132 BPM (un temps = 0,455 s, une
 mesure = 1,82 s), 32 mesures (58 s) :
-  fanfare (2), dès la première seconde · thème (8), à 3,6 s · exploration,
-  plus douce (8), à 18,2 s · montée (4), à 32,7 s · thème un ton plus haut,
-  avec le chœur (8), à 40 s · fin (2), à 54,5 s.
-D'abord à 120 BPM ; le propriétaire, après écoute : « vraiment pas mal,
-juste si tu pourrais la rendre un peu plus rapide au niveau du rythme ».
-Passée à 132 BPM (+10 %), avec un taiko plus serré.
-Harmonie : les accords « héroïques » empruntés au mineur (♭VI – ♭VII – I :
-ré♭ mi♭ fa, puis mi♭ fa sol) ; l'exploration en mode lydien (sol/fa sur
-fa : le si bécarre de l'émerveillement) ; la montée va de si♭ à do, puis
-mi♭ et fa pour arriver en sol. La mélodie est originale.
+  intro (2), le piano et les tambours dès la première seconde · thème (8),
+  à 3,6 s · exploration, plus douce (8), à 18,2 s · montée (4), à 32,7 s ·
+  thème un ton plus haut, avec le chœur (8), à 40 s · fin (2), à 54,5 s.
+La mélodie est originale ; sa tête (le saut de quinte fa – do) est celle des
+premières versions.
 
     python outils/video/musique/grande_aventure.py         # mix + pistes
     python outils/video/musique/grande_aventure.py --mix   # le mix seulement
@@ -27,9 +42,11 @@ poser vers −20 LUFS dans un montage) ; videos/musique/pistes-grande-aventure/
 pour l'équilibre. Le moteur et ses corrections : commun.py. Pas de hautbois
 ni de clarinette : leur vibrato grandit comme celui de la trompette.
 """
+import math
 import sys
 from pathlib import Path
 
+import numpy as np
 from pytheory import DrumSound as D
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -37,39 +54,42 @@ import commun as c  # noqa: E402
 
 NOM = "grande-aventure"
 BPM = 132
-FANFARE, THEME1, EXPLO, MONTEE, THEME2, FIN = 0, 2, 10, 18, 22, 30
+INTRO, THEME1, EXPLO, MONTEE, THEME2, FIN = 0, 2, 10, 18, 22, 30
 MESURES = 32
 TOTAL = MESURES * 4
 TRAINE = 5
-SECTIONS = [("fanfare", FANFARE, THEME1), ("thème", THEME1, EXPLO),
+SECTIONS = [("intro", INTRO, THEME1), ("thème", THEME1, EXPLO),
             ("exploration", EXPLO, MONTEE), ("montée", MONTEE, THEME2),
             ("thème 2", THEME2, FIN), ("fin", FIN, MESURES)]
 
 # --- Harmonie ------------------------------------------------------------------
-GRILLE = (["F", ("Db", "Eb")]
-          + ["F", "Eb", "Bb", "F", "Db", "Eb", "F", "F"]
-          + ["F", "G/F", "F", "G/F", "Dm", "Bb", "Gm7", ("Csus4", "C")]
-          + ["Bb", "C", "Eb", "F"]
-          + ["G", "F", "C", "G", "Eb", "F", "G", "G"]
-          + [("Eb", "F"), "G"])
+GRILLE = (["F", ("Bb", "C")]
+          + ["F", "C/E", "Dm", "Bb", "Gm7", "C", "F", ("Bb", "C")]
+          + ["Dm", "Bb", "F", "C", "Dm", "Bb", "Gm7", ("Csus4", "C")]
+          + ["Bb", "C", "Am7", ("Dsus4", "D")]
+          + ["G", "D/F#", "Em", "C", "Am7", "D", "G", "G"]
+          + [("C", "D"), "G"])
 assert len(GRILLE) == MESURES
 
-# accord : (basse, accord tenu sous la mélodie)
+# accord : (basse, accord tenu ; le piano l'égrène de la note grave à l'aiguë)
 ACCORDS = {
     "F": ("F2", ["F3", "C4", "F4", "A4"]),
-    "Eb": ("Eb2", ["Eb3", "Bb3", "Eb4", "G4"]),
-    "Bb": ("Bb1", ["F3", "Bb3", "D4", "F4"]),
-    "Db": ("Db2", ["Db3", "Ab3", "Db4", "F4"]),
-    "G/F": ("F2", ["G3", "B3", "D4", "G4"]),
+    "C/E": ("E2", ["E3", "G3", "C4", "E4"]),
     "Dm": ("D2", ["D3", "A3", "D4", "F4"]),
-    "Gm7": ("G2", ["F3", "Bb3", "D4", "G4"]),
+    "Bb": ("Bb1", ["F3", "Bb3", "D4", "F4"]),
+    "Gm7": ("G2", ["G3", "Bb3", "D4", "F4"]),
     "Csus4": ("C2", ["C3", "G3", "C4", "F4"]),
-    "C": ("C2", ["C3", "G3", "C4", "E4"]),
+    "C": ("C2", ["E3", "G3", "C4", "E4"]),
+    "Am7": ("A2", ["A3", "C4", "E4", "G4"]),
+    "Dsus4": ("D2", ["D3", "A3", "D4", "G4"]),
+    "D": ("D2", ["D3", "A3", "D4", "F#4"]),
     "G": ("G2", ["G3", "D4", "G4", "B4"]),
+    "D/F#": ("F#2", ["F#3", "A3", "D4", "F#4"]),
+    "Em": ("E2", ["E3", "B3", "E4", "G4"]),
 }
-# la note des timbales pour chaque accord (leur registre : ré 2 à la 3)
-TIMBALE = {"F": "F2", "Eb": "Eb2", "Bb": "Bb2", "Db": "Db2", "G/F": "F2", "Dm": "D2",
-           "Gm7": "G2", "Csus4": "C3", "C": "C3", "G": "G2"}
+# la note des timbales pour chaque accord (leur registre : ré 2 à do 3)
+TIMBALE = {"F": "F2", "C/E": "C3", "Dm": "D2", "Bb": "Bb2", "Gm7": "G2", "Csus4": "C3",
+           "C": "C3", "Am7": "A2", "Dsus4": "D2", "D": "D2", "G": "G2", "D/F#": "D2", "Em": "E2"}
 
 
 def tons(nom):
@@ -78,63 +98,74 @@ def tons(nom):
 
 
 # --- Mélodies -------------------------------------------------------------------
-# L'appel de la fanfare : la tête du thème (fa – do – do), puis ré♭ mi♭.
-APPEL = [("F4", 1.5), ("C5", .5), ("C5", 2), ("Ab4", 1), ("Db5", 1), ("Bb4", 1), ("Eb5", 1)]
-# Le thème : un saut de quinte, puis la phrase monte par ré♭ et mi♭ jusqu'au
-# la aigu sur fa (le sommet), et se pose.
+# Le thème : le saut de quinte, puis la basse descend sous la phrase (fa, mi,
+# ré, si♭) ; la seconde phrase monte par ii – V jusqu'au la aigu sur fa.
 THEME = [
     ("F4", 1.5), ("C5", .5), ("C5", 2),
-    ("Bb4", 1), ("G4", .5), ("Bb4", .5), ("Eb5", 2),
-    ("D5", 1.5), ("C5", .5), ("Bb4", 1), ("F4", 1),
-    ("A4", 3), ("C5", 1),
-    ("Ab4", 1.5), ("Db5", .5), ("F5", 2),
-    ("Eb5", 1.5), ("F5", .5), ("G5", 2),
+    ("D5", 1), ("G4", .5), ("C5", .5), ("E5", 2),
+    ("F5", 1.5), ("E5", .5), ("D5", 1), ("A4", 1),
+    ("D5", 3), ("C5", 1),
+    ("Bb4", 1.5), ("D5", .5), ("F5", 2),
+    ("E5", 1.5), ("F5", .5), ("G5", 2),
     ("A5", 3), ("G5", .5), ("F5", .5),
     ("F5", 2), (None, 2)]
-# L'exploration, au violon seul (doublé au célesta) : le si bécarre sur sol/fa.
+# L'exploration, au violoncelle seul (une octave plus bas qu'écrit ici).
 EXPLO_M = [
-    ("C5", 1), ("A4", 1), ("C5", 1), ("F5", 1),
-    ("D5", 2), ("B4", 1), ("G4", 1),
-    ("A4", 1), ("C5", 1), ("F5", 1.5), ("E5", .5),
-    ("D5", 3), (None, 1),
+    ("A4", 1), ("D5", 1), ("F5", 1.5), ("E5", .5),
+    ("D5", 2), ("Bb4", 1), ("F4", 1),
+    ("A4", 1), ("C5", 1), ("F5", 2),
+    ("E5", 1.5), ("D5", .5), ("E5", 2),
     ("A4", 1), ("D5", 1), ("F5", 1), ("A5", 1),
     ("F5", 1.5), ("D5", .5), ("Bb4", 2),
     ("Bb4", 1), ("D5", 1), ("G5", 1.5), ("F5", .5),
     ("F5", 2), ("E5", 2)]
 # La montée : la tête du thème sur chaque accord, de plus en plus haut.
 APPELS = [("F4", 1.5), ("Bb4", .5), ("Bb4", 2), ("G4", 1.5), ("C5", .5), ("C5", 2),
-          ("Bb4", 1.5), ("Eb5", .5), ("Eb5", 2), ("C5", 1.5), ("F5", .5), ("F5", 2)]
-FIN_M = [("Eb5", 1.5), ("Eb5", .5), ("F5", 2), ("G5", 4)]
-assert c.duree_ligne(APPEL) == 8 and c.duree_ligne(FIN_M) == 8
-assert c.duree_ligne(THEME) == 32 and c.duree_ligne(EXPLO_M) == 32 and c.duree_ligne(APPELS) == 16
+          ("A4", 1.5), ("E5", .5), ("E5", 2), ("D5", 1.5), ("A5", .5), ("A5", 2)]
+FIN_M = [("E5", 1.5), ("E5", .5), ("F#5", 2), ("G5", 4)]
+assert c.duree_ligne(FIN_M) == 8 and c.duree_ligne(APPELS) == 16
+assert c.duree_ligne(THEME) == 32 and c.duree_ligne(EXPLO_M) == 32
+
+
+def nuancer(ev, debut, mesures, ampleur=8, elan=0):
+    """Chaque phrase de quatre mesures enfle puis retombe (± ampleur/2), et
+    la ligne gagne « elan » de vélocité de son début à sa fin."""
+    sortie = []
+    for t, n, d, v in ev:
+        x = (t - debut) / 16 % 1
+        v += ampleur * (math.sin(math.pi * x) - 0.5) + elan * (t - debut) / (mesures * 4)
+        sortie.append((t, n, d, v))
+    return sortie
+
+
+def vivant(ev, graine, ecart=3):
+    """Deux notes voisines n'ont jamais tout à fait la même force (fixé par
+    la graine : le rendu est le même à chaque fois)."""
+    rng = np.random.default_rng(graine)
+    return [(t, n, d, v + rng.integers(-ecart, ecart + 1)) for t, n, d, v in ev]
 
 
 def melodies():
-    montee = [(t, n, d, v + 4 * int((t - MONTEE * 4) // 4))
-              for t, n, d, v in c.ligne(APPELS, MONTEE * 4, vel=86)]
+    montee = [(t, n, d, v + 5 * int((t - MONTEE * 4) // 4))
+              for t, n, d, v in c.ligne(APPELS, MONTEE * 4, vel=80)]
     return {
-        "fanfare": c.ligne(APPEL, FANFARE * 4, vel=98),
-        "thème": c.ligne(THEME, THEME1 * 4, vel=96),
-        "exploration": c.ligne(EXPLO_M, EXPLO * 4, vel=88),
+        "thème": nuancer(c.ligne(THEME, THEME1 * 4, vel=90), THEME1 * 4, 8, elan=6),
+        "exploration": nuancer(c.ligne(EXPLO_M, EXPLO * 4, vel=84, decalage=-12), EXPLO * 4, 8),
         "montée": montee,
-        "thème 2": c.ligne(THEME, THEME2 * 4, vel=102, decalage=2),
+        "thème 2": nuancer(c.ligne(THEME, THEME2 * 4, vel=98, decalage=2), THEME2 * 4, 8, elan=6),
         "fin": c.ligne(FIN_M, FIN * 4, vel=104),
     }
 
 
-# Volumes réglés en mesurant les pistes séparées : les violons (toute la
-# mélodie) vers −19 LUFS, au moins 5 dB au-dessus du reste dans chaque partie ;
-# les timbales, d'abord aussi fortes que la mélodie, baissées de 6 dB ; le galop
-# et le taiko vers −26 et −28 LUFS pour l'élan ; les côtés 11 dB sous le centre.
+# Volumes réglés en mesurant les pistes séparées (verifier.py).
 VOLUMES = {
-    "violons": 1.0, "cors": 0.8, "cuivres": 0.8, "galop": 1.2, "cordes": 0.45,
-    "violoncelles": 0.5, "contrebasses": 0.5, "timbales": 0.3, "harpe": 0.36,
-    "celesta": 0.55, "glock": 0.4, "choeur": 0.4, "taiko": 0.55, "caisse": 0.35, "cymbale": 1.0,
+    "violons": 1.0, "altos": 0.55, "violoncelle": 0.9, "piano": 0.5, "cordes": 0.45,
+    "violoncelles": 0.5, "contrebasses": 0.5, "cors": 0.8, "choeur": 0.4,
+    "timbales": 0.3, "taiko": 0.55, "caisse": 0.35, "cymbale": 1.0,
 }
-JUSTESSE = [("violin", ["A4", "A5"]), ("french_horn", ["F3", "A4"]), ("viola", ["C4"]),
-            ("cello", ["F3"]), ("contrabass", ["F2"]), ("string_ensemble", ["C4"]),
-            ("brass_ensemble", ["F4"]), ("timpani", ["F2", "C3"]), ("harp", ["F4", "C6"]),
-            ("celesta", ["C6"]), ("glockenspiel", ["G6"]), ("choir", ["A4"])]
+JUSTESSE = [("violin", ["A4", "A5"]), ("viola", ["A3", "C4"]), ("cello", ["F3", "A3"]),
+            ("contrabass", ["F2"]), ("string_ensemble", ["C4"]), ("piano", ["F3", "A4"]),
+            ("french_horn", ["F3", "A4"]), ("timpani", ["F2", "C3"]), ("choir", ["A4"])]
 
 
 def section(m):
@@ -158,150 +189,113 @@ def frappes(part, coups, maxi):
     c.placer(part, ev, TOTAL)
 
 
+def ostinato(mm, a, base):
+    """Le piano en croches groupées 3 + 3 + 2 (grave, quinte, octave ×2,
+    puis la tierce et l'octave), une octave au-dessus de l'accord tenu (il
+    s'entend sur un téléphone) ; quatre croches par demi-mesure."""
+    ev = []
+    for debut, nom, d in moities(a):
+        v = [c.transposer(n, 12) for n in ACCORDS[nom][1]]
+        motif = [0, 1, 2, 0, 1, 2, 3, 2] if d == 4 else [0, 1, 2, 3]
+        for k, i in enumerate(motif):
+            accent = 14 if (d == 4 and k in (0, 3, 6)) or (d == 2 and k == 0) else 0
+            ev.append((mm * 4 + debut + k * .5, v[i], .5, base + accent))
+    return ev
+
+
 def construire(score):
     V = VOLUMES
     ici = sys.modules[__name__]
     m = melodies()
-    themes = ("thème", "montée", "thème 2")
 
-    # --- Violons : toute la mélodie (avec les cors dans la fanfare et la montée).
-    ev = m["fanfare"] + m["thème"] + m["exploration"] + m["montée"] + m["thème 2"] + m["fin"]
+    # --- Violons : les thèmes, la montée, la fin. L'exploration se tait pour
+    # le violoncelle seul.
+    ev = vivant(m["thème"] + m["montée"] + m["thème 2"] + m["fin"], 1)
     c.placer(score.part("violons", instrument="violin", detune=0, volume=V["violons"],
-                        lowpass=9000, pan=-0.05, reverb=0.25, reverb_type="hall",
+                        vel_to_filter=5000, lowpass=10000, pan=-0.05, reverb=0.3, reverb_type="hall",
                         humanize=0.2), ev, TOTAL)
 
-    # --- Cors : l'appel de la fanfare, le thème une octave plus bas, les
-    # appels de la montée, la fin.
-    bas = [(t, c.transposer(n, -12), d, v) for t, n, d, v in m["thème"] + m["thème 2"] + m["fin"]]
-    c.placer(score.part("cors", instrument="french_horn", envelope="bowed", volume=V["cors"],
-                        lowpass=3000, pan=0.08, reverb=0.3, reverb_type="hall", humanize=0.2),
-             m["fanfare"] + bas + m["montée"], TOTAL)
+    # --- Altos : la mélodie une octave plus bas, quand l'orchestre grandit
+    # (la montée, le second thème, la fin).
+    ev = [(t, c.transposer(n, -12), d, v - 8) for t, n, d, v in m["montée"] + m["thème 2"] + m["fin"]]
+    c.placer(score.part("altos", instrument="viola", detune=0, volume=V["altos"], pan=0.1, vel_to_filter=3500,
+                        reverb=0.3, reverb_type="hall", humanize=0.2), vivant(ev, 2), TOTAL)
 
-    # --- Cuivres : les coups de la fanfare, de la montée, des fins de phrase, de la fin.
-    ev = [(0, ACCORDS["F"][1], 1.5, 110),
-          (4, ACCORDS["Db"][1], 1, 96), (5.5, ACCORDS["Db"][1], .5, 90), (6, ACCORDS["Eb"][1], 2, 104)]
-    for k, a in enumerate(GRILLE[MONTEE:THEME2]):
-        t0 = (MONTEE + k) * 4
-        ev += [(t0, ACCORDS[a][1], 1.5, 70 + 8 * k), (t0 + 2, ACCORDS[a][1], 1.5, 66 + 8 * k)]
-    for mm, v in ((THEME1 + 7, 82), (THEME2 + 3, 92), (THEME2 + 7, 98)):
-        a = ACCORDS[GRILLE[mm]][1]
-        ev += [(mm * 4 + 2, a, .5, v), (mm * 4 + 2.75, a, .25, v - 10), (mm * 4 + 3, a, 1, v + 4)]
-    t0 = FIN * 4
-    ev += [(t0, ACCORDS["Eb"][1], 1, 100), (t0 + 1.5, ACCORDS["Eb"][1], .5, 94),
-           (t0 + 2, ACCORDS["F"][1], 2, 106), (t0 + 4, ACCORDS["G"][1], 3.5, 112)]
-    c.placer(score.part("cuivres", instrument="brass_ensemble", envelope="bowed",
-                        volume=V["cuivres"], pan=-0.05, spread=0.2, lowpass=4500, reverb=0.35, reverb_type="hall",
-                        humanize=0.1), ev, TOTAL)
+    # --- Violoncelle seul : le chant de l'exploration.
+    c.placer(score.part("violoncelle", instrument="cello", volume=V["violoncelle"], pan=-0.05, vel_to_filter=3000,
+                        reverb=0.3, reverb_type="hall", humanize=0.2),
+             vivant(m["exploration"], 3), TOTAL)
 
-    # --- Altos au galop (croche, deux doubles) sur la quinte de l'accord.
+    # --- Piano : l'ostinato en croches partout, sauf l'exploration (des arpèges
+    # doux, une octave plus haut) et le dernier accord, tenu.
+    ev = []
+    for mm, a in enumerate(GRILLE[:MESURES - 1]):
+        s = section(mm)
+        if s == "exploration":
+            for debut, nom, d in moities(a):
+                v = [c.transposer(n, 12) for n in ACCORDS[nom][1]]
+                motif = [v[0], v[1], v[2], v[3], c.transposer(v[0], 12), v[3], v[2], v[1]]
+                for k in range(int(d * 2)):
+                    ev.append((mm * 4 + debut + k * .5, motif[k % 8], .5, 62 if k % 2 == 0 else 52))
+            continue
+        base = {"intro": 62 + 6 * mm, "thème": 64, "montée": 62 + 5 * (mm - MONTEE),
+                "thème 2": 70, "fin": 74}[s]
+        ev += ostinato(mm, a, base)
+    ev = vivant(ev, 4, ecart=4)
+    ev.append((FIN * 4 + 4, ACCORDS["G"][1] + ["G5"], 4, 96))
+    c.placer_resonant(ici, c.voix(score, "piano", 3, instrument="piano", volume=V["piano"], pan=-0.1,
+                                  vel_to_filter=6000, lowpass=9000, reverb=0.3, reverb_type="hall", humanize=0.1),
+                      ev, 1.0)
+
+    # --- Cordes : l'accord tenu, qui enfle avec la musique.
     ev = []
     for mm, a in enumerate(GRILLE):
         s = section(mm)
-        if s not in themes and s != "fanfare":
-            continue
-        dv = 4 * (mm - MONTEE) if s == "montée" else 6 if s == "thème 2" else 0
-        for debut, nom, d in moities(a):
-            n = ACCORDS[nom][1][1]
-            for b in range(d):
-                t = mm * 4 + debut + b
-                if t == 0:
-                    continue  # le premier temps : le coup de la fanfare seul
-                ev += [(t, n, .5, 84 + dv), (t + .5, n, .25, 60 + dv), (t + .75, n, .25, 66 + dv)]
-    c.placer(score.part("galop", instrument="viola", envelope="staccato", detune=0,
-                        volume=V["galop"], pan=0.1, reverb=0.25, reverb_type="hall",
-                        humanize=0.1), ev, TOTAL)
-
-    # --- Cordes : l'accord tenu (doux dans l'exploration, qui monte dans la montée).
-    ev = []
-    for mm, a in enumerate(GRILLE):
-        s = section(mm)
-        if s == "fanfare":
-            continue
-        v = {"thème": 64, "exploration": 56, "montée": 58 + 6 * (mm - MONTEE),
-             "thème 2": 72, "fin": 74}[s]
+        v = {"intro": 62 + 8 * mm, "thème": 60 + (4 if mm >= THEME1 + 4 else 0), "exploration": 54,
+             "montée": 58 + 6 * (mm - MONTEE), "thème 2": 70, "fin": 74}[s]
         for debut, nom, d in moities(a):
             ev.append((mm * 4 + debut, ACCORDS[nom][1], d, v))
     c.placer(score.part("cordes", instrument="string_ensemble", volume=V["cordes"], spread=0.25,
                         reverb=0.4, reverb_type="hall", humanize=0.2), ev, TOTAL)
 
-    # --- Violoncelles : la basse à l'octave, au pas de marche dans les thèmes ;
-    # contrebasses : la basse tenue.
+    # --- Violoncelles : la basse à l'octave, en 3 + 3 + 2 (noire pointée,
+    # noire pointée, noire) ; en croches dans la montée ; tenue dans
+    # l'exploration. Contrebasses : la basse tenue.
     evc, evb = [], []
     for mm, a in enumerate(GRILLE):
         s = section(mm)
         t0 = mm * 4
-        if s in ("thème", "thème 2") or (s == "fanfare" and mm > FANFARE):
-            if isinstance(a, tuple):
-                r1, r2 = (c.transposer(ACCORDS[x][0], 12) for x in a)
-                evc += [(t0, r1, 1.5, 90), (t0 + 1.5, r1, .5, 70), (t0 + 2, r2, 2, 88)]
-            else:
-                r = c.transposer(ACCORDS[a][0], 12)
-                evc += [(t0, r, 1.5, 90), (t0 + 1.5, r, .5, 70), (t0 + 2, r, 1, 84), (t0 + 3, r, 1, 78)]
-        elif s == "montée":
-            r = c.transposer(ACCORDS[a][0], 12)
-            evc += [(t0 + k * .5, r, .5, 72 + 4 * (mm - MONTEE) + (8 if k % 2 == 0 else 0)) for k in range(8)]
-        else:
+        if s == "exploration" or mm == MESURES - 1:
             for debut, nom, d in moities(a):
-                evc.append((t0 + debut, c.transposer(ACCORDS[nom][0], 12), d, 72))
+                evc.append((t0 + debut, c.transposer(ACCORDS[nom][0], 12), d, 66))
+        elif s == "montée":
+            r = c.transposer(ACCORDS[a if isinstance(a, str) else a[1]][0], 12)
+            evc += [(t0 + k * .5, r, .5, 70 + 4 * (mm - MONTEE) + (8 if k % 2 == 0 else 0)) for k in range(8)]
+        elif isinstance(a, tuple):
+            r1, r2 = (c.transposer(ACCORDS[x][0], 12) for x in a)
+            evc += [(t0, r1, 1.5, 88), (t0 + 1.5, r1, .5, 70), (t0 + 2, r2, 1, 82), (t0 + 3, r2, 1, 76)]
+        else:
+            r = c.transposer(ACCORDS[a][0], 12)
+            evc += [(t0, r, 1.5, 88), (t0 + 1.5, r, 1.5, 76), (t0 + 3, r, 1, 80)]
         for debut, nom, d in moities(a):
-            evb.append((t0 + debut, ACCORDS[nom][0], d, 72 if s == "exploration" else 90))
-    c.placer(score.part("violoncelles", instrument="cello", volume=V["violoncelles"], pan=0.15,
-                        reverb=0.3, reverb_type="hall", humanize=0.15), evc, TOTAL)
+            evb.append((t0 + debut, ACCORDS[nom][0], d, 70 if s == "exploration" else 88))
+    c.placer(score.part("violoncelles", instrument="cello", volume=V["violoncelles"], pan=0.15, vel_to_filter=2000,
+                        reverb=0.3, reverb_type="hall", humanize=0.15), vivant(evc, 5), TOTAL)
     c.placer(score.part("contrebasses", instrument="contrabass", sub_osc=0, highpass=40,
                         volume=V["contrebasses"], reverb=0.25, reverb_type="hall",
                         humanize=0.1), evb, TOTAL)
 
-    # --- Timbales : la fondamentale de l'accord, sur 1 et 3, et des roulements
-    # avant chaque grande entrée.
+    # --- Cors : des accords tenus, doux et sombres (jamais la mélodie ni des
+    # coups), qui enflent dans la montée et portent le second thème.
     ev = []
-    for mm, a in enumerate(GRILLE):
+    for mm in range(MONTEE, MESURES):
         s = section(mm)
-        t0 = mm * 4
-        if s == "exploration":
-            if mm % 2 == 0:
-                ev.append((t0, TIMBALE[a if isinstance(a, str) else a[0]], 4, 62))
-            continue
-        for debut, nom, d in moities(a):
-            ev.append((t0 + debut, TIMBALE[nom], 2, 100 if debut == 0 else 84))
-            if d == 4:
-                ev.append((t0 + 2, TIMBALE[nom], 2, 80))
-    for fin_roul, note in ((THEME1 * 4, "Eb2"), (THEME2 * 4, "F2"), (FIN * 4 + 4, "F2")):
-        ev = [e for e in ev if not (fin_roul - 1 <= e[0] < fin_roul)]
-        ev += [(fin_roul - 1 + k * .25, note, .25, 70 + 9 * k) for k in range(4)]
-    ev = sorted(e for e in ev if e[0] <= FIN * 4 + 4)
-    ev[-1] = (ev[-1][0], ev[-1][1], 4, 110)  # le dernier coup sonne toute la mesure
-    ev = [(t, n, min(d, (ev[j + 1][0] if j + 1 < len(ev) else TOTAL) - t), v)
-          for j, (t, n, d, v) in enumerate(ev)]
-    c.placer(score.part("timbales", instrument="timpani", volume=V["timbales"], highpass=45, lowpass=4000,
-                        reverb=0.25, reverb_type="hall",
-                        humanize=0.1), ev, TOTAL)
-
-    # --- Harpe : arpèges dans l'exploration, et une montée en doubles à la
-    # fin du premier thème.
-    ev = []
-    for mm in range(EXPLO, MONTEE):
+        v = {"montée": 56 + 7 * (mm - MONTEE), "thème 2": 66, "fin": 78}[s]
         for debut, nom, d in moities(GRILLE[mm]):
-            v = ACCORDS[nom][1]
-            motif = [v[0], v[1], v[2], v[3], c.transposer(v[0], 12), v[3], v[2], v[1]]
-            for k in range(int(d * 2)):
-                ev.append((mm * 4 + debut + k * .5, motif[k % 8], .5, 70 if k % 2 == 0 else 60))
-    t0 = (THEME1 + 7) * 4 + 2
-    for k, n in enumerate(["F3", "A3", "C4", "F4", "A4", "C5", "F5", "A5"]):
-        ev.append((t0 + k * .25, n, .25, 56 + 5 * k))
-    c.placer_resonant(ici, c.voix(score, "harpe", 3, instrument="harp", volume=V["harpe"], lowpass=7000,
-                                  pan=0.2, reverb=0.35, reverb_type="hall", humanize=0.15),
-                      ev, 1.5)
-
-    # --- Célesta : la mélodie de l'exploration, une octave plus haut ;
-    # glockenspiel : il fait briller le second thème et la fin.
-    ev = [(t, c.transposer(n, 12), d, v - 30) for t, n, d, v in m["exploration"]]
-    c.placer_resonant(ici, c.voix(score, "celesta", 2, instrument="celesta", volume=V["celesta"],
-                                  pan=-0.15, reverb=0.35, reverb_type="hall", humanize=0.15),
-                      ev, 1.0, etouffer=False)
-    ev = [(t, c.transposer(n, 12), d, v - 34) for t, n, d, v in m["thème 2"] + m["fin"]]
-    c.placer_resonant(ici, c.voix(score, "glock", 2, instrument="glockenspiel", volume=V["glock"],
-                                  pan=0.15, reverb=0.3, reverb_type="hall", humanize=0.15),
-                      ev, 1.0, etouffer=False)
+            ev.append((mm * 4 + debut, ACCORDS[nom][1][:3], d, v))
+    c.placer(score.part("cors", instrument="french_horn", envelope="bowed", volume=V["cors"],
+                        lowpass=1500, pan=0.12, reverb=0.35, reverb_type="hall", humanize=0.15),
+             ev, TOTAL)
 
     # --- Chœur (« ah ») : le second thème et la fin.
     ev = []
@@ -311,9 +305,39 @@ def construire(score):
     c.placer(score.part("choeur", instrument="choir", volume=V["choeur"], spread=0.15, humanize=0.1),
              ev, TOTAL)
 
-    # --- Percussions : taiko (tom grave) au pas des violoncelles, « don-doko »
-    # toutes les deux mesures ; caisse claire en roulement à la fin de la montée ; cymbale aux
-    # grandes entrées seulement.
+    # --- Timbales : un coup au début de chaque phrase de deux mesures, le
+    # 3 + 3 + 2 dans la montée, des roulements avant les grandes entrées.
+    ev = []
+    for mm, a in enumerate(GRILLE):
+        s = section(mm)
+        t0 = mm * 4
+        premier = a if isinstance(a, str) else a[0]
+        if s == "exploration":
+            if mm % 2 == 0:
+                ev.append((t0, TIMBALE[premier], 4, 60))
+        elif s == "montée":
+            dernier = a if isinstance(a, str) else a[1]
+            ev += [(t0, TIMBALE[premier], 1.5, 72 + 8 * (mm - MONTEE)),
+                   (t0 + 1.5, TIMBALE[premier], 1.5, 64 + 8 * (mm - MONTEE)),
+                   (t0 + 3, TIMBALE[dernier], 1, 68 + 8 * (mm - MONTEE))]
+        elif s == "fin":
+            if mm == FIN:
+                ev += [(t0, TIMBALE["C"], 2, 96), (t0 + 2, TIMBALE["D"], 2, 100)]
+        elif (mm - THEME1) % 2 == 0 or mm == INTRO:
+            ev.append((t0, TIMBALE[premier], 4, 104 if mm == INTRO else 90))
+    for fin_roul, note in ((THEME1 * 4, "C3"), (THEME2 * 4, "D2"), (FIN * 4 + 4, "D2")):
+        ev = [e for e in ev if not (fin_roul - 1 <= e[0] < fin_roul)]
+        ev += [(fin_roul - 1 + k * .25, note, .25, 66 + 9 * k) for k in range(4)]
+    ev.append((FIN * 4 + 4, "G2", 4, 110))  # le dernier coup sonne toute la mesure
+    ev = sorted(ev)
+    ev = [(t, n, min(d, (ev[j + 1][0] if j + 1 < len(ev) else TOTAL) - t), v)
+          for j, (t, n, d, v) in enumerate(ev)]
+    c.placer(score.part("timbales", instrument="timpani", volume=V["timbales"], highpass=45, lowpass=4000,
+                        reverb=0.3, reverb_type="hall", humanize=0.1), ev, TOTAL)
+
+    # --- Percussions : le taiko (tom grave) en 3 + 3 + 2 avec les violoncelles
+    # et le piano, une croche de plus toutes les deux mesures ; caisse claire en
+    # roulement à la fin de la montée ; cymbale aux grandes entrées seulement.
     taiko, caisse, cymb = [], [], []
     T = D.LOW_TOM
     for mm in range(MESURES):
@@ -321,7 +345,7 @@ def construire(score):
         s = section(mm)
         if s == "exploration":
             if mm % 4 == 2:
-                taiko.append((t0, T, 64))
+                taiko.append((t0, T, 62))
             continue
         if s == "fin":
             if mm == FIN:
@@ -330,17 +354,17 @@ def construire(score):
                 taiko.append((t0, T, 112))
             continue
         if s == "montée":
-            taiko += [(t0 + k * .5, T, 62 + 6 * (mm - MONTEE) + (10 if k % 2 == 0 else 0)) for k in range(8)]
+            taiko += [(t0 + k * .5, T, 56 + 6 * (mm - MONTEE) + (10 if k % 2 == 0 else 0)) for k in range(8)]
             continue
-        taiko += [(t0, T, 96), (t0 + 1.5, T, 64), (t0 + 2, T, 80)]
-        if mm % 2 == 1:  # « don-doko » toutes les deux mesures
-            taiko += [(t0 + 3, T, 70), (t0 + 3.5, T, 66), (t0 + 3.75, T, 74)]
-        else:
-            taiko.append((t0 + 3, T, 70))
+        taiko += [(t0, T, 96), (t0 + 1.5, T, 66), (t0 + 3, T, 78)]
+        if mm % 2 == 1:
+            taiko.append((t0 + 3.5, T, 70))
+    taiko = [(t, s, v + d) for (t, s, v), (_, _, _, d) in
+             zip(taiko, vivant([(0, 0, 0, 0)] * len(taiko), 6, ecart=4))]
     t0 = (THEME2 - 1) * 4
-    caisse += [(t0 + k * .25, D.SNARE, 40 + 4 * k) for k in range(16)]
-    for mm in (FANFARE, THEME1, THEME2, MESURES - 1):
-        cymb.append((mm * 4, D.CRASH, 92))
+    caisse += [(t0 + k * .25, D.SNARE, 38 + 4 * k) for k in range(16)]
+    for mm in (THEME1, THEME2, MESURES - 1):
+        cymb.append((mm * 4, D.CRASH, 90))
     batterie = [("taiko", taiko, 2, dict(reverb=0.35, reverb_type="hall", lowpass=2500, highpass=50)),
                 ("caisse", caisse, 1, dict(reverb=0.3, reverb_type="hall", pan=-0.1)),
                 ("cymbale", cymb, 8, dict(highpass=300, lowpass=9000, pan=0.15, reverb=0.3,
