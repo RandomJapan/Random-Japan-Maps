@@ -433,9 +433,9 @@ The owner then asked: « Fait 2 autres musiques avec une ambiance différente à
 ### The « Grande aventure » theme (`outils/video/musique/grande_aventure.py`, 2026-12-04)
 
 The owner then asked: « fais une 4e musique plus dans un style aventure ». An orchestral, heroic theme, same rules: original melody, no rights, at about −20 LUFS in an edit.
-- **The piece** (`videos/musique/grande-aventure.wav`, 64 s plus the reverb tail, 71 s in all). F major, then G major; 120 BPM (beat 0.5 s, bar 2 s); 32 bars: a fanfare from second 0 (2) · the theme at 4 s (8) · a softer exploration at 20 s (8) · a climb at 36 s (4) · the theme a tone higher, with the choir, at 44 s (8) · the end at 60 s (2).
+- **The piece** (`videos/musique/grande-aventure.wav`, 58 s plus the reverb tail, 65 s in all). F major, then G major; 132 BPM (beat 0.455 s, bar 1.82 s); 32 bars: a fanfare from second 0 (2) · the theme at 3.6 s (8) · a softer exploration at 18.2 s (8) · a climb at 32.7 s (4) · the theme a tone higher, with the choir, at 40 s (8) · the end at 54.5 s (2).
   - Harmony: heroic chords borrowed from the minor (♭VI–♭VII–I: D♭ E♭ F, later E♭ F G). The exploration is in Lydian (G/F over F).
-  - Orchestration: the violins carry the whole melody and the horns double it an octave lower. The violas gallop (an eighth and two sixteenths on every beat), and the timpani and a taiko (low tom) push. The exploration has harp arpeggios and celesta; the last theme adds a choir and a glockenspiel.
+  - Orchestration: the violins carry the whole melody and the horns double it an octave lower. The violas gallop (an eighth and two sixteenths on every beat), and the timpani and a taiko (low tom, in step with the cellos, with a « don-doko » every two bars) push. The exploration has harp arpeggios and celesta; the last theme adds a choir and a glockenspiel.
   - For travel, hikes, islands, volcanoes, lost or spectacular places, the 3D walk.
 - **Instruments**:
   - The oboe and the clarinet have the flute's growing vibrato (`sin(2π(f + vib)·t)`), like the trumpet: not used.
@@ -448,7 +448,7 @@ The owner then asked: « fais une 4e musique plus dans un style aventure ». An 
   - a 4 kHz low-pass on the timpani and a 7 kHz one on the harp removed the mallet and pluck ticks the click detector found.
 
   Its brightness (1.3 kHz) and its share of mids match « ancien Japon ». It is an orchestra, darker than the J-pop (3.4 kHz) and the city pop (2.2 kHz).
-- Sent as MP3 on 2026-12-04, awaiting the owner's ear. It is not yet one of the videos' musics: if they validate it, the music line of `decisions-en-vigueur.md` gets a fourth theme.
+- Sent as MP3 on 2026-12-04 at 120 BPM. The owner: « vraiment pas mal, juste si tu pourrais la rendre un peu plus rapide au niveau du rythme ». Now 132 BPM (+10 %), and the taiko plays in step with the cellos instead of on 1 and 3 only; the checks still pass. Awaiting their ear again. It is not yet one of the videos' musics: if they validate it, the music line of `decisions-en-vigueur.md` gets a fourth theme.
 
 ### The YouTube Shorts robot (`outils/youtube_shorts.py`, 2026-11-22)
 

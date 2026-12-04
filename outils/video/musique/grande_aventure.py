@@ -6,11 +6,14 @@ de randonnée, d'îles, de volcans, de lieux perdus ou spectaculaires, de la
 balade 3D : les cors et les violons chantent, les altos galopent, les
 timbales et un taiko poussent (la touche japonaise).
 
-Écriture : fa majeur puis sol majeur, 120 BPM (un temps = 0,5 s, une mesure
-= 2 s), 32 mesures (64 s) :
-  fanfare (2), dès la première seconde · thème (8), à 4 s · exploration,
-  plus douce (8), à 20 s · montée (4), à 36 s · thème un ton plus haut,
-  avec le chœur (8), à 44 s · fin (2).
+Écriture : fa majeur puis sol majeur, 132 BPM (un temps = 0,455 s, une
+mesure = 1,82 s), 32 mesures (58 s) :
+  fanfare (2), dès la première seconde · thème (8), à 3,6 s · exploration,
+  plus douce (8), à 18,2 s · montée (4), à 32,7 s · thème un ton plus haut,
+  avec le chœur (8), à 40 s · fin (2), à 54,5 s.
+D'abord à 120 BPM ; le propriétaire, après écoute : « vraiment pas mal,
+juste si tu pourrais la rendre un peu plus rapide au niveau du rythme ».
+Passée à 132 BPM (+10 %), avec un taiko plus serré.
 Harmonie : les accords « héroïques » empruntés au mineur (♭VI – ♭VII – I :
 ré♭ mi♭ fa, puis mi♭ fa sol) ; l'exploration en mode lydien (sol/fa sur
 fa : le si bécarre de l'émerveillement) ; la montée va de si♭ à do, puis
@@ -33,7 +36,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import commun as c  # noqa: E402
 
 NOM = "grande-aventure"
-BPM = 120
+BPM = 132
 FANFARE, THEME1, EXPLO, MONTEE, THEME2, FIN = 0, 2, 10, 18, 22, 30
 MESURES = 32
 TOTAL = MESURES * 4
@@ -308,8 +311,8 @@ def construire(score):
     c.placer(score.part("choeur", instrument="choir", volume=V["choeur"], spread=0.15, humanize=0.1),
              ev, TOTAL)
 
-    # --- Percussions : taiko (tom grave) sur 1 et 3, « don-doko » en fin de
-    # phrase ; caisse claire en roulement à la fin de la montée ; cymbale aux
+    # --- Percussions : taiko (tom grave) au pas des violoncelles, « don-doko »
+    # toutes les deux mesures ; caisse claire en roulement à la fin de la montée ; cymbale aux
     # grandes entrées seulement.
     taiko, caisse, cymb = [], [], []
     T = D.LOW_TOM
@@ -329,9 +332,11 @@ def construire(score):
         if s == "montée":
             taiko += [(t0 + k * .5, T, 62 + 6 * (mm - MONTEE) + (10 if k % 2 == 0 else 0)) for k in range(8)]
             continue
-        taiko += [(t0, T, 96), (t0 + 2, T, 78)]
-        if mm % 4 == 1:
-            taiko += [(t0 + 3.5, T, 70), (t0 + 3.75, T, 76)]
+        taiko += [(t0, T, 96), (t0 + 1.5, T, 64), (t0 + 2, T, 80)]
+        if mm % 2 == 1:  # « don-doko » toutes les deux mesures
+            taiko += [(t0 + 3, T, 70), (t0 + 3.5, T, 66), (t0 + 3.75, T, 74)]
+        else:
+            taiko.append((t0 + 3, T, 70))
     t0 = (THEME2 - 1) * 4
     caisse += [(t0 + k * .25, D.SNARE, 40 + 4 * k) for k in range(16)]
     for mm in (FANFARE, THEME1, THEME2, MESURES - 1):
