@@ -102,12 +102,13 @@ def melodies():
 
 
 # Volumes réglés en mesurant les pistes séparées (refrain complet) : la mélodie
-# vers −19,5 LUFS, la basse −23,5, le Rhodes −25, la grosse caisse et la caisse
-# claire −27, la guitare −28, le charleston −31 ; les coups courts (cuivres,
+# vers −19,5 LUFS, la basse −23,5, le Rhodes −25, la grosse caisse −27, la
+# caisse claire (refaite dans commun.py) 8 dB sous la mélodie (le propriétaire
+# la trouvait trop forte à 5 dB), la guitare −28, le charleston −31 ; les coups courts (cuivres,
 # toms, cymbale) jugés sur leur propre durée.
 VOLUMES = {
     "lead": 1.16, "vibra": 0.53, "rhodes": 1.16, "guitare": 2.1, "basse": 0.475,
-    "cordes": 0.5, "cuivres": 0.6, "grosse_caisse": 0.89, "caisse": 0.88, "clap": 0.65,
+    "cordes": 0.5, "cuivres": 0.6, "grosse_caisse": 0.89, "caisse": 0.52, "clap": 0.65,
     "charley": 0.8, "percus": 0.9, "cymbale": 0.4, "toms": 0.42,
 }
 JUSTESSE = [("electric_piano", ["A3", "E4"]), ("vibraphone", ["C5", "G5"]),

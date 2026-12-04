@@ -24,7 +24,13 @@ sortie, koto, flûte, fin des notes pincées), mesurés le 2026-12-04 :
   d'un coup à 50-90 % de leur niveau (un clic à chaque note) : 2 ms
   d'entrée (1 ms pour les cordes pincées, qui gardent leur attaque) ;
 - la trompette et le saxophone ont le même vibrato qui grandit que la
-  flûte (±150 cents après 2 s) : ne pas les utiliser.
+  flûte (±150 cents après 2 s) : ne pas les utiliser ;
+- la caisse claire et le clap sont surtout un souffle blanc (58 % et 78 %
+  de leur énergie au-dessus de 5 kHz) : un « tss » trop fort, que le
+  propriétaire a entendu toutes les secondes. Ils sont refaits : une peau
+  qui sonne (185 et 330 Hz) et des timbres filtrés de 1 à 7,5 kHz pour la
+  caisse (14 % au-dessus de 5 kHz), des mains filtrées de 0,8 à 3,2 kHz
+  pour le clap (4 %).
 """
 import importlib
 import json
@@ -33,6 +39,7 @@ from pathlib import Path
 
 import numpy as np
 from pytheory import DrumSound, Score, Tone
+from scipy.signal import butter, sosfilt
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import ancien_japon as aj  # noqa: E402
@@ -107,6 +114,36 @@ OSCILLATEURS = {
 }
 
 
+# --- Caisse claire et clap --------------------------------------------------
+def caisse_claire(n, graine=7):
+    """Un « tak » : la peau (deux modes qui tombent un peu au coup) et le
+    timbre des chaînettes, du bruit filtré de 1 à 7,5 kHz qui s'éteint vite
+    (au lieu du souffle blanc de PyTheory)."""
+    rng = np.random.default_rng(graine)
+    t = np.arange(n) / TAUX
+    f1 = 185 * (1 + 0.25 * np.exp(-t / 0.012))
+    f2 = 330 * (1 + 0.2 * np.exp(-t / 0.010))
+    peau = (np.sin(2 * np.pi * np.cumsum(f1) / TAUX) * np.exp(-t / 0.045)
+            + 0.45 * np.sin(2 * np.pi * np.cumsum(f2) / TAUX) * np.exp(-t / 0.035))
+    timbre = sosfilt(butter(2, [1000, 7500], "band", fs=TAUX, output="sos"), rng.uniform(-1, 1, n))
+    timbre = timbre / (np.abs(timbre[:int(0.05 * TAUX)]).max() + 1e-9) * np.exp(-t / 0.04)
+    return np.tanh(1.3 * (0.8 * peau + 1.5 * timbre)).astype(np.float32)
+
+
+def clap(n, graine=11):
+    """Quatre mains à 9 ms d'écart puis une courte queue, dans le médium
+    (0,8 à 3,2 kHz) comme de vraies mains, au lieu du souffle blanc."""
+    rng = np.random.default_rng(graine)
+    t = np.arange(n) / TAUX
+    bruit = sosfilt(butter(2, [800, 3200], "band", fs=TAUX, output="sos"), rng.uniform(-1, 1, n))
+    bruit /= np.abs(bruit).max() + 1e-9
+    env = np.zeros(n)
+    for k, d in enumerate([0, 0.009, 0.018, 0.027]):
+        env += (t >= d) * np.exp(-np.clip(t - d, 0, None) / 0.005) * (0.8 + 0.1 * k)
+    env += (t >= 0.027) * 0.5 * np.exp(-np.clip(t - 0.027, 0, None) / 0.045)
+    return np.tanh(1.6 * bruit * env).astype(np.float32)
+
+
 def _fondre(onde, entree, sortie):
     """Fondus d'entrée et de sortie (en flottants), en échantillons."""
     n = len(onde)
@@ -170,6 +207,9 @@ def preparer_moteur():
         return onde
 
     jeu._render_drum_hit_cached = coup_fondu
+    jeu._synth_snare = caisse_claire  # le dispatch les cherche à chaque coup
+    jeu._synth_clap = clap
+    jeu._drum_cache.clear()
     jeu._moteur_commun = True
 
 

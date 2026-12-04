@@ -127,10 +127,12 @@ def melodies():
 
 # Volumes réglés en mesurant les pistes séparées : la mélodie 4 à 5 dB au-dessus
 # de la basse (la plus forte de l'accompagnement), la guitare et la grosse caisse
-# 2 dB sous la basse, le piano et les cordes 4 à 5 dB sous elle.
+# 2 dB sous la basse, le piano et les cordes 4 à 5 dB sous elle. La caisse claire
+# (refaite dans commun.py) 8 dB sous la mélodie : le propriétaire la trouvait
+# trop forte à 5 dB.
 VOLUMES = {
     "lead": 1.51, "lead_couplet": 1.8, "glock": 0.5, "piano": 0.77, "guitare": 0.2,
-    "basse": 0.39, "cordes": 0.4, "nappe": 0.42, "grosse_caisse": 0.53, "caisse": 0.56,
+    "basse": 0.39, "cordes": 0.4, "nappe": 0.42, "grosse_caisse": 0.53, "caisse": 0.33,
     "clap": 0.4, "charley": 0.47, "tambourin": 0.43, "cymbale": 0.5, "toms": 0.56,
 }
 JUSTESSE = [("synth_lead", ["A4", "E5"]), ("glockenspiel", ["A5"]), ("piano", ["D4", "A4"]),
