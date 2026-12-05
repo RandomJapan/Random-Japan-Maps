@@ -19,6 +19,9 @@ ICI = Path(__file__).resolve().parent
 sys.path.insert(0, str(ICI.parent / 'halloween'))
 from rushes import ffmpeg, tourner  # noqa: E402
 
+sys.path.insert(0, str(ICI.parent))
+from tourner import brancher_extraits  # noqa: E402
+
 PUBLIC = ICI.parents[2] / 'videos' / 'carte' / 'calendrier' / 'public'
 JOUR = '2026-12-15T10:30:00'
 OUVERTES = [1, 2, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14]
@@ -27,6 +30,23 @@ COMMUN = {'scripts': ['calendrier/plans.js'], 'halloween': False, 'heure': '10:3
 # cv-jours (les vidéos de Noël, plan-noel.md) : la nuit, du 1er au 24 décembre dans la même prise (__jourSuivant)
 NUIT_NOEL = {'heure': '21:30', 'jour': '2026-12-01T10:30:00', 'stockage': {'langue': 'en'}}
 PLANS = {'cv-cases': {}, 'cv-jours': NUIT_NOEL, 'cv-papier': NUIT_NOEL}
+# La vidéo d'hiver de la carte (plan-hiver.md, hiver.js) : le 8 décembre, les cases 1 à 7 ouvertes, sans la bannière « Installer
+# l'appli » (l'appli notée installée) ; le jour (10 h 30) ou la nuit (21 h 30). hv-fiche : le faux lecteur TikTok joue l'extrait de
+# la vidéo du lac Kussharo (public/extraits/kussharo.mp4, coupé de la vidéo du propriétaire : voir plan-hiver.md). Le site local
+# sur un autre port : SITE_LOCAL=http://localhost:8125 (le serveur « carte-video »).
+HIVER = {'scripts': ['calendrier/plans.js', 'calendrier/hiver.js'], 'jour': '2026-12-08T10:30:00', 'date': '2026-12-08',
+         'stockage': {'calendrierOuvert': json.dumps([1, 2, 3, 4, 5, 6, 7]), 'langue': 'en', 'appliInstallee': '1'}}
+PLANS.update({
+    'hv-carte': {**HIVER, 'heure': '10:30'},
+    'hv-noel': {**HIVER, 'heure': '21:30', 'jour': '2026-12-08T21:30:00'},
+    'hv-fiche': {**HIVER, 'heure': '10:30'},
+})
+KUSSHARO = '7702565933654592790'  # la vidéo TikTok du lac Kussharo
+EXTRAITS = {KUSSHARO: PUBLIC / 'extraits' / 'kussharo.mp4'}
+# jeu.js changé pendant les prises (comme outils/video/jeu/rushes.py) : les lieux de la partie posés par le film
+# (window.__LIEUX_JEU) ; sans eux, le tirage au sort habituel.
+CHANGES_JEU = [('function choisirLieux(credits, noel = etat?.noel) {',
+                'function choisirLieux(credits, noel = etat?.noel) { if (window.__LIEUX_JEU) return window.__LIEUX_JEU.map((id) => lieux().find((l) => l.id === id));')]
 
 # Avant tout autre script de la page (donc avant ralenti.js, qui lit Date.now) : l'horloge au jour voulu. La prise peut changer
 # de jour (__jourSuivant(j) : new Date() passe au j décembre, puis la carte refait ce qu'elle fait chaque minute, dont
@@ -66,16 +86,29 @@ class Contexte:
         return getattr(self._ctx, nom)
 
 
+def changer_jeu(route):
+    r = route.fetch()
+    texte = r.text()
+    for avant, apres in CHANGES_JEU:
+        assert avant in texte, f'jeu.js : introuvable : {avant}'
+        texte = texte.replace(avant, apres, 1)
+    route.fulfill(response=r, body=texte)
+
+
 class Navigateur:
-    """Le navigateur, dont chaque contexte reçoit d'abord l'horloge du 15 décembre (le moteur commun reste tel quel)."""
+    """Le navigateur, dont chaque contexte reçoit d'abord l'horloge du jour voulu (le moteur commun reste tel quel), les lieux de la
+    partie posés par le film et le faux lecteur TikTok (au ralenti du tournage)."""
 
     def __init__(self, nav):
         self.nav = nav
         self.jour = JOUR
+        self.facteur = 0.1
 
     def new_context(self, **options):
         ctx = self.nav.new_context(**options)
         ctx.add_init_script(DATE % self.jour)
+        ctx.route('**/jeu.js', changer_jeu)
+        brancher_extraits(ctx, {k: f for k, f in EXTRAITS.items() if f.exists()}, self.facteur)
         return Contexte(ctx)
 
 
@@ -90,6 +123,7 @@ def main():
         for nom in noms:
             reglages = {**COMMUN, **PLANS[nom], 'sortie': sortie}
             n.jour = reglages.get('jour', JOUR)
+            n.facteur = 0.4 if brouillon else 0.1
             if brouillon:
                 tourner(n, nom, reglages, vertical=True, facteur=0.4, ips=15)
                 subprocess.run([ffmpeg(), '-hide_banner', '-loglevel', 'error', '-y', '-i', str(sortie / f'{nom}.mp4'),

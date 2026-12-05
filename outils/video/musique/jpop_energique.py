@@ -37,6 +37,12 @@ TOTAL = MESURES * 4
 SECTIONS = [("intro", INTRO, COUPLET), ("couplet", COUPLET, PRE), ("pré-refr.", PRE, REFRAIN1),
             ("refrain", REFRAIN1, PONT), ("pont", PONT, REFRAIN2),
             ("refrain 2", REFRAIN2, FIN), ("fin", FIN, MESURES)]
+# la fin (accord tenu et arpège du glockenspiel), les mesures qui commencent par
+# une cymbale et celles qui finissent par un roulement de toms (jpop_hiver.py,
+# la version courte de la vidéo d'hiver, les change)
+TONIQUE_FIN, ARPEGE_FIN = "Eb", ["Eb5", "G5", "Bb5", "Eb6"]
+CYMBALES = (INTRO, REFRAIN1, REFRAIN1 + 4, PONT, REFRAIN2, REFRAIN2 + 4)
+TOMS = (INTRO + 3, REFRAIN1 + 7, PONT + 3, COUPLET + 7)
 
 # --- Harmonie ------------------------------------------------------------------
 G_REFRAIN = ["Gmaj7", "A", "F#m7", "Bm", "Gmaj7", "A", "D", "D"]
@@ -179,7 +185,7 @@ def construire(score):
     ev = [(t, c.transposer(n, 12), d, v - 20)
           for t, n, d, v in m["intro"] + m["refrain"] + m["pont"] + m["refrain 2"]]
     ev += [(FIN * 4 + k * .5, n, .5, 70 - 6 * k)
-           for k, n in enumerate(["Eb5", "G5", "Bb5", "Eb6"])]
+           for k, n in enumerate(ARPEGE_FIN)]
     c.placer_resonant(sys.modules[__name__], c.voix(score, "glock", 2, **dict(
         instrument="glockenspiel", volume=V["glock"], pan=0.3, reverb=0.25,
         reverb_type="plate", humanize=0.2)), ev, 1.5, etouffer=False)
@@ -192,7 +198,7 @@ def construire(score):
         s = section(mm)
         if s == "fin":
             if mm == FIN:
-                ev.append((t0, ACCORDS["Eb"][1], 8, 92))
+                ev.append((t0, ACCORDS[TONIQUE_FIN][1], 8, 92))
             continue
         if isinstance(a, tuple):  # la « kime » avant le refrain
             ev += [(t0, ACCORDS[a[0]][1], 1.5, 96), (t0 + 1.5, ACCORDS[a[0]][1], .5, 90),
@@ -242,7 +248,7 @@ def construire(score):
         s = section(mm)
         if s == "fin":
             if mm == FIN:
-                ev.append((t0, ACCORDS["Eb"][0], 6, 100))
+                ev.append((t0, ACCORDS[TONIQUE_FIN][0], 6, 100))
             continue
         if isinstance(a, tuple):  # la « kime » : la basse frappe avec le piano
             b = ACCORDS[a[0]][0]
@@ -312,9 +318,9 @@ def construire(score):
                 cymb.append((t0, D.CRASH, 96))
                 caisse += [(t0 + 2 + k * .25, D.SNARE, 60 + 6 * k) for k in range(8)]
         # cymbale au début des sections fortes, roulements de toms en fin de section
-        if mm in (INTRO, REFRAIN1, REFRAIN1 + 4, PONT, REFRAIN2, REFRAIN2 + 4):
+        if mm in CYMBALES:
             cymb.append((t0, D.CRASH, 104))
-        if mm in (INTRO + 3, REFRAIN1 + 7, PONT + 3, COUPLET + 7):
+        if mm in TOMS:
             for k, son in enumerate([D.HIGH_TOM, D.HIGH_TOM, D.MID_TOM, D.LOW_TOM]):
                 toms.append((t0 + 3 + k * .25, son, 96 + 4 * k))
             kick = [e for e in kick if not (t0 + 3 <= e[0] < t0 + 4)]
