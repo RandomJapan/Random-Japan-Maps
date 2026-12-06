@@ -1,0 +1,26 @@
+0;0;Dōgo Onsen Honkan 道後温泉本館;gras
+2;-4;tour Shinrokaku 振鷺閣
+-131;-36;Tsubaki-no-Yu 椿の湯;gras
+-161;-30;Asuka-no-Yu 飛鳥乃湯泉;gras
+-110;75;arcade Dōgo Haikara-dōri 道後ハイカラ通り (couverte, en L);gras
+-67;1;branche est de l'arcade (83 m)
+-123;182;gare Dōgo Onsen 道後温泉駅 (tramway);gras
+-88;151;horloge Botchan 坊っちゃんカラクリ時計
+-81;155;bain de pieds Hōjōen 放生園 足湯
+-61;154;statue de Masaoka Shiki 正岡子規像
+35;9;stèle Sōseki « Botchan » 漱石 坊ちゃん之碑
+31;44;Sora-no-sanpomichi 空の散歩道 (bain de pieds, vue)
+60;78;Yu Jinja 湯神社 (colline Kanmuriyama 冠山);gras
+55;113;中嶋神社 (dieu des douceurs et des agrumes)
+38.5;138;escalier sud de Yu Jinja (87 marches)
+38;31;escalier nord de Yu Jinja (43 marches)
+175;152;escalier d'Isaniwa (135 marches)
+87;157;Isaniwa-zaka 伊佐爾波坂
+236;146;Isaniwa Jinja 伊佐爾波神社;gras
+240;128;tablettes sangaku 算額
+108;0.5;Enman-ji 圓満寺
+330;45;Hōgon-ji 宝厳寺
+324;29;Ippen Shōnin-dō 一遍上人堂
+59;263;musée Shiki 子規記念博物館
+-84;-287;musée du verre Giyaman ぎやまんガラス美術館
+-167;127;4e bassin de répartition de l'eau 第四分湯場
