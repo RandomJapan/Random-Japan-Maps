@@ -238,5 +238,15 @@
   "haut": 0.66,
   "angle": 0.4,
   "marge": 1.3
+ },
+ {
+  "id": "untenshi",
+  "lieu": "dogo",
+  "objet": "M.passants.find((p) => p.id === 'mecano').perso.objet",
+  "avant": "(() => { const p = balade.monde().passants.find((q) => q.id === 'mecano'); p.quand = null; p.etat.parle = true; const e = balade.etat; e.x = p.etat.x + 3; e.z = p.etat.z + 3; e.y = balade.monde().lieu.monde.hauteur(e.x, e.z); })()",
+  "attente": 2200,
+  "haut": 0.66,
+  "angle": 0.4,
+  "marge": 1.3
  }
 ]

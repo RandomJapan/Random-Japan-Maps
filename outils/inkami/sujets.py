@@ -46,6 +46,9 @@ S = [
     # (Iiyama, 2026-11-20 : la sculptrice de neige, son bonnet à pompon ; l'ancien du village des kamakura, sa chapka)
     P("yukizo", "iiyama", "sculptrice", avant=pres("sculptrice"), attente=2200),
     P("kamakura", "iiyama", "ancien", avant=pres("ancien"), attente=2200),
+    # (Dōgo Onsen, 2026-12-07 : le mécanicien (運転士) du train de Botchan, sa casquette et son tablier sombres. Essayés et laissés : la marchande de
+    # dango, dont le foulard blanc se perdait dans le fond blanc de la capture ; l'homme du tambour, dont le bandeau blanc se lisait mal)
+    P("untenshi", "dogo", "mecano", avant=pres("mecano"), attente=2200),
 ]
 json.dump(S, io.open(pathlib.Path(__file__).resolve().parent / 'sujets.json', 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
 print(len(S), 'sujets')

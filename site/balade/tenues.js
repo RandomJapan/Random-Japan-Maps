@@ -32,6 +32,8 @@ export const PIECES = [
   { id: 'heron', place: 'tete', lieu: 'himeji' },
   { id: 'cornes', place: 'tete', lieu: 'beppu' },
   { id: 'renard', place: 'tete', lieu: 'motonosumi' },
+  // (la serviette des baigneurs, pliée sur la tête : les cinq tampons de Dōgo Onsen, 2026-12-07)
+  { id: 'serviette', place: 'tete', lieu: 'dogo' },
   { id: 'kabuto', place: 'tete', achat: 'armure' },
   // (noel : le nom de la pièce dans noelTenue, la liste des pièces d'hiver que donne le calendrier de l'Avent de la carte)
   { id: 'bonnetNoel', place: 'tete', noel: 'bonnet' },
@@ -271,6 +273,12 @@ const DESSINS = {
     <path d="M13 21 Q17 17 20 21 M35 21 Q31 17 28 21" fill="none" stroke="#d8302c" stroke-width="1.6" stroke-linecap="round"/>
     <path d="M21 33 Q24 36 27 33" fill="none" stroke="${ENCRE}" stroke-width="1.8" stroke-linecap="round"/><circle cx="24" cy="31" r="1.8" fill="${ENCRE}"/>
     <path d="M24 9 V15" stroke="#d8302c" stroke-width="2" stroke-linecap="round"/>`,
+  // la serviette de bain (Dōgo Onsen) : pliée en deux sur la tête, une raie bleue à chaque bout, la goutte des bains, un peu de vapeur
+  serviette: `<path d="M6 28 Q24 17 42 28 L42 37 Q24 26 6 37 Z" fill="#ffffff" stroke="${ENCRE}" stroke-width="2.2" stroke-linejoin="round"/>
+    <path d="M9 20.5 Q24 10.5 39 20.5 L39 28.5 Q24 18.5 9 28.5 Z" fill="#ffffff" stroke="${ENCRE}" stroke-width="2.2" stroke-linejoin="round"/>
+    <path d="M13.4 18.6 V26 M34.6 18.6 V26 M10.6 26.8 V34.4 M37.4 26.8 V34.4" fill="none" stroke="#3a6ea8" stroke-width="2.2"/>
+    <path d="M24 14.6 Q27.6 19 24 21.8 Q20.4 19 24 14.6 Z" fill="#3a6ea8"/>
+    <path d="M17 9 q-2.4 -2.6 0 -5 M31 9 q-2.4 -2.6 0 -5" fill="none" stroke="${ENCRE}" stroke-width="1.6" stroke-linecap="round" opacity="0.5"/>`,
   // le masque du grand tengu (Iiyama) : rouge, les gros sourcils blancs, les yeux d'or, le long nez, la barbiche blanche
   tengu: `<path d="M24 4.5 Q38.5 5.5 39.5 20 Q40 33 24 41 Q8 33 8.5 20 Q9.5 5.5 24 4.5 Z" fill="#c8372d" stroke="${ENCRE}" stroke-width="2.2" stroke-linejoin="round"/>
     <path d="M24 38 Q21 44 24 46 Q27 44 24 38 Z" fill="#f4f0e6" stroke="${ENCRE}" stroke-width="1.5" stroke-linejoin="round"/>

@@ -335,11 +335,17 @@ export function ateliers(THREE, repeindre = null, matieres = null, sortes = null
        *   toits des bâtiments ne sont jamais reliés à leur structure »). Le dessous de l'avant-toit (軒裏) va du bord du toit
        *   aux murs : il suit le dessous du toit tant qu'il est plus bas que le plafond, puis reste à plat ; le bandeau monte
        *   du haut des murs jusqu'à lui dehors, jusque sous le dessous du toit dedans. Tout bâtiment y a droit (toits.mjs).
+       * - retrait : le haut en retrait du bord d'autant de mètres sur ses quatre côtés, à la place de ratioHaut (Dōgo Onsen,
+       *   2026-12-06 : sur une aile longue, un haut « ratioHaut fois plus petit » couchait les pans des deux bouts, trois fois
+       *   plus longs que ceux des côtés ; avec un retrait, les quatre pans ont la même pente, et le haut porte un pignon à
+       *   chaque bout, comme un toit à croupes et pignons, 入母屋).
        */
       toitJapon(largeur, profondeur, h, ratioHaut, o = {}) {
         // (avant : la couleur du bandeau du bord, entre le dessus et le dessous ; celle du dessous par défaut)
-        const { creux = 1.7, releve = 0.05, epaisseur = 0.022, rangs = 14, tuile = C.tuile, tuile2 = C.tuileClaire, bord = C.faitage, avant = bord, murs = null } = o;
+        const { creux = 1.7, releve = 0.05, epaisseur = 0.022, rangs = 14, tuile = C.tuile, tuile2 = C.tuileClaire, bord = C.faitage, avant = bord, murs = null, retrait = null } = o;
         const L = largeur / 2, P = profondeur / 2;
+        // (le haut : ratioHaut fois plus petit, ou en retrait de `retrait` mètres de chaque côté)
+        const rX = retrait == null ? ratioHaut : Math.max(0, 1 - retrait / L), rZ = retrait == null ? ratioHaut : Math.max(0, 1 - retrait / P);
         const coins = [[-L, P], [L, P], [L, -P], [-L, -P]];
         const tri = [], couleurs = [];
         const nv = 6;
@@ -350,7 +356,7 @@ export function ateliers(THREE, repeindre = null, matieres = null, sortes = null
           const y = h * v ** creux + releve * e * (1 - v) ** 2 - (dessous ? epaisseur : 0);
           // les coins relevés avancent aussi un peu vers l'extérieur
           const f = 1 + 0.06 * e * (1 - v);
-          return [ex * (1 - v + v * ratioHaut) * f, y, ez * (1 - v + v * ratioHaut) * f];
+          return [ex * (1 - v + v * rX) * f, y, ez * (1 - v + v * rZ) * f];
         };
         for (let k = 0; k < 4; k++) {
           const nu = Math.max(4, Math.round(rangs * (k % 2 ? profondeur / largeur : 1)));
@@ -372,10 +378,10 @@ export function ateliers(THREE, repeindre = null, matieres = null, sortes = null
             couleurs.push(avant, avant);
           }
         }
-        if (ratioHaut > 0) {
+        if (rX > 0 && rZ > 0) {
           // (le dessus, et sous lui le dessous du haut, tourné vers le bas : vu d'en dessous, de près, on voyait le ciel
           // par le haut du toit ; 2026-10-25)
-          const T = coins.map(([x, z]) => [x * ratioHaut, h, z * ratioHaut]), Td = T.map(([x, y, z]) => [x, y - epaisseur, z]);
+          const T = coins.map(([x, z]) => [x * rX, h, z * rZ]), Td = T.map(([x, y, z]) => [x, y - epaisseur, z]);
           tri.push(T[0], T[1], T[2], T[0], T[2], T[3], Td[0], Td[2], Td[1], Td[0], Td[3], Td[2]);
           couleurs.push(tuile, tuile, bord, bord);
         }
@@ -385,15 +391,28 @@ export function ateliers(THREE, repeindre = null, matieres = null, sortes = null
         if (murs) {
           // le dessous du toit en (x, z) depuis son milieu : le pan où tombe le point, puis v (0 au bord, 1 en haut) là où ce
           // pan passe au-dessus de lui (les coins relevés avancent un peu : 1 + 0,06 e (1 − v)) ; au milieu, le dessous du haut
+          // (rT, rL : le haut du pan, en travers et le long de son bord ; différents avec un retrait : le long du bord, où l'on
+          // est sur le pan dépend alors de v, et l'on cherche les deux tour à tour)
           const dessous = (x, z) => {
-            for (const [travers, long, A, B] of [[z, x, P, L], [x, z, L, P], [-z, x, P, L], [-x, z, L, P]]) {
+            for (const [travers, long, A, B, rT, rL] of [[z, x, P, L, rZ, rX], [x, z, L, P, rX, rZ], [-z, x, P, L, rZ, rX], [-x, z, L, P, rX, rZ]]) {
               if (travers <= 1e-6) continue;
-              const w = (long * A) / (travers * B);
-              if (Math.abs(w) > 1) continue;
-              const e = w ** 4, s = travers / A;
-              let v0 = 0, v1 = 1;
-              for (let k = 0; k < 22; k++) { const v = (v0 + v1) / 2; if ((1 - v * (1 - ratioHaut)) * (1 + 0.06 * e * (1 - v)) > s) v0 = v; else v1 = v; }
-              const v = (v0 + v1) / 2;
+              const s = travers / A;
+              let w = (long * A) / (travers * B), v = 0;
+              const chercher = (e) => {
+                let v0 = 0, v1 = 1;
+                for (let k = 0; k < 22; k++) { const vm = (v0 + v1) / 2; if ((1 - vm * (1 - rT)) * (1 + 0.06 * e * (1 - vm)) > s) v0 = vm; else v1 = vm; }
+                return (v0 + v1) / 2;
+              };
+              if (rT === rL) {
+                if (Math.abs(w) > 1) continue;
+                v = chercher(w ** 4);
+              } else {
+                const w0 = w;
+                w = Math.max(-1, Math.min(1, w0));
+                for (let q = 0; q < 4; q++) { v = chercher(Math.min(1, w ** 4)); w = (w0 * (1 - v * (1 - rT))) / (1 - v * (1 - rL)); }
+                if (Math.abs(w) > 1 + 1e-6) continue;
+              }
+              const e = w ** 4;
               return h * v ** creux + releve * e * (1 - v) ** 2 - epaisseur;
             }
             return h - epaisseur;

@@ -41,6 +41,8 @@ export const TABLEAUX = {
   batelier: 'センドウ', guide: 'ヤマガイド', chamelier: 'ラクダツカイ', junrei: 'ジュンレイ', jardinier: 'ニワシ',
   // (Iiyama, 2026-11-20 : la sculptrice de neige de la fête ; l'ancien de la brigade des kamakura, au village)
   yukizo: 'ユキゾウ', kamakura: 'カマクラ',
+  // (Dōgo Onsen, 2026-12-07 : le mécanicien du train de Botchan)
+  untenshi: 'ウンテンシ',
 };
 const image = (id) => `tableaux/${id}.webp`;
 
@@ -299,6 +301,7 @@ export const TEXTES = {
       jardinier: ['Le jardinier de Tsubosaka'],
       yukizo: ['La sculptrice de neige', 'La sculptrice a tassé la neige, puis l’a taillée pendant des jours. Au printemps, sa statue aura fondu… mais pas mon encre !'],
       kamakura: ['L’ancien du village des kamakura'],
+      untenshi: ['Le mécanicien du train de Botchan', 'Au bout de la ligne, le mécanicien tourne sa locomotive à la main. Il a posé pour moi entre deux tours : j’ai dû peindre vite !'],
     },
   },
   en: {
@@ -334,6 +337,7 @@ export const TEXTES = {
       jardinier: ['The gardener of Tsubosaka'],
       yukizo: ['The snow sculptor', 'The sculptor packed the snow, then carved it for days. In spring her statue will have melted… but not my ink!'],
       kamakura: ['The elder of the kamakura village'],
+      untenshi: ['The Botchan train’s engine driver', 'At the end of the line, the engine driver turns his locomotive by hand. He posed for me between two turns: I had to paint fast!'],
     },
   },
   ja: {
@@ -369,6 +373,7 @@ export const TEXTES = {
       jardinier: ['壷阪寺の　にわしさん'],
       yukizo: ['雪像づくりの　おねえさん', '雪像の　おねえさんは、雪を　かためて、何日も　かけて　けずったんだ。春には　雪像は　とけて　しまうけど、ぼくの　墨は　とけないよ！'],
       kamakura: ['かまくらの里の　おじいさん'],
+      untenshi: ['坊っちゃん列車の　運転士さん', '運転士さんは、終点で　機関車を　手で　まわすんだ。まわす　あいまに　ポーズを　とって　くれたから、大いそぎで　かいたよ！'],
     },
   },
 };

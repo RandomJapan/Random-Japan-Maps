@@ -524,6 +524,42 @@ const AIRS = {
     jour: { tempo: 96, lead: 'flute', arpege: 'kotoDoux', basse: 'pizzDoux', nappe: true, batterie: 'legere' },
     nuit: { tempo: 66, lead: 'boite', arpege: 'kotoDoux', basse: 'pizzDoux', nappe: true, batterie: null },
   },
+  // Sol majeur, la gamme « yonanuki » des chansons d'école de l'ère Meiji (sol la si ré mi, sans la quarte ni la septième) : Dōgo Onsen
+  // (2026-12-07), la ville d'eaux de « Botchan » ; un air de promenade en yukata, léger et un peu nostalgique : la flûte traversière (le côté
+  // « haikara », à l'occidentale), le shamisen à contretemps, une basse qui rebondit
+  dogo: {
+    gamme: [7, 9, 11, 0, 2, 4, 6], // sol majeur (pour la seconde voix)
+    intro: ['G', 'D'],
+    A: {
+      accords: ['G', 'Em', 'C', 'D', 'G', 'Em', 'C D', 'G'],
+      melodie: [
+        [74, 4], [71, 2], [74, 2], [76, 4], [74, 4],
+        [79, 6], [76, 2], [74, 4], [71, 4],
+        [69, 4], [71, 2], [74, 2], [76, 4], [79, 4],
+        [81, 12], [null, 4],
+        [74, 4], [71, 2], [74, 2], [76, 4], [79, 4],
+        [83, 6], [81, 2], [79, 4], [76, 4],
+        [79, 4], [76, 2], [74, 2], [71, 4], [69, 4],
+        [67, 12], [null, 4],
+      ],
+      fin2: [[67, 8], [71, 4], [74, 4]],
+    },
+    B: {
+      accords: ['C', 'G', 'Am', 'D', 'C', 'G', 'Am D', 'D'],
+      melodie: [
+        [76, 6], [79, 2], [76, 4], [74, 4],
+        [71, 4], [74, 4], [71, 8],
+        [69, 4], [71, 4], [76, 6], [74, 2],
+        [74, 12], [null, 4],
+        [76, 4], [79, 4], [81, 6], [79, 2],
+        [83, 6], [81, 2], [79, 8],
+        [76, 4], [79, 2], [76, 2], [74, 4], [71, 4],
+        [69, 8], [71, 4], [74, 4],
+      ],
+    },
+    jour: { tempo: 100, lead: 'flute', arpege: 'shamisen', basse: 'rebond', nappe: true, batterie: 'legere' },
+    nuit: { tempo: 70, lead: 'boite', arpege: 'kotoDoux', basse: 'pizzDoux', nappe: true, batterie: null },
+  },
   // Ré majeur, la gamme yo (ré mi sol la si) : l'air de la danse des fêtes d'été, sautillant (112 battements : la
   // danse du voyageur est réglée dessus, personnages.js)
   odori: {

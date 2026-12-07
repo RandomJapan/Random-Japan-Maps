@@ -1,16 +1,24 @@
 # -*- coding: utf-8 -*-
 """Les scintillements : deux faces du décor dans le même plan (à moins de --tol mètre l'une de l'autre, tournées du même côté) qui se
 recouvrent. Tout ce que la scène dessine (sauf les traits, les points, ce qui ne s'écrit pas dans la profondeur). Regroupés par endroit.
-    python outils/balade/coplanaires.py --lieu iiyama [--tol 0.0015] [--aire 0.0004] [--tout]   (--tout : aussi les paires de même couleur)"""
+    python outils/balade/coplanaires.py --lieu iiyama [--tol 0.0015] [--aire 0.0004] [--tout] [--visible] [--diff 0.06] [--n 80]
+--tout : aussi les paires de même couleur. --diff : les couleurs écartées d'au moins tant (somme sur R, V, B).
+--visible : seulement ce qu'un joueur peut voir (un grand lieu compte par milliers les faces cachées : dans l'épaisseur d'un mur, entre deux
+boutiques, sous une poutre, dans le creux d'un bâtiment). Depuis le milieu de chaque recouvrement, des rayons dans tout ce que la scène
+dessine : gardé si le premier obstacle le long de la normale n'est ni le dos d'une face (on est dans un volume) ni à moins de 4 cm (une
+chose posée dessus), et si un œil au moins le voit, à 6° ou plus de la face — les yeux : là où l'on marche (monde.libre, depuis le départ
+et --departs "x,z;x,z" : l'autre partie d'un lieu, une salle où une scène vous pose), à 1,3 m et à 4 m du sol ; et --yeux "x,y,z;x,y,z"
+(la caméra posée d'une scène)."""
 import sys, json
 from playwright.sync_api import sync_playwright
 sys.stdout.reconfigure(encoding='utf-8')
 ARGS = sys.argv[1:]
 opt = lambda n, d=None: ARGS[ARGS.index(n) + 1] if n in ARGS else d
-LIEU, TOL, AIRE, TOUT = (opt('--lieu') or sys.exit(__doc__)), float(opt('--tol', '0.0015')), float(opt('--aire', '0.0004')), '--tout' in ARGS
+points = lambda n: [[float(v) for v in q.split(',')] for q in (opt(n) or '').split(';') if q]
+LIEU, TOL, AIRE, TOUT, VISIBLE = (opt('--lieu') or sys.exit(__doc__)), float(opt('--tol', '0.0015')), float(opt('--aire', '0.0004')), '--tout' in ARGS, '--visible' in ARGS
 
 JS = r"""
-({ TOL, AIRE, TOUT }) => {
+({ TOL, AIRE, TOUT, VISIBLE, DEPARTS, YEUX }) => {
   const scene = balade.scene;
   scene.updateMatrixWorld(true);
   const meshes = [];
@@ -44,7 +52,7 @@ JS = r"""
         if (l < 2e-6) continue;
         nx /= l; ny /= l; nz /= l;
         const col = C ? [C.getX(i0), C.getY(i0), C.getZ(i0)] : [-1, -1, -1];
-        T.push({ a, b, c, n: [nx, ny, nz], d: nx * a[0] + ny * a[1] + nz * a[2], o: nom, col, mat: (o.material.name || o.material.type) });
+        T.push({ a, b, c, n: [nx, ny, nz], d: nx * a[0] + ny * a[1] + nz * a[2], o: nom, col, mat: (o.material.name || o.material.type), dbl: (Array.isArray(o.material) ? o.material[0] : o.material).side === 2 });
       }
     }
   }
@@ -82,7 +90,108 @@ JS = r"""
     return { s, m };
   };
   const boite = (t) => [Math.min(t.a[0], t.b[0], t.c[0]), Math.max(t.a[0], t.b[0], t.c[0]), Math.min(t.a[1], t.b[1], t.c[1]), Math.max(t.a[1], t.b[1], t.c[1]), Math.min(t.a[2], t.b[2], t.c[2]), Math.max(t.a[2], t.b[2], t.c[2])];
+  // ---- ce qu'on peut voir (--visible) : deux grilles sur tous les triangles (des cases de 1 m pour les petits, de 8 m pour les grands ; les
+  // immenses à part), et des rayons. (Une seule grille de 1 m : plus de seize millions de cases, la limite d'une Map.)
+  const GRILLES = [{ pas: 1, G: new Map() }, { pas: 8, G: new Map() }], gros = [], cleG = (x, y, z) => ((x + 4096) * 8192 + (y + 4096)) * 8192 + (z + 4096);
+  if (VISIBLE) {
+    for (let i = 0; i < T.length; i++) {
+      const b = (T[i].bb ||= boite(T[i]));
+      let range = false;
+      for (const { pas, G } of GRILLES) {
+        const x0 = Math.floor(b[0] / pas), x1 = Math.floor(b[1] / pas), y0 = Math.floor(b[2] / pas), y1 = Math.floor(b[3] / pas), z0 = Math.floor(b[4] / pas), z1 = Math.floor(b[5] / pas);
+        if ((x1 - x0 + 1) * (y1 - y0 + 1) * (z1 - z0 + 1) > 64) continue;
+        for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) for (let z = z0; z <= z1; z++) { const k = cleG(x, y, z); let c = G.get(k); if (!c) G.set(k, (c = [])); c.push(i); }
+        range = true;
+        break;
+      }
+      if (!range) gros.push(i);
+    }
+  }
+  /** Où le rayon (o, d) traverse le triangle t (des deux côtés) : la distance, ou -1. */
+  const traverse = (t, o, d) => {
+    const e1x = t.b[0] - t.a[0], e1y = t.b[1] - t.a[1], e1z = t.b[2] - t.a[2], e2x = t.c[0] - t.a[0], e2y = t.c[1] - t.a[1], e2z = t.c[2] - t.a[2];
+    const px = d[1] * e2z - d[2] * e2y, py = d[2] * e2x - d[0] * e2z, pz = d[0] * e2y - d[1] * e2x, det = e1x * px + e1y * py + e1z * pz;
+    if (Math.abs(det) < 1e-12) return -1;
+    const inv = 1 / det, sx = o[0] - t.a[0], sy = o[1] - t.a[1], sz = o[2] - t.a[2], u = (sx * px + sy * py + sz * pz) * inv;
+    if (u < 0 || u > 1) return -1;
+    const qx = sy * e1z - sz * e1y, qy = sz * e1x - sx * e1z, qz = sx * e1y - sy * e1x, v = (d[0] * qx + d[1] * qy + d[2] * qz) * inv;
+    if (v < 0 || u + v > 1) return -1;
+    return (e2x * qx + e2y * qy + e2z * qz) * inv;
+  };
+  /** Le premier obstacle du rayon avant loin : { t, dos (on le touche par son dos) }, ou null. */
+  const premier = (o, d, loin) => {
+    let best = loin, bi = -1;
+    const essai = (i) => { const t = traverse(T[i], o, d); if (t > 1e-5 && t < best) { best = t; bi = i; } };
+    for (const i of gros) essai(i);
+    for (const { pas, G } of GRILLES) {
+      const ox = o[0] / pas, oy = o[1] / pas, oz = o[2] / pas;
+      let ix = Math.floor(ox), iy = Math.floor(oy), iz = Math.floor(oz);
+      const sx = d[0] > 0 ? 1 : -1, sy = d[1] > 0 ? 1 : -1, sz = d[2] > 0 ? 1 : -1;
+      // (les distances le long du rayon, en mètres)
+      const dx = d[0] ? Math.abs(pas / d[0]) : Infinity, dy = d[1] ? Math.abs(pas / d[1]) : Infinity, dz = d[2] ? Math.abs(pas / d[2]) : Infinity;
+      let mx = d[0] ? ((ix + (d[0] > 0 ? 1 : 0)) - ox) * pas / d[0] : Infinity, my = d[1] ? ((iy + (d[1] > 0 ? 1 : 0)) - oy) * pas / d[1] : Infinity, mz = d[2] ? ((iz + (d[2] > 0 ? 1 : 0)) - oz) * pas / d[2] : Infinity;
+      for (let garde = 0; garde < 400; garde++) {
+        const c = G.get(cleG(ix, iy, iz));
+        if (c) for (const i of c) essai(i);
+        const tn = Math.min(mx, my, mz);
+        if (best <= tn || tn >= loin) break;
+        if (mx <= my && mx <= mz) { ix += sx; mx += dx; } else if (my <= mz) { iy += sy; my += dy; } else { iz += sz; mz += dz; }
+      }
+    }
+    if (bi < 0) return null;
+    const t = T[bi];
+    return { t: best, dos: !t.dbl && d[0] * t.n[0] + d[1] * t.n[1] + d[2] * t.n[2] > 0 };
+  };
+  // Les yeux : là où la caméra du jeu peut être. Les cases où l'on marche (les vraies règles du jeu, monde.libre, depuis le départ et les
+  // DEPARTS), une sur deux : à hauteur de tête (1,3 m), et à 4 m (la caméra relevée derrière le voyageur) si rien n'est au-dessus de lui —
+  // sans quoi, dans une boutique où l'on entre, cet œil serait dans le creux du bâtiment, d'où l'on « voit » ce qui est caché ; et les YEUX
+  // donnés (une caméra posée par une scène, dans une salle où l'on ne marche pas).
+  const yeux = [], casesYeux = new Map(), cleY = (x, z) => Math.floor(x / 10) * 100003 + Math.floor(z / 10);
+  if (VISIBLE) {
+    const L = balade.monde().lieu, M = L.monde, cleM = (i, j) => i * 100003 + j, vusM = new Set();
+    const oeil = (x, y, z) => { const k = cleY(x, z); let c = casesYeux.get(k); if (!c) casesYeux.set(k, (c = [])); c.push(yeux.length); yeux.push([x, y, z]); };
+    for (const [x0, z0] of [[L.depart.x, L.depart.z], ...DEPARTS]) {
+      const file = [[Math.round(x0), Math.round(z0), M.hauteur(x0, z0)]];
+      if (vusM.has(cleM(file[0][0], file[0][1]))) continue;
+      vusM.add(cleM(file[0][0], file[0][1]));
+      while (file.length) {
+        const [i, j, y] = file.pop();
+        if (i % 2 === 0 && j % 2 === 0) {
+          oeil(i, y + 1.3, j);
+          if (!premier([i, y + 1.3, j], [0, 1, 0], 2.7)) oeil(i, y + 4, j);
+        }
+        for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const a = i + di, b = j + dj, k = cleM(a, b);
+          if (vusM.has(k) || !M.libre(a, b, y, [], [i, j])) continue;
+          vusM.add(k); file.push([a, b, M.hauteur(a, b, y)]);
+        }
+      }
+    }
+    for (const [x, y, z] of YEUX) oeil(x, y, z);
+  }
+  /** Voit-on le point m d'une face tournée vers n ? D'un œil au moins, à 6° ou plus de la face, sans rien entre eux (les yeux à moins de
+   *  60 m, les plus proches d'abord ; au-delà de 20 m, un sur neuf). */
+  const visible = (m, n) => {
+    const o = [m[0] + n[0] * 0.004, m[1] + n[1] * 0.004, m[2] + n[2] * 0.004];
+    const h = premier(o, n, 40);
+    if (h && (h.dos || h.t < 0.04)) return false;
+    const cand = [], cx = Math.floor(o[0] / 10), cz = Math.floor(o[2] / 10);
+    for (let a = -6; a <= 6; a++) for (let b = -6; b <= 6; b++) {
+      const c = casesYeux.get((cx + a) * 100003 + (cz + b));
+      if (!c) continue;
+      for (const i of c) {
+        const e = yeux[i], vx = e[0] - o[0], vy = e[1] - o[1], vz = e[2] - o[2], dist = Math.hypot(vx, vy, vz);
+        if (dist > 60 || dist < 0.3 || (dist > 20 && i % 9)) continue;
+        if ((vx * n[0] + vy * n[1] + vz * n[2]) / dist < 0.1) continue;
+        cand.push([dist, vx / dist, vy / dist, vz / dist]);
+      }
+    }
+    cand.sort((p, q) => p[0] - q[0]);
+    for (const [dist, dx, dy, dz] of cand) if (!premier(o, [dx, dy, dz], dist - 0.05)) return true;
+    return false;
+  };
   const vus = new Set(), res = [];
+  let caches = 0;
   let paires = 0;
   for (const g of groupes.values()) {
     if (g.length < 2) continue;
@@ -109,6 +218,7 @@ JS = r"""
         if (memeCouleur && !TOUT) continue;
         const r = commun(t1, t2);
         if (!r || r.s < AIRE) continue;
+        if (VISIBLE && !visible(r.m, t1.n)) { caches++; continue; }
         res.push({ m: r.m.map((v) => +v.toFixed(2)), s: r.s, ecart: +(t1.d - t2.d).toFixed(4), n: t1.n.map((v) => +v.toFixed(2)), o1: t1.o, o2: t2.o, c1: t1.col.map((v) => +v.toFixed(2)), c2: t2.col.map((v) => +v.toFixed(2)), meme: memeCouleur });
       }
     }
@@ -121,7 +231,7 @@ JS = r"""
     if (!L) lieux.set(k, (L = { ...r, s: 0, nb: 0 }));
     L.s += r.s; L.nb++;
   }
-  return { triangles: T.length, objets: meshes.length, paires, endroits: [...lieux.values()].sort((a, b) => b.s - a.s) };
+  return { triangles: T.length, objets: meshes.length, paires, caches, endroits: [...lieux.values()].sort((a, b) => b.s - a.s) };
 }
 """
 with sync_playwright() as pw:
@@ -131,8 +241,8 @@ with sync_playwright() as pw:
     url = f'http://localhost:8123/balade/?lieu={LIEU}&perso=garcon&langue=fr&compagnon=kon'
     p.goto(url); p.evaluate("localStorage.clear(); localStorage.setItem('modeDev', 'oui'); localStorage.setItem('baladeYakushima', 'oui')"); p.goto(url)
     p.wait_for_function('window.__pret === true', timeout=180000)
-    r = p.evaluate(JS, {'TOL': TOL, 'AIRE': AIRE, 'TOUT': TOUT})
-    print(f"{r['objets']} objets, {r['triangles']} triangles, {r['paires']} paires dans le même plan ; {len(r['endroits'])} endroits")
+    r = p.evaluate(JS, {'TOL': TOL, 'AIRE': AIRE, 'TOUT': TOUT, 'VISIBLE': VISIBLE, 'DEPARTS': points('--departs'), 'YEUX': points('--yeux')})
+    print(f"{r['objets']} objets, {r['triangles']} triangles, {r['paires']} paires dans le même plan ; {len(r['endroits'])} endroits" + (f" ({r['caches']} recouvrements cachés, écartés)" if VISIBLE else ''))
     DIFF = float(opt('--diff', '0'))
     liste = [e for e in r['endroits'] if not (abs(e['m'][0]) < 2 and abs(e['m'][2]) < 2) and sum(abs(a - b) for a, b in zip(e['c1'], e['c2'])) >= DIFF]
     print(len(liste), 'endroits gardés (hors des personnages à l’origine, couleurs écartées de', DIFF, 'au moins)')

@@ -1419,6 +1419,26 @@ export function creerHeros(ctx, sorte = 'garcon') {
       }
       return a;
     },
+    // la serviette de bain (Dōgo Onsen, 2026-12-07) : la petite serviette blanche des baigneurs, pliée en long et posée sur le haut de la tête ;
+    // elle épouse le crâne (ses bouts retombent un peu), un pli par-dessus vers l'avant ; une raie bleue à chaque bout, et sur le pli la goutte
+    // en joyau des bains (湯玉). Les cheveux restent visibles dessous.
+    serviette() {
+      const a = atelier(), B = '#fbfaf6', BLEU = '#3a6ea8', y0 = CY + 0.318, k = 1.5;
+      // une couche pliée : une boîte qui suit la rondeur de la tête (cx, cy, cz : son milieu, cy au-dessus du sommet du crâne)
+      const plie = (l, h, p, c, cx, cy, cz, o = {}) => {
+        const g = new THREE.BoxGeometry(l, h, p, 8, 1, 4);
+        g.translate(cx, cy, cz);
+        a.piece(g, c, { ...o, deformer: (x, y, z) => [x, y0 + y - k * (x * x + z * z), z] });
+      };
+      plie(0.33, 0.04, 0.2, B, 0, 0.018, -0.01);
+      plie(0.33, 0.024, 0.105, B, 0, 0.048, 0.035, { nuance: 0.02 });
+      for (const s of [-1, 1]) {
+        plie(0.016, 0.046, 0.206, BLEU, s * 0.125, 0.018, -0.01, { trait: false });
+        plie(0.016, 0.03, 0.111, BLEU, s * 0.125, 0.048, 0.035, { trait: false });
+      }
+      a.ovale(0.022, BLEU, { y: y0 + 0.0595 - k * 0.035 * 0.035, z: 0.035, sy: 0.13, trait: false, deformer: (x, y, z) => (z < 0 ? [x * (1 + (z / 0.022) * 0.9), y, z * 1.6] : [x, y, z]) }, 10);
+      return a;
+    },
     // les cornes d'oni (Beppu) : un serre-tête en peau de tigre (jaune rayé de noir), et, dessus, deux cornes rouges qui
     // montent en s'écartant et se recourbent un peu vers l'avant, leur pointe ivoire
     cornes() {
@@ -3975,7 +3995,7 @@ export function creerMarchand(ctx) {
   }
   c.baton([0.2, 1.05, -0.5], [0.2, 1.62, -0.52], 0.012, '#6a4a30', 5)
     .boite(0.004, 0.16, 0.26, '#c8302c', { x: 0.2, y: 1.5, z: -0.39 })
-    .boite(0.006, 0.09, 0.09, '#fbf6ea', { x: 0.2, y: 1.5, z: -0.35, trait: false });
+    .boite(0.014, 0.09, 0.09, '#fbf6ea', { x: 0.2, y: 1.5, z: -0.35, trait: false });   // (5 mm devant le rouge de chaque côté : à 1 mm, le carré blanc scintillait de loin)
   corps.add(maillage(c.fin(0, false)));
   // le gros ventre (à part : il respire)
   const ventre = maillage(atelier().ovale(0.25, VE, { z: 0.1, sx: 0.92, sy: 0.95, sz: 0.75 }, 16).fin(0, false));

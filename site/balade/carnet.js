@@ -392,6 +392,36 @@ const MOTIFS = {
     <path d="M40 54 L54 58 L42 62 Z M80 54 L66 58 L78 62 Z" class="vide"/><ellipse cx="60" cy="80" rx="5" ry="3.6" class="vide"/>
     <rect x="36" y="96" width="48" height="16" rx="3" transform="rotate(-5 60 104)"/>
     <path d="M44 102 L48 102 M56 106 L60 106 M68 101 L72 101 M50 109 L54 109" class="vide" fill="none" stroke-width="2"/>`,
+  // Dōgo Onsen (2026-12-07) : l'horloge à automates et sa musique ; la brochette aux trois boulettes ; le camélia de la cour au-dessus du ruisseau
+  // chaud ; la goutte en joyau des bains (湯玉) dans sa vapeur ; le héron blanc sur la tour du tambour, au-dessus des toits
+  horloge: `<rect x="56" y="6" width="8" height="12" rx="2"/><path d="M20 46 Q42 40 60 14 Q78 40 100 46 Q60 54 20 46 Z"/>
+    <rect x="36" y="52" width="48" height="42" rx="3"/><circle cx="60" cy="73" r="16" class="vide"/>
+    <path d="M60 73 V62 M60 73 L68 78" fill="none" stroke-width="3.2" stroke-linecap="round"/><circle cx="60" cy="73" r="2.4"/>
+    <path d="M28 110 L36 98 H84 L92 110 Z"/><path d="M8 112 H112" fill="none" stroke-width="4" stroke-linecap="round"/>
+    <path d="M14 30 V16 L24 13 V27" fill="none" stroke-width="2.6" stroke-linejoin="round"/><circle cx="11" cy="30" r="3.4"/><circle cx="21" cy="27" r="3.4"/>
+    <path d="M104 28 V14" fill="none" stroke-width="2.6" stroke-linecap="round"/><circle cx="101" cy="28" r="3.4"/>`,
+  dango: `<ellipse cx="60" cy="102" rx="46" ry="9" opacity="0.35"/><path d="M20 96 L102 22" fill="none" stroke-width="4.4" stroke-linecap="round"/>
+    <circle cx="38" cy="80" r="15"/><circle cx="60" cy="60" r="15"/><circle cx="60" cy="60" r="9.5" class="vide"/><circle cx="82" cy="40" r="15"/>
+    <path d="M30 76 q4 -8 12 -8" class="vide" fill="none" stroke-width="2.6" stroke-linecap="round"/><path d="M74 36 q4 -8 12 -8" class="vide" fill="none" stroke-width="2.6" stroke-linecap="round"/>
+    <path d="M22 44 q-6 -8 0 -14 q6 -6 0 -14 M98 96 q-5 -7 0 -12 q5 -5 0 -12" fill="none" stroke-width="2.8" stroke-linecap="round" opacity="0.55"/>`,
+  tsubaki: `<circle cx="60" cy="30" r="17"/><circle cx="84.7" cy="48" r="17"/><circle cx="75.3" cy="77" r="17"/><circle cx="44.7" cy="77" r="17"/><circle cx="35.3" cy="48" r="17"/>
+    <circle cx="60" cy="56" r="14"/><circle cx="60" cy="56" r="10.5" class="vide"/>
+    <circle cx="60" cy="50" r="2.3"/><circle cx="54.5" cy="54" r="2.3"/><circle cx="65.5" cy="54" r="2.3"/><circle cx="56.5" cy="60.5" r="2.3"/><circle cx="63.5" cy="60.5" r="2.3"/>
+    <path d="M14 84 Q26 70 42 82 Q30 96 14 84 Z M106 84 Q94 70 78 82 Q90 96 106 84 Z" opacity="0.55"/>
+    <path d="M8 106 q9 -7 18 0 t18 0 t18 0 t18 0 t18 0 t18 0" fill="none" stroke-width="3.4" stroke-linecap="round"/>
+    <path d="M18 116 q8 -6 16 0 t16 0 t16 0 t16 0 t16 0" fill="none" stroke-width="2.6" stroke-linecap="round" opacity="0.55"/>`,
+  yudama: `<path d="M60 14 Q64 38 84 56 A31 31 0 1 1 36 56 Q56 38 60 14 Z"/>
+    <path d="M47 76 Q44 62 54 52" class="vide" fill="none" stroke-width="4" stroke-linecap="round"/><circle cx="50" cy="84" r="2.6" class="vide"/>
+    <path d="M18 62 q-6 -9 0 -16 q6 -7 0 -16 M102 62 q-6 -9 0 -16 q6 -7 0 -16" fill="none" stroke-width="3" stroke-linecap="round" opacity="0.55"/>
+    <path d="M8 106 q9 -7 18 0 t18 0 t18 0 t18 0 t18 0 t18 0" fill="none" stroke-width="3.4" stroke-linecap="round"/>
+    <path d="M18 116 q8 -6 16 0 t16 0 t16 0 t16 0 t16 0" fill="none" stroke-width="2.6" stroke-linecap="round" opacity="0.55"/>`,
+  heron: `<path d="M2 116 V102 Q30 90 60 102 Q90 90 118 102 V116 Z" opacity="0.35"/>
+    <path d="M22 72 Q42 68 60 48 Q78 68 98 72 Q60 80 22 72 Z"/><rect x="42" y="78" width="36" height="22"/>
+    <rect x="47" y="83" width="11" height="12" class="vide"/><rect x="62" y="83" width="11" height="12" class="vide"/>
+    <ellipse cx="58" cy="34" rx="10" ry="6.5"/><path d="M65 32 Q74 24 70 14" fill="none" stroke-width="4" stroke-linecap="round"/><circle cx="70" cy="13" r="3.6"/>
+    <path d="M72 12 L84 9" fill="none" stroke-width="2.6" stroke-linecap="round"/><path d="M52 32 Q40 14 26 18 Q40 24 48 38 Z"/>
+    <path d="M56 40 V48 M62 40 V48" fill="none" stroke-width="2.4" stroke-linecap="round"/>
+    <path d="M100 30 v10 M95 35 h10 M14 44 v8 M10 48 h8" fill="none" stroke-width="2.2" stroke-linecap="round"/>`,
 };
 
 /** Un tampon en SVG : t = { id, motif, ja (nom japonais), encre, forme ('rond' | 'carre') }, lieuJa (le lieu en japonais). */
