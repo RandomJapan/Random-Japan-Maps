@@ -560,6 +560,42 @@ const AIRS = {
     jour: { tempo: 100, lead: 'flute', arpege: 'shamisen', basse: 'rebond', nappe: true, batterie: 'legere' },
     nuit: { tempo: 70, lead: 'boite', arpege: 'kotoDoux', basse: 'pizzDoux', nappe: true, batterie: null },
   },
+  // Fa majeur, la gamme à cinq notes claire (fa sol la do ré, sans la quarte ni la septième) : le sanctuaire Isaniwa (2026-12-07), en haut de
+  // ses 135 marches ; un air de sanctuaire, clair et posé, qui monte par paliers comme l'escalier et redescend : la flûte des fêtes (fue) sur le
+  // koto, le tambour et la clochette du kagura, à 88 battements ; la nuit, la boîte à musique, à 62
+  isaniwa: {
+    gamme: [5, 7, 9, 10, 0, 2, 4], // fa majeur (pour la seconde voix)
+    intro: ['F', 'C'],
+    A: {
+      accords: ['F', 'Dm', 'Bb', 'C', 'F', 'Dm', 'Gm C', 'F'],
+      melodie: [
+        [72, 4], [74, 2], [72, 2], [69, 4], [72, 4],
+        [74, 6], [77, 2], [74, 8],
+        [77, 4], [74, 4], [72, 2], [74, 2], [77, 4],
+        [79, 12], [null, 4],
+        [81, 4], [79, 2], [77, 2], [74, 4], [72, 4],
+        [74, 6], [77, 2], [74, 4], [69, 4],
+        [67, 2], [69, 2], [74, 4], [72, 6], [69, 2],
+        [65, 12], [null, 4],
+      ],
+      fin2: [[65, 8], [69, 4], [72, 4]],
+    },
+    B: {
+      accords: ['Bb', 'F', 'Gm', 'C', 'Bb', 'F', 'Dm C', 'C'],
+      melodie: [
+        [77, 6], [79, 2], [77, 4], [74, 4],
+        [72, 4], [69, 4], [72, 8],
+        [74, 4], [79, 4], [77, 6], [74, 2],
+        [72, 12], [null, 4],
+        [74, 4], [77, 4], [81, 6], [79, 2],
+        [84, 6], [81, 2], [77, 8],
+        [74, 4], [77, 2], [74, 2], [72, 4], [67, 4],
+        [67, 8], [69, 4], [72, 4],
+      ],
+    },
+    jour: { tempo: 88, lead: 'fue', arpege: 'koto', basse: 'pizzDoux', nappe: true, batterie: 'kagura' },
+    nuit: { tempo: 62, lead: 'boite', arpege: 'kotoDoux', basse: 'pizzDoux', nappe: true, batterie: null },
+  },
   // Ré majeur, la gamme yo (ré mi sol la si) : l'air de la danse des fêtes d'été, sautillant (112 battements : la
   // danse du voyageur est réglée dessus, personnages.js)
   odori: {

@@ -6,6 +6,8 @@
 // reliefs (Sakurajima qui fume, le Kaimon-dake, les montagnes et les cèdres de Yakushima), les noms dans la langue du joueur ;
 // la route par le cap Toi et le détroit d'Ōsumi, et le petit bateau du batelier (sa coque blanche, sa bande bleue, son drapeau)
 // qui la suit pas à pas en traçant derrière lui la ligne rouge, avec son sillage et la houle.
+// Depuis le 2026-12-07, la course en pousse-pousse aussi (carteCourse, plus bas) : de Dōgo Onsen au sanctuaire Isaniwa, et retour,
+// sur le plan du quartier ; le même animerTraversee la fait rouler.
 // ================================================================
 
 // les terres : Kyūshū, Yakushima, Tanegashima, puis les îles du bord (Koshikijima, Kuchinoerabujima, Kuroshima)
@@ -122,11 +124,165 @@ export function carteTraversee(de, vers, l) {
 </svg>`;
 }
 
+// ---------------------------------------------------------------- La course en pousse-pousse (Dōgo Onsen ↔ le sanctuaire Isaniwa)
+// Le plan du quartier de Dōgo d'après le plan réel (OpenStreetMap, outils/balade/plan_reel.py : l'origine à la Honkan, x vers l'est,
+// z vers le sud, en mètres), à 1,3 px par mètre sur 600 × 720 : les emprises de la Honkan, de l'annexe Asuka-no-Yu, de Tsubaki-no-Yu,
+// de la gare, du cloître du sanctuaire et de son bureau, la galerie couverte en L, la place Hōjōen, la colline Kanmuriyama, la rue
+// 伊佐爾波坂 et les 135 marches. Les toits de la ville autour sont un semis, pas un relevé. Le pousse-pousse suit la rue, de la place
+// au pied de l'escalier.
+const QX = (x) => +(300 + (x - 48) * 1.3).toFixed(1), QY = (z) => +(392 + (z - 150) * 1.3).toFixed(1);
+const trait = (pts, ferme) => `M${pts.map(([x, z]) => `${QX(x)} ${QY(z)}`).join(' L')}${ferme ? ' Z' : ''}`;
+const HONKAN = [[18.9, -9.8], [17.8, -9.8], [17.8, -11], [9.8, -11.2], [9.8, -12.9], [7, -13], [-14.2, -13.7], [-14.3, -11.8], [-17.1, -11.9], [-17.2, -7.9], [-19.4, -8], [-19.7, -1.9], [-19.9, 10.5], [-14.5, 10.7], [-14.4, 10], [-8.6, 10.1], [-8.6, 11.1], [5.2, 11.4], [5.2, 14.4], [11.1, 14.5], [11.1, 12.3], [17.2, 12.4], [17.3, 10.2], [11.9, 10.1], [12, 5], [17.1, 5], [18.4, 3.8]];
+const ASUKA_NO_YU = [[-150, -37.3], [-149.5, -48.6], [-169.9, -49.5], [-171.7, -12], [-151.2, -11]];
+const TSUBAKI_NO_YU = [[-150, -37.3], [-131.8, -29.5], [-132.7, -10.2], [-114.1, -9.3], [-112.3, -46.8], [-148.9, -61.7], [-149.5, -48.6]];
+const GARE_DOGO = [[-136, 172], [-118, 172], [-118, 195], [-136, 195]];
+const CLOITRE = [[212, 130.5], [214.8, 149.3], [217.5, 168.4], [259.6, 162.4], [254.1, 124.5]];
+const COURS_CLOITRE = [[[219.8, 136.1], [220.9, 143.5], [231.3, 142], [230.8, 137.9], [248.8, 135.3], [248.3, 131.9]], [[222.2, 152.8], [223.3, 160.4], [251.8, 156.3], [251.3, 152.7], [233.3, 155.3], [232.7, 151.2]]];
+const BUREAU_SANCTUAIRE = [[189.8, 134.3], [205.7, 134.3], [205.7, 147.4], [189.8, 147.4]];
+const GALERIE = [[-106.8, 150.3], [-108.8, 138.1], [-110.5, 126.6], [-111.8, 94.5], [-110.2, 61.6], [-110.5, 45.8], [-108.9, -1.4], [-32.1, 3.1], [-26.4, 3.5]];
+const RUE_ISANIWA = [[-40, 163], [-20, 164.4], [39, 160], [90, 157], [134, 154], [146.5, 153.5]];
+const MARCHES = [[148.4, 153.4], [201.9, 150.4]];
+const NOMS_QUARTIER = {
+  dogo: { fr: 'Dōgo Onsen', en: 'Dōgo Onsen', ja: '道後温泉' },
+  isaniwa: { fr: 'Sanctuaire Isaniwa', en: 'Isaniwa shrine', ja: '伊佐爾波神社' },
+  honkan: { fr: 'Dōgo Onsen Honkan', en: 'Dōgo Onsen Honkan', ja: '道後温泉本館' },
+  asuka: { fr: 'Asuka-no-Yu', en: 'Asuka-no-Yu', ja: '飛鳥乃湯泉' },
+  tsubaki: { fr: 'Tsubaki-no-Yu', en: 'Tsubaki-no-Yu', ja: '椿の湯' },
+  galerie: { fr: 'Galerie marchande', en: 'Shopping arcade', ja: '道後商店街' },
+  gare: { fr: 'Gare de Dōgo Onsen', en: 'Dōgo Onsen Station', ja: '道後温泉駅' },
+  hojoen: { fr: 'Place Hōjōen', en: 'Hōjōen square', ja: '放生園' },
+  kanmuri: { fr: 'Kanmuriyama', en: 'Kanmuriyama', ja: '冠山' },
+  yu: { fr: 'Yu Jinja', en: 'Yu Jinja', ja: '湯神社' },
+  marches: { fr: '135 marches', en: '135 steps', ja: '石段　135段' },
+  parc: { fr: 'Parc de Dōgo', en: 'Dōgo Park', ja: '道後公園' },
+};
+const TITRE_COURSE = {
+  isaniwa: { fr: 'Vers le sanctuaire Isaniwa…', en: 'Off to Isaniwa shrine…', ja: '伊佐爾波神社へ　しゅっぱつ！' },
+  dogo: { fr: 'Retour à Dōgo Onsen…', en: 'Back to Dōgo Onsen…', ja: '道後温泉へ　もどるよ！' },
+};
+/** Une tache aux bords ronds (une colline boisée) par ces points du plan : une courbe de Catmull-Rom fermée. */
+function tache(pts) {
+  const q = pts.map(([x, z]) => [QX(x), QY(z)]), n = q.length;
+  let d = `M${q[0][0]} ${q[0][1]}`;
+  for (let i = 0; i < n; i++) {
+    const a = q[(i + n - 1) % n], b = q[i], c = q[(i + 1) % n], e = q[(i + 2) % n];
+    d += ` C${(b[0] + (c[0] - a[0]) / 6).toFixed(1)} ${(b[1] + (c[1] - a[1]) / 6).toFixed(1)} ${(c[0] - (e[0] - b[0]) / 6).toFixed(1)} ${(c[1] - (e[1] - b[1]) / 6).toFixed(1)} ${c[0]} ${c[1]}`;
+  }
+  return `${d}Z`;
+}
+/** Un petit torii, son pied en x, y. */
+const torii = (x, y, s = 1) => `<path d="M${x - 6 * s} ${y - 10 * s} H${x + 6 * s} M${x - 4.6 * s} ${y - 7 * s} H${x + 4.6 * s} M${x - 3.6 * s} ${y - 10 * s} V${y} M${x + 3.6 * s} ${y - 10 * s} V${y}" fill="none" stroke="#c8402c" stroke-width="${1.9 * s}" stroke-linecap="round"/>`;
+
+/**
+ * Le plan de la course, en SVG (viewBox 600 × 720, comme la carte de la traversée, dont il reprend les classes : animerTraversee
+ * le fait rouler) : de, vers ('dogo', 'isaniwa'), l : la langue. Le pousse-pousse est au départ, son tireur devant, le voyageur
+ * assis ; ses rayons tournent et son tireur court dès qu'il part (balade.css : .carte-rue).
+ */
+export function carteCourse(de, vers, l) {
+  const t = (cle) => NOMS_QUARTIER[cle][l] ?? NOMS_QUARTIER[cle].en;
+  const titre = (TITRE_COURSE[vers] || TITRE_COURSE.isaniwa)[l] ?? (TITRE_COURSE[vers] || TITRE_COURSE.isaniwa).en;
+  const rue = RUE_ISANIWA.map(([x, z]) => [QX(x), QY(z)]);
+  const pts = de === 'dogo' ? rue : [...rue].reverse(), d = courbe(pts), [x0, y0] = pts[0], [x1, y1] = pts[pts.length - 1];
+  // les toits de la ville : un semis de petits rectangles (le même à chaque fois)
+  const h = (i, j, k) => { const s = Math.sin(i * 127.1 + j * 311.7 + k * 74.7) * 43758.5453; return s - Math.floor(s); };
+  let toits = '';
+  for (let i = 0; i < 24; i++) for (let j = 0; j < 30; j++) {
+    if (h(i, j, 0) < 0.14) continue;
+    const w = 9 + h(i, j, 1) * 8, p = 7 + h(i, j, 2) * 6, x = 12 + i * 24.6 + h(i, j, 3) * 7, y = 82 + j * 21.4 + h(i, j, 4) * 6;
+    toits += `M${x.toFixed(1)} ${y.toFixed(1)}h${w.toFixed(1)}v${p.toFixed(1)}h${(-w).toFixed(1)}z`;
+  }
+  const kan = tache([[8, 24], [40, 15], [76, 30], [90, 70], [86, 122], [62, 148], [30, 149], [15, 110], [5, 62]]);
+  const mont = tache([[141, 128], [170, 98], [232, 84], [330, 60], [460, 90], [460, 240], [300, 226], [212, 206], [162, 186], [141, 171]]);
+  const galerie = trait(GALERIE), marches = trait(MARCHES), rueD = trait([[-35.6, 164.8], [39, 160], [134, 154], [148.4, 153.4]]);
+  const nom = (cle, x, y, taille, extra = '') => `<text x="${x}" y="${y}" font-size="${taille}" ${extra}>${t(cle)}</text>`;
+  return `<svg class="carte-mer carte-rue" viewBox="0 0 600 720" role="img" aria-label="${titre}">
+  <defs>
+    <linearGradient id="rue-papier" x1="0" y1="0" x2="0.3" y2="1"><stop offset="0" stop-color="#f3ebd2"/><stop offset="1" stop-color="#e8dcb8"/></linearGradient>
+    <clipPath id="mer-cadre"><rect x="6" y="6" width="588" height="708" rx="18"/></clipPath>
+    <mask id="mer-trace" maskUnits="userSpaceOnUse" x="0" y="0" width="600" height="720"><path class="trace-masque" d="${d}" fill="none" stroke="#fff" stroke-width="16" stroke-linecap="round" stroke-dasharray="0 9999"/></mask>
+  </defs>
+  <g clip-path="url(#mer-cadre)">
+    <rect width="600" height="720" fill="url(#rue-papier)"/>
+    <path d="${toits}" fill="#e2d5b0" stroke="#cfc09a" stroke-width="0.8"/>
+    <g class="parc"><ellipse cx="${QX(-12)}" cy="${QY(402)}" rx="196" ry="206" fill="#b3d1de" stroke="#86b0c2" stroke-width="1.4"/><ellipse cx="${QX(-12)}" cy="${QY(402)}" rx="186" ry="196" fill="#cfe0a6" stroke="#6f7d4a" stroke-width="1.5"/>
+      ${cedre(150, 612)}${cedre(188, 590)}${cedre(232, 604)}${cedre(276, 592)}${cedre(310, 622)}${cedre(118, 648)}${cedre(206, 676)}${cedre(262, 688)}${cedre(330, 668)}${cedre(160, 690)}</g>
+    <path d="${kan}" fill="#cfe0a6" stroke="#6f7d4a" stroke-width="1.5"/>
+    <path d="${mont}" fill="#cfe0a6" stroke="#6f7d4a" stroke-width="1.5"/>
+    <g class="arbres">${cedre(QX(22), QY(52))}${cedre(QX(60), QY(46))}${cedre(QX(74), QY(104))}${cedre(QX(28), QY(126))}${cedre(QX(52), QY(134))}
+      ${cedre(QX(168), QY(120))}${cedre(QX(190), QY(108))}${cedre(QX(228), QY(102))}${cedre(QX(262), QY(100))}${cedre(QX(268), QY(196))}${cedre(QX(232), QY(196))}${cedre(QX(196), QY(190))}${cedre(QX(166), QY(176))}${cedre(QX(176), QY(140))}${cedre(QX(272), QY(150))}</g>
+    <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M-10 ${QY(213)} L${QX(-150)} ${QY(208)} L${QX(-60)} ${QY(206)} L${QX(60)} ${QY(226)} L${QX(200)} ${QY(238)} L610 ${QY(246)}" stroke="#cbbd98" stroke-width="12"/>
+      <path d="${rueD}" stroke="#cbbd98" stroke-width="10"/>
+      <path d="M${QX(-190)} ${QY(-8)} L${QX(-111.2)} ${QY(-2.3)}" stroke="#cbbd98" stroke-width="9"/>
+      <path d="M-10 ${QY(213)} L${QX(-150)} ${QY(208)} L${QX(-60)} ${QY(206)} L${QX(60)} ${QY(226)} L${QX(200)} ${QY(238)} L610 ${QY(246)}" stroke="#fbf6e9" stroke-width="9.6"/>
+      <path d="${rueD}" stroke="#fbf6e9" stroke-width="7.6"/>
+      <path d="M${QX(-190)} ${QY(-8)} L${QX(-111.2)} ${QY(-2.3)}" stroke="#fbf6e9" stroke-width="6.6"/>
+    </g>
+    <path d="${trait([[-121, 141], [-46, 146], [-36, 170], [-117, 171]], true)}" fill="#fbf6e9" stroke="#cbbd98" stroke-width="1.4" stroke-linejoin="round"/>
+    <path d="${trait([[-32, -34], [20, -34], [20, 20], [-32, 20]], true)}" fill="#fbf6e9" stroke="#cbbd98" stroke-width="1.4" stroke-linejoin="round"/>
+    <g class="tram" fill="none"><path d="M-10 ${QY(224)} L${QX(-160)} ${QY(214)} Q${QX(-138)} ${QY(211)} ${QX(-128)} ${QY(196)}" stroke="#6a5a3e" stroke-width="5" stroke-dasharray="1.4 4.6"/><path d="M-10 ${QY(224)} L${QX(-160)} ${QY(214)} Q${QX(-138)} ${QY(211)} ${QX(-128)} ${QY(196)}" stroke="#6a5a3e" stroke-width="1.5"/></g>
+    <g class="galerie" fill="none" stroke-linejoin="round"><path d="${galerie}" stroke="#a8875a" stroke-width="10.5"/><path d="${galerie}" stroke="#e9c98f" stroke-width="8"/><path d="${galerie}" stroke="#fbf6e9" stroke-width="8" stroke-dasharray="2 5" opacity="0.75"/></g>
+    <g class="escalier" fill="none"><path d="${marches}" stroke="#8a806e" stroke-width="11"/><path d="${marches}" stroke="#d9d2c2" stroke-width="8.6"/><path d="${marches}" stroke="#8a806e" stroke-width="8.6" stroke-dasharray="1.1 2.3"/>
+      <path d="${trait([[39.1, 154.8], [38.6, 136.3], [38.3, 121]])}" stroke="#d9d2c2" stroke-width="4.6"/><path d="${trait([[39.1, 154.8], [38.6, 136.3], [38.3, 121]])}" stroke="#8a806e" stroke-width="4.6" stroke-dasharray="1 2.2"/></g>
+    <g class="batiments" stroke="#5e4a30" stroke-width="1.5" stroke-linejoin="round">
+      <path d="${trait(HONKAN, true)}" fill="#8f949c"/><rect x="${QX(2) - 3.4}" y="${QY(-3.8) - 3.4}" width="6.8" height="6.8" fill="#c8402c" stroke-width="1.1"/>
+      <path d="${trait(ASUKA_NO_YU, true)}" fill="#d98a6a"/><path d="${trait(TSUBAKI_NO_YU, true)}" fill="#a3a8ae"/>
+      <path d="${trait(GARE_DOGO, true)}" fill="#c9d6c0"/>
+      <rect x="${QX(-90)}" y="${QY(149)}" width="6.5" height="5.2" fill="#b8322a" stroke-width="1.1"/>
+      <path d="${trait(BUREAU_SANCTUAIRE, true)}" fill="#b9a27c"/>
+      <path d="${trait(CLOITRE, true)} ${COURS_CLOITRE.map((c) => trait(c, true)).join(' ')}" fill="#d0553a" fill-rule="evenodd"/>
+      <path d="${trait([[48.9, 65.6], [70.3, 65.6], [70.3, 91.1], [48.9, 91.1]], true)}" fill="#b9a27c"/>
+    </g>
+    ${torii(QX(206.5), QY(151.2) + 5, 0.95)}${torii(QX(44), QY(80) + 5, 0.8)}
+    <g class="noms" fill="#4a3e2e" stroke="#f3ebd2" stroke-width="3.6" paint-order="stroke" stroke-linejoin="round">
+      ${nom('honkan', QX(-6), QY(-42), 16, 'text-anchor="middle" font-weight="700"')}
+      ${nom('asuka', 12, 213, 13)}
+      ${nom('tsubaki', QX(-128), QY(-66), 13)}
+      ${nom('galerie', QX(-100), QY(76), 13.5, 'font-style="italic"')}
+      ${nom('gare', QX(-127), QY(210), 14, 'text-anchor="middle"')}
+      ${nom('hojoen', QX(-84), QY(134), 13.5)}
+      ${nom('kanmuri', QX(47), QY(40), 14, 'text-anchor="middle" font-style="italic" fill="#4f6238"')}
+      ${nom('yu', QX(60), QY(104), 12.5, 'text-anchor="middle"')}
+      ${nom('marches', QX(175), QY(170), 13.5, 'text-anchor="middle" font-style="italic"')}
+      ${nom('isaniwa', 586, QY(113), 19, 'text-anchor="end" font-weight="700"')}
+      ${nom('parc', QX(-12), QY(336), 17, 'text-anchor="middle" font-style="italic" fill="#4f6238"')}
+    </g>
+    <path class="route-a-venir" d="${d}" fill="none" stroke="#c8402c" stroke-width="2.6" stroke-dasharray="1 8" stroke-linecap="round" opacity="0.5"/>
+    <path class="route" d="${d}" fill="none" stroke="#c8402c" stroke-width="3.4" stroke-dasharray="10 7" stroke-linecap="round" mask="url(#mer-trace)"/>
+    <circle class="depart" cx="${x0}" cy="${y0}" r="6.5" fill="#fffaf0" stroke="#c8402c" stroke-width="3"/>
+    <g class="arrivee"><circle class="onde" cx="${x1}" cy="${y1}" r="7" fill="none" stroke="#c8402c" stroke-width="3"/><circle cx="${x1}" cy="${y1}" r="7" fill="#c8402c" stroke="#fffaf0" stroke-width="2"/></g>
+    <g class="sillage" fill="#cdb98c" stroke="none"></g>
+    <g class="bateau" transform="translate(${x0} ${y0})"><g transform="scale(1.3)">
+      <ellipse cx="3" cy="0.6" rx="23" ry="2.6" fill="#2a2420" opacity="0.16"/>
+      <path d="M-21 -19 Q-22 -32 -9 -32 L-9 -28.4 Q-17.4 -28.4 -17.4 -19 Z" fill="#3a3a40" stroke="#2a2420" stroke-width="1.2" stroke-linejoin="round"/>
+      <circle cx="-10.4" cy="-25" r="3.5" fill="#f0c9a0" stroke="#2a2420" stroke-width="1.1"/><path d="M-13.8 -25.8 Q-10.4 -30.6 -7 -25.8 Z" fill="#3a2a20"/>
+      <path d="M-18.6 -20 L-2.4 -20 L-1.2 -11.6 L-17.6 -11.6 Z" fill="#2a2420" stroke="#2a2420" stroke-width="1.2" stroke-linejoin="round"/><rect x="-17" y="-21.6" width="13.4" height="3" rx="1.2" fill="#b8322a"/>
+      <path d="M-2 -13.6 L15.4 -12.6" stroke="#2a2420" stroke-width="1.8" stroke-linecap="round"/>
+      <circle cx="-9" cy="-9" r="8.7" fill="#fbf6e9" fill-opacity="0.6" stroke="#2a2420" stroke-width="1.9"/>
+      <g class="rayons" stroke="#2a2420" stroke-width="0.9"><path d="M-9 -17.7 V-0.3 M-17.7 -9 H-0.3 M-15.15 -15.15 L-2.85 -2.85 M-15.15 -2.85 L-2.85 -15.15"/></g>
+      <circle cx="-9" cy="-9" r="1.7" fill="#2a2420"/>
+      <path d="M14.4 -19.4 L13.2 -10.4" stroke="#22304a" stroke-width="4.4" stroke-linecap="round"/>
+      <g class="jambes-a" stroke="#22304a" stroke-width="2.7" stroke-linecap="round" fill="none"><path d="M13.2 -10.4 L8.6 -1.4 M13.2 -10.4 L18.8 -3.4 L20.6 -0.6"/></g>
+      <g class="jambes-b" stroke="#22304a" stroke-width="2.7" stroke-linecap="round" fill="none"><path d="M13.2 -10.4 L16.4 -1.2 M13.2 -10.4 L11 -4.4 L7.6 -3"/></g>
+      <path d="M14.2 -17.4 L15.6 -12.8" stroke="#f0c9a0" stroke-width="2" stroke-linecap="round"/>
+      <circle cx="15" cy="-23.2" r="3.4" fill="#f0c9a0" stroke="#2a2420" stroke-width="1.1"/><path d="M11.8 -24.4 H18.2" stroke="#fffaf0" stroke-width="1.7"/><path d="M11.9 -25.2 Q15 -28.8 18.1 -25.2" fill="none" stroke="#2a2420" stroke-width="1.5" stroke-linecap="round"/>
+    </g></g>
+    <g class="boussole" transform="translate(552 668)"><circle r="23" fill="#fbf6e9" stroke="#6a5a3e" stroke-width="1.6"/><path d="M0 -18 L5 0 L0 18 L-5 0 Z" fill="#8a7656"/><path d="M0 -18 L5 0 L-5 0 Z" fill="#c8402c"/><path d="M-18 0 L0 -4 L18 0 L0 4 Z" fill="#8a7656" opacity="0.55"/><text y="-27" text-anchor="middle" font-size="13" font-weight="700" fill="#6a5a3e">N</text></g>
+    <g class="titre"><rect x="104" y="20" width="392" height="52" rx="12" fill="#fbf6e9" stroke="#6a5a3e" stroke-width="2"/><rect x="110" y="26" width="380" height="40" rx="8" fill="none" stroke="#6a5a3e" stroke-width="0.8" opacity="0.6"/>
+      <text x="300" y="54" font-size="${titre.length > 24 ? 23 : 25}" text-anchor="middle" font-weight="700" fill="#2a2420">${titre}</text></g>
+  </g>
+  <rect x="6" y="6" width="588" height="708" rx="18" fill="none" stroke="#6a5a3e" stroke-width="3"/>
+  <rect x="13" y="13" width="574" height="694" rx="13" fill="none" stroke="#6a5a3e" stroke-width="1" opacity="0.5"/>
+</svg>`;
+}
+
 /**
  * Fait avancer le bateau de la carte (el : ce qui la contient), en duree ms, doucement au départ et à l'arrivée ; la ligne rouge
  * se trace derrière lui, son sillage s'élargit et s'efface. Rend une promesse, tenue à l'arrivée (l'onde du port d'arrivée).
+ * Pour le pousse-pousse (carteCourse) : roulis (0,35 : il se balance à peine), pas (ms entre deux bouffées de poussière), bas (où
+ * elles naissent, sous la ligne : 0 = au sol).
  */
-export function animerTraversee(el, { duree = 6500 } = {}) {
+export function animerTraversee(el, { duree = 6500, roulis: balance = 1, pas = 130, bas = 9 } = {}) {
   const svg = el.querySelector('svg'), route = svg.querySelector('.route'), masque = svg.querySelector('.trace-masque');
   const bateau = svg.querySelector('.bateau'), sillage = svg.querySelector('.sillage');
   const L = route.getTotalLength();
@@ -136,22 +292,22 @@ export function animerTraversee(el, { duree = 6500 } = {}) {
   return new Promise((fini) => {
     let debut = null, sens = 1, derniere = 0;
     const image = (now) => {
-      if (debut === null) debut = now;
+      if (debut === null) { debut = now; svg.classList.add('parti'); }
       const t = Math.min(1, (now - debut) / duree), p = 0.5 - 0.5 * Math.cos(Math.PI * t), s = p * L;
       const a = route.getPointAtLength(s), av = route.getPointAtLength(Math.min(L, s + 3)), ar = route.getPointAtLength(Math.max(0, s - 3));
       const dx = av.x - ar.x, dy = av.y - ar.y, n = Math.hypot(dx, dy) || 1;
       // (de profil : il regarde à gauche ou à droite, sa proue penche un peu dans les descentes ; la houle le berce)
       if (Math.abs(dx) > 0.4) sens = dx < 0 ? -1 : 1;
       const pente = Math.max(-20, Math.min(20, (Math.atan2(dy, Math.abs(dx)) * 180) / Math.PI)) * 0.55;
-      const roulis = Math.sin(now / 240) * 3.2 * (t < 1 ? 1 : 0.4), houle = Math.sin(now / 310) * 1.2;
+      const roulis = Math.sin(now / 240) * 3.2 * (t < 1 ? 1 : 0.4) * balance, houle = Math.sin(now / 310) * 1.2 * balance;
       bateau.setAttribute('transform', `translate(${a.x.toFixed(1)} ${(a.y + houle).toFixed(1)}) rotate(${(sens * pente + roulis).toFixed(1)}) scale(${sens} 1)`);
       masque.style.strokeDashoffset = `${(L - s).toFixed(1)}`;
       // le sillage : une petite vague derrière la poupe toutes les 130 ms, qui s'élargit et s'efface en 1,2 s
-      if (t < 1 && now - derniere > 130) {
+      if (t < 1 && now - derniere > pas) {
         derniere = now;
         const e = document.createElementNS('http://www.w3.org/2000/svg', 'ellipse');
         e.setAttribute('cx', (a.x - (dx / n) * 23).toFixed(1));
-        e.setAttribute('cy', (a.y - (dy / n) * 23 + 9).toFixed(1));
+        e.setAttribute('cy', (a.y - (dy / n) * 23 + bas).toFixed(1));
         sillage.appendChild(e);
         vagues.push({ e, t0: now });
       }

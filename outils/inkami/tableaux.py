@@ -165,6 +165,17 @@ JOURNAUX = {
             '冠山の「空の散歩道」からは、本館の屋根を見おろすことができる。足湯もある。',
         ],
     },
+    'isaniwa': {
+        'titres': ['伊佐爾波神社は八幡造', '石段は百三十五段', '楼門も回廊も朱色', '算額は二十二面', '社紋は左三つ巴', '秋まつりは十月五日から'],
+        'corps': [
+            '伊佐爾波神社の本殿は、ふたつの建物を前後につないだ八幡造。石清水八幡宮、宇佐神宮とならぶ代表例といわれ、国の重要文化財になっている。',
+            '神社へは、百三十五段の石段をのぼる。上からふりかえると、道後の町が見わたせる。',
+            '楼門と回廊は朱色にぬられ、屋根は灰色の瓦。いまの社殿は、松山藩主の松平定長が一六六四年から一六六七年にかけて建てなおした。',
+            '回廊には、むかしの人びとが数学の問題と答えをかいて奉納した「算額」が二十二面のこっている。いちばん古いものは一八〇三年のもの。',
+            '社紋は左三つ巴。楼門の紫の幕にえがかれている。',
+            '秋まつりは十月五日から七日まで。七日には、道後温泉駅の前で神輿の鉢合わせがおこなわれる。',
+        ],
+    },
 }
 
 # id, lieu, kana, réglages (large : la largeur du portrait sur la toile ; cx, cy : son milieu ; bas : la part du bas qui se défait)
@@ -192,6 +203,7 @@ T = [
     ('yukizo', 'iiyama', 'ユキゾウ', dict(large=0.6, cy=0.63, hautNom=0.52, graine=256)),
     ('kamakura', 'iiyama', 'カマクラ', dict(large=0.62, cy=0.63, hautNom=0.52, clair=0.12, graine=194)),
     ('untenshi', 'dogo', 'ウンテンシ', dict(large=0.6, cy=0.63, hautNom=0.62, clair=0.14, graine=229)),
+    ('shafu', 'isaniwa', 'シャフ', dict(large=0.6, cy=0.64, cx=0.4, hautNom=0.5, clair=0.14, graine=289)),
 ]
 sortie = []
 for i, (id, lieu, kana, o) in enumerate(T):

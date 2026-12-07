@@ -48,7 +48,7 @@ import { SECRETS, SECRETS_EN_PLUS, ARTICLES, article, secretTrouve, trouverSecre
 import { creerFeux } from './feux.js';
 import { creerChutes, SAISONS } from './calendrier.js';
 import { creerPhoto } from './photo.js';
-import { carteTraversee, animerTraversee } from './traversee.js';
+import { carteTraversee, carteCourse, animerTraversee } from './traversee.js';
 import { installerInkami, poserToiles, montrerTableau, quandSceau, TEXTES as TEXTES_INKAMI } from './inkami.js';
 import * as itsukushima from './itsukushima.js';
 import * as aogashima from './aogashima.js';
@@ -65,6 +65,7 @@ import * as tottori from './tottori.js';
 import * as tsubosaka from './tsubosaka.js';
 import * as iiyama from './iiyama.js';
 import * as dogo from './dogo.js';
+import * as isaniwa from './isaniwa.js';
 
 // chaque lieu : { infos (noms, tampons, textes : sans rien construire), construire(ctx) }
 // (EN_ESSAI : les lieux en cours, qu'on ne voit qu'en mode développeur, localStorage.modeDev = 'oui', celui de la carte ; le
@@ -81,7 +82,7 @@ import * as dogo from './dogo.js';
 // (Tsubosaka-dera, en essai depuis le 2026-11-05, sorti le 2026-11-12 : « Tu peux mettre en ligne pour tout le monde »)
 // (la fête de la neige d'Iiyama, en essai depuis le 2026-11-20 : « Ok maintenant tu peux commencer à faire Iiyama Snow Festival en Balade » ;
 // sortie le 2026-11-21 : « Tu peux mettre en ligne pour tout le monde »)
-const EN_ESSAI = ['dogo'];
+const EN_ESSAI = ['dogo', 'isaniwa'];
 // Sumi, le peintre d'Inkami, et ses tableaux (inkami.js) : en essai le 2026-11-19, en mode développeur seulement, comme le lien de la boutique posé
 // le même jour sur la carte (la boutique inkami.art était encore fermée par son mot de passe) ; sorti le soir même pour tout le monde, la boutique
 // ouverte et le peintre refait à l'image du propriétaire : « Ok, et dès que tu mettras en ligne, du coup, tu pourras mettre en ligne pour tout le
@@ -94,7 +95,7 @@ const ILES = { yakushima: 'baladeYakushima' };
 const ileOuverte = (id) => { try { return !ILES[id] || localStorage.getItem(ILES[id]) === 'oui'; } catch { return false; } };
 /** Peut-on aller à ce lieu (en bateau) ? Pas s'il est en essai et qu'on n'est pas en mode développeur. */
 const peutPartir = (id) => !EN_ESSAI.includes(id) || modeDev();
-const LIEUX = Object.fromEntries(Object.entries({ itsukushima, aogashima, gokayama, himeji, takachiho, kinkakuji, beppu, motonosumi, sanjubutsu, udo, yakushima, tottori, tsubosaka, iiyama, dogo }).filter(([id]) => (!EN_ESSAI.includes(id) || modeDev()) && ileOuverte(id)));
+const LIEUX = Object.fromEntries(Object.entries({ itsukushima, aogashima, gokayama, himeji, takachiho, kinkakuji, beppu, motonosumi, sanjubutsu, udo, yakushima, tottori, tsubosaka, iiyama, dogo, isaniwa }).filter(([id]) => (!EN_ESSAI.includes(id) || modeDev()) && ileOuverte(id)));
 const params = new URLSearchParams(location.search);
 const PHOTO = params.get('photo');
 const DEMO = params.has('demo');
@@ -3085,20 +3086,23 @@ const jeu = {
    * Partir en bateau vers un autre lieu (le batelier d'Udo vers Yakushima, et retour) : la carte de la traversée (traversee.js),
    * le petit bateau qui avance pas à pas, la corne au départ et à l'arrivée, puis le lieu, où l'on arrive au quai
    * (?arrivee=bateau). La première fois, Yakushima s'ouvre (au carnet, à la garde-robe, et sur la carte : son « Visiter en 3D »).
+   * o.moyen 'pousse' : en pousse-pousse (de Dōgo Onsen au sanctuaire Isaniwa, et retour) : le plan du quartier (carteCourse), le
+   * pousse-pousse qui roule dans la rue, sa clochette au départ et à l'arrivée au lieu de la corne.
    */
-  async partir(lieu) {
+  async partir(lieu, o = {}) {
+    const pousse = o.moyen === 'pousse';
     if (ILES[lieu]) memoire.ecrire(ILES[lieu], 'oui');
     const el = $('.voyage');
-    el.innerHTML = carteTraversee(M.lieu.id, lieu, langue);
+    el.innerHTML = pousse ? carteCourse(M.lieu.id, lieu, langue) : carteTraversee(M.lieu.id, lieu, langue);
     el.hidden = false;
     requestAnimationFrame(() => el.classList.add('vue'));
-    M.bruitage.oiseau('corne');
+    if (pousse) M.bruitage.oiseau('grelots', { force: 2.2 }); else M.bruitage.oiseau('corne');
     await attendre(800);
     // (la carte couvre tout l'écran : le paysage ne se dessine plus derrière elle, le bateau avance sans à-coups)
     M.enMer = true;
-    await animerTraversee(el, { duree: 6500 });
-    M.bruitage.oiseau('corne', { force: 0.8 });
-    await attendre(1400);
+    await animerTraversee(el, pousse ? { duree: 4600, roulis: 0.35, pas: 210 } : { duree: 6500 });
+    if (pousse) M.bruitage.oiseau('grelots', { force: 1.8 }); else M.bruitage.oiseau('corne', { force: 0.8 });
+    await attendre(pousse ? 1000 : 1400);
     const u = new URLSearchParams(location.search);
     u.set('lieu', lieu);
     u.set('arrivee', 'bateau');

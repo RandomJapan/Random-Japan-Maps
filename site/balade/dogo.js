@@ -99,7 +99,9 @@ function colline(x, z) {
   for (const R of [TERRASSE, COUR_YU]) h = melange(h, YS, lisse(3, 0, dRect(R, x, z)));
   // la tranchée de l'escalier : le sol sous les marches
   const dE = dRect([ESC.x0 - 0.3, ESC.x1 + 0.3, 22.3, ESC.z1], x, z);
-  if (dE < 1.2) h = melange(h, Math.max(0, hEscalier(z) - 0.3), lisse(1.2, 0, dE));
+  // (en haut, le sol remonte à la terrasse sous les deux dernières marches : à 30 cm sous elles jusqu'au bout, il laissait un creux de
+  //  30 cm sur 1,2 m devant la dernière marche, où l'on descendait avant de remonter)
+  if (dE < 1.2) h = melange(h, Math.max(0, hEscalier(z) - 0.3 * lisse(ESC.z1, ESC.z1 - 2 * ESC.giron, z)), lisse(1.2, 0, dE));
   return h;
 }
 /** Les hauteurs autour de Matsuyama, au loin : au nord et à l'est. */
@@ -928,18 +930,7 @@ export function construire(ctx) {
     // ---- le pousse-pousse (人力車), au bout de la rue qui mène au sanctuaire Isaniwa : sa caisse noire, sa capote, ses deux grandes roues, ses brancards
     {
       const R = repere(POUSSE.x, POUSSE.z, POUSSE.cap);
-      for (const s of [-1, 1]) {
-        a.piece(new THREE.TorusGeometry(0.5, 0.03, 6, 20), NOIR, R(s * 0.52, 0.53, 0, { ry: PI / 2 })).cylindre(0.06, 0.06, 0.1, 8, NOIR, R(s * 0.52, 0.53, 0, { rz: PI / 2 }));
-        for (let i = 0; i < 6; i++) { const t = (i * PI) / 6; const p0 = R(s * 0.52, 0.53 - Math.cos(t) * 0.5, -Math.sin(t) * 0.5), p1 = R(s * 0.52, 0.53 + Math.cos(t) * 0.5, Math.sin(t) * 0.5); a.baton([p0.x, p0.y, p0.z], [p1.x, p1.y, p1.z], 0.012, '#8a8a8e', 4, { trait: false }); }
-        const b0 = R(s * 0.36, 0.72, 0.3), b1 = R(s * 0.36, 0.86, 1.75); a.baton([b0.x, b0.y, b0.z], [b1.x, b1.y, b1.z], 0.025, NOIR, 6);
-      }
-      const t0 = R(-0.36, 0.86, 1.75), t1 = R(0.36, 0.86, 1.75); a.baton([t0.x, t0.y, t0.z], [t1.x, t1.y, t1.z], 0.025, NOIR, 6);
-      const s0 = R(0, 0.86, 1.75), s1 = R(0, 0.02, 1.62); a.baton([s0.x, s0.y, s0.z], [s1.x, s1.y, s1.z], 0.02, NOIR, 5);
-      a.boite(0.84, 0.3, 0.66, NOIR, R(0, 0.82, -0.02)).boite(0.78, 0.1, 0.56, '#b8322a', R(0, 1.0, 0.0, { trait: false })).boite(0.84, 0.62, 0.1, NOIR, R(0, 1.25, -0.33, { rx: -0.14 })).boite(0.76, 0.5, 0.05, '#b8322a', R(0, 1.27, -0.27, { rx: -0.14, trait: false }));
-      for (const s of [-1, 1]) a.boite(0.05, 0.3, 0.6, NOIR, R(s * 0.42, 1.08, -0.02));
-      a.boite(0.8, 0.05, 0.36, NOIR, R(0, 0.62, 0.42));
-      // (la capote repliée derrière le dossier)
-      a.cylindre(0.14, 0.14, 0.86, 8, '#3a3a40', R(0, 1.5, -0.45, { rz: PI / 2 }));
+      poussePousse({ ...o, a }, POUSSE.x, POUSSE.z, POUSSE.cap);
       monde.cercle(POUSSE.x, POUSSE.z, 0.95);
       { const p0 = R(0, 0, 0.9), p1 = R(0, 0, 1.7); monde.mur(p0.x, p0.z, p1.x, p1.z, 0.52); }
     }
@@ -1543,7 +1534,6 @@ export function construire(ctx) {
     });
   }
 
-  // @@SUITE (la galerie, la gare, les bains de l'ouest, la colline : ici)
 
   // ================================================================ Les gens, ce qu'on fait
   const passants = [];
@@ -1566,7 +1556,7 @@ export function construire(ctx) {
       // ---- la gare, la place Hōjōen
       { id: 'chefGare', x: -109.2, z: 99.5, cap: PI, tenue: habit('#2a3550', '#2a3550', { taille: 1.04, peau: PEAUX[1], cheveux: GRISC, chapeau: { sorte: 'casquette', c: '#2a3550', c2: '#d8b84a' }, col: '#f4f0e6' }) },
       { id: 'mecano', x: LOCO.x + 3.4, z: 99.3, cap: PI, tenue: habit('#3a4a5a', '#2f3a4a', { taille: 1.02, peau: PEAUX[2], cheveux: NOIRC, chapeau: { sorte: 'casquette', c: '#2f3a4a', c2: '#2f3a4a' }, tablier: '#2f3a4a' }) },
-      { id: 'shafu', x: POUSSE.x - 2.3, z: POUSSE.z + 1.7, cap: PI * 0.85, tenue: { taille: 1.06, peau: PEAUX[2], cheveux: NOIRC, coiffure: 'court', chapeau: { sorte: 'bandeau', c: '#f4f0e6' }, haut: '#22304a', manches: 'courtes', col: '#f4f0e6', bas: { sorte: 'short', c: '#22304a' }, chaussures: '#22304a', semelle: '#22304a' } },
+      { id: 'shafu', x: POUSSE.x - 2.3, z: POUSSE.z + 1.7, cap: PI * 0.85, tenue: { taille: 1.06, peau: PEAUX[2], cheveux: NOIRC, coiffure: 'court', chapeau: { sorte: 'bandeau', c: '#c8402c' }, haut: '#22304a', manches: 'courtes', col: '#f4f0e6', bas: { sorte: 'short', c: '#22304a' }, chaussures: '#22304a', semelle: '#22304a' } },
       { id: 'guide', x: -68.4, z: 81.6, cap: -2.2, tenue: habit('#c8402c', '#3a3a44', { taille: 0.98, peau: PEAUX[0], cheveux: BLANCC, coiffure: 'court', col: '#f4f0e6', lunettes: true, yeux: 'plisses' }) },
       { id: 'lyceenne', x: -49.4, z: 84.3, cap: 2.3, tenue: { taille: 0.94, peau: PEAUX[0], cheveux: NOIRC, coiffure: 'queue', haut: '#f4f2ea', manches: 'longues', col: '#2a3550', bas: { sorte: 'jupe', c: '#2a3550' }, chaussures: '#3a2a22', semelle: '#3a2a22' } },
       { id: 'papi', x: 0, z: 0, cap: 0, assis: 0, tenue: yukata('#5a6a8a', '#2a3550', { taille: 0.9, peau: PEAUX[3], cheveux: BLANCC, coiffure: 'chauve', yeux: 'plisses' }) },
@@ -1766,7 +1756,18 @@ export function construire(ctx) {
   const interactions = [
     ...tenanciers.filter((t) => t.id !== 'dango').map((t) => ({ id: t.id, passant: t.id, verbe: 'parler', action: (jeu) => jeu.dire(jeu.txn(t.sorte), t.id) })),
     parler('chefGare'), parler('guide'), parler('lyceenne'), parler('papi'), parler('gamin'), parler('yukataF'), parler('yukataH'), parler('asukaYu'), parler('tsubakiYu'),
-    parler('jardinier'), parler('baigneuse'), parler('photographe'), parler('promeneuse'), parler('maman'), parler('petit'), parler('miko'), parler('prieur'), parler('shafu'),
+    parler('jardinier'), parler('baigneuse'), parler('photographe'), parler('promeneuse'), parler('maman'), parler('petit'), parler('miko'), parler('prieur'),
+    {
+      // le tireur du pousse-pousse : il emmène au pied des 135 marches du sanctuaire Isaniwa (la seconde partie du lieu)
+      id: 'shafu', passant: 'shafu', verbe: 'parler',
+      async action(jeu) {
+        if (!jeu.peutPartir('isaniwa')) { await jeu.dire(jeu.txn('shafu'), 'shafu'); return; }
+        const r = await jeu.choisir(jeu.txn('shafuPret'), [jeu.t('oui'), jeu.t('non')], 'shafu');
+        if (r !== 0) { await jeu.dire(jeu.tx('shafuNon'), 'shafu'); return; }
+        await jeu.dire(jeu.tx('shafuOui'), 'shafu');
+        await jeu.partir('isaniwa', { moyen: 'pousse' });
+      },
+    },
     { id: 'mecano', passant: 'mecano', verbe: 'parler', action: tournerLaLoco },
     { id: 'tambour', passant: 'tambour', verbe: 'parler', action: (jeu) => soirOuMatin(jeu, 'tambour') },
     { id: 'dangoya', passant: 'dangoya', verbe: 'parler', tampon: 'dango', action: mangerDango },
@@ -1862,6 +1863,8 @@ export function construire(ctx) {
     flou: [140, 520],
     soleil: [0.52, 0.72, 0.46],
     depart,
+    // (où l'on descend du pousse-pousse en revenant du sanctuaire : devant lui, sur la place)
+    arrivee: { x: POUSSE.x - 0.4, z: POUSSE.z - 2.6, cap: -PI / 2 },
     photos: {
       heros: { x: -30, z: 2, cap: PI / 2, lacet: 0.3, tangage: 0.2, distance: 6.2 },
       perso: { x: depart.x, z: depart.z, cap: depart.cap, lacet: 0, tangage: 0.12, distance: 4.4 },
@@ -1875,7 +1878,7 @@ export function construire(ctx) {
  * gauche à droite vue de dehors, depuis son milieu ; e : de combien la pièce sort du mur ; son x le long de la face, son z vers dehors) ;
  * F.l : sa longueur.
  */
-function faceDe(B, cote) {
+export function faceDe(B, cote) {
   const [x0, x1, z0, z1] = B, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
   const F = cote === 's' ? (u, y, e = 0, q = {}) => ({ ordre: 'YXZ', ...q, x: cx + u, y, z: z1 + e, ry: 0 })
     : cote === 'n' ? (u, y, e = 0, q = {}) => ({ ordre: 'YXZ', ...q, x: cx - u, y, z: z0 - e, ry: PI })
@@ -1890,7 +1893,7 @@ function faceDe(B, cote) {
  * plâtre ; dans chaque travée, selon la sorte : 'platre' (rien), 'shoji' (le papier et ses croisillons, qui s'éclaire la nuit), 'vitre'
  * (les carreaux), 'koshi' (une fenêtre de papier derrière une claire-voie de bois), 'planches'.
  */
-function colombage(k, F, u0, u1, y0, y1, n, sorte) {
+export function colombage(k, F, u0, u1, y0, y1, n, sorte) {
   const { a, P, BOIS, BOIS_C } = k, l = (u1 - u0) / n, h = y1 - y0, ym = (y0 + y1) / 2;
   for (let i = 0; i <= n; i++) a.boite(0.17, h + 0.16, 0.12, BOIS, F(u0 + i * l, ym, 0.035));
   a.boite(u1 - u0 + 0.17, 0.16, 0.13, BOIS, F((u0 + u1) / 2, y0, 0.04)).boite(u1 - u0 + 0.17, 0.16, 0.13, BOIS, F((u0 + u1) / 2, y1, 0.04));
@@ -1916,7 +1919,7 @@ function colombage(k, F, u0, u1, y0, y1, n, sorte) {
 }
 
 /** Un balcon le long d'une face : son plancher à la hauteur y, qui sort de d ; sa rambarde de bois (les poteaux, deux lisses, les barreaux). */
-function balcon(k, F, u0, u1, y, d) {
+export function balcon(k, F, u0, u1, y, d) {
   const { a, BOIS } = k, l = u1 - u0, um = (u0 + u1) / 2;
   a.boite(l - 0.012, 0.1, d + 0.1, BOIS, F(um, y - 0.05, d / 2 - 0.05, { nuance: 0.03 }));
   a.boite(l, 0.08, 0.09, BOIS, F(um, y + 0.78, d - 0.05)).boite(l, 0.06, 0.06, BOIS, F(um, y + 0.2, d - 0.05, { trait: false }));
@@ -1929,7 +1932,7 @@ function balcon(k, F, u0, u1, y, d) {
 }
 
 /** Un auvent (庇) le long d'une face : une plaque en pente, de la hauteur y contre le mur, qui sort de d et descend de bas ; de cuivre, ou de tuiles. */
-function auvent(k, F, u0, u1, y, d, bas, opt = {}) {
+export function auvent(k, F, u0, u1, y, d, bas, opt = {}) {
   const { a, CUIVRE, CUIVRE_F, TUILE, TUILE_B, BOIS } = k, ang = Math.atan2(bas, d), lp = Math.hypot(bas, d), um = (u0 + u1) / 2;
   // (la plaque s'arrête 6 mm avant chaque bout : au coin d'un mur, son bout était dans le plan de l'autre face ; la rive : 1,5 cm plus haut qu'elle)
   a.boite(u1 - u0 - 0.012, 0.09, lp + 0.1, opt.tuile ? TUILE : CUIVRE, F(um, y - bas / 2, d / 2 - 0.05, { rx: ang, nuance: 0.03 }));
@@ -1943,7 +1946,7 @@ function auvent(k, F, u0, u1, y, d, bas, opt = {}) {
  * Un pignon cintré (唐破風, karahafu) sur une face : en u, ses deux bouts à la hauteur y, large de w, qui sort de d ; son toit de cuivre en cloche,
  * sa rive épaisse, son tympan de plâtre, sa poutre et (sauf sansPoteaux) ses deux poteaux sur leur dé de pierre ; un épi de vert-de-gris.
  */
-function karahafu(k, F, u, y, w, d, opt = {}) {
+export function karahafu(k, F, u, y, w, d, opt = {}) {
   const { a, THREE, CUIVRE, CUIVRE_F, BOIS, PLATRE, VERT_GRIS, GRANIT_F } = k, hk = opt.hk ?? w * 0.21;
   const courbe = (x) => hk * (0.5 + 0.5 * Math.cos(Math.max(-1, Math.min(1, x / (w / 2))) * PI));
   const plier = (x, yy, z) => [x, yy + courbe(x), z];
@@ -1971,7 +1974,7 @@ function karahafu(k, F, u, y, w, d, opt = {}) {
  * blancs ; le faîtage et ses deux bouts. opt : axe ('x' ou 'z' : le faîte), deb (le débord), retrait et h (les quatre pans du bas),
  * hg (la hauteur des pignons), cuivre (au lieu des tuiles grises).
  */
-function irimoya(k, B, y, opt = {}) {
+export function irimoya(k, B, y, opt = {}) {
   const { a, TUILE, TUILE2, TUILE_B, CUIVRE, CUIVRE2, CUIVRE_F, PLATRE, BOIS, VERT_GRIS } = k;
   const [x0, x1, z0, z1] = B, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, enX = opt.axe !== 'z', ry = enX ? 0 : PI / 2, c = Math.cos(ry), s = Math.sin(ry);
   const R = (lx, ly, lz, q = {}) => ({ ordre: 'YXZ', ...q, x: cx + lx * c + lz * s, y: ly, z: cz - lx * s + lz * c, ry: ry + (q.ry || 0) });
@@ -2053,10 +2056,31 @@ function cloture(k, x0, z0, x1, z1) {
 }
 
 /**
+ * Le pousse-pousse (人力車) : sa caisse noire, son siège rouge, sa capote repliée derrière le dossier, ses deux grandes roues à rayons, ses brancards
+ * et leur béquille. k : { THREE, a, repere, NOIR } ; x, z, cap : où il est, vers où il regarde. Sans rien qui arrête : au lieu de le poser.
+ * (Dōgo Onsen et le sanctuaire Isaniwa : le même, aux deux bouts de la course.)
+ */
+export function poussePousse(k, x, z, cap) {
+  const { THREE, a, repere, NOIR } = k, R = repere(x, z, cap);
+  for (const s of [-1, 1]) {
+    a.piece(new THREE.TorusGeometry(0.5, 0.03, 6, 20), NOIR, R(s * 0.52, 0.53, 0, { ry: PI / 2 })).cylindre(0.06, 0.06, 0.1, 8, NOIR, R(s * 0.52, 0.53, 0, { rz: PI / 2 }));
+    for (let i = 0; i < 6; i++) { const t = (i * PI) / 6; const p0 = R(s * 0.52, 0.53 - Math.cos(t) * 0.5, -Math.sin(t) * 0.5), p1 = R(s * 0.52, 0.53 + Math.cos(t) * 0.5, Math.sin(t) * 0.5); a.baton([p0.x, p0.y, p0.z], [p1.x, p1.y, p1.z], 0.012, '#8a8a8e', 4, { trait: false }); }
+    const b0 = R(s * 0.36, 0.72, 0.3), b1 = R(s * 0.36, 0.86, 1.75); a.baton([b0.x, b0.y, b0.z], [b1.x, b1.y, b1.z], 0.025, NOIR, 6);
+  }
+  const t0 = R(-0.36, 0.86, 1.75), t1 = R(0.36, 0.86, 1.75); a.baton([t0.x, t0.y, t0.z], [t1.x, t1.y, t1.z], 0.025, NOIR, 6);
+  const s0 = R(0, 0.86, 1.75), s1 = R(0, 0.02, 1.62); a.baton([s0.x, s0.y, s0.z], [s1.x, s1.y, s1.z], 0.02, NOIR, 5);
+  a.boite(0.84, 0.3, 0.66, NOIR, R(0, 0.82, -0.02)).boite(0.78, 0.1, 0.56, '#b8322a', R(0, 1.0, 0.0, { trait: false })).boite(0.84, 0.62, 0.1, NOIR, R(0, 1.25, -0.33, { rx: -0.14 })).boite(0.76, 0.5, 0.05, '#b8322a', R(0, 1.27, -0.27, { rx: -0.14, trait: false }));
+  for (const s of [-1, 1]) a.boite(0.05, 0.3, 0.6, NOIR, R(s * 0.42, 1.08, -0.02));
+  a.boite(0.8, 0.05, 0.36, NOIR, R(0, 0.62, 0.42));
+  // (la capote repliée derrière le dossier)
+  a.cylindre(0.14, 0.14, 0.86, 8, '#3a3a40', R(0, 1.5, -0.45, { rz: PI / 2 }));
+}
+
+/**
  * Un immeuble de la ville (un ryokan, un hôtel, une maison de commerce) : son emprise, sa hauteur ; vers : la face qu'on voit de la
  * rue ('n', 's', 'e', 'o'), qui porte les fenêtres et l'auvent. Un toit de tuiles posé sur ses murs, ou une terrasse à acrotère.
  */
-function immeuble(o, a, x0, x1, z0, z1, h, graine, vers) {
+export function immeuble(o, a, x0, x1, z0, z1, h, graine, vers) {
   const { P, hasard, CREPIS, BOIS, TUILE, TUILE2, TUILE_B, NOIR } = o;
   const l = x1 - x0, p = z1 - z0, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
   const mur = CREPIS[Math.floor(hasard(graine, 3) * CREPIS.length)], moderne = hasard(graine, 5) > 0.55;
@@ -2406,6 +2430,10 @@ const TEXTES = {
     papi: ['Aaah… Ce bain de pieds est gratuit. Son eau coule de la vieille cuve de pierre : elle a servi à la Honkan de 1891 à 1954.', 'Assieds-toi donc, il reste de la place.'],
     gamin: ['Tu as vu le petit train ? Sa fumée, c’est de la vapeur d’eau ! C’est le mécanicien qui me l’a dit.'],
     shafu: ['Pousse-pousse ! On promène les visiteurs dans Dōgo depuis 1982.', 'Le sanctuaire Isaniwa est tout près, à l’est : 135 marches de pierre à monter !'],
+    shafuPret: ['Pousse-pousse ! On promène les visiteurs dans Dōgo depuis 1982.', 'Le sanctuaire Isaniwa est à l’est, en haut de 135 marches de pierre. Je t’emmène jusqu’au pied de l’escalier ?'],
+    shafuPretNuit: ['Pousse-pousse ! Même la nuit, on roule.', 'Les lanternes du sanctuaire Isaniwa sont allumées. Je t’emmène jusqu’au pied de l’escalier ?'],
+    shafuNon: ['Pas de souci. Je reste sur la place, si tu changes d’avis.'],
+    shafuOui: ['En route ! Installe-toi, c’est moi qui cours.'],
     mecano: ['Voici le train de Botchan (坊っちゃん列車). Le premier a roulé 67 ans, à partir de 1888 ; celui-ci, sa copie, roule depuis 2001.', 'Dans son roman, Sōseki dit qu’il ressemble à une boîte d’allumettes !', 'Au terminus, un vérin soulève la locomotive, et l’équipage la retourne à la main. Tu m’aides à lui faire faire demi-tour ?'],
     mecanoEncore: ['Encore un demi-tour ? Elle est prête !'],
     mecanoConsigneOrdi: ['Appuie sur A pour pousser. Elle continue toute seule sur son élan !', 'Elle doit s’arrêter pile dans l’axe des rails, un demi-tour plus loin. Si elle dépasse, c’est raté.'],
@@ -2528,6 +2556,10 @@ const TEXTES = {
     papi: ['Aaah… This foot bath is free. Its water pours from the old stone spout: it served at the Honkan from 1891 to 1954.', 'Sit down, there’s room.'],
     gamin: ['Did you see the little train? Its smoke is just steam! The driver told me.'],
     shafu: ['Rickshaw! We’ve been taking visitors round Dōgo since 1982.', 'Isaniwa shrine is close by, to the east: 135 stone steps to climb!'],
+    shafuPret: ['Rickshaw! We’ve been taking visitors round Dōgo since 1982.', 'Isaniwa shrine is to the east, at the top of 135 stone steps. Shall I take you to the foot of the stairs?'],
+    shafuPretNuit: ['Rickshaw! We run at night too.', 'The lanterns of Isaniwa shrine are lit. Shall I take you to the foot of the stairs?'],
+    shafuNon: ['No problem. I’ll stay on the square if you change your mind.'],
+    shafuOui: ['Off we go! Sit back, I do the running.'],
     mecano: ['This is the Botchan train (坊っちゃん列車). The first one ran for 67 years, from 1888; this copy has run since 2001.', 'In his novel, Sōseki says it looks like a matchbox!', 'At the terminus, a jack lifts the locomotive and the crew turn it by hand. Will you help me turn it round?'],
     mecanoEncore: ['Another half-turn? She’s ready!'],
     mecanoConsigneOrdi: ['Press A to push. She keeps going on her own momentum!', 'She must stop right in line with the rails, half a turn on. If she goes past, it’s a miss.'],
@@ -2645,6 +2677,10 @@ const TEXTES = {
     papi: ['ああ…　この　あしゆは　ただ　じゃよ。お湯は　むかしの　石の　湯釜から　出て　おる。1891年から　1954年まで　本館で　つかわれた　ものじゃ。', 'まあ　すわりなさい。まだ　あいて　おるよ。'],
     gamin: ['ちいさな　きしゃ、見た？　あの　けむり、ほんとは　ゆげなんだって！　うんてんしさんが　おしえて　くれた。'],
     shafu: ['人力車だよ！　1982年から　道後を　あんない　して　いるんだ。', '伊佐爾波神社は　すぐ　ひがし。石だんが　135だん　あるよ！'],
+    shafuPret: ['人力車だよ！　1982年から　道後を　あんない　して　いるんだ。', '伊佐爾波神社は　ひがしに　あるよ。135だんの　石だんの　上だ。石だんの　下まで　のって　いく？'],
+    shafuPretNuit: ['人力車だよ！　よるも　はしるんだ。', '伊佐爾波神社の　ちょうちんに　ひが　ついたよ。石だんの　下まで　のって　いく？'],
+    shafuNon: ['いいよ。気が　かわったら、ひろばに　いるからね。'],
+    shafuOui: ['しゅっぱつ！　すわって　いて。はしるのは　ぼくだ。'],
     mecano: ['これが　坊っちゃん列車。はじめの　きしゃは　1888年から　67年かん　はしった。これは　その　そっくりさんで、2001年から　はしって　いる。', '漱石は　しょうせつで「マッチ箱のような汽車」と　かいたんだ！', 'しゅうてんでは、ジャッキで　きかんしゃを　もちあげて、人の　手で　むきを　かえる。てつだって　くれる？'],
     mecanoEncore: ['もう　いちど　まわす？　じゅんびは　できて　いるよ！'],
     mecanoConsigneOrdi: ['A を　おすと　おせる。いきおいで　しばらく　まわりつづけるよ！', 'はんたいむきに　なって、レールと　まっすぐに　とまれば　せいこう。いきすぎたら　しっぱいだ。'],

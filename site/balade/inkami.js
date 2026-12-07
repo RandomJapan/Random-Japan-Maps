@@ -43,6 +43,8 @@ export const TABLEAUX = {
   yukizo: 'ユキゾウ', kamakura: 'カマクラ',
   // (Dōgo Onsen, 2026-12-07 : le mécanicien du train de Botchan)
   untenshi: 'ウンテンシ',
+  // (le sanctuaire Isaniwa, 2026-12-07 : le tireur du pousse-pousse, 車夫)
+  shafu: 'シャフ',
 };
 const image = (id) => `tableaux/${id}.webp`;
 
@@ -302,6 +304,7 @@ export const TEXTES = {
       yukizo: ['La sculptrice de neige', 'La sculptrice a tassé la neige, puis l’a taillée pendant des jours. Au printemps, sa statue aura fondu… mais pas mon encre !'],
       kamakura: ['L’ancien du village des kamakura'],
       untenshi: ['Le mécanicien du train de Botchan', 'Au bout de la ligne, le mécanicien tourne sa locomotive à la main. Il a posé pour moi entre deux tours : j’ai dû peindre vite !'],
+      shafu: ['Le tireur de pousse-pousse', 'Il court de la place de l’horloge au pied des 135 marches sans jamais perdre son sourire. Je l’ai peint pendant qu’il reprenait son souffle !'],
     },
   },
   en: {
@@ -338,6 +341,7 @@ export const TEXTES = {
       yukizo: ['The snow sculptor', 'The sculptor packed the snow, then carved it for days. In spring her statue will have melted… but not my ink!'],
       kamakura: ['The elder of the kamakura village'],
       untenshi: ['The Botchan train’s engine driver', 'At the end of the line, the engine driver turns his locomotive by hand. He posed for me between two turns: I had to paint fast!'],
+      shafu: ['The rickshaw puller', 'He runs from the clock square to the foot of the 135 steps without ever losing his smile. I painted him while he caught his breath!'],
     },
   },
   ja: {
@@ -374,6 +378,7 @@ export const TEXTES = {
       yukizo: ['雪像づくりの　おねえさん', '雪像の　おねえさんは、雪を　かためて、何日も　かけて　けずったんだ。春には　雪像は　とけて　しまうけど、ぼくの　墨は　とけないよ！'],
       kamakura: ['かまくらの里の　おじいさん'],
       untenshi: ['坊っちゃん列車の　運転士さん', '運転士さんは、終点で　機関車を　手で　まわすんだ。まわす　あいまに　ポーズを　とって　くれたから、大いそぎで　かいたよ！'],
+      shafu: ['人力車の　車夫さん', 'とけいの　ひろばから　135だんの　石だんの　下まで、えがおの　まま　はしる　人。ひといき　ついて　いる　あいだに　かいたよ！'],
     },
   },
 };

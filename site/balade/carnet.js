@@ -422,6 +422,31 @@ const MOTIFS = {
     <path d="M72 12 L84 9" fill="none" stroke-width="2.6" stroke-linecap="round"/><path d="M52 32 Q40 14 26 18 Q40 24 48 38 Z"/>
     <path d="M56 40 V48 M62 40 V48" fill="none" stroke-width="2.4" stroke-linecap="round"/>
     <path d="M100 30 v10 M95 35 h10 M14 44 v8 M10 48 h8" fill="none" stroke-width="2.2" stroke-linecap="round"/>`,
+  // Le sanctuaire Isaniwa (2026-12-07) : les 135 marches qui montent à la porte, entre deux rangs de lanternes ; la louche de bambou du bassin et
+  // son filet d'eau ; la porte à étage ; les deux toits accolés du pavillon (八幡造) sous le blason aux trois virgules ; une tablette de maths
+  ishidan: `<path d="M14 112 H106 L100 102 H20 Z"/><path d="M24 98 H96 L91 89 H29 Z"/><path d="M33 85 H87 L83 77 H37 Z"/><path d="M40 73 H80 L77 66 H43 Z"/><path d="M46 62 H74 L72 56 H48 Z"/>
+    <path d="M34 34 Q60 20 86 34 L83 40 Q60 29 37 40 Z"/><rect x="45" y="39" width="5.5" height="17"/><rect x="69.5" y="39" width="5.5" height="17"/><rect x="42" y="44" width="36" height="3.6"/>
+    <circle cx="14" cy="94" r="3.6" opacity="0.55"/><circle cx="23" cy="80" r="3.3" opacity="0.55"/><circle cx="31" cy="68" r="3" opacity="0.55"/><circle cx="38" cy="58" r="2.7" opacity="0.55"/>
+    <circle cx="106" cy="94" r="3.6" opacity="0.55"/><circle cx="97" cy="80" r="3.3" opacity="0.55"/><circle cx="89" cy="68" r="3" opacity="0.55"/><circle cx="82" cy="58" r="2.7" opacity="0.55"/>
+    <circle cx="100" cy="20" r="9" opacity="0.55"/>`,
+  hishaku: `<path d="M14 68 H106 L97 104 H23 Z"/><path d="M22 76 q6 -5 12 0 t12 0 t12 0 t12 0 t12 0 t12 0" class="vide" fill="none" stroke-width="3"/>
+    <path d="M26 60 L88 32" fill="none" stroke-width="4.6" stroke-linecap="round"/><rect x="82" y="19" width="22" height="17" rx="3" transform="rotate(-24 93 27.5)"/>
+    <path d="M6 34 H40" fill="none" stroke-width="7.5" stroke-linecap="round"/><path d="M12 34 V34.1 M24 34 V34.1" class="vide" fill="none" stroke-width="2.4" stroke-linecap="round"/>
+    <path d="M43 37 Q49 50 46 64" fill="none" stroke-width="3.2" stroke-linecap="round" opacity="0.55"/><circle cx="54" cy="56" r="2.4" opacity="0.55"/><circle cx="38" cy="58" r="2" opacity="0.55"/>
+    <path d="M8 112 H112" fill="none" stroke-width="4" stroke-linecap="round"/>`,
+  romon: `<path d="M24 38 Q44 33 60 14 Q76 33 96 38 Q60 46 24 38 Z"/><rect x="38" y="44" width="44" height="15"/>
+    <rect x="43" y="47.5" width="8" height="8" class="vide"/><rect x="56" y="47.5" width="8" height="8" class="vide"/><rect x="69" y="47.5" width="8" height="8" class="vide"/>
+    <path d="M8 72 Q36 66 60 56 Q84 66 112 72 Q60 81 8 72 Z"/><rect x="22" y="80" width="76" height="6"/>
+    <rect x="24" y="80" width="8" height="30"/><rect x="88" y="80" width="8" height="30"/><rect x="45" y="80" width="7" height="30"/><rect x="68" y="80" width="7" height="30"/>
+    <path d="M52 86 H68 V99 Q60 94 52 99 Z" opacity="0.55"/><path d="M6 112 H114" fill="none" stroke-width="4" stroke-linecap="round"/>`,
+  hachiman: `<path d="M6 66 L33 36 L60 62 L87 36 L114 66 L106 71 L87 49 L60 76 L33 49 L14 71 Z"/><rect x="29" y="30" width="8" height="8"/><rect x="83" y="30" width="8" height="8"/>
+    <rect x="22" y="74" width="76" height="24"/><rect x="28" y="80" width="13" height="18" class="vide"/><rect x="53.5" y="82" width="13" height="16" class="vide"/><rect x="79" y="80" width="13" height="18" class="vide"/>
+    <rect x="12" y="100" width="96" height="6"/><path d="M6 114 H114" fill="none" stroke-width="4" stroke-linecap="round"/>
+    <circle cx="60" cy="24" r="13"/><circle cx="60" cy="17.6" r="3.4" class="vide"/><circle cx="54.4" cy="27.2" r="3.4" class="vide"/><circle cx="65.6" cy="27.2" r="3.4" class="vide"/>`,
+  sangaku: `<path d="M48 20 Q60 4 72 20" fill="none" stroke-width="2.8" stroke-linecap="round"/><path d="M10 38 L60 16 L110 38 V104 H10 Z"/><path d="M17 43 L60 24 L103 43 V97 H17 Z" class="vide"/>
+    <circle cx="44" cy="68" r="20" fill="none" stroke-width="3.4"/><circle cx="44" cy="58" r="9.4"/><circle cx="36.6" cy="77" r="6.6" fill="none" stroke-width="2.8"/><circle cx="51.4" cy="77" r="6.6" fill="none" stroke-width="2.8"/>
+    <path d="M70 88 H96 V50 Z" fill="none" stroke-width="3.4" stroke-linejoin="round"/><circle cx="88.2" cy="80.2" r="5.6"/>
+    <path d="M72 42 V48 M79 39 V48" fill="none" stroke-width="2.4" stroke-linecap="round" opacity="0.55"/>`,
 };
 
 /** Un tampon en SVG : t = { id, motif, ja (nom japonais), encre, forme ('rond' | 'carre') }, lieuJa (le lieu en japonais). */

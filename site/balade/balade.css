@@ -426,6 +426,15 @@ body.en-boutique .joystick, body.en-boutique .bouton-a, body.en-boutique .aide, 
 .carte-mer.arrive .onde { animation: mer-onde 1s ease-out 2; }
 @keyframes mer-onde { from { transform: scale(1); opacity: 0.9; } to { transform: scale(3.4); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .carte-mer .vagues, .carte-mer .fumee circle { animation: none; } }
+/* la course en pousse-pousse (carteCourse, traversee.js) : ses rayons tournent et son tireur court tant qu'il roule */
+.carte-rue .jambes-b { opacity: 0; }
+.carte-rue .rayons { transform-box: fill-box; transform-origin: center; }
+.carte-rue.parti:not(.arrive) .rayons { animation: rue-roue 0.8s linear infinite; }
+.carte-rue.parti:not(.arrive) .jambes-a { animation: rue-pas 0.36s steps(1) infinite; }
+.carte-rue.parti:not(.arrive) .jambes-b { animation: rue-pas 0.36s steps(1) infinite -0.18s; }
+@keyframes rue-roue { to { transform: rotate(360deg); } }
+@keyframes rue-pas { 0%, 49.9% { opacity: 1; } 50%, 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .carte-rue.parti:not(.arrive) .rayons { animation: none; } }
 /* la feuille de papier (la carte au trésor, la photo, la lettre), au-dessus de la boîte de dialogue */
 .feuille { position: fixed; inset: 0; display: grid; place-items: center; padding: 14px 14px calc(var(--bas) + 140px); pointer-events: none; }
 body.tactile .feuille { padding-bottom: calc(var(--bas) + 250px); }

@@ -58,6 +58,8 @@ export const PIECES = [
   { id: 'main-rien', place: 'main' },
   { id: 'ombrelle', place: 'main', lieu: 'tottori' },
   { id: 'shamisen', place: 'main', lieu: 'tsubosaka' },
+  // (la flèche porte-bonheur, hamaya : les cinq tampons du sanctuaire Isaniwa, 2026-12-07)
+  { id: 'hamaya', place: 'main', lieu: 'isaniwa' },
   { id: 'lanterne', place: 'main', noel: 'lanterne' },
   { id: 'cou-rien', place: 'cou' },
   { id: 'magatama', place: 'cou', lieu: 'takachiho' },
@@ -208,6 +210,15 @@ const DESSINS = {
   // fois le corps) et ses cordes, la tête et ses trois chevilles ; à part, le plectre en éventail, couleur d'écaille. (2026-11-08, le
   // propriétaire : « Le shamisen est mal fait sur son image de présentation » : le corps rond et le manche court en faisaient un banjo, et le
   // plectre, un triangle sur un bâton)
+  // la flèche porte-bonheur (hamaya, le sanctuaire Isaniwa) : la hampe blanche en travers, ses plumes blanches à deux barres rouges, son bout doré ;
+  // pendus sous les plumes, le grelot doré et la petite tablette de bois
+  hamaya: `<path d="M9 40 L37 10" stroke="${ENCRE}" stroke-width="5.2" stroke-linecap="round"/><path d="M9 40 L37 10" stroke="#f6f1e6" stroke-width="2.6" stroke-linecap="round"/>
+    <path d="M27 13 L36 5 L43 11.5 L34.5 20 Z" fill="#f6f1e6" stroke="${ENCRE}" stroke-width="2" stroke-linejoin="round"/>
+    <path d="M30.6 10 L37.6 16.6 M33.6 7.3 L40.6 13.9" stroke="#c8402c" stroke-width="2.4"/>
+    <circle cx="8.6" cy="40.4" r="2.7" fill="#e2b23a" stroke="${ENCRE}" stroke-width="1.4"/>
+    <path d="M29.6 18 Q27.4 23 27 27 M31 17 Q36 20 37.6 24.4" fill="none" stroke="#c8402c" stroke-width="1.5" stroke-linecap="round"/>
+    <circle cx="27" cy="30.6" r="3.8" fill="#e2b23a" stroke="${ENCRE}" stroke-width="1.5"/><path d="M24.6 31.6 H29.4" stroke="${ENCRE}" stroke-width="1.2"/>
+    <rect x="33" y="24.6" width="10" height="8.4" rx="1" transform="rotate(10 38 28.8)" fill="#e0c08a" stroke="${ENCRE}" stroke-width="1.5"/><circle cx="38" cy="28.8" r="1.7" fill="#c8402c"/>`,
   shamisen: `<g transform="translate(12.5 36.5) rotate(35)">${trait('M0 -5.6 V-35.6', '#4a2e1e', 2)}${trait('M0 5.6 V7.8', '#4a2e1e', 1.4)}
     ${trait('M-1.1 -37.2 L-5 -37.7', '#efe6cc', 1.4)}${trait('M1.1 -38.6 L5 -39.1', '#efe6cc', 1.4)}${trait('M-1.1 -40 L-5 -40.5', '#efe6cc', 1.4)}
     <path d="M-1.7 -35.2 L-2 -41.2 Q0 -43.2 2 -41.2 L1.7 -35.2 Z" fill="#3a2418" stroke="${ENCRE}" stroke-width="1.7" stroke-linejoin="round"/>

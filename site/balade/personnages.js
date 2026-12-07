@@ -329,6 +329,40 @@ export function lanterneChochin(THREE, atelier) {
 }
 
 /**
+ * La flèche porte-bonheur (hamaya, 破魔矢 : le sanctuaire Isaniwa, 2026-12-07 : la récompense de ses cinq tampons ; mon premier choix,
+ * pas encore celui du propriétaire) : la flèche que les sanctuaires donnent au Nouvel An, celle qui « brise le malheur » ; Isaniwa est
+ * un sanctuaire de Hachiman, le dieu des archers. Tenue par la hampe, les plumes en haut : la hampe blanche, ses ligatures rouges et
+ * dorées, trois plumes blanches à deux barres rouges, un bout rond doré (elle n'a pas de pointe) ; sous les plumes, pendus à deux
+ * cordelettes rouges, un grelot doré et une petite tablette de bois (ema) au rond rouge. Le long de y depuis la main (y = 0).
+ */
+export const HAMAYA = { haut: 0.5, bas: 0.13 };
+export function flecheHamaya(THREE, atelier) {
+  const a = atelier(), BLANC = '#f6f1e6', ROUGE = '#c8402c', OR = '#e2b23a', BOIS = '#e0c08a', NOIR = '#2a2420', H = HAMAYA.haut, B = HAMAYA.bas;
+  a.cylindre(0.0075, 0.0075, H + B, 8, BLANC, { y: (H - B) / 2 })
+    .cylindre(0.0094, 0.0094, 0.034, 8, ROUGE, { y: H - 0.2, trait: false })
+    .cylindre(0.0094, 0.0094, 0.012, 8, OR, { y: H - 0.176, trait: false })
+    .cylindre(0.0094, 0.0094, 0.022, 8, ROUGE, { y: H - 0.01, trait: false })
+    .cylindre(0.0094, 0.0094, 0.03, 8, ROUGE, { y: -0.05, trait: false })
+    .boule(0.0125, OR, { y: -B - 0.004 }, 1);
+  // les trois plumes : des lames autour de la hampe, cinq bandes chacune (blanc, rouge, blanc, rouge, blanc), la dernière plus étroite
+  for (let i = 0; i < 3; i++) {
+    const t = (i * 2 * Math.PI) / 3 + 0.5, sn = Math.sin(t), cs = Math.cos(t);
+    [[0.034, 0.03, BLANC], [0.016, 0.038, ROUGE], [0.036, 0.04, BLANC], [0.016, 0.04, ROUGE], [0.04, 0.034, BLANC]].reduce((y, [h, l, c]) => {
+      a.boite(0.004, h, l, c, { ordre: 'YXZ', x: sn * (0.006 + l / 2), y: y - h / 2, z: cs * (0.006 + l / 2), ry: t, trait: c === BLANC });
+      return y - h;
+    }, H - 0.024);
+  }
+  // le grelot et la tablette, pendus sous les plumes
+  a.baton([0.008, H - 0.2, 0], [0.034, H - 0.262, 0.004], 0.0028, ROUGE, 4, { trait: false })
+    .boule(0.0165, OR, { x: 0.036, y: H - 0.277, z: 0.004 }, 1)
+    .boite(0.022, 0.004, 0.006, NOIR, { x: 0.036, y: H - 0.288, z: 0.0165, trait: false })
+    .baton([-0.008, H - 0.2, 0], [-0.03, H - 0.25, 0.004], 0.0028, ROUGE, 4, { trait: false })
+    .boite(0.05, 0.036, 0.006, BOIS, { x: -0.032, y: H - 0.27, z: 0.004, rz: 0.12 })
+    .cylindre(0.009, 0.009, 0.002, 10, ROUGE, { x: -0.032, y: H - 0.27, z: 0.0082, rx: Math.PI / 2, trait: false });
+  return a;
+}
+
+/**
  * Le shamisen de Sawaichi (Tsubosaka-dera, 2026-11-05 : la récompense de ses tampons, choisie par le propriétaire) : le luth à trois cordes que
  * jouait Sawaichi, le mari aveugle du 壺坂霊験記. Le corps carré (胴) aux côtés un peu bombés, tendu de peau blanche devant et derrière, son
  * cadre de bois sombre ; le long manche (棹) sans frettes ; la tête (天神) recourbée en arrière, ses trois chevilles d'ivoire (糸巻) ; le
@@ -1690,6 +1724,8 @@ export function creerHeros(ctx, sorte = 'garcon') {
   let cape = null, capeL = null, ecartCape = 0, phaseCape = 0, leveQueue = 0, ombrelle = null, ombrellePortee = false, ombrelleRangee = false, aCheval = false;
   // (la lanterne du calendrier de l'Avent de la carte, 2026-11-22 : tenue comme l'ombrelle, rangée comme elle ; voir porter et animer)
   let lanterne = null, lanternePortee = false;
+  // (la flèche porte-bonheur du sanctuaire Isaniwa, 2026-12-07 : tenue droite devant soi, rangée comme l'ombrelle ; voir porter et animer)
+  let hamaya = null, hamayaPortee = false;
   // (le shamisen de Sawaichi, Tsubosaka : tenu devant soi, en travers du corps, en marchant aussi ; à l'arrêt, au bout de 2,2 s, on en joue : un air
   // à nous, dans la gamme in ; permis : seulement quand on joue (pas pendant un dialogue) ; noteCompte : à chaque coup de plectre, la note)
   let shamisen = null, shamisenPorte = false, shamisenPermis = false, jeuShamisen = 0, immobile = 0, noteCompte = 0, noteIdx = 0, tempsNote = 0, coupPlectre = 0, iNote = 0;
@@ -1699,6 +1735,8 @@ export function creerHeros(ctx, sorte = 'garcon') {
   const BRAS_OMBRELLE = -1.32;
   // (le bras qui tient la perche de la lanterne : tendu devant, baissé de 34° (la perche, le long de son z, monte alors de 34° devant soi))
   const BRAS_LANTERNE = -0.6;
+  // (le bras qui tient la flèche porte-bonheur : levé de 46° devant soi, le poing à la hauteur du ventre ; la flèche, presque droite)
+  const BRAS_HAMAYA = -0.8;
   const animerCape = (dt, vitesse, fete) => {
     const C = cape?.objet.visible ? cape : capeL?.objet.visible ? capeL : null;
     if (!C) return;
@@ -2231,6 +2269,16 @@ export function creerHeros(ctx, sorte = 'garcon') {
           lanterne = { objet, pivot: pivotL, centre };
         }
         if (lanterne) lanterne.objet.visible = lanternePortee;
+        // (la flèche porte-bonheur : sa hampe dans le poing, presque droite quand le bras est levé à BRAS_HAMAYA, un peu penchée en avant et vers le dehors)
+        hamayaPortee = id === 'hamaya';
+        if (hamayaPortee && !hamaya) {
+          const objet = maillage(flecheHamaya(THREE, atelier).fin(0, false));
+          objet.position.set(0, -0.312, 0);
+          objet.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(-0.07, 0.5, 0.86).normalize());
+          bras[0].add(objet);
+          hamaya = { objet };
+        }
+        if (hamaya) hamaya.objet.visible = hamayaPortee;
         if (shamisenPorte && !shamisen) {
           // (l'instrument et le plectre : dans le repère du corps, placés à chaque image)
           const o = shamisenSawaichi(THREE, atelier), objet = maillage(o.instrument.fin(0, false)), plectre = maillage(o.plectre.fin(0, false));
@@ -2480,6 +2528,14 @@ export function creerHeros(ctx, sorte = 'garcon') {
           -bras[0].rotation.z + Math.cos(phase) * 0.05 * marche, 'ZXY');
       };
       if (lanterneEnMain) tenirLanterne();
+      // (la flèche porte-bonheur : le bras droit levé devant soi, la flèche droite, qui se balance à peine à chaque pas ; rangée comme la lanterne)
+      const hamayaEnMain = hamayaPortee && !ombrelleRangee && !danse && !geste && rame === null && !enMain;
+      if (hamaya) hamaya.objet.visible = hamayaEnMain;
+      const tenirHamaya = () => {
+        bras[0].rotation.x = BRAS_HAMAYA + Math.sin(phase * 2) * 0.03 * marche;
+        bras[0].rotation.z = -0.12;
+      };
+      if (hamayaEnMain) tenirHamaya();
       if (assis) {
         jambes[0].rotation.x = jambes[1].rotation.x = -1.3;
         bras[0].rotation.x = bras[1].rotation.x = -0.55;
@@ -2493,6 +2549,7 @@ export function creerHeros(ctx, sorte = 'garcon') {
         }
         if (ombrelleEnMain) leverOmbrelle();
         if (lanterneEnMain) tenirLanterne();
+        if (hamayaEnMain) tenirHamaya();
         if (rame !== null) {
           // (o = −1 : l'attaque, les pelles du côté de la proue ; o = 1 : la fin du coup, du côté de la poupe — balade.js, piloter)
           // à l'attaque, penché vers la poupe, les bras tendus, les genoux pliés ; puis il tire : les poignées vers la
@@ -4008,7 +4065,7 @@ export function creerMarchand(ctx) {
       a.baton([0, -0.33, 0.04], [0, -0.42, 0.05], 0.008, '#c8302c', 4, { trait: false })
         .ovale(0.075, '#efe6cf', { y: -0.5, z: 0.06, sy: 1.15 }, 12).cylindre(0.022, 0.03, 0.08, 10, '#efe6cf', { y: -0.4, z: 0.06 })
         .boite(0.07, 0.06, 0.005, '#3a3236', { y: -0.5, z: 0.137, trait: false });
-    } else a.boite(0.03, 0.22, 0.16, '#f3ead8', { y: -0.32, z: 0.08, rx: -0.2 }).boite(0.032, 0.05, 0.162, '#3f6aa0', { y: -0.22, z: 0.06, rx: -0.2, trait: false });
+    } else a.boite(0.03, 0.22, 0.16, '#f3ead8', { y: -0.32, z: 0.08, rx: -0.2 }).boite(0.04, 0.05, 0.17, '#3f6aa0', { y: -0.22, z: 0.06, rx: -0.2, trait: false });   // (la bande à 5 mm de la couverture : à 1 mm, elle scintillait)
     const b = pivot(ctx, s * 0.3, 0.72, 0.02, maillage(a.fin(0, false)));
     b.rotation.z = s * 0.35;
     b.rotation.x = -0.25;
