@@ -16,7 +16,7 @@ from playwright.sync_api import sync_playwright
 ICI = Path(__file__).resolve().parent
 RACINE = ICI.parents[2]
 SORTIE = RACINE / 'videos' / 'carte' / 'carrousels'
-NOMS = {'carte': 'carte-japon', 'balade': 'balade-3d', 'jeu': 'devine-le-lieu', 'noel': 'calendrier-avent'}
+NOMS = {'carte': 'carte-japon', 'balade': 'balade-3d', 'jeu': 'devine-le-lieu', 'noel': 'calendrier-avent', 'hiver': 'carte-noel'}
 
 
 def main():
@@ -46,9 +46,11 @@ def main():
             if seule is None:
                 ims = [Image.open(f) for f in faites]
                 l, h = 360, 480
-                planche = Image.new('RGB', (4 * (l + 12) + 12, 2 * (h + 12) + 12), (30, 30, 30))
+                col = 3 if len(ims) <= 6 else 4  # 6 images (la carte à Noël) : 3 × 2 ; 8 images : 4 × 2
+                lig = -(-len(ims) // col)
+                planche = Image.new('RGB', (col * (l + 12) + 12, lig * (h + 12) + 12), (30, 30, 30))
                 for i, im in enumerate(ims):
-                    planche.paste(im.resize((l, h), Image.LANCZOS), (12 + (i % 4) * (l + 12), 12 + (i // 4) * (h + 12)))
+                    planche.paste(im.resize((l, h), Image.LANCZOS), (12 + (i % col) * (l + 12), 12 + (i // col) * (h + 12)))
                 planche.save(SORTIE / f'planche-{NOMS[c]}.jpg', quality=88)
         nav.close()
 

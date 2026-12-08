@@ -82,6 +82,26 @@
   .legende-libre { position: absolute; text-align: center; font-family: var(--titre); font-size: 36px; line-height: 1.1; }
   .sombre .legende-libre { color: var(--creme); }
   .credit { position: absolute; left: 0; right: 0; text-align: center; font-size: 19px; letter-spacing: 0.3px; color: #8f7550; }
+
+  /* La carte à Noël (2026-12-09), aux règles de montage du propriétaire (02/12, instructions/videos.md) : seulement les
+     couleurs de la carte (site/style.css :root), Zen Antique et Noto Sans ; ni voile, ni dégradé, ni lueur, ni emoji ; une
+     seule chose par image : un cartouche de la carte (le papier à double filet, l'encre, le mot rouge) et une vraie image. */
+  .image.hiver.clair { background: #efe4c8; }
+  .image.hiver.sombre { background: #1d5652; }
+  .plein { position: absolute; inset: 0; background-repeat: no-repeat; }
+  .cartouche { position: absolute; left: 50%; transform: translateX(-50%); z-index: 6; background: #efe4c8; border: 5px solid #35251a;
+    border-radius: 2px; box-shadow: inset 0 0 0 11px #f6eedb, inset 0 0 0 14px #8a6b45; padding: 40px 62px 38px; text-align: center;
+    font-family: var(--titre); color: #35251a; font-size: 76px; line-height: 1.12; white-space: nowrap; }
+  .cartouche em { font-style: normal; color: #a8321f; }
+  .cartouche .petit { font-family: var(--sans); font-weight: 800; font-size: 40px; line-height: 1.2; color: #5b432d; margin-top: 20px; }
+  .cartouche .adresse { font-family: var(--sans); font-weight: 700; font-size: 52px; line-height: 1.1; color: #a8321f; margin-top: 18px; letter-spacing: -0.5px; }
+  .cadre { position: absolute; background: #f6eedb; padding: 14px; border: 3px solid #35251a; box-sizing: border-box; }
+  .cadre .im { width: 100%; height: 100%; background-repeat: no-repeat; }
+  .cachet { position: absolute; z-index: 5; width: 124px; height: 124px; display: grid; place-items: center; background: #a8321f; color: #f6eedb;
+    font-family: var(--titre); font-size: 80px; line-height: 1; border-radius: 10px; box-shadow: inset 0 0 0 8px #a8321f, inset 0 0 0 11px #f6eedb; }
+  .cartouche .cachet { left: -58px; top: -46px; width: 108px; height: 108px; font-size: 70px; transform: rotate(-8deg); }
+  .jour { position: absolute; z-index: 5; background: #a8321f; color: #f6eedb; font-weight: 800; font-size: 34px; letter-spacing: 1.5px;
+    padding: 10px 22px 12px; border-radius: 6px; white-space: nowrap; }
 </style>
 </head>
 <body>
@@ -141,6 +161,20 @@ const couronne = (srcs, cx, cy, rayon, d, depart = -90) => srcs.map((src, i) => 
   return { t: 'rond', src, cx: cx + rayon * Math.cos(a), cy: cy + rayon * Math.sin(a), d, pos: src.startsWith('plans/') ? 'center 60%' : 'center' };
 });
 const texte = (o) => { const e = pose(el(`texte ${o.cls || ''}`, mots(o.html)), o); if (o.style) Object.assign(e.style, o.style); return e; };
+/** Une vue d'une prise 1080 × 1920 : sa zone [x, y, largeur] remplit la boîte, large de `l` (la hauteur suit). */
+const vue = (e, src, l, [x0, y0, zl]) => {
+  const s = l / zl;
+  Object.assign(e.style, { backgroundImage: `url(${I(src)})`, backgroundSize: `${(1080 * s).toFixed(1)}px auto`,
+    backgroundPosition: `${(-x0 * s).toFixed(1)}px ${(-y0 * s).toFixed(1)}px` });
+  return e;
+};
+const plein = (o) => vue(el('plein'), o.src, 1080, o.zone);
+/** Un tirage à bord net (papier, trait d'encre, sans ombre) : src, x, y, w, h, r, zone. */
+function cadre(o) {
+  const e = pose(el('cadre'), o);
+  e.append(vue(el('im'), o.src, o.w - 34, o.zone)); // 14 px de papier et 3 px de trait de chaque côté
+  return e;
+}
 
 // ---------------------------------------------------------------- les trois carrousels
 const P = (n) => `photos/p-${n}.jpg`, F = (n) => `plans/${n}.jpg`;
@@ -366,6 +400,40 @@ const CARROUSELS = {
       { t: 'html', html: '<div class="ruban" style="top:1180px;background:var(--encre);font-size:50px">link in bio</div>' },
     ] },
   ],
+
+  // ======================================================== la carte à Noël (2026-12-09, le propriétaire : « Fais moi un
+  // petit carrousel pour faire la promo de la carte de noel ») : la carte elle-même en décembre (le calendrier et ses
+  // cadeaux ont déjà le leur, `noel`). Six images, toutes de vraies prises de la carte (videos/carte/calendrier/public/rushes,
+  // images/hiver/) : une image et un cartouche chacune. `zone` = [x, y, largeur] de la prise 1080 × 1920 montrée.
+  hiver: [
+    { fond: 'sombre', couverture: true, plein: { src: 'hiver/h-traineau.jpg', zone: [0, 200, 1080] }, elements: [
+      { t: 'html', html: '<div class="cartouche" style="top:84px">My Japan map is<br>ready for <em>Christmas</em><div class="petit">4 things to find on it &nbsp;→</div></div>' },
+    ] },
+    // le numéro : un sceau rouge posé sur le coin du cartouche (sur le tirage, il cachait « Round 1/5 »)
+    { fond: 'clair', elements: [
+      { t: 'html', html: '<div class="cartouche" style="top:84px"><div class="cachet">1</div>It <em>snows</em><br>on my whole map</div>' },
+      { t: 'cadre', src: 'hiver/h-neige.jpg', x: 80, y: 430, w: 920, h: 930, r: -1.2, zone: [0, 270, 1080] },
+    ] },
+    { fond: 'sombre', elements: [
+      { t: 'html', html: '<div class="cartouche" style="top:84px"><div class="cachet">2</div><em>Something new</em><br>every day</div>' },
+      { t: 'cadre', src: 'hiver/h-cascade.jpg', x: 80, y: 430, w: 920, h: 930, r: 1.2, zone: [146, 300, 760] },
+      { t: 'html', html: '<div class="jour" style="left:112px;top:466px;transform:rotate(1.2deg)">DEC 4 · THE WATERFALLS FREEZE</div>' },
+    ] },
+    { fond: 'clair', elements: [
+      { t: 'html', html: '<div class="cartouche" style="top:84px"><div class="cachet">3</div><em>24 free gifts</em>,<br>one box a day</div>' },
+      { t: 'cadre', src: 'hiver/h-calendrier.jpg', x: 80, y: 430, w: 920, h: 930, r: -1.2, zone: [0, 690, 1080] },
+    ] },
+    { fond: 'sombre', elements: [
+      { t: 'html', html: '<div class="cartouche" style="top:84px"><div class="cachet">4</div>A <em>Christmas round</em><br>of Guess the place</div>' },
+      // la zone s'arrête sous l'étiquette « Shirahige Waterfall » (y 1106 de la prise) : dessous, le haut du modèle 3D, coupé
+      { t: 'cadre', src: 'hiver/h-bullseye.jpg', x: 80, y: 430, w: 920, h: 930, r: 1.2, zone: [0, 14, 1080] },
+    ] },
+    // la prise ne peut monter plus (dessous, les boutons du bas) : le cartouche descend de 40 px pour que son bord tombe dans
+    // la mer entre deux épingles d'Hokkaido (à 84 px, il coupait une épingle de grande ville en deux)
+    { fond: 'clair', fin: true, plein: { src: 'hiver/h-japon.jpg', zone: [0, 180, 1080] }, elements: [
+      { t: 'html', html: '<div class="cartouche" style="top:124px">It\'s <em>free</em> · link in bio<div class="adresse">map.randomjapanplace.com</div></div>' },
+    ] },
+  ],
 };
 
 // ---------------------------------------------------------------- dessiner une image
@@ -374,8 +442,11 @@ const nom = q.get('c') || 'carte', n = Number(q.get('n') || 0);
 const def = CARROUSELS[nom][n];
 const racine = document.getElementById('image');
 racine.className = `image ${def.fond} ${nom}`;
-racine.append(el('grille'), el('grain'), el('halo'), el('neige'));
-if (!def.couverture && !def.fin) {
+// la carte à Noël suit les règles du 02/12 : ni le voile (un dégradé), ni la neige en dégradés, ni le quadrillage, ni les numéros
+const sobre = nom === 'hiver';
+if (def.plein) racine.append(plein(def.plein));
+else racine.append(...(sobre ? [el('grain')] : [el('grille'), el('grain'), el('halo'), el('neige')]));
+if (!def.couverture && !def.fin && !sobre) {
   racine.append(el('num haut', String(n)), el('num bas', String(n)));
 }
 if (def.titre) {
@@ -386,6 +457,7 @@ if (def.titre) {
 for (const o of def.elements) {
   if (o.t === 'tirage') racine.append(tirage(o));
   else if (o.t === 'decoupe') racine.append(decoupe(o));
+  else if (o.t === 'cadre') racine.append(cadre(o));
   else if (o.t === 'rond') racine.append(rond(o));
   else if (o.t === 'texte') racine.append(texte(o));
   else if (o.t === 'html') racine.insertAdjacentHTML('beforeend', o.html);
