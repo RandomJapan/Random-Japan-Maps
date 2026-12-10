@@ -1043,7 +1043,7 @@ export function brancherNoel(outils) {
   //      du visiteur quand la boutique la publie (CONFIG.boutique, comme le lien « Mes tableaux »)
   function lienBoutique(c) {
     const b = CONFIG.boutique, l = langue();
-    const url = new URL(`${b.langues?.includes(l) ? `${l}/` : ''}${c.page || ''}`, b.adresse);
+    const url = new URL(`${b.langues?.[l] ? `${b.langues[l]}/` : ''}${c.page || ''}`, b.adresse);
     url.search = new URLSearchParams({ utm_source: 'map', utm_medium: 'calendrier', utm_campaign: 'noel2026', utm_content: `case${c.j}` });
     return url.href;
   }

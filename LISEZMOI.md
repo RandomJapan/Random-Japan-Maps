@@ -332,7 +332,7 @@ Un petit lien **« Mes tableaux »**, avec le sceau rouge 墨紙 de ta marque, m
 - **Sur téléphone :** un petit sceau rond en bas à gauche, avec « Mes tableaux » dessous, et une ligne dans le **Menu** (sous Musique). Au premier passage d'un visiteur, il attend que le conseil « Touche un lieu pour voir sa vidéo » s'efface, puis il apparaît en fondu. Il s'efface pendant la visite guidée, le jeu et le défi.
 - En anglais « My paintings », en japonais « 私の作品 ».
 - **Dans Shopify**, les visites et les ventes venues de la carte sont comptées à part : le lien porte `utm_source=map` (le bouton : `utm_content=carte` ; la ligne du menu : `utm_content=menu`).
-- **La langue :** un visiteur en français arrive directement sur inkami.art/fr, en japonais sur inkami.art/ja, et en anglais sur inkami.art (le réglage `boutique` de `config.js`, `langues: ['fr', 'ja']`).
+- **La langue :** depuis le 10/12/2026, la boutique s'ouvre en français : un visiteur en français arrive sur inkami.art, en anglais ou en japonais sur inkami.art/en (le réglage `boutique` de `config.js`, `langues: { en: 'en', ja: 'en' }`). Le japonais n'est plus publié sur la boutique.
 - **Pour le cacher ou l'enlever :** dis-le à Claude.
 - **Dans la balade 3D aussi :** Sumi, le peintre, et ses tableaux mènent à ta boutique (voir « La balade 3D », plus bas).
 

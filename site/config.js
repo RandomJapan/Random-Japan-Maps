@@ -33,12 +33,14 @@ export const CONFIG = {
   // sceau rouge en bas à gauche et une ligne du menu. Il s'ouvre dans un nouvel onglet et porte utm_source=map : dans
   // Shopify, les visites et les ventes venues de la carte sont comptées à part (utm_content : « carte » pour le bouton,
   // « menu » pour la ligne du menu du téléphone).
-  // langues : les langues publiées sur la boutique en plus de l'anglais (qui est à la racine du site). Avec ['fr', 'ja'],
-  // un visiteur en français arrive sur inkami.art/fr et un visiteur en japonais sur inkami.art/ja.
+  // langues : pour chaque langue de la carte, le dossier de la boutique où l'envoyer ; une langue absente va à la racine.
+  // Depuis le 2026-12-10 (le propriétaire : Inkami vise d'abord la France et les francophones), la boutique s'ouvre en
+  // français à la racine, l'anglais est à inkami.art/en et le japonais n'est plus publié : un visiteur en français
+  // arrive sur inkami.art, en anglais ou en japonais sur inkami.art/en. (inkami.art/fr et /ja n'existent plus.)
   // Mettre adresse: '' pour retirer le lien.
   // La balade 3D s'en sert aussi : le bouton « Voir la boutique Inkami » de la fenêtre où l'on regarde un tableau de Sumi, le
   // peintre (balade/inkami.js ; utm_medium=balade, puis le lieu et le tableau).
-  boutique: { adresse: 'https://inkami.art/', langues: ['fr', 'ja'] },
+  boutique: { adresse: 'https://inkami.art/', langues: { en: 'en', ja: 'en' } },
 
   // --- Contact (pour les collaborations) ------------------------------------
   // La fenêtre « Contact » : en haut à droite, entre « Mes tableaux » et la langue ; sur téléphone, une ligne du menu.

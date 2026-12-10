@@ -2677,7 +2677,7 @@ function majBoutique() {
   const b = CONFIG.boutique;
   for (const a of document.querySelectorAll('[data-boutique]')) {
     if (!b?.adresse) { a.remove(); continue; }
-    const url = new URL(b.langues?.includes(langue) ? langue : '', b.adresse);
+    const url = new URL(b.langues?.[langue] || '', b.adresse);
     url.search = new URLSearchParams({ utm_source: 'map', utm_medium: 'button', utm_content: a.dataset.boutique });
     a.href = url.href;
   }

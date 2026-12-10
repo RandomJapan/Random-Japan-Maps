@@ -29,7 +29,7 @@ import { CONFIG } from '../config.js';
 export function lienBoutique(lieu, tableau, langue) {
   const b = CONFIG.boutique;
   if (!b?.adresse) return '';
-  const url = new URL(b.langues?.includes(langue) ? langue : '', b.adresse);
+  const url = new URL(b.langues?.[langue] || '', b.adresse);
   url.search = new URLSearchParams({ utm_source: 'map', utm_medium: 'balade', utm_campaign: lieu, utm_content: tableau });
   return url.href;
 }
