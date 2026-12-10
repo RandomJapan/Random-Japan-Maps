@@ -57,8 +57,15 @@ clé en rouge. Musique « Grande aventure » vers −20 LUFS, bruitages /real-sf
   carte (`air-whoosh-powerful`), un vent léger quand la caméra descend dans le cratère (`wind-swoosh-short`). Tout +7 dB (le
   premier mélange était 13 dB sous la musique), le coup −4 dB (il passait 0 dBFS). Critique : synchro 10, équilibre 10,
   variété 8,8, volume 7 (le niveau final, `finir.py` le règle à −20 LUFS).
-- **La voix** : aucune dans cette version (le texte seul). Le propriétaire peut enregistrer les 9 phrases ; Flora seulement
-  après lui avoir donné le coût.
+- **La voix** (le propriétaire, 10/12/2026 : « Oui rajoute la voix avec Flora. Une voix d'une femme en anglais avec un petit
+  accent japonais. Tu vas me la faire écouter avant. Tu utiliseras toujours la même voix pour les vidéos. ») : huit essais
+  (Gemini Sulafat, Despina, Leda, Eleven v4 Jessica, puis les mêmes « en mode rapide »), il a choisi « la A » : Gemini 3.1
+  Flash TTS, la voix Sulafat, en mode rapide (le réglage exact dans la mémoire `voix-videos.md`). Les 9 phrases en une seule
+  fois (0,013 $), les nombres écrits en lettres ; vérifiées avec faster-whisper (Gemini répète parfois une phrase : pas ici).
+  Coupées phrase par phrase par `outils/video/decouper_voix.py` ; deux coupes à la main (`=7.18` entre « there » et « so »,
+  `=9.25` après le « s » de « seats » : le creux le plus bas tombait dans un mot). La 1re phrase part dès l'image 0 (son
+  silence de tête enlevé), les autres 0,08 s après leur coupe ; toutes finissent avant le plan suivant. La musique est 7 dB
+  plus bas sous la voix (0,36 au lieu de 0,8), puis remonte sur l'écran de fin ; les bruitages 4 dB plus bas (0,63).
 - **Le texte à copier** : `videos/carte/calendrier/partage-aogashima.txt`.
 
 Fabrication (les vidéos vont dans `videos/carte/calendrier/public/`, hors de git) :
@@ -73,4 +80,9 @@ Fabrication (les vidéos vont dans `videos/carte/calendrier/public/`, hors de gi
     # les bruitages : rsfx.py from_cues.py evenements.json --video film.mp4 --ui library, sheet.py apply work/choix.json et
     # work/papier.json, sheet.py gain --db 7, puis --db -4 --role hit, mix.py --duck --no-match-layer ;
     # la piste result/aogashima_sfx_sfx_track.wav copiée dans public/sfx/aogashima-sfx.wav
+    # la voix : Flora (voix-videos.md), téléchargée dans videos/carte/calendrier/voix-aogashima/voix-complete.wav, puis
+    python D:/Business/Modeles-IA/transcrire.py videos/carte/calendrier/voix-aogashima/voix-complete.wav --langue en --json voix-complete.json
+    python outils/video/decouper_voix.py videos/carte/calendrier/voix-aogashima/voix-complete.wav videos/carte/calendrier/public/sfx/aogashima-voix 3.31 5.69 =7.18 =9.25 10.38 13.65 15.66 18.55
+    # (puis 0,22 s de silence enlevées au début de aogashima-voix-1.wav, atrim=start=0.22)
     python outils/video/calendrier/finir.py Aogashima           # avec et sans musique, −20 LUFS, la miniature
+    python outils/video/calendrier/finir.py son Aogashima       # seulement le son (après un changement de voix)

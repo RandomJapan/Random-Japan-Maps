@@ -11,7 +11,7 @@
 // lueur, ni emoji, ni texte lettre par lettre.
 import React from "react";
 import { AbsoluteFill, interpolate, useCurrentFrame } from "remotion";
-import { Plan, Plans, Son } from "./Commun";
+import { Effet, Plan, Plans, Son } from "./Commun";
 import { C, TEXTE, TITRE } from "./theme";
 
 const TEMPS = (60 * 60) / 132; // un temps de la musique, en images (27,27)
@@ -26,6 +26,12 @@ export const DUREE_AOGASHIMA = COUPES[COUPES.length - 1];
 const LIEUX = 182;
 // la piste des bruitages, une fois faite par /real-sfx (public/sfx/aogashima-sfx.wav)
 const SFX = true;
+// la voix off (le propriétaire, 10/12/2026 : « une voix d'une femme en anglais avec un petit accent japonais », puis « la A ») :
+// Flora, Gemini 3.1 Flash TTS, la voix Sulafat en mode rapide (le réglage exact : la mémoire voix-videos.md), les 9 phrases en une
+// seule fois (videos/carte/calendrier/voix-aogashima/voix-complete.wav), coupées phrase par phrase par outils/video/decouper_voix.py
+// (public/sfx/aogashima-voix-1.wav … -9.wav). Chaque phrase part avec son plan (la 1re dès l'image 0, les autres 0,08 s après la
+// coupe, juste après le papier du cartouche) ; [durée en secondes] de chaque morceau :
+const VOIX = [3.095, 2.33, 1.535, 2.07, 1.095, 3.25, 2.03, 2.9, 2.755];
 
 const [c0, c1, c2, c3, c4, c5, c6, c7, c8, c9] = COUPES;
 /** Une lente avancée vers (ox, oy), de l'échelle 1 à `fin` entre les images `de` et `a`. */
@@ -98,10 +104,15 @@ export const Aogashima: React.FC<{ bgm: boolean }> = ({ bgm }) => (
   <AbsoluteFill style={{ background: C.encre }}>
     <Plans plans={PLANS} />
     {TEXTES.map((t, i) => <Cartouche key={i} t={t} />)}
-    {/* la musique vers −20 LUFS (finir.py), qui s'éteint sur la dernière demi-seconde ; les bruitages : une seule piste faite par
-        /real-sfx avec la banque RJP / Inkami (videos/carte/calendrier/sfx-aogashima/, plan-aogashima.md) */}
+    {/* la musique sous la voix (7 dB plus bas : la voix à environ 8 dB au-dessus), puis à son niveau sur l'écran de fin, et qui
+        s'éteint sur la dernière demi-seconde ; finir.py met le tout à −20 LUFS. Les bruitages : une seule piste faite par /real-sfx
+        avec la banque RJP / Inkami (videos/carte/calendrier/sfx-aogashima/, plan-aogashima.md), 4 dB plus bas sous la voix. */}
     <Son bgm={bgm} musique="musique/grande-aventure.wav" debut={DEBUT_MUSIQUE}
-      volume={(i) => 0.8 * (1 - interpolate(i, [DUREE_AOGASHIMA - 40, DUREE_AOGASHIMA], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" }))}
-      effets={SFX ? [[0, "aogashima-sfx.wav", 1, DUREE_AOGASHIMA / 60]] : []} />
+      volume={(i) => interpolate(i, [c9 - 16, c9 + 8], [0.36, 0.8], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })
+        * (1 - interpolate(i, [DUREE_AOGASHIMA - 40, DUREE_AOGASHIMA], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" }))}
+      effets={[
+        ...(SFX ? [[0, "aogashima-sfx.wav", 0.63, DUREE_AOGASHIMA / 60] as Effet] : []),
+        ...VOIX.map((d, k): Effet => [k === 0 ? 0 : COUPES[k] / 60 + 0.08, `aogashima-voix-${k + 1}.wav`, 1, d + 0.25]),
+      ]} />
   </AbsoluteFill>
 );
