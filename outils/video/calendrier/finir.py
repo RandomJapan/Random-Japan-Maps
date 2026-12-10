@@ -30,7 +30,12 @@ VIDEOS = {'Cadeaux': ('carte-japon-calendrier-avent', 'MiniatureCadeaux'),
           # la vidéo d'hiver de la carte (plan-hiver.md, 2026-12-05)
           'Hiver': ('carte-japon-hiver', 'MiniatureHiver'),
           # la vidéo « boucles ouvertes » sur Aogashima (plan-aogashima.md, 2026-12-10)
-          'Aogashima': ('carte-japon-aogashima', 'MiniatureAogashima')}
+          'Aogashima': ('carte-japon-aogashima', 'MiniatureAogashima'),
+          # ses quatre autres styles (plan-aogashima-styles.md, 2026-12-10)
+          'AogaTexte': ('carte-japon-aogashima-grand-texte', 'MiniatureAogaTexte'),
+          'AogaCarnet': ('carte-japon-aogashima-carnet', 'MiniatureAogaCarnet'),
+          'AogaCarte': ('carte-japon-aogashima-sur-la-carte', 'MiniatureAogaCarte'),
+          'AogaDoc': ('carte-japon-aogashima-documentaire', 'MiniatureAogaDoc')}
 CIBLE = -20  # LUFS
 OPTIONS = ['--concurrency=4', '--timeout=120000', '--offthreadvideo-cache-size-in-bytes=2000000000', '--log=error']
 

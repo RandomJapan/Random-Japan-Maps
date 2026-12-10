@@ -58,5 +58,75 @@
     return film;
   };
 
-  window.__plansSupp = { ...(window.__plansSupp || {}), 'bo-carte': carte };
+  // bo-orbite (la version « la carte d'abord », plan-aogashima-styles.md) : une seule prise de 26 s. D'abord 21,82 s autour de
+  // l'île, de près (le relief de la double caldeira bien visible), l'île dans le bas de l'écran (padding : le haut reste pour le
+  // texte et la carte-photo du montage), la caméra qui tourne de 50° à −18° en ralentissant. Puis, depuis ce cadre, le recul de
+  // bo-carte jusqu'à tout le Japon (le padding s'en va pendant le recul : l'île reste sous les photos jusqu'au bout).
+  // Chaque image écrit dans la console la position à l'écran (px CSS) des lieux filmés par le propriétaire (OpenStreetMap,
+  // 10/12/2026) : rushes.py la range dans bo-orbite-positions.json, le montage y accroche les photos.
+  const LIEUX_FILMES = {
+    village: [139.7633, 32.46634], // le village (Okabe, Yasundogo, Saigo), sur le bord nord
+    port: [139.75885, 32.44757], // le port de Sanbo, au sud-ouest
+    heliport: [139.76039, 32.46783], // l'héliport
+    crete: [139.76392, 32.46242], // le parc d'observation d'Oyama, sur le bord du cratère
+    maruyama: [139.76805, 32.45324], // Maruyama, le petit volcan dans le cratère
+    otonbu: [139.75931, 32.45843], // Otonbu, le sommet de l'île (le coucher du soleil)
+  };
+  const ILE = [139.7668, 32.4575]; // à peu près le milieu de l'île
+  const ORBITE = 21.82;
+  const orbite = () => {
+    const film = window.__creerFilm({ duree: ORBITE + 4.2, css: CSS });
+    const { map, chaqueImage, tuilesPretes, attendre } = film;
+    const PAD = 292; // l'île vers 530 px CSS du haut (sur 768) : au-dessus des boutons du bas, sous la carte-photo
+    chaqueImage((t) => {
+      const pad = (x) => ({ top: PAD * x, bottom: 0, left: 0, right: 0 });
+      if (t < ORBITE) {
+        const u = t / ORBITE;
+        map.jumpTo({ center: ILE, zoom: 13.05 + 0.1 * u, pitch: 54 - 2 * u, bearing: 50 - 68 * Math.sin((u * Math.PI) / 2), padding: pad(1) });
+      } else {
+        // le recul de bo-carte, mais depuis la fin du tour : [ILE, zoom 13,15, pitch 52, cap −18] avec le padding
+        const FIN_TOUR = [ILE[0], ILE[1], 13.15, 52, -18];
+        const t2 = t - ORBITE;
+        let c, x = 1;
+        if (t2 < 0.35) c = FIN_TOUR.map((v, i) => v + (i === 2 ? 0.08 * t2 / 0.35 : 0));
+        else if (t2 < 2.85) {
+          const u = lisse((t2 - 0.35) / 2.5);
+          const z0 = FIN_TOUR[2] + 0.08, z = z0 + (LARGE[2] - z0) * u;
+          const k = (s(z) - s(z0)) / (s(LARGE[2]) - s(z0));
+          c = [FIN_TOUR[0] + (LARGE[0] - FIN_TOUR[0]) * k, FIN_TOUR[1] + (LARGE[1] - FIN_TOUR[1]) * k, z,
+            FIN_TOUR[3] + (LARGE[3] - FIN_TOUR[3]) * u, FIN_TOUR[4] + (LARGE[4] - FIN_TOUR[4]) * u];
+          x = 1 - u;
+        } else {
+          const u = (t2 - 2.85) / 1.35;
+          c = [LARGE[0], LARGE[1] - 0.1 * u, LARGE[2] + 0.12 * u, 0, 0];
+          x = 0;
+        }
+        map.jumpTo({ ...camera(c), padding: pad(x) });
+      }
+      if (t < ORBITE + 0.5) {
+        const pts = {};
+        for (const [nom, ll] of Object.entries(LIEUX_FILMES)) { const q = map.project(ll); pts[nom] = [+q.x.toFixed(2), +q.y.toFixed(2)]; }
+        console.log('POS ' + JSON.stringify([+t.toFixed(4), pts]));
+      }
+    });
+    film.exposer({
+      async preparer() {
+        console.log('LIEUX', document.querySelector('#compteur')?.textContent);
+        map.jumpTo(camera(LARGE));
+        await tuilesPretes(10);
+        map.jumpTo(camera(DEPART));
+        await tuilesPretes(10);
+        for (const b of [50, 20, -18]) {
+          map.jumpTo({ center: ILE, zoom: 13.1, pitch: 54, bearing: b, padding: { top: PAD, bottom: 0, left: 0, right: 0 } });
+          await tuilesPretes(10);
+        }
+        map.jumpTo({ center: ILE, zoom: 13.05, pitch: 54, bearing: 50, padding: { top: PAD, bottom: 0, left: 0, right: 0 } });
+        await tuilesPretes(10);
+        await attendre(1.5);
+      },
+    });
+    return film;
+  };
+
+  window.__plansSupp = { ...(window.__plansSupp || {}), 'bo-carte': carte, 'bo-orbite': orbite };
 })();

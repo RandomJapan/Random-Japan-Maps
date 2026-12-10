@@ -43,6 +43,10 @@ PLANS.update({
 })
 # La vidéo « boucles ouvertes » sur Aogashima (plan-aogashima.md, boucles.js) : le 10 décembre, de jour, les cases 1 à 10 ouvertes.
 # La prise écrit le nombre de lieux du jour dans la console (« LIEUX 182 » le 10/12/2026) : il est affiché ici.
+# bo-orbite (plan-aogashima-styles.md) : la même journée ; elle écrit aussi, à chaque image, la position à l'écran des lieux filmés
+# (« POS t {lieu: [x, y]} », px CSS) : rangée dans rushes/bo-orbite-positions.json pour le montage.
+PLANS['bo-orbite'] = {'scripts': ['calendrier/plans.js', 'calendrier/boucles.js'], 'jour': '2026-12-10T10:30:00', 'date': '2026-12-10',
+                      'heure': '10:30', 'stockage': {'calendrierOuvert': json.dumps(list(range(1, 11))), 'langue': 'en', 'appliInstallee': '1'}}
 PLANS['bo-carte'] = {'scripts': ['calendrier/plans.js', 'calendrier/boucles.js'], 'jour': '2026-12-10T10:30:00', 'date': '2026-12-10',
                      'heure': '10:30', 'stockage': {'calendrierOuvert': json.dumps(list(range(1, 11))), 'langue': 'en', 'appliInstallee': '1'}}
 KUSSHARO = '7702565933654592790'  # la vidéo TikTok du lac Kussharo
@@ -112,9 +116,16 @@ class Navigateur:
         ctx = self.nav.new_context(**options)
         ctx.add_init_script(DATE % self.jour)
         ctx.route('**/jeu.js', changer_jeu)
-        ctx.on('console', lambda m: print('  page :', m.text, flush=True) if m.text.startswith('LIEUX') else None)
+        self.positions = []
+        ctx.on('console', self.console)
         brancher_extraits(ctx, {k: f for k, f in EXTRAITS.items() if f.exists()}, self.facteur)
         return Contexte(ctx)
+
+    def console(self, m):
+        if m.text.startswith('LIEUX'):
+            print('  page :', m.text, flush=True)
+        elif m.text.startswith('POS '):
+            self.positions.append(json.loads(m.text[4:]))
 
 
 def main():
@@ -135,6 +146,24 @@ def main():
                                 '-vf', 'fps=2,scale=216:384,tile=9x4', '-frames:v', '1', str(sortie / f'{nom}-planche.jpg')], check=True)
             else:
                 tourner(n, nom, reglages, vertical=True, ips=60)
+            if n.positions:
+                # [t, {lieu: [x, y]}] dans l'ordre du temps ; x, y en px de la vidéo (CSS × échelle)
+                k = reglages['echelle']
+                pos = sorted({p[0]: p for p in n.positions}.values(), key=lambda p: p[0])
+                print(f'  {len(pos)} positions lues', flush=True)
+                # une position par image de la vidéo (60 images/s), interpolée entre les deux relevés qui l'encadrent ;
+                # {lieu: [[x, y], ...]} en px de la vidéo (CSS × échelle)
+                images, j = {}, 0
+                for i in range(int(pos[-1][0] * 60) + 1):
+                    ti = i / 60
+                    while j + 2 < len(pos) and pos[j + 1][0] <= ti:
+                        j += 1
+                    (t0, p0), (t1, p1) = pos[j], pos[min(j + 1, len(pos) - 1)]
+                    u = 0 if t1 <= t0 else max(0, min(1, (ti - t0) / (t1 - t0)))
+                    for lieu in p0:
+                        images.setdefault(lieu, []).append([round((p0[lieu][c] + (p1[lieu][c] - p0[lieu][c]) * u) * k, 1) for c in (0, 1)])
+                (sortie / f'{nom}-positions.json').write_text(json.dumps({'ips': 60, 'lieux': images}), encoding='utf-8')
+                print(f'  → {sortie / (nom + "-positions.json")}', flush=True)
         nav.close()
 
 

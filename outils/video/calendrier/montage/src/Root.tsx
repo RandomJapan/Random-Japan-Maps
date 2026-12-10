@@ -7,6 +7,10 @@ import { Cadeaux, DUREE_CADEAUX, MiniatureCadeaux } from "./Cadeaux";
 import { Cases, DUREE_CASES } from "./Cases";
 import { DUREE_HIVER, Hiver } from "./Hiver";
 import { Aogashima, DUREE_AOGASHIMA } from "./Aogashima";
+import { AogaTexte, DUREE_AOGA_TEXTE } from "./AogaTexte";
+import { AogaCarnet, DUREE_AOGA_CARNET } from "./AogaCarnet";
+import { AogaCarte, DUREE_AOGA_CARTE } from "./AogaCarte";
+import { AogaDoc, DUREE_AOGA_DOC } from "./AogaDoc";
 import { DUREE_JOURS, Jours } from "./Jours";
 import { DUREE_TRADITIONS, Traditions } from "./Traditions";
 import { DUREE_GRUE, Grue, MiniatureGrue } from "./Grue";
@@ -16,6 +20,8 @@ import { FPS, H, W } from "./theme";
 const premiere = (C: React.FC<{ bgm: boolean }>): React.FC => () => <Freeze frame={0}><C bgm={false} /></Freeze>;
 const MiniatureJours = premiere(Jours), MiniatureTraditions = premiere(Traditions), MiniatureCases = premiere(Cases);
 const MiniatureHiver = premiere(Hiver), MiniatureAogashima = premiere(Aogashima);
+const MiniatureAogaTexte = premiere(AogaTexte), MiniatureAogaCarnet = premiere(AogaCarnet);
+const MiniatureAogaCarte = premiere(AogaCarte), MiniatureAogaDoc = premiere(AogaDoc);
 
 export const RemotionRoot: React.FC = () => (
   <>
@@ -35,5 +41,14 @@ export const RemotionRoot: React.FC = () => (
     {/* la vidéo « boucles ouvertes » sur Aogashima (plan-aogashima.md, 2026-12-10) */}
     <Composition id="Aogashima" component={Aogashima} durationInFrames={DUREE_AOGASHIMA} fps={FPS} width={W} height={H} defaultProps={{ bgm: true }} />
     <Composition id="MiniatureAogashima" component={MiniatureAogashima} durationInFrames={1} fps={FPS} width={W} height={H} />
+    {/* les quatre autres styles de la vidéo Aogashima (plan-aogashima-styles.md, 2026-12-10) */}
+    <Composition id="AogaTexte" component={AogaTexte} durationInFrames={DUREE_AOGA_TEXTE} fps={FPS} width={W} height={H} defaultProps={{ bgm: true }} />
+    <Composition id="MiniatureAogaTexte" component={MiniatureAogaTexte} durationInFrames={1} fps={FPS} width={W} height={H} />
+    <Composition id="AogaCarnet" component={AogaCarnet} durationInFrames={DUREE_AOGA_CARNET} fps={FPS} width={W} height={H} defaultProps={{ bgm: true }} />
+    <Composition id="MiniatureAogaCarnet" component={MiniatureAogaCarnet} durationInFrames={1} fps={FPS} width={W} height={H} />
+    <Composition id="AogaCarte" component={AogaCarte} durationInFrames={DUREE_AOGA_CARTE} fps={FPS} width={W} height={H} defaultProps={{ bgm: true }} />
+    <Composition id="MiniatureAogaCarte" component={MiniatureAogaCarte} durationInFrames={1} fps={FPS} width={W} height={H} />
+    <Composition id="AogaDoc" component={AogaDoc} durationInFrames={DUREE_AOGA_DOC} fps={FPS} width={W} height={H} defaultProps={{ bgm: true }} />
+    <Composition id="MiniatureAogaDoc" component={MiniatureAogaDoc} durationInFrames={1} fps={FPS} width={W} height={H} />
   </>
 );

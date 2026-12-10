@@ -58,7 +58,7 @@ const PLANS: Plan[] = [
 
 // ---------------------------------------------------------------- les phrases
 // *mot* : en rouge ; \n : une autre ligne. Chaque phrase arrive entière avec son plan et part avec lui.
-type Texte = { de: number; a: number; texte: string; y: number; taille?: number; adresse?: boolean };
+export type Texte = { de: number; a: number; texte: string; y: number; taille?: number; adresse?: boolean };
 const TEXTES: Texte[] = [
   { de: c0, a: c1, texte: "This island is a *volcano*…\nwith *another volcano*\ninside it.", y: 230 },
   { de: c1, a: c2, texte: "And about *160 people*\nlive on it.", y: 250 },
@@ -78,7 +78,7 @@ const Ligne: React.FC<{ l: string; taille: number }> = ({ l, taille }) => (
   </div>
 );
 
-const Cartouche: React.FC<{ t: Texte }> = ({ t }) => {
+export const Cartouche: React.FC<{ t: Texte }> = ({ t }) => {
   const f = useCurrentFrame();
   if (f < t.de || f >= t.a) return null;
   return (
