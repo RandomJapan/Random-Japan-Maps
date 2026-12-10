@@ -138,6 +138,29 @@
         o.cadre(...o.chemin([[0, [1, y + 15, -101], [4, y - 25, -20], 48], [4.5, [1.6, y + 9.5, -93.5], [4.6, y - 21, -20], 46]], t));
       },
     },
+    // Aogashima, pour la vidéo « boucles ouvertes » de la carte (2026-12-10, outils/video/calendrier/plan-aogashima.md) : « And this
+    // one… you can walk inside it. » Le voyageur sort du tunnel et marche dans le pré du grand cratère, vers Maruyama, le petit
+    // volcan. La caméra descend du ciel derrière lui : d'abord tout le grand cratère, sa paroi tout autour et le petit volcan au
+    // milieu (comme le drone du propriétaire), puis elle se pose derrière lui, qui marche vers le petit volcan. (Derrière lui à sa
+    // hauteur, la paroi n'était qu'une bande au loin ; devant lui, on voyait surtout le tunnel.)
+    'ao-dedans': {
+      duree: 4.6,
+      preparer(o) {
+        o.placer(-36.5, -27.8, 5, 7, { compagnon: true });
+        const dx = 5 - e.x, dz = 7 - e.z, d = Math.hypot(dx, dz);
+        o.u = [dx / d, dz / d];
+        o.haut = [e.x - o.u[0] * 20, e.y + 22, e.z - o.u[1] * 20];
+      },
+      debut(o) { o.tenir('KeyW'); },
+      chaque(t, dt, o) {
+        o.viser(5, 7, 0.04);
+        const [ux, uz] = o.u, k = t / this.duree, a = k < 0.5 ? 4 * k ** 3 : 1 - (-2 * k + 2) ** 3 / 2;
+        const bas = [e.x - ux * 7.4, e.y + 3.3, e.z - uz * 7.4];
+        const de = o.haut.map((v, i) => v + (bas[i] - v) * a);
+        // le regard sur le pré, 18 m devant le voyageur : lui dans le bas de l'image, le petit volcan et la paroi au-dessus
+        o.cadre(de, [e.x + ux * 18, e.y + 0.5 + 1.3 * a, e.z + uz * 18], 52 - 4 * a);
+      },
+    },
     // Gokayama : le village du haut du belvédère, la caméra glisse ; le voyageur à la balustrade
     'gk-village': {
       duree: 4.5,

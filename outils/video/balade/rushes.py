@@ -59,6 +59,8 @@ PRISES = {
     # Vidéo 1 : la balade, les cinq lieux
     'it-plage': {'lieu': 'itsukushima'},
     'ao-belv': {'lieu': 'aogashima', 'ui': 'rien'},
+    # la vidéo « boucles ouvertes » de la carte (2026-12-10) : marcher dans le cratère d'Aogashima
+    'ao-dedans': {'lieu': 'aogashima', 'ui': 'rien'},
     'gk-village': {'lieu': 'gokayama', 'ui': 'rien'},
     'hm-pont': {'lieu': 'himeji', 'ui': 'rien'},
     'tk-barque': {'lieu': 'takachiho', 'ui': 'rien'},

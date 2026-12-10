@@ -6,6 +6,7 @@ import { Composition, Freeze } from "remotion";
 import { Cadeaux, DUREE_CADEAUX, MiniatureCadeaux } from "./Cadeaux";
 import { Cases, DUREE_CASES } from "./Cases";
 import { DUREE_HIVER, Hiver } from "./Hiver";
+import { Aogashima, DUREE_AOGASHIMA } from "./Aogashima";
 import { DUREE_JOURS, Jours } from "./Jours";
 import { DUREE_TRADITIONS, Traditions } from "./Traditions";
 import { DUREE_GRUE, Grue, MiniatureGrue } from "./Grue";
@@ -14,7 +15,7 @@ import { FPS, H, W } from "./theme";
 // les vidéos de Noël (plan-noel.md) : la miniature est leur première image (déjà posée, texte compris)
 const premiere = (C: React.FC<{ bgm: boolean }>): React.FC => () => <Freeze frame={0}><C bgm={false} /></Freeze>;
 const MiniatureJours = premiere(Jours), MiniatureTraditions = premiere(Traditions), MiniatureCases = premiere(Cases);
-const MiniatureHiver = premiere(Hiver);
+const MiniatureHiver = premiere(Hiver), MiniatureAogashima = premiere(Aogashima);
 
 export const RemotionRoot: React.FC = () => (
   <>
@@ -31,5 +32,8 @@ export const RemotionRoot: React.FC = () => (
     {/* la vidéo d'hiver de la carte (plan-hiver.md, 2026-12-05) */}
     <Composition id="Hiver" component={Hiver} durationInFrames={DUREE_HIVER} fps={FPS} width={W} height={H} defaultProps={{ bgm: true }} />
     <Composition id="MiniatureHiver" component={MiniatureHiver} durationInFrames={1} fps={FPS} width={W} height={H} />
+    {/* la vidéo « boucles ouvertes » sur Aogashima (plan-aogashima.md, 2026-12-10) */}
+    <Composition id="Aogashima" component={Aogashima} durationInFrames={DUREE_AOGASHIMA} fps={FPS} width={W} height={H} defaultProps={{ bgm: true }} />
+    <Composition id="MiniatureAogashima" component={MiniatureAogashima} durationInFrames={1} fps={FPS} width={W} height={H} />
   </>
 );

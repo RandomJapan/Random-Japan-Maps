@@ -41,6 +41,10 @@ PLANS.update({
     'hv-noel': {**HIVER, 'heure': '21:30', 'jour': '2026-12-08T21:30:00'},
     'hv-fiche': {**HIVER, 'heure': '10:30'},
 })
+# La vidéo « boucles ouvertes » sur Aogashima (plan-aogashima.md, boucles.js) : le 10 décembre, de jour, les cases 1 à 10 ouvertes.
+# La prise écrit le nombre de lieux du jour dans la console (« LIEUX 182 » le 10/12/2026) : il est affiché ici.
+PLANS['bo-carte'] = {'scripts': ['calendrier/plans.js', 'calendrier/boucles.js'], 'jour': '2026-12-10T10:30:00', 'date': '2026-12-10',
+                     'heure': '10:30', 'stockage': {'calendrierOuvert': json.dumps(list(range(1, 11))), 'langue': 'en', 'appliInstallee': '1'}}
 KUSSHARO = '7702565933654592790'  # la vidéo TikTok du lac Kussharo
 EXTRAITS = {KUSSHARO: PUBLIC / 'extraits' / 'kussharo.mp4'}
 # jeu.js changé pendant les prises (comme outils/video/jeu/rushes.py) : les lieux de la partie posés par le film
@@ -108,6 +112,7 @@ class Navigateur:
         ctx = self.nav.new_context(**options)
         ctx.add_init_script(DATE % self.jour)
         ctx.route('**/jeu.js', changer_jeu)
+        ctx.on('console', lambda m: print('  page :', m.text, flush=True) if m.text.startswith('LIEUX') else None)
         brancher_extraits(ctx, {k: f for k, f in EXTRAITS.items() if f.exists()}, self.facteur)
         return Contexte(ctx)
 
