@@ -23,8 +23,8 @@ EPISODES = json.loads((MONTAGE / 'src' / 'episodes.json').read_text(encoding='ut
 CIBLE = -20  # LUFS
 OPTIONS = ['--concurrency=4', '--timeout=120000', '--offthreadvideo-cache-size-in-bytes=2000000000', '--log=error']
 # Le nombre de lieux de la carte, pour la légende : à tenir à jour (les lignes de site/data/secours-lieux.csv qui ont des
-# coordonnées GPS : 183 le 2026-12-12)
-NB_LIEUX = 183
+# coordonnées GPS : 184 le 2026-12-12, Ruriko-ji compris)
+NB_LIEUX = 184
 
 
 def ffmpeg():
