@@ -3,7 +3,8 @@ et sans (les bruitages restent : pour y mettre un son TikTok), sa miniature (l'i
 videos/carte/daily/.
     python outils/video/daily/finir.py          # tous les épisodes
     python outils/video/daily/finir.py 3        # un seul
-Il faut d'abord preparer.py, musique.py et rushes.py, et le node_modules de montage/ (npm install).
+Il faut d'abord preparer.py, musique.py et rushes.py, et le node_modules de montage/ (npm install). La version 2 (Daily2.tsx, depuis
+le jour 6) prend « J-pop énergique » (public/musique/jpop-hiver.wav) au lieu de musique.py, et ses bruitages de sons_daily2.py.
 Le son à −20 LUFS (la musique 6 dB sous le niveau habituel de TikTok, comme les vidéos du calendrier : le propriétaire l'a demandé
 deux fois le 2026-11-23), le même gain pour la version sans musique ; l'image en BT.709 plage TV.
 """
@@ -21,8 +22,9 @@ SORTIE = ICI.parents[2] / 'videos' / 'carte' / 'daily'
 EPISODES = json.loads((MONTAGE / 'src' / 'episodes.json').read_text(encoding='utf-8'))
 CIBLE = -20  # LUFS
 OPTIONS = ['--concurrency=4', '--timeout=120000', '--offthreadvideo-cache-size-in-bytes=2000000000', '--log=error']
-# Le nombre de lieux de la carte, pour la légende : à tenir à jour (python outils/youtube_shorts.py --liste le compte)
-NB_LIEUX = 173
+# Le nombre de lieux de la carte, pour la légende : à tenir à jour (les lignes de site/data/secours-lieux.csv qui ont des
+# coordonnées GPS : 183 le 2026-12-12)
+NB_LIEUX = 183
 
 
 def ffmpeg():
@@ -67,7 +69,8 @@ def legende(e):
     seconde version ne dit rien du lieu, pour ne pas donner la réponse sous la vidéo."""
     n, lieu, pref = e['jour'], e['lieu'], e['prefecture']
     tags = "#japan #japantravel #guesstheplace #japandaily #geography"
-    tags_lieu = f"{tags} #{re.sub(r'[^a-z]', '', pref.lower())} #{re.sub(r'[^a-z]', '', e['region'].lower())}"
+    lieux = dict.fromkeys(re.sub(r'[^a-z]', '', x.lower()) for x in (pref, e['region']))  # Okinawa, Hokkaido : une seule fois
+    tags_lieu = tags + ''.join(f' #{x}' for x in lieux)
     corps = (f"I gathered {NB_LIEUX} places in Japan on my free 3D map, and there's a new mystery place to find every day: 6 tries. "
              "Link in bio 🗾")
     return (f"Avec le nom du lieu en 1re ligne (demandé par le marketing) :\n\n"

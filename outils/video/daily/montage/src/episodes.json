@@ -109,5 +109,119 @@
   "jour": 5,
   "affiche": "URADOME\nCOAST",
   "vitesseBeau": 0.98
+ },
+ "6": {
+  "lieu": "Oya History Museum",
+  "japonais": "大谷資料館",
+  "categorie": "Historic Sites",
+  "lng": 139.82475,
+  "lat": 36.59999,
+  "code": 9,
+  "prefecture": "Tochigi",
+  "region": "KANTO",
+  "codes": [
+   8,
+   9,
+   10,
+   11,
+   12,
+   13,
+   14
+  ],
+  "video": "7709623421012921622",
+  "jour": 6,
+  "version": 2,
+  "affiche": "Oya History\nMuseum",
+  "vitesseBeau": 1.0,
+  "vitesseEnigme": 1.0
+ },
+ "7": {
+  "lieu": "Toyokoro Ice Beach",
+  "japonais": "豊頃町ジュエリーアイス",
+  "categorie": "Coast & Beaches",
+  "lng": 143.65358,
+  "lat": 42.68688,
+  "code": 1,
+  "prefecture": "Hokkaido",
+  "region": "HOKKAIDO",
+  "codes": [
+   1
+  ],
+  "video": "7702032011489250582",
+  "jour": 7,
+  "version": 2,
+  "affiche": "Toyokoro\nIce Beach",
+  "vitesseBeau": 1.0,
+  "vitesseEnigme": 1.0
+ },
+ "8": {
+  "lieu": "Ine Fishing Village",
+  "japonais": "伊根の舟屋",
+  "categorie": "Villages",
+  "lng": 135.2894,
+  "lat": 35.6749,
+  "code": 26,
+  "prefecture": "Kyoto",
+  "region": "KANSAI",
+  "codes": [
+   24,
+   25,
+   26,
+   27,
+   28,
+   29,
+   30
+  ],
+  "video": "7685840879885634838",
+  "jour": 8,
+  "version": 2,
+  "affiche": "Ine Fishing\nVillage",
+  "vitesseBeau": 0.6833,
+  "vitesseEnigme": 0.9,
+  "yDevine": 1330
+ },
+ "9": {
+  "lieu": "Irabu Bridge",
+  "japonais": "伊良部大橋",
+  "categorie": "Bridges",
+  "lng": 125.2395,
+  "lat": 24.7967,
+  "code": 47,
+  "prefecture": "Okinawa",
+  "region": "OKINAWA",
+  "codes": [
+   47
+  ],
+  "video": "7673932250395725059",
+  "jour": 9,
+  "version": 2,
+  "affiche": "Irabu Bridge",
+  "vitesseBeau": 1.0,
+  "vitesseEnigme": 1.0
+ },
+ "10": {
+  "lieu": "Tsuru no Maihashi Bridge",
+  "japonais": "鶴の舞橋",
+  "categorie": "Bridges",
+  "lng": 140.377215,
+  "lat": 40.752056,
+  "code": 2,
+  "prefecture": "Aomori",
+  "region": "TOHOKU",
+  "codes": [
+   2,
+   3,
+   4,
+   5,
+   6,
+   7
+  ],
+  "video": "7648214558313696515",
+  "jour": 10,
+  "version": 2,
+  "affiche": "Tsuru no Maihashi\nBridge",
+  "vitesseBeau": 0.7833,
+  "vitesseEnigme": 1.0,
+  "yDevine": 1330
  }
 }

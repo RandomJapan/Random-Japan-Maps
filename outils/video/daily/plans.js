@@ -9,13 +9,18 @@
 //   3 → 6,2 s : la réponse. De la région, la caméra plonge sur le lieu en 1,5 s (arrivée à 4,5 s, sur le temps où le montage
 //             écrit le nom), la région s'efface, l'épingle du lieu et les modèles 3D reviennent ; elle tourne lentement autour.
 //  Le lieu finit plus bas que le milieu de l'image (le nom est écrit en haut).
+//  Version 2 (window.__JD.fin, 2026-12-12) : la prise continue pour l'écran de fin. Toutes les épingles reviennent à 6,3 s (le
+//  montage ne montre pas ce moment : il est sur le plus beau plan du propriétaire), puis de 6,6 à 10,6 s la caméra recule du
+//  lieu jusqu'à tout le Japon (la plongée à l'envers : le lieu glisse à sa place dans le Japon), et le Japon reste jusqu'à 13,6 s.
 // ================================================================
 (() => {
   const { plan } = window.__planMoteur;
   const jd = window.__JD;
   const ROUGE = '#a8321f';
   const map = window.carte;
-  const T_DIVE = 3.0, T_ARRIVEE = 4.5, DUREE = 6.2;
+  const T_DIVE = 3.0, T_ARRIVEE = 4.5, FIN_TOUR = 6.2;
+  const V2 = !!jd.fin, T_TOUT = 6.3, T_RECUL = 6.6, D_RECUL = 4.0;
+  const DUREE = V2 ? 13.6 : FIN_TOUR;
   const CAP = 34; // l'axe du Japon (sud-ouest → nord-est) à la verticale de l'image étroite
   const JAPON = [137.3, 36.4, 4.2, 28, CAP];
   const PROCHE = { zoom: 13.0, pitch: 58 };
@@ -68,19 +73,36 @@
     map.jumpTo({ center: JAPON.slice(0, 2), zoom: JAPON[2], pitch: JAPON[3], bearing: JAPON[4], padding: { top: 0, bottom: 0, left: 0, right: 0 } });
     const cj = map.unproject([map.getContainer().clientWidth / 2, map.getContainer().clientHeight / 2 + MARGE / 2]);
     JAPON[0] = cj.lng; JAPON[1] = cj.lat;
+    // version 2 : le Japon de la fin, un peu plus petit (zoom 4,0) et 64 px plus bas, pour tenir entier sous le cartouche de fin
+    // (au cadre du début, le nord d'Hokkaido passait dessous)
+    map.jumpTo({ center: [137.3, 36.4], zoom: 4.0, pitch: JAPON[3], bearing: CAP, padding: { top: 0, bottom: 0, left: 0, right: 0 } });
+    const cf = map.unproject([map.getContainer().clientWidth / 2, map.getContainer().clientHeight / 2 + MARGE / 2 - 64]);
+    const JFIN = [cf.lng, cf.lat, 4.0, JAPON[3], CAP];
     // les clés : l'indice (le Japon → la région), une tenue, puis la plongée calculée image par image : le zoom monte en douceur, et
     // l'écart (à l'écran) entre le centre et l'arrivée se réduit d'autant (en Mercator, multiplié par 2^(z0 − z)) : le lieu glisse
     // vers sa place sans jamais sortir de l'image
     const cles = [[0, ...JAPON], [0.35, ...JAPON.slice(0, 2), JAPON[2] + 0.04, ...JAPON.slice(3)], [2.5, ...R], [T_DIVE, R[0], R[1], R[2] + 0.08, R[3], R[4]]];
     const mR = merc([R[0], R[1]]), mF = merc(F);
     const z0 = R[2] + 0.08;
-    for (let t = T_DIVE + 1 / 30; t <= DUREE + 1e-6; t += 1 / 30) {
+    const finTour = V2 ? T_RECUL : DUREE;
+    for (let t = T_DIVE + 1 / 30; t <= finTour + 1e-6; t += 1 / 30) {
       const u = borne((t - T_DIVE) / (T_ARRIVEE - T_DIVE));
-      const z = t <= T_ARRIVEE ? z0 + (PROCHE.zoom - z0) * tresLisse(u) : PROCHE.zoom + 0.22 * lisse(borne((t - T_ARRIVEE) / (DUREE - T_ARRIVEE)));
+      const z = t <= T_ARRIVEE ? z0 + (PROCHE.zoom - z0) * tresLisse(u) : PROCHE.zoom + 0.22 * lisse(borne((t - T_ARRIVEE) / (FIN_TOUR - T_ARRIVEE)));
       const k = Math.pow(2, z0 - z) * (1 - tresLisse(u));
       const m = [mF[0] + (mR[0] - mF[0]) * k, mF[1] + (mR[1] - mF[1]) * k];
       const p = R[3] + (PROCHE.pitch - R[3]) * lisse(u);
       cles.push([t, ...geo(m), z, p, CAP + TOUR * (t - T_DIVE)]);
+    }
+    if (V2) {
+      // le recul : la plongée du Japon sur le lieu, jouée à l'envers (s va de 1 à 0) ; le cap revient à celui du Japon
+      const zL = PROCHE.zoom + 0.22, cL = CAP + TOUR * (T_RECUL - T_DIVE), mJ = merc([JFIN[0], JFIN[1]]), zJ = JFIN[2];
+      for (let t = T_RECUL + 1 / 30; t <= DUREE + 1e-6; t += 1 / 30) {
+        const v = borne((t - T_RECUL) / D_RECUL), s = 1 - tresLisse(v);
+        const z = zJ + (zL - zJ) * s + (t > T_RECUL + D_RECUL ? 0.06 * lisse(borne((t - T_RECUL - D_RECUL) / (DUREE - T_RECUL - D_RECUL))) : 0);
+        const k = Math.pow(2, Math.min(0, zJ - (zJ + (zL - zJ) * s))) * (1 - s);
+        const m = [mF[0] + (mJ[0] - mF[0]) * k, mF[1] + (mJ[1] - mF[1]) * k];
+        cles.push([t, ...geo(m), z, JFIN[3] + (PROCHE.pitch - JFIN[3]) * lisse(s), CAP + (cL - CAP) * lisse(s)]);
+      }
     }
 
     // la région en rouge (comme l'indice du jeu, plus marquée pour un téléphone), sous les modèles 3D
@@ -96,8 +118,11 @@
     // sans les épingles (leurs noms non plus) ; à la plongée, seulement celle du lieu
     const css = `.repere:not(.jd-vu) { visibility: hidden !important; } .repere-nom { display: none !important; }
       .repere.jd-vu .repere-tete { animation: jd-pop .45s cubic-bezier(.3, 1.6, .5, 1) both; transform-origin: 50% 100%; }
-      @keyframes jd-pop { from { scale: 0.2; } to { scale: 1; } }`;
-    const film = plan({ duree: DUREE, cles, css, marge: { top: MARGE }, actions: [[T_DIVE, () => modeles(true)]] });
+      @keyframes jd-pop { from { scale: 0.2; } to { scale: 1; } }
+      body.jd-tout .repere:not(.jd-vu) { visibility: visible !important; }`;
+    const actions = [[T_DIVE, () => modeles(true)]];
+    if (V2) actions.push([T_TOUT, () => document.body.classList.add('jd-tout')]);
+    const film = plan({ duree: DUREE, cles, css, marge: { top: MARGE }, actions });
     // l'épingle du lieu : le repère dont la position (le second translate que MapLibre lui donne) est celle du lieu à l'écran ;
     // le relief le remonte un peu (son altitude), d'où le poids plus faible de l'écart vertical. Choisie une fois la caméra assez
     // près pour qu'aucune autre ne s'en approche (0,7 s après le début de la plongée) : elle apparaît en route, d'un petit bond.

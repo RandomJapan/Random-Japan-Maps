@@ -46,7 +46,7 @@ def main():
         for j in jours:
             e = EPISODES[j]
             nom = f'day-{j}'
-            jd = {'plan': nom, 'lng': e['lng'], 'lat': e['lat'], 'codes': e['codes']}
+            jd = {'plan': nom, 'lng': e['lng'], 'lat': e['lat'], 'codes': e['codes'], 'fin': e.get('version', 1) >= 2}
             reglages = {**COMMUN, 'sortie': sortie}
             for essai in (1, 2):  # une prise peut s'arrêter au chargement de la carte : une seconde fois
                 try:

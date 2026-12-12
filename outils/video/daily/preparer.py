@@ -29,8 +29,8 @@ JEU = RACINE / 'videos' / 'carte' / 'jeu' / 'public'
 SFX = ['air-whoosh-powerful.mp3', 'impact-deep-whoosh.mp3', 'swoosh-quick.mp3', 'transition-snap.mp3', 'click-camera.mp3',
        'hit-fast-exciting.mp3', 'ui-success-soft.mp3', 'ui-message-pop.mp3', 'sparkle-touch.mp3', 'shimmer-sparkle-sweep.mp3',
        'pop.mp3', 'tap.mp3']
-ENIGME = 3.0  # s : l'énigme dure 6 temps à 120
-BEAU = 2.5  # s : le plus beau plan, 5 temps
+ENIGME = 3.0  # s : l'énigme dure 6 temps à 120 (version 2 : 8 temps à 160)
+BEAU = {1: 2.5, 2: 3.0}  # s : le plus beau plan (version 1 : 5 temps à 120 ; version 2 : 2 mesures à 160)
 
 # regions.js : les préfectures (numéros JIS) de chaque région, et son nom à l'écran (Okinawa à part : l'indice « Kyushu » ne
 # colore que les sept préfectures de Kyūshū)
@@ -109,10 +109,13 @@ def main():
         dossier = PUBLIC / 'ep' / str(n)
         dossier.mkdir(parents=True, exist_ok=True)
         source = VIDEOS_LIEUX / e['fichier']
-        couper(source, e['enigme'], ENIGME, dossier / 'enigme.mp4', e.get('cadre'))
+        version = e.get('version', 1)
+        duree_enigme = e.get('enigme_duree', ENIGME)
+        couper(source, e['enigme'], duree_enigme, dossier / 'enigme.mp4', e.get('cadre'))
         b0, bd = e['beau']
         couper(source, b0, bd, dossier / 'beau.mp4', e.get('cadre_beau', e.get('cadre')))
-        tous[str(n)] = {**f, 'jour': n, 'affiche': e['affiche'], 'vitesseBeau': round(bd / BEAU, 4)}
+        tous[str(n)] = {**f, 'jour': n, 'version': version, 'affiche': e['affiche'], 'vitesseBeau': round(bd / BEAU[version], 4),
+                        'vitesseEnigme': round(duree_enigme / ENIGME, 4), **({'yDevine': e['y_devine']} if 'y_devine' in e else {})}
         print(f"jour {n} : {f['lieu']} · {f['prefecture']} ({f['region']})", flush=True)
     liste.write_text(json.dumps(dict(sorted(tous.items(), key=lambda kv: int(kv[0]))), ensure_ascii=False, indent=1), encoding='utf-8')
     (PUBLIC / 'sfx').mkdir(parents=True, exist_ok=True)

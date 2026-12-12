@@ -50,3 +50,29 @@ Chaque texte reste au moins 0,3 s par mot une fois posé. Tout le texte entre y 
 | 3 | Keya no Oto | Fukuoka · Kyushu | la grotte aux colonnes de basalte (18,5 s) | la grande arche et le bateau jaune (7,5 s, ×0,8) |
 | 4 | Nagoro Scarecrow Village | Tokushima · Shikoku | les épouvantails dans le champ (13 s) | la classe pleine d'épouvantails (35 s, ×0,8) |
 | 5 | Uradome Coast | Tottori · Chugoku | les îlots dans l'eau turquoise, en drone (7,5 s) | le rocher dans l'eau claire (34,5 s) |
+
+## Version 2 : les jours 6 à 10 (2026-12-12)
+
+Le propriétaire : « Refais une série de 5 vidéos Japan Daily et tu peux remettre des émojis dans les vidéos mais de temps en temps
+sans trop en abuser quand tu penses que c'est utile et intéressant ». La même énigme, refaite aux règles de montage du 2026-12-02
+(`Daily2.tsx`) : les cartouches de la carte, ses couleurs et ses polices, une chose à la fois, deux émojis seulement (👇 vers les
+commentaires, 📍 devant la préfecture). Musique « J-pop énergique », version courte (160 BPM : un temps = 22,5 images ; 22 s).
+
+| Temps | Moment |
+|---|---|
+| 0 → 3 s | l'énigme : le plan du propriétaire, « Where in Japan *is this?* », le sceau rouge 3 → 2 → 1 (temps 0, 3, 6) |
+| 3 → 6 s | l'indice sur la vraie carte : la région en rouge, « Hint: it's in *Région* » |
+| 6 → 9 s | l'énigme figée, « Comment your *guess* 👇 » (la montée de la musique, son arrêt avant le refrain) |
+| 9 → 12 s | la plongée sur le lieu (le refrain) ; le nom et « 📍 Préfecture » à 10,5 s |
+| 12 → 15 s | le plus beau plan du propriétaire |
+| 15 → 22 s | toutes les épingles reviennent, la carte recule jusqu'au Japon entier ; « Today's *mystery place* is on my map · Daily challenge · 6 tries », puis « It's *free* · link in bio » et l'adresse ; le sceau 日 sur l'accord final (21 s) |
+
+Les épisodes (aucun n'est le lieu du défi du jour du 11 au 26/12 ; une région différente chaque jour) :
+
+| Jour | Lieu | Énigme | Plus beau plan |
+|---|---|---|---|
+| 6 | Oya History Museum (Tochigi) | le mur éclairé en bleu qui vire au rouge | le bouquet géant rouge et jaune |
+| 7 | Toyokoro Ice Beach (Hokkaido) | un bloc de glace au soleil couchant | la plage couverte de glace au lever |
+| 8 | Ine Fishing Village (Kyoto) | la rangée des funaya (2,7 s, ralentie) | les maisons-hangars sur l'eau verte |
+| 9 | Irabu Bridge (Okinawa) | le pont vu d'en haut sur l'eau turquoise | le pont qui file vers l'île, vu d'en haut |
+| 10 | Tsuru no Maihashi Bridge (Aomori) | le pont de bois sur le lac à l'aube | le pont en silhouette au coucher |
