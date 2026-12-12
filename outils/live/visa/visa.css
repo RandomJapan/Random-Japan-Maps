@@ -1,0 +1,157 @@
+/* ================================================================
+   Le live « Visa for Japan » (visa.js) : la carte sans ses boutons, et par-dessus une colonne 9:16 (1080 × 1920).
+   1 rem = 10 unités de la colonne (visa.js, mesurer) : 5.4rem = 54 px sur un écran de 1080.
+   TikTok couvre le haut (jusqu'à ~250) et le bas à gauche (le chat) : ce qui compte tient entre 250 et 1330.
+   ================================================================ */
+body.mode-live > :not(#carte):not(.live):not(#chargement):not(script) { display: none !important; }
+body.mode-live { cursor: none; }
+body.mode-live .repere-nom { display: none !important; }
+
+.visa { position: fixed; inset: 0; z-index: 20; pointer-events: none; color: var(--encre); font-family: var(--police); }
+.visa :is(p, h2) { margin: 0; }
+.live-boite { position: absolute; left: var(--x); top: var(--y); width: 108rem; height: 192rem; overflow: hidden; }
+
+/* Une plaque de parchemin à double filet, comme les cartouches de la carte */
+.visa-tete, .visa-fiche, .visa-ouvert, .visa-fete, .visa-lieu, .visa-annonce, .visa-route, .visa-retente, .visa-pause {
+  background: var(--grain) 0 0 / 24rem 24rem, var(--papier); border: .15rem solid var(--trait); border-radius: .4rem;
+  box-shadow: inset 0 0 0 .4rem var(--papier), inset 0 0 0 .55rem rgba(138, 107, 69, .5), 0 .6rem 0 rgba(52, 36, 18, .28);
+}
+
+/* ---- En haut : le titre, la consigne, la jauge des « j'aime » */
+.visa-tete {
+  position: absolute; top: 25.2rem; left: 5rem; right: 5rem; box-sizing: border-box;
+  display: grid; grid-template-columns: auto 1fr auto; align-items: center; column-gap: 2rem; padding: 1.4rem 2.6rem 1.4rem 1.6rem;
+}
+.visa-logo { width: 8.6rem; height: 8.6rem; border-radius: 50%; border: .3rem solid var(--encre); }
+.visa-tete-textes { display: flex; flex-direction: column; }
+.visa-tete-textes b { font: 400 5rem/1.05 var(--police-titre); color: var(--rouge); letter-spacing: .02em; }
+.visa-tete-textes span { margin-top: .4rem; font-size: 3rem; font-weight: 700; line-height: 1.15; }
+.visa-compte { align-self: start; padding-top: .8rem; font: 400 2.5rem/1.1 var(--police-titre); color: var(--encre-2); white-space: nowrap; }
+.visa-likes {
+  position: relative; grid-column: 1 / -1; height: 3.4rem; margin-top: 1rem; overflow: hidden;
+  border: .15rem solid var(--trait); border-radius: .3rem; background: var(--papier-clair);
+}
+.visa-likes[hidden] { display: none; }
+.visa-likes i { position: absolute; inset: 0 auto 0 0; background: #e3b5a4; transition: width .6s var(--ease); }
+.visa-likes span { position: absolute; inset: 0; display: grid; place-items: center; font-size: 2.1rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+/* ---- Les grandes plaques du milieu entrent et sortent selon la phase */
+.visa-fiche, .visa-ouvert, .visa-fete, .visa-lieu {
+  position: absolute; left: 5rem; right: 5rem; box-sizing: border-box; opacity: 0; transform: translateY(-2.4rem);
+  transition: opacity .35s var(--ease), transform .5s var(--ease);
+}
+.visa[data-phase="guichet"] .visa-fiche, .visa[data-phase="calme"] .visa-ouvert, .visa[data-phase="fete"] .visa-fete,
+.visa[data-phase="lieu"] .visa-lieu { opacity: 1; transform: none; }
+
+/* La demande de visa */
+.visa-fiche { top: 44rem; padding: 1.8rem 3rem 2rem; }
+.visa-fiche-tete {
+  padding-bottom: .8rem; border-bottom: .15rem solid rgba(138, 107, 69, .5);
+  font: 400 2.6rem/1.1 var(--police-titre); color: var(--encre-2);
+}
+.visa-ligne { display: grid; grid-template-columns: 10rem 1fr; align-items: baseline; margin-top: 1.1rem !important; padding-right: 1rem; transition: opacity .3s; }
+.visa-ligne small { font-size: 2.2rem; color: var(--encre-3); }
+.visa-nom { font-size: 4.6rem; font-weight: 700; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.visa-motif { quotes: none; font-size: 3.7rem; font-weight: 600; line-height: 1.2; text-wrap: balance; overflow-wrap: anywhere; }
+.visa-fiche.tamponnee .visa-ligne { opacity: .38; }
+.visa-retente { position: absolute; left: 50%; top: calc(100% + 2.2rem); padding: 1.1rem 2.8rem 1.2rem; white-space: nowrap; transform: translateX(-50%); opacity: 0; }
+.visa-fiche.tamponnee.refusee .visa-retente { opacity: 1; transition: opacity .3s 1.6s; }
+
+/* Le sceau : rouge « 入国許可 » (permis d'entrer), ou noir « 不許可 » (refusé) */
+.visa-sceau {
+  position: absolute; right: 3.4rem; top: 50%; padding: .8rem 2.2rem 1rem; text-align: center; color: var(--rouge);
+  border: .75rem solid currentColor; border-radius: .9rem; filter: url(#encre); opacity: 0; transform: translateY(-50%) rotate(-9deg) scale(2.1);
+}
+.visa-sceau b { display: block; font: 400 9.4rem/1.08 var(--police-titre); letter-spacing: .04em; white-space: nowrap; }
+.visa-sceau span { display: block; font-size: 3.4rem; font-weight: 800; letter-spacing: .22em; margin-right: -.22em; }
+.visa-fiche.refusee .visa-sceau { color: #2b2230; }
+.visa-fiche.tamponnee .visa-sceau { opacity: .93; transform: translateY(-50%) rotate(-9deg); transition: transform .13s cubic-bezier(.5, 0, 1, .6), opacity .06s; }
+.visa-sceau.petit { top: -1.4rem; right: 2.4rem; opacity: .93; transform: rotate(7deg); padding: .4rem 1.2rem .5rem; border-width: .45rem; }
+.visa-sceau.petit b { font-size: 4.4rem; }
+.visa-sceau.petit span { font-size: 1.7rem; }
+
+/* Personne au guichet */
+.visa-ouvert { top: 44rem; padding: 2.2rem 3rem 2.6rem; text-align: center; }
+.visa-ouvert b { display: block; font: 400 4.6rem/1.1 var(--police-titre); color: var(--rouge); }
+.visa-ouvert span { display: block; margin-top: 1rem; font-size: 3.4rem; font-weight: 600; text-wrap: balance; }
+
+/* La fête des « j'aime » : la nuit tombe à plat sur la carte, les feux partent derrière le guichet */
+.visa-nuit { position: absolute; inset: 0; background: rgba(16, 26, 51, .66); opacity: 0; transition: opacity .8s; }
+.visa-nuit canvas { position: absolute; left: var(--x); top: calc(var(--y) + 62rem); width: 108rem; height: 84rem; }
+.visa[data-phase="fete"] .visa-nuit { opacity: 1; }
+.visa-fete { top: 44rem; padding: 2rem 3rem 2.4rem; text-align: center; }
+.visa-fete b { display: block; font: 400 7rem/1.05 var(--police-titre); color: var(--rouge); }
+.visa-fete span { display: block; margin-top: .4rem; font-size: 3.8rem; font-weight: 700; }
+.visa-fete small { display: block; margin-top: .6rem; font-size: 2.6rem; color: var(--encre-2); }
+
+/* ---- Le guichet en 3D, les noms au-dessus des têtes, la bulle */
+.visa-scene, .visa-noms { position: absolute; left: 0; top: 74rem; width: 108rem; height: 64rem; transition: transform .7s var(--ease), opacity .4s; }
+.visa:is([data-phase="attente"], [data-phase="vol"], [data-phase="lieu"]) :is(.visa-scene, .visa-noms) {
+  transform: translateX(-112rem); opacity: 0; transition: transform .75s cubic-bezier(.6, 0, .9, .4), opacity .3s .5s;
+}
+/* (la fête : le guichet descend, le Japon passe au milieu sous les feux d'artifice) */
+.visa[data-phase="fete"] :is(.visa-scene, .visa-noms) { transform: translateY(50rem); }
+.visa-noms span {
+  position: absolute; left: 0; top: 0; padding: .3rem 1rem .4rem; font-size: 2.4rem; font-weight: 700; white-space: nowrap;
+  background: var(--papier-clair); border: .15rem solid var(--trait); border-radius: .4rem;
+}
+.visa-noms span.ici { background: var(--rouge); border-color: #7d2315; color: var(--papier-clair); z-index: 1; }
+.visa-bulle {
+  position: absolute; left: 5rem; right: 5rem; bottom: 106.4rem; box-sizing: border-box; padding: 1.8rem 3rem 2rem; text-align: center; text-wrap: balance;
+  font-size: 3.9rem; font-weight: 700; line-height: 1.22; background: #fffaf0; border: .35rem solid var(--encre); border-radius: 2.6rem; opacity: 0;
+}
+.visa-queue { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; }
+.visa-queue path { fill: #fffaf0; stroke: var(--encre); stroke-width: 3.5; stroke-linejoin: round; }
+.visa-bulle.visible, .visa-queue.visible { opacity: 1; animation: visa-bulle .28s cubic-bezier(.3, 1.5, .5, 1); transform-origin: 50% 100%; }
+.visa-queue.visible { transform-origin: 50% 45%; }
+@keyframes visa-bulle { from { transform: scale(.9); opacity: 0; } }
+
+/* ---- Le lieu : le métier en grand, la photo, le nom, le petit fait vrai */
+.visa-lieu { top: 45rem; padding: 2.4rem 3rem 1.8rem; }
+.visa-lieu-qui { font-size: 2.9rem; padding-right: 26rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.visa-lieu-role { margin-top: .3rem !important; padding-right: 22rem; font: 400 5rem/1.1 var(--police-titre); color: var(--rouge); text-wrap: balance; }
+.visa-lieu-corps { display: flex; align-items: stretch; gap: 2rem; margin-top: 1.6rem; }
+.visa-lieu-photo { flex: none; width: 34rem; height: 27rem; object-fit: cover; border: .2rem solid var(--encre); }
+.visa-lieu-photo[hidden], .visa-lieu-ja[hidden] { display: none; }
+.visa-lieu-ja {
+  flex: none; writing-mode: vertical-rl; text-orientation: upright; overflow: hidden; height: 27rem; box-sizing: border-box; padding: 1.4rem .8rem;
+  background: var(--papier-clair); outline: .15rem solid var(--encre); outline-offset: -.4rem; font: 400 3.1rem/1.15 var(--police-titre); letter-spacing: .06em;
+}
+.visa-lieu-textes { display: flex; flex-direction: column; justify-content: center; min-width: 0; }
+.visa-lieu-textes b { font: 400 4.4rem/1.1 var(--police-titre); text-wrap: balance; }
+.visa-lieu-textes small { margin-top: .5rem; font: italic 2.9rem/1.25 var(--police-carte); color: var(--encre-2); }
+.visa-lieu-textes p { margin-top: 1.2rem; font-size: 2.9rem; font-weight: 600; line-height: 1.28; text-wrap: pretty; }
+.visa-lieu-adresse { margin-top: 1.6rem !important; padding-top: 1.1rem; border-top: .15rem solid rgba(138, 107, 69, .5); text-align: center; font-size: 2.8rem; font-weight: 700; }
+.visa-lieu-credit { display: block; text-align: center; font-size: 1.5rem; color: var(--encre-3); }
+.visa-lieu-credit:empty { display: none; }
+
+/* Le drapeau planté sur le lieu (dans la carte) */
+.visa-drapeau { pointer-events: none; }
+.visa-drapeau > div { position: relative; height: 21rem; border-left: .9rem solid var(--encre); transform-origin: 0 100%; animation: visa-plante .5s cubic-bezier(.3, 1.6, .5, 1); }
+.visa-drapeau b {
+  position: absolute; left: 0; top: .6rem; padding: 1.1rem 4.4rem 1.2rem 1.8rem; white-space: nowrap; background: var(--rouge); color: var(--papier-clair);
+  font: 700 4.4rem/1.1 var(--police); clip-path: polygon(0 0, 100% 0, calc(100% - 2.2rem) 50%, 100% 100%, 0 100%);
+}
+@keyframes visa-plante { from { transform: translateY(-9rem) rotate(-7deg); } }
+
+/* ---- Les annonces (arrivées, mercis), la pause, et ce qui n'intéresse que l'animateur */
+.visa-annonce, .visa-route, .visa-pause {
+  position: absolute; left: 50%; padding: 1.1rem 2.8rem 1.2rem; font-size: 3rem; font-weight: 700; white-space: nowrap;
+  opacity: 0; transform: translate(-50%, 1.6rem); transition: opacity .3s, transform .4s var(--ease);
+}
+.visa-route { top: 46rem; } /* (pendant le vol, avant la carte du lieu) */
+.visa[data-phase="vol"] .visa-route { opacity: 1; transform: translate(-50%, 0); transition-delay: .7s; }
+.visa-annonce { top: 133.4rem; }
+/* (devant un lieu : sous le drapeau, pas sur le lieu) */
+.visa:is([data-phase="vol"], [data-phase="lieu"]) .visa-annonce { top: 146rem; }
+.visa-annonce.merci { color: var(--rouge); }
+.visa-annonce.visible { opacity: 1; transform: translate(-50%, 0); }
+.visa-pause { top: 66rem; z-index: 3; font-size: 3.4rem; }
+.en-pause .visa-pause { opacity: 1; transform: translate(-50%, 0); }
+.visa-musique, .visa-etat { position: absolute; bottom: 1rem; padding: .2rem .8rem; border-radius: .3rem; font-size: 1.6rem; color: var(--papier-clair); background: rgba(30, 20, 12, .55); }
+.visa-musique { left: 1.4rem; bottom: 6.4rem; } /* (au-dessus des sources de la carte) */
+.visa-musique:empty { display: none; }
+.visa-etat { right: 1.4rem; }
+.visa-etat::before { content: "● "; color: #e0533f; }
+.visa-etat.ok::before { color: #5fce8a; }
+.visa-retente { font-size: 3.2rem; font-weight: 700; }

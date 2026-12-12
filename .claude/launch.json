@@ -13,6 +13,13 @@
       "runtimeArgs": ["-m", "http.server", "8125", "--directory", "site"],
       "port": 8125,
       "autoPort": false
+    },
+    {
+      "name": "live-visa",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["-X", "utf8", "outils/live/visa/serveur.py", "--port", "8130"],
+      "port": 8130,
+      "autoPort": false
     }
   ]
 }

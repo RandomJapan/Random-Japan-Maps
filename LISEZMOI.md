@@ -423,6 +423,21 @@ Un live où **ce sont les spectateurs qui jouent** dans le chat. Il marche sur T
 - La carte du live est **toujours en plein jour** (midi au Japon), même la nuit là-bas : on la voit mieux. La saison et les décorations du jour restent.
 - Le classement du jour reste dans le navigateur qui fait le live : si la page se recharge, il n'est pas perdu. Il repart à zéro le lendemain.
 
+### Le live « Visa for Japan » (décembre 2026)
+
+Un deuxième jeu pour tes lives TikTok. Le spectateur écrit **pourquoi il veut venir au Japon**. Son petit voyageur se présente au guichet, Bunbuku lui répond une blague et tamponne : accepté ou refusé. S'il est accepté, la carte vole jusqu'à un de tes lieux et plante un drapeau à son nom. Ce jeu tourne **seulement sur ton PC** : la carte publique ne change pas.
+
+1. **Double-clique sur « Lancer le live »** dans le dossier D:\Business\Claude Code\Maps Japon\outils\live\visa. Une fenêtre noire s'ouvre : laisse-la ouverte pendant tout le live. La **régie** s'ouvre dans ton navigateur.
+2. **Pour essayer tout de suite, sans être en live :** ouvre http://localhost:8130/?live&essai (de faux spectateurs jouent).
+3. **Pour le vrai live :** lance **TikFinity**, puis dans **TikTok LIVE Studio**, ajoute une source **Lien** avec l'adresse **http://localhost:8130/?live** en **1080 × 1920**. Si LIVE Studio refuse cette adresse, ouvre-la dans une fenêtre Edge et ajoute cette fenêtre comme source.
+4. **Pendant le live, garde la régie sous les yeux**, sur un autre écran ou à côté (les spectateurs ne la voient pas). Elle te montre la phrase à lire à voix haute et qui attend. Tu peux accepter, refuser, passer, bannir ou mettre en pause.
+5. **Parle pendant le live**, même avec quelques phrases simples : TikTok limite les lives sans personne. Des phrases toutes prêtes sont en bas de la régie.
+
+Bon à savoir :
+- Les insultes et les liens ne s'affichent jamais. Ils sont listés dans la régie.
+- Un cadeau fait passer devant tout le monde. À 500 « j'aime », un feu d'artifice part sur le Japon (pour un autre nombre, ajoute &likes=300 à l'adresse).
+- En français : http://localhost:8130/?live=fr
+
 ### Le live YouTube (tout seul)
 
 Le même jeu, avec la même image verticale : sur téléphone, il peut apparaître dans le fil des Shorts. Les textes disent « lien en description » au lieu de « lien en bio », et « merci pour l'abonnement ». Un **Super Chat** ou un nouveau **membre** reçoit un merci et donne l'indice tout de suite.

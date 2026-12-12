@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="fr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Régie · Visa for Japan</title>
+<!-- La télécommande de l'animateur pendant le live « Visa for Japan » (visa.js). Elle ne va jamais à l'écran des spectateurs :
+     à ouvrir dans un autre onglet, une autre fenêtre ou un deuxième écran. Elle lit /visa/api/etat et envoie des ordres
+     à /visa/api/ordre (serveur.py). -->
+<style>
+  :root { --papier: #efe4c8; --clair: #f6eedb; --trait: #8a6b45; --encre: #35251a; --encre2: #5b432d; --rouge: #a8321f; --vert: #1d5652; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #d9ccab; color: var(--encre); font: 16px/1.45 "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 1120px; margin: 0 auto; padding: 18px; display: grid; grid-template-columns: 1.35fr 1fr; gap: 16px; align-items: start; }
+  header { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 22px; }
+  h1 { margin: 0; font-size: 24px; color: var(--rouge); }
+  h2 { margin: 0 0 10px; font-size: 16px; color: var(--encre2); }
+  section { background: var(--papier); border: 1px solid var(--trait); border-radius: 6px; padding: 14px 16px; }
+  .point::before { content: "● "; color: #c0392b; }
+  .point.ok::before { color: #2f9e5a; }
+  button { font: inherit; font-weight: 600; padding: 8px 14px; border: 1px solid var(--trait); border-radius: 5px; background: var(--clair); color: var(--encre); cursor: pointer; }
+  button:hover { background: #fffaf0; }
+  button:focus-visible, input:focus-visible { outline: 3px solid var(--vert); outline-offset: 1px; }
+  button.rouge { background: var(--rouge); border-color: #7d2315; color: var(--clair); }
+  button.vert { background: var(--vert); border-color: #123b38; color: var(--clair); }
+  button.petit { padding: 3px 9px; font-size: 14px; font-weight: 500; }
+  .boutons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .nom { font-size: 22px; font-weight: 700; overflow-wrap: anywhere; }
+  .lire { margin: 12px 0 0; padding: 12px 14px; background: var(--clair); border-left: 5px solid var(--rouge); font-size: 22px; line-height: 1.35; min-height: 58px; }
+  .discret { color: var(--encre2); }
+  ol, ul { margin: 0; padding: 0; list-style: none; }
+  li { display: flex; align-items: center; gap: 8px; padding: 7px 0; border-top: 1px solid rgba(138, 107, 69, .35); }
+  li:first-child { border-top: 0; }
+  li > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  li b { margin-right: 6px; }
+  form { display: grid; grid-template-columns: 130px 1fr auto; gap: 8px; }
+  input { font: inherit; min-width: 0; padding: 8px 10px; border: 1px solid var(--trait); border-radius: 5px; background: #fffaf0; color: var(--encre); }
+  dl { margin: 0; } dt { font-weight: 600; } dd { margin: 0 0 8px; color: var(--encre2); }
+  .alerte { color: var(--rouge); font-weight: 700; }
+  #coupe { grid-column: 1 / -1; padding: 12px 16px; background: var(--rouge); color: var(--clair); border-radius: 6px; font-weight: 600; }
+  [hidden] { display: none !important; }
+  @media (max-width: 820px) { main { grid-template-columns: 1fr; } form { grid-template-columns: 1fr; } }
+</style>
+<main>
+  <header>
+    <h1>Régie · Visa for Japan</h1>
+    <span class="point" id="chat">chat</span>
+    <span class="point" id="son">son</span>
+    <span id="compte"></span>
+    <button id="pause">Pause</button>
+  </header>
+  <p id="coupe">L’écran du live n’est pas ouvert. Ouvre <a style="color:inherit" href="/?live" target="_blank">http://localhost:8130/?live</a> (ou ajoute cette adresse dans TikTok LIVE Studio).</p>
+
+  <section>
+    <h2>Au guichet</h2>
+    <div class="nom" id="nom">Personne</div>
+    <div id="texte" class="discret"></div>
+    <p class="lire" id="lire" lang="en"></p>
+    <div id="issue" class="discret"></div>
+    <div class="boutons">
+      <button class="vert" id="accepter">Accepter</button>
+      <button id="refuser">Refuser</button>
+      <button id="passer">Passer au suivant</button>
+      <button class="rouge" id="bannir">Bannir</button>
+    </div>
+  </section>
+
+  <section>
+    <h2>La file <span id="nfile"></span></h2>
+    <ol id="file"></ol>
+  </section>
+
+  <section>
+    <h2>Écrire à la place d’un spectateur</h2>
+    <form id="essai">
+      <input id="enom" placeholder="Nom" aria-label="Nom" maxlength="24" value="Test">
+      <input id="etexte" placeholder="I want to eat ramen" aria-label="Message" maxlength="90">
+      <button>Envoyer</button>
+    </form>
+    <p class="discret" style="margin:10px 0 0">Pour essayer avant le live, ou pour recopier un message que TikFinity aurait raté.</p>
+  </section>
+
+  <section>
+    <h2>Messages gardés hors de l’écran</h2>
+    <ul id="alertes"></ul>
+  </section>
+
+  <section style="grid-column: 1 / -1">
+    <h2>Quelques phrases à dire (TikTok veut t’entendre)</h2>
+    <dl>
+      <dt lang="en">Welcome! Tell Bunbuku why you want to come to Japan.</dt><dd>Bienvenue ! Dis à Bunbuku pourquoi tu veux venir au Japon.</dd>
+      <dt lang="en">Just write one word in the chat: ramen, cats, castle…</dt><dd>Écris juste un mot dans le chat : ramen, chats, château…</dd>
+      <dt lang="en">Approved! Let’s see where you go.</dt><dd>Accepté ! Voyons où tu vas.</dd>
+      <dt lang="en">Refused! Sorry. Try another reason.</dt><dd>Refusé ! Désolé. Essaie une autre raison.</dd>
+      <dt lang="en">This is a real place. It is on my map, the link is in my bio.</dt><dd>C’est un vrai lieu. Il est sur ma carte, le lien est dans ma bio.</dd>
+      <dt lang="en">Tap the screen: at the next goal, there are fireworks over Japan.</dt><dd>Tapote l’écran : au prochain palier, il y a des feux d’artifice sur le Japon.</dd>
+    </dl>
+  </section>
+</main>
+<script type="module">
+  const $ = (id) => document.getElementById(id);
+  let etat = {};
+  const ordre = (o) => fetch('/visa/api/ordre', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(o) }).catch(() => {});
+  const ecrire = (id, texte) => { if ($(id).textContent !== texte) $(id).textContent = texte; };
+  const element = (balise, texte, classe) => { const e = document.createElement(balise); e.textContent = texte; if (classe) e.className = classe; return e; };
+  const bouton = (texte, o) => { const b = element('button', texte, 'petit'); b.onclick = () => ordre(o); return b; };
+  const RANGS = { 4: 'appelé', 3: 'cadeau', 2: '2e essai' };
+
+  let fileVue = '', alertesVues = '';
+  function peindre() {
+    const vivant = etat.vu && Date.now() - etat.vu < 4000;
+    $('coupe').hidden = !!vivant;
+    const chat = { ok: 'chat branché (TikFinity)', essai: 'mode essai : faux spectateurs', attente: 'chat pas branché : lance TikFinity' }[etat.chat] || 'chat';
+    ecrire('chat', etat.youtube ? chat.replaceAll('TikFinity', 'Streamer.bot') : chat);
+    $('chat').classList.toggle('ok', vivant && etat.chat !== 'attente');
+    ecrire('son', etat.son ? 'son ouvert' : 'son bloqué : clique une fois sur l’écran du live');
+    $('son').classList.toggle('ok', vivant && !!etat.son);
+    ecrire('compte', vivant ? `${etat.visas} visa${etat.visas > 1 ? 's' : ''} aujourd’hui${etat.likes === null ? '' : ` · ${etat.likes} j’aime, palier à ${etat.palier}`}` : '');
+    ecrire('pause', etat.pause ? 'Reprendre' : 'Pause');
+    $('pause').classList.toggle('rouge', !!etat.pause);
+    const c = etat.courant;
+    ecrire('nom', c ? c.nom : 'Personne');
+    ecrire('texte', c ? `« ${c.texte} »` : 'Bunbuku attend. Tu peux inviter les gens à écrire.');
+    ecrire('lire', etat.aLire || '');
+    ecrire('issue', !c || c.ok === null ? '' : c.ok ? `Il va accepter : ${c.lieu}` : 'Il va refuser (la personne pourra réessayer)');
+    for (const id of ['accepter', 'refuser', 'passer', 'bannir']) $(id).disabled = !c;
+    $('bannir').hidden = !!c?.balade;
+    const f = JSON.stringify(etat.file || []);
+    if (f !== fileVue) {
+      fileVue = f;
+      ecrire('nfile', etat.file?.length ? `(${etat.file.length})` : '');
+      $('file').replaceChildren(...(etat.file?.length ? etat.file.map((v) => {
+        const li = document.createElement('li'), d = document.createElement('div');
+        d.append(element('b', v.nom), element('span', v.texte), ...(RANGS[v.rang] ? [element('small', ` (${RANGS[v.rang]})`, 'discret')] : []));
+        li.append(d, bouton('En premier', { ordre: 'appeler', cle: v.cle }), bouton('Enlever', { ordre: 'passer', cle: v.cle }), bouton('Bannir', { ordre: 'bannir', cle: v.cle }));
+        return li;
+      }) : [element('li', 'Personne pour l’instant.', 'discret')]));
+    }
+    const a = JSON.stringify(etat.alertes || []);
+    if (a !== alertesVues) {
+      alertesVues = a;
+      $('alertes').replaceChildren(...(etat.alertes?.length ? etat.alertes.map((x) => {
+        const li = document.createElement('li'), d = document.createElement('div');
+        d.append(element('b', x.nom), element('span', x.texte));
+        if (x.sorte === 'sensible') d.append(document.createElement('br'), element('span', 'Cette personne va peut-être mal. Réponds-lui avec gentillesse. En France, le 3114 écoute jour et nuit, gratuitement.', 'alerte'));
+        li.append(d);
+        return li;
+      }) : [element('li', 'Rien à signaler.', 'discret')]));
+    }
+  }
+  $('pause').onclick = () => ordre({ ordre: 'pause' });
+  $('accepter').onclick = () => ordre({ ordre: 'accepter' });
+  $('refuser').onclick = () => ordre({ ordre: 'refuser' });
+  $('passer').onclick = () => ordre({ ordre: 'passer' });
+  $('bannir').onclick = () => { const c = etat.courant; if (c && confirm(`Bannir ${c.nom} de ce jeu ?`)) ordre({ ordre: 'bannir', cle: c.cle }); };
+  $('essai').onsubmit = (e) => {
+    e.preventDefault();
+    if (!$('etexte').value.trim()) return;
+    ordre({ ordre: 'essai', nom: $('enom').value.trim() || 'Test', texte: $('etexte').value.trim() });
+    $('etexte').value = '';
+  };
+  (async function suivre() {
+    for (;;) {
+      try { etat = await (await fetch('/visa/api/etat')).json(); } catch { etat = {}; }
+      peindre();
+      await new Promise((ok) => setTimeout(ok, 350));
+    }
+  })();
+</script>
+</html>
