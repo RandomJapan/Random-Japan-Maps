@@ -26,7 +26,7 @@ from urllib.parse import unquote, urlsplit
 ICI = pathlib.Path(__file__).resolve().parent
 SITE = ICI.parents[2] / 'site'
 REMPLACES = {'/live.js': ICI / 'visa.js', '/live.css': ICI / 'visa.css', '/live-origine.js': SITE / 'live.js'}
-ORDRES = {'passer', 'bannir', 'pause', 'essai', 'accepter', 'refuser', 'appeler'}
+ORDRES = {'passer', 'bannir', 'pause', 'essai', 'accepter', 'refuser', 'appeler', 'magie', 'effet', 'fete', 'photo', 'photos'}
 
 verrou = threading.Lock()
 etat = {}

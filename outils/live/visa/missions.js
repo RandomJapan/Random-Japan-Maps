@@ -95,6 +95,7 @@ export const MISSIONS = {
   // ---- Montagnes, volcans, îles
   sakurajima: ['Volcano weather presenter', 'Météo du volcan', 'A very active volcano. In 1914 it buried a whole torii gate.', 'Un volcan très actif. En 1914, il a enterré toute une porte torii.'],
   'mount-iwaki': ['Understudy for Mount Fuji', 'Doublure du mont Fuji', 'They call it “the Fuji of Tsugaru”. It has the right shape.', 'On l’appelle « le Fuji de Tsugaru ». Il a la bonne forme.'],
+  'mount-asahidake': ['Janitor of the gods’ playground', 'Surveillance du terrain de jeu des dieux', 'The highest mountain of Hokkaido, 2,291 metres. It still smokes.', 'La plus haute montagne de Hokkaidō, 2 291 mètres. Elle fume encore.'],
   aogashima: ['Newest of 160 residents', 'Nouvelle tête parmi 160', 'An island with a volcano inside a volcano. About 160 people live on it.', 'Une île avec un volcan dans un volcan. Environ 160 personnes y vivent.'],
   'mount-daisen': ['Trainee mountain monk', 'Stagiaire moine des montagnes', 'The highest mountain in western Honshu, and a home of the gods.', 'La plus haute montagne de l’ouest de Honshū, et une maison des dieux.'],
   'mount-nantai': ['Holder of the key to the summit', 'Garde de la clé du sommet', 'The summit belongs to a shrine. It opens the mountain every spring.', 'Le sommet appartient à un sanctuaire, qui ouvre la montagne au printemps.'],

@@ -1,22 +1,27 @@
 // ================================================================
-//  Le guichet en 3D du live « Visa for Japan » (2026-12-12) : Bunbuku derrière son comptoir, et la file des voyageurs.
-//  Les personnages sont ceux de la balade (site/balade/personnages.js), dessinés avec sa matière et son trait d'encre ;
-//  le comptoir est fait avec l'atelier de la carte (site/modeles3d.js). La toile est transparente : la carte du Japon
-//  se voit autour, le guichet est posé devant comme une petite scène de théâtre.
+//  La scène en 3D du live « Visa for Japan » (2026-12-12, refaite le 2026-12-13) : Bunbuku dans sa maison de garde, la file
+//  des voyageurs sur la route, et le chemin que prennent ceux qui sont acceptés. Les personnages sont ceux de la balade
+//  (site/balade/personnages.js), dessinés avec sa matière et son trait d'encre ; le décor est dans decor.js, les mots magiques
+//  dans magie.js, l'arrivée au lieu dans arrivee.js. La toile est transparente : le ciel et le Fuji sont dessinés dessous
+//  (decor.js, FOND).
 //
-//  creerScene(toile) → { mesurer(), appeler(voyageur), attendre(liste), parler(oui), tamponner(ok), accepter(), refuser(),
-//    fete(), tete(qui) (la place d'une tête à l'écran, pour les étiquettes), montrer(oui) }
+//  creerScene(toile) → { mesurer(), appeler(voyageur), attendre(liste), parler(s), tamponner(auChoc), accepter(), sortir(ok),
+//    fete(), tetes() (la place des têtes à l'écran, pour les photos et les noms), montrer(oui), magie (magie.js), outils }
 // ================================================================
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.module.min.js';
 import { ateliers } from '/modeles3d.js';
 import { creerStyle, matieresStyle } from '/balade/styles.js';
 import { creerPersonnage, creerCompagnon, creerMarchand, COMPAGNONS, COMPAGNONS_SECRETS } from '/balade/personnages.js';
+import { construireDecor, CHEMIN } from './decor.js';
+import { creerMagie } from './magie.js';
 
 const PI = Math.PI;
-const BETES = [...COMPAGNONS, ...COMPAGNONS_SECRETS];
-// Les places (mètres) : le voyageur devant le comptoir, la file qui recule derrière lui, la sortie à droite derrière Bunbuku
-const GUICHET = [-0.62, 1.0], PAS = [-0.88, -0.22], ENTREE = [-5.6, -0.9], SORTIE = [4.4, -1.4], DEHORS = [-5.8, 1.9];
+export const BETES = [...COMPAGNONS, ...COMPAGNONS_SECRETS];
+// Les places (mètres) : le voyageur devant le comptoir, la file qui recule derrière lui sur la route, par où l'on arrive et
+// par où repart un refusé (decor.js a le reste : la porte, le chemin)
+const GUICHET = [-0.66, 1.06], PAS = [-0.9, -0.05], ENTREE = [-5.9, 0.8], DEHORS = [-6.2, 1.62];
 const FILE = 3; // voyageurs montrés derrière celui du guichet
+const BUNBUKU = [0.62, 0.2, 0.06];
 
 // ---- L'allure d'un voyageur, tirée de son pseudo : toujours la même pour la même personne
 const PEAUX = ['#ffdcbc', '#f2c9a8', '#e8bf98', '#d9a77e', '#b98158', '#8f5f3f'];
@@ -32,11 +37,12 @@ function graineDe(texte) {
 }
 export function allureDe(pseudo) {
   const r = graineDe(pseudo), p = (l) => l[Math.floor(r() * l.length)];
-  const haut = p(HAUTS), c2 = p(HAUTS), bas = p(BASC);
+  const haut = p(HAUTS), c2 = p(HAUTS), bas = p(BASC), peau = p(PEAUX);
+  const cheveux = p(PEAUX.indexOf(peau) > 3 ? CHEVEUX.slice(0, 3) : CHEVEUX); // (des cheveux clairs sur une peau mate se lisaient comme une ombre)
   const chapeau = p([null, null, { sorte: 'casquette', c: c2, c2: '#f4f0e6' }, { sorte: 'bob', c: '#c9b48a' }, { sorte: 'soleil', c: '#fff0cf', c2 },
     { sorte: 'bonnet', c: c2, c2: '#f4f2ea' }, { sorte: 'bandeau', c: '#f3ead8' }, { sorte: 'sugegasa', c: '#e6c87a', c2: '#c9a65a' }]);
   return {
-    taille: 0.96 + r() * 0.16, peau: p(PEAUX), cheveux: p(CHEVEUX), coiffure: p(COIFFURES), chapeau, haut,
+    taille: 0.96 + r() * 0.16, peau, cheveux, coiffure: p(COIFFURES), chapeau, haut,
     manches: p(['courtes', 'longues', 'longues']), bas: { sorte: p(['pantalon', 'pantalon', 'short', 'jupe']), c: bas },
     chaussures: p(['#ffffff', '#d8452e', '#3a3236']), semelle: '#3a3236',
     ...(r() < 0.55 ? { sac: { sorte: 'dos', c: p(HAUTS), c2: '#5a3a2a' } } : {}), ...(r() < 0.3 ? { echarpe: c2 } : {}),
@@ -51,116 +57,88 @@ export function creerScene(toile) {
   rendu.shadowMap.type = THREE.PCFShadowMap;
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(26, 1, 0.5, 60);
-  camera.position.set(-0.3, 2.35, 9.2);
-  camera.lookAt(-0.3, 0.92, 0);
+  const OEIL = new THREE.Vector3(0.12, 2.9, 10.2), VISE = new THREE.Vector3(0.12, 1.0, 0);
+  camera.position.copy(OEIL);
+  camera.lookAt(VISE);
 
   const style = creerStyle({});
   const mats = matieresStyle(THREE, style);
-  mats.epaisseurs.perso.value = style.trait.perso;
-  const maillage = ({ geometrie }, ombre = true, trait = true) => {
+  mats.vent.ventForce.value = 0.8;
+  const maillageDe = (corpsM, traitM, profondeur = null) => ({ geometrie }, ombre = true, trait = true) => {
     lisser(geometrie);
-    const g = new THREE.Group(), corps = new THREE.Mesh(geometrie, mats.corpsPerso);
+    const g = new THREE.Group(), corps = new THREE.Mesh(geometrie, corpsM);
     corps.castShadow = ombre;
+    if (profondeur) { corps.receiveShadow = true; corps.customDepthMaterial = profondeur; }
     g.add(corps);
-    if (trait && mats.traitPerso) g.add(new THREE.Mesh(geometrie, mats.traitPerso));
+    if (trait && traitM) g.add(new THREE.Mesh(geometrie, traitM));
     return g;
   };
   const atelier = ateliers(THREE, style.repeindre, style.matieres);
-  const ctx = { THREE, atelier, P: style.palette, peinture: style.peinture, maillage };
+  const ctx = { THREE, atelier, P: style.palette, peinture: style.peinture, maillage: maillageDe(mats.corpsPerso, mats.traitPerso) };
 
-  scene.add(new THREE.HemisphereLight('#e2ecff', '#ecdcb8', 2.0));
-  const soleil = new THREE.DirectionalLight('#fff1d8', 2.1);
-  soleil.position.set(-4, 7, 6);
+  const ciel = new THREE.HemisphereLight('#e2ecff', '#ecdcb8', 2.0), soleil = new THREE.DirectionalLight('#fff1d8', 2.1);
+  soleil.position.set(-4.5, 8, 6.5);
   soleil.castShadow = true;
   soleil.shadow.mapSize.setScalar(2048);
-  Object.assign(soleil.shadow.camera, { left: -7, right: 7, top: 5, bottom: -5, near: 1, far: 22 });
+  Object.assign(soleil.shadow.camera, { left: -8, right: 8, top: 7, bottom: -7, near: 1, far: 26 });
   soleil.shadow.bias = -0.0006;
   soleil.shadow.normalBias = 0.03;
   soleil.shadow.radius = 3;
-  scene.add(soleil);
+  scene.add(ciel, soleil);
 
-  // ---- Le décor : une estrade de bois, le comptoir, son petit toit et son enseigne, deux lanternes
-  const BOIS = '#b8875a', BOIS2 = '#a87848', FONCE = '#6a4a30', ROUGE = '#b23a26', PAPIER = '#f3ead8', LAITON = '#e8b941';
-  const sol = maillage(atelier()
-    .boite(11.4, 0.16, 3.1, BOIS, { x: -0.5, y: -0.085, z: 0.1, teinte: (x, y, z) => (Math.floor((z + 4) / 0.31) % 2 ? BOIS : BOIS2) })
-    .boite(11.5, 0.1, 0.07, FONCE, { x: -0.5, y: -0.09, z: 1.66 })
-    .fin(0, false), false);
-  sol.traverse((m) => { m.receiveShadow = true; });
-  scene.add(sol);
-  const D = atelier()
-    // le comptoir : son coffre, ses panneaux, le plateau ; de biais, face au voyageur
-    .boite(1.34, 0.6, 0.5, BOIS2, { x: 0.62, y: 0.3, z: 0.72 })
-    .boite(1.2, 0.4, 0.02, ROUGE, { x: 0.62, y: 0.3, z: 0.975 })
-    .boite(1.5, 0.06, 0.62, FONCE, { x: 0.62, y: 0.63, z: 0.72 });
-  // sur le plateau : le tampon et son encreur, une pile de formulaires, la sonnette de laiton
-  D.boite(0.2, 0.035, 0.14, '#2f2a2c', { x: 0.28, y: 0.678, z: 0.84 }).boite(0.16, 0.012, 0.1, '#c8372d', { x: 0.28, y: 0.7, z: 0.84, trait: false })
-    .boite(0.24, 0.05, 0.3, PAPIER, { x: 1.1, y: 0.685, z: 0.78, ry: 0.12 }).boite(0.23, 0.04, 0.29, '#fffaf0', { x: 1.1, y: 0.73, z: 0.78, ry: -0.06 })
-    .cylindre(0.075, 0.085, 0.02, 14, FONCE, { x: -0.02, y: 0.67, z: 0.86 }).ovale(0.066, LAITON, { x: -0.02, y: 0.69, z: 0.86, sy: 0.75 }, 12);
-  // les deux poteaux, le toit d'auvent, l'enseigne « 入国審査 » (le contrôle des entrées) par-dessus
-  for (const x of [-0.16, 1.42]) D.cylindre(0.045, 0.05, 2.1, 8, ROUGE, { x, y: 1.05, z: 0.36 });
-  D.pignon(2.15, 0.26, 1.0, '#5a4a40', { x: 0.63, y: 2.06, z: 0.42 })
-    .boite(2.2, 0.06, 1.04, FONCE, { x: 0.63, y: 2.06, z: 0.42 })
-    .boite(1.26, 0.3, 0.05, FONCE, { x: 0.63, y: 1.87, z: 0.96 });
-  // la corde rouge de la file, sur ses potelets de laiton
-  for (const [x, z] of [[-1.35, 1.42], [-2.75, 1.2], [-4.15, 0.98]]) D.cylindre(0.022, 0.022, 0.62, 8, LAITON, { x, y: 0.31, z }).cylindre(0.1, 0.11, 0.03, 12, LAITON, { x, y: 0.015, z }).boule(0.04, LAITON, { x, y: 0.64, z }, 1);
-  for (const [x0, z0, x1, z1] of [[-1.35, 1.42, -2.75, 1.2], [-2.75, 1.2, -4.15, 0.98]]) {
-    const pt = (f) => [x0 + (x1 - x0) * f, 0.6 - 0.2 * 4 * f * (1 - f) * 0.8, z0 + (z1 - z0) * f];
-    for (let k = 0; k < 6; k++) D.baton(pt(k / 6), pt((k + 1) / 6), 0.02, '#b23a26', 6);
-  }
-  scene.add(maillage(D.fin(0, false)));
-  // l'enseigne : écrite sur une toile (Zen Antique, la police de la carte)
-  const ecrit = document.createElement('canvas');
-  ecrit.width = 768; ecrit.height = 160;
-  const tex = new THREE.CanvasTexture(ecrit);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 8;
-  const peindreEnseigne = () => {
-    const c = ecrit.getContext('2d');
-    c.fillStyle = PAPIER; c.fillRect(0, 0, 768, 160);
-    c.fillStyle = '#35251a'; c.textAlign = 'center'; c.textBaseline = 'middle';
-    c.font = '112px "Zen Antique", "Noto Serif JP", serif';
-    c.fillText('入国審査', 384, 86);
-    tex.needsUpdate = true;
-  };
-  peindreEnseigne();
-  document.fonts?.load('112px "Zen Antique"', '入国審査').then(peindreEnseigne).catch(() => {});
-  const enseigne = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 0.25), new THREE.MeshBasicMaterial({ map: tex }));
-  enseigne.position.set(0.63, 1.87, 0.989);
-  scene.add(enseigne);
+  const decor = construireDecor({ ...ctx, maillage: maillageDe(mats.corps, mats.trait, mats.profondeur) }, scene);
 
-  // ---- Bunbuku, sur un petit tabouret derrière le comptoir ; son bras droit tient le tampon
+  // ---- Bunbuku, sur le plancher de sa maison, derrière le comptoir ; son bras droit tient le tampon
   const bunbuku = creerMarchand(ctx);
-  bunbuku.objet.position.set(0.62, 0.22, 0.12);
-  bunbuku.objet.rotation.y = -0.3;
+  bunbuku.objet.position.set(...BUNBUKU);
+  bunbuku.objet.rotation.y = -0.26;
   scene.add(bunbuku.objet);
-  const tampon = maillage(atelier().cylindre(0.035, 0.03, 0.14, 10, '#6a4a30', { y: 0.11 }).boule(0.045, '#6a4a30', { y: 0.2 }, 1).boite(0.17, 0.06, 0.12, '#8a2f20', { y: 0.03 }).fin(0, false));
-  tampon.position.set(0.28, 0.71, 0.84);
+  const TAMPON = [0.22, 0.73, 0.9];
+  const tampon = ctx.maillage(atelier().cylindre(0.035, 0.03, 0.14, 10, '#6a4a30', { y: 0.11 }).boule(0.045, '#6a4a30', { y: 0.2 }, 1).boite(0.17, 0.06, 0.12, '#8a2f20', { y: 0.03 }).fin(0, false));
+  tampon.position.set(...TAMPON);
   scene.add(tampon);
 
   // ---- Les voyageurs
-  const gens = []; // { cle, objet, animer, saluer, x, z, cx, cz, cap, vitesse, puis, haut, joie }
+  const gens = []; // { cle, objet, animer, saluer, x, z, cx, cz, cap, vitesse, route (points à suivre), puis, haut, joie }
+  /** Le personnage d'un voyageur ; pose : 'drapeau' (le bras levé, pour l'arrivée au lieu). */
+  function creerVoyageur(v, pose = null) {
+    const bete = BETES.includes(v.bete), T = v.tenue || allureDe(v.cle);
+    const perso = bete ? creerCompagnon(ctx, v.bete) : creerPersonnage(ctx, pose ? { ...T, pose } : T);
+    if (bete) perso.objet.scale.setScalar(1.25);
+    // la pose « drapeau » de la balade tient le fanion d'une guide : ici la main lève le mât d'arrivee.js, le fanion rentre dans la main
+    else if (pose) {
+      perso.objet.traverse(({ geometry: g }) => {
+        if (!g || g.computeBoundingBox() || g.boundingBox.min.y > -1) return;
+        const q = g.attributes.position;
+        for (let i = 0; i < q.count; i++) if (q.getY(i) < -0.5) q.setXYZ(i, 0, -0.3, 0.02);
+        q.needsUpdate = true;
+      });
+    }
+    return { perso, bete, haut: bete ? 0.95 : 1.42 * (T.taille || 1.03) };
+  }
   function fabriquer(v) {
-    const bete = BETES.includes(v.bete);
-    const p = bete ? creerCompagnon(ctx, v.bete) : creerPersonnage(ctx, v.tenue || allureDe(v.cle));
-    const g = { cle: v.cle, nom: v.nom, perso: p, objet: p.objet, bete, x: ENTREE[0], z: ENTREE[1], cx: ENTREE[0], cz: ENTREE[1], cap: PI / 2, capVoulu: PI / 2, vitesse: 0, puis: null, haut: bete ? 0.95 : 1.42 * (v.tenue?.taille || 1.03), joie: 0, decale: Math.random() * 9 };
-    if (bete) p.objet.scale.setScalar(1.25);
-    p.objet.position.set(g.x, 0, g.z);
-    scene.add(p.objet);
+    const { perso, bete, haut } = creerVoyageur(v);
+    const g = { cle: v.cle, nom: v.nom, espece: v.bete, perso, objet: perso.objet, bete, haut, x: ENTREE[0], z: ENTREE[1], cx: ENTREE[0], cz: ENTREE[1], cap: PI / 2, capVoulu: PI / 2, vitesse: 0, route: [], puis: null, joie: 0, decale: Math.random() * 9 };
+    g.objet.position.set(g.x, 0, g.z);
+    scene.add(g.objet);
     gens.push(g);
     return g;
   }
+  function jeter(objet) {
+    objet.removeFromParent();
+    objet.traverse((m) => m.geometry?.dispose()); // (les matières sont communes à tous)
+  }
   function enlever(g) {
-    scene.remove(g.objet);
-    g.objet.traverse((m) => m.geometry?.dispose()); // (les matières sont communes à tous)
+    jeter(g.objet);
     const i = gens.indexOf(g);
     if (i >= 0) gens.splice(i, 1);
   }
-  const trouver = (cle) => gens.find((g) => g.cle === cle);
-  const aller = (g, x, z, puis = null) => { g.cx = x; g.cz = z; g.puis = puis; };
+  const trouver = (cle) => gens.find((g) => g.cle === cle && !g.puis);
+  const aller = (g, x, z, puis = null) => { g.cx = x; g.cz = z; g.puis = puis; g.route = []; };
   let auGuichet = null;
 
   // ---- Le geste du tampon, la parole, la fête
-  let coup = 0, surCoup = null, parle = 0, fete = 0, visible = true;
+  let coup = 0, surCoup = null, parle = 0, fete = 0, visible = true, secousse = 0, nuitVoulue = 0, nuit = 0;
   const confettis = [];
   const matConf = ['#b23a26', '#e8b941', '#1d5652', '#f4efe6', '#f29ab0'].map((c) => new THREE.MeshBasicMaterial({ color: c, side: THREE.DoubleSide }));
   const geoConf = new THREE.PlaneGeometry(0.07, 0.045);
@@ -174,62 +152,76 @@ export function creerScene(toile) {
     }
   }
 
-  let L = 0, H = 0;
+  let L = 0, H = 0, pr = 1;
   function mesurer() {
-    const r = toile.getBoundingClientRect(), pr = Math.min(devicePixelRatio || 1, 2);
-    if (!r.width || (r.width === L && r.height === H)) return;
-    L = r.width; H = r.height;
+    const r = toile.getBoundingClientRect();
+    const l = toile.clientWidth || r.width, h = toile.clientHeight || r.height;
+    pr = Math.min(devicePixelRatio || 1, 2);
+    if (!l || (l === L && h === H)) return;
+    L = l; H = h;
     rendu.setPixelRatio(pr);
     rendu.setSize(L, H, false);
     camera.aspect = L / H;
     camera.updateProjectionMatrix();
-    mats.ecran.value.set(L * pr, H * pr);
-    mats.epaisseurs.perso.value = style.trait.perso * pr * (H / 620);
   }
 
   const v3 = new THREE.Vector3();
   let avant = performance.now(), temps = 0;
+  const magie = creerMagie({
+    THREE, ctx, atelier, scene, camera, decor, bunbuku, gens, jeter, creerVoyageur, lancerConfettis,
+    secouer: (f) => { secousse = Math.max(secousse, f); },
+    nuit: (v) => { nuitVoulue = v; toile.parentElement?.classList.toggle('nuit', v > 0.5); },
+    fete: (s) => { fete = s; }, auGuichet: () => auGuichet, BUNBUKU, choc: () => surChoc?.(),
+  });
+  let surChoc = null; // (visa.js : le bruit d'un choc, sumo ou daruma)
+
   function image(m) {
     requestAnimationFrame(image);
     const dt = Math.min(0.05, (m - avant) / 1000);
     avant = m;
     if (!visible || !L) return;
     temps += dt;
-    bunbuku.animer(dt, temps, auGuichet ? -0.55 : 0);
+    mats.vent.ventTemps.value = temps;
+    decor.image(dt, temps);
+    bunbuku.animer(dt, temps, auGuichet ? -0.6 : 0);
     // il parle : le corps rebondit un peu ; le tampon monte, puis s'abat
     parle = Math.max(0, parle - dt);
-    bunbuku.objet.position.y = 0.22 + (parle > 0 ? Math.abs(Math.sin(temps * 11)) * 0.028 : 0);
+    bunbuku.objet.position.set(BUNBUKU[0], BUNBUKU[1] + (parle > 0 ? Math.abs(Math.sin(temps * 11)) * 0.028 : 0) + (fete > 0 ? Math.abs(Math.sin(temps * 6.5)) * 0.09 : 0), BUNBUKU[2]);
+    bunbuku.objet.rotation.z = fete > 0 ? Math.sin(temps * 3.25) * 0.1 : 0;
     if (coup > 0) {
       const avantCoup = coup;
       coup = Math.max(0, coup - dt / 0.62);
       const f = 1 - coup; // 0 → 1 : il monte jusqu'à 0,6, s'abat à 0,75, reste, revient
       const h = f < 0.6 ? Math.sin((f / 0.6) * (PI / 2)) : f < 0.75 ? 1 - (f - 0.6) / 0.15 : 0;
-      tampon.position.set(0.28 - 0.14 * Math.min(1, f * 2) * (1 - Math.max(0, f - 0.85) / 0.15), 0.71 + 0.62 * h, 0.84 + 0.05 * h);
+      tampon.position.set(TAMPON[0] - 0.14 * Math.min(1, f * 2) * (1 - Math.max(0, f - 0.85) / 0.15), TAMPON[1] + 0.62 * h, TAMPON[2] + 0.05 * h);
       tampon.rotation.z = 0.25 * h;
       if (1 - avantCoup < 0.75 && f >= 0.75) { surCoup?.(); surCoup = null; }
     }
     for (const g of [...gens]) {
-      const dx = g.cx - g.x, dz = g.cz - g.z, d = Math.hypot(dx, dz);
-      const voulue = d < 0.02 ? 0 : Math.min(g.puis === 'sortir' ? 3.4 : 2.7, 0.35 + d * 3);
+      const dx = g.cx - g.x, dz = g.cz - g.z, d = Math.hypot(dx, dz), enRoute = g.route.length > 0;
+      const voulue = d < 0.02 ? 0 : g.puis === 'partir' ? (g.allure || 3.6) : Math.min(g.puis ? 3.2 : 2.7, 0.35 + d * 3);
       g.vitesse += (voulue - g.vitesse) * Math.min(1, dt * 8);
-      if (d > 0.02) {
+      if (enRoute && d < 0.22) { [g.cx, g.cz] = g.route.shift(); } else if (d > 0.02) {
         const k = Math.min(1, (g.vitesse * dt) / d);
         g.x += dx * k; g.z += dz * k;
         g.capVoulu = Math.atan2(dx, dz);
       } else {
         if (g.puis) { enlever(g); continue; }
-        g.capVoulu = g === auGuichet ? 1.0 : 1.15;
+        g.capVoulu = g === auGuichet ? 1.05 : 1.15;
       }
       let e = g.capVoulu - g.cap;
       e = Math.atan2(Math.sin(e), Math.cos(e));
       g.cap += e * Math.min(1, dt * 9);
       g.joie = Math.max(0, g.joie - dt);
-      const saut = g.joie > 0 || fete > 0 ? Math.abs(Math.sin((temps + g.decale) * 7.5)) * 0.16 : 0;
-      g.objet.position.set(g.x, saut, g.z);
-      g.objet.rotation.y = g.cap + (fete > 0 ? Math.sin((temps + g.decale) * 3.6) * 0.5 : 0);
-      if (g.bete) g.perso.animer(dt, d > 0.02 ? g.vitesse : 0, temps, false); else g.perso.animer(dt, d > 0.02 ? g.vitesse : 0, temps + g.decale);
+      g.peur = Math.max(0, (g.peur || 0) - dt);
+      g.bond = Math.max(0, (g.bond || 0) - dt / 0.42); // (un grand saut, d'un coup : le sumo frappe le sol)
+      const danse = fete > 0 && !g.puis;
+      const saut = Math.max(g.joie > 0 || danse ? Math.abs(Math.sin((temps + g.decale) * 7.5)) * 0.16 : 0, Math.sin(g.bond * PI) * 0.42);
+      g.objet.position.set(g.x + (g.peur > 0 ? Math.sin(temps * 46 + g.decale) * 0.018 : 0), decor.hauteur(g.x, g.z) + saut, g.z);
+      g.objet.rotation.y = g.cap + (danse ? Math.sin((temps + g.decale) * 3.6) * 0.5 : 0);
+      g.perso.animer(dt, d > 0.02 || enRoute ? g.vitesse : 0, g.bete ? temps : temps + g.decale, false);
     }
-    if (fete > 0) { fete = Math.max(0, fete - dt); if (Math.random() < dt * 14) lancerConfettis(5, -3.5 + Math.random() * 6, 2.0, 0.4); }
+    if (fete > 0) { fete = Math.max(0, fete - dt); if (Math.random() < dt * 14) lancerConfettis(5, -3.5 + Math.random() * 7, 2.4, 0.9); }
     for (let i = confettis.length - 1; i >= 0; i--) {
       const c = confettis[i];
       c.t += dt; c.vy -= 4.4 * dt; c.vx *= 1 - dt; c.vy = Math.max(c.vy, -1.5);
@@ -237,23 +229,37 @@ export function creerScene(toile) {
       c.m.rotation.set(c.t * c.r, c.t * 3, c.r);
       if (c.m.position.y < 0.01 || c.t > 5) { scene.remove(c.m); confettis.splice(i, 1); }
     }
+    magie.image(dt, temps);
+    // la nuit tombe quand un mot magique la demande : les lanternes s'allument (styles.js, lueur)
+    nuit += (nuitVoulue - nuit) * Math.min(1, dt * 3);
+    mats.lueur.value = nuit;
+    ciel.intensity = 2.0 - 0.75 * nuit; soleil.intensity = 2.1 - 1.55 * nuit;
+    ciel.color.set('#e2ecff').lerp(v3c.set('#8fa6e8'), nuit); soleil.color.set('#fff1d8').lerp(v3c.set('#b8c8ff'), nuit);
+    secousse = Math.max(0, secousse - dt * 0.35);
+    camera.position.set(OEIL.x + Math.sin(temps * 71) * secousse * 0.35, OEIL.y + Math.sin(temps * 83) * secousse * 0.5, OEIL.z);
+    mats.ecran.value.set(L * pr, H * pr);
+    mats.epaisseurs.perso.value = style.trait.perso * pr * (H / 620);
+    mats.epaisseurs.decor.value = style.trait.px * pr * (H / 620);
     rendu.render(scene, camera);
   }
+  const v3c = new THREE.Color();
   mesurer();
   addEventListener('resize', mesurer);
   requestAnimationFrame(image);
 
+  const ecran = (x, y, z) => { v3.set(x, y, z).project(camera); return { x: ((v3.x + 1) / 2) * L, y: ((1 - v3.y) / 2) * H }; };
   return {
-    mesurer, toile,
+    mesurer, toile, magie,
+    outils: { THREE, mats, style, creerVoyageur, jeter, ctx },
     montrer(oui) { visible = oui; },
     /** La file derrière le guichet : les premiers de la liste [{ cle, nom, tenue?, bete? }]. */
     attendre(liste) {
       const voulus = liste.slice(0, FILE);
-      for (const g of [...gens]) if (g !== auGuichet && !g.puis && !voulus.some((v) => v.cle === g.cle)) aller(g, ...DEHORS, 'partir');
+      for (const g of [...gens]) if (g !== auGuichet && !g.puis && !voulus.some((v) => v.cle === g.cle)) aller(g, ...DEHORS, 'sortir');
       voulus.forEach((v, k) => {
         const g = trouver(v.cle) || fabriquer(v);
         if (g === auGuichet) return;
-        aller(g, GUICHET[0] + PAS[0] * (k + 1) - 0.15, GUICHET[1] + PAS[1] * (k + 1));
+        aller(g, GUICHET[0] + PAS[0] * (k + 1) - 0.12, GUICHET[1] + PAS[1] * (k + 1));
       });
     },
     /** Le voyageur suivant s'avance au guichet. */
@@ -261,23 +267,43 @@ export function creerScene(toile) {
       const g = trouver(v.cle) || fabriquer(v);
       auGuichet = g;
       aller(g, ...GUICHET);
+      decor.porte(false);
     },
     saluer() { auGuichet?.perso.saluer?.(); bunbuku.saluer(); },
     parler(s) { parle = s; },
     /** Le coup de tampon ; rappelle quand il touche le papier. */
     tamponner(auChoc) { coup = 1; surCoup = auChoc; },
     accepter() { if (!auGuichet) return; auGuichet.joie = 0.9; lancerConfettis(46, auGuichet.x, 1.5, auGuichet.z); },
-    /** Il passe le guichet (accepté), ou fait demi-tour (refusé). */
-    sortir(ok) { if (!auGuichet) return; const g = auGuichet; auGuichet = null; if (ok) aller(g, SORTIE[0], SORTIE[1], 'sortir'); else aller(g, ...DEHORS, 'sortir'); },
+    /** La porte s'ouvre (au coup de tampon, pour un accepté). */
+    ouvrir(oui = true) { decor.porte(oui); },
+    /** Accepté, il passe la porte et monte le chemin jusqu'au torii ; refusé, il fait demi-tour. Renvoie la durée (s). */
+    sortir(ok, vite = 1) {
+      if (!auGuichet) return 0;
+      const g = auGuichet;
+      auGuichet = null;
+      if (!ok) { aller(g, ...DEHORS, 'sortir'); return 0; }
+      decor.porte(true);
+      const pts = [...CHEMIN, [4.9, -10.4]]; // (au bout, il redescend derrière la colline)
+      let long = 0, a = [g.x, g.z];
+      for (const p of pts) { long += Math.hypot(p[0] - a[0], p[1] - a[1]); a = p; }
+      g.allure = 3.9 * vite;
+      g.puis = 'partir';
+      [g.cx, g.cz] = pts.shift();
+      g.route = pts;
+      setTimeout(() => { if (!gens.some((x) => x.puis === 'partir' && x !== g && x.z > -1)) decor.porte(false); }, (4.4 / g.allure) * 1000 + 900);
+      return (long - 1.4) / g.allure;
+    },
     fete(s = 7) { fete = s; },
-    /** Où sont les têtes à l'écran : [{ cle, nom, x, y, guichet }] en pixels de la toile. */
+    quandChoc(f) { surChoc = f; },
+    nuit(oui) { nuitVoulue = oui ? 1 : 0; toile.parentElement?.classList.toggle('nuit', oui); },
+    /** Où sont les têtes à l'écran : [{ cle, nom, x, y, guichet, part, taille }] en pixels de la toile. */
     tetes() {
-      return gens.filter((g) => !g.puis).map((g) => {
-        v3.set(g.x, g.haut + (g.joie > 0 ? 0.1 : 0), g.z).project(camera);
-        return { cle: g.cle, nom: g.nom, x: ((v3.x + 1) / 2) * L, y: ((1 - v3.y) / 2) * H, guichet: g === auGuichet };
+      return gens.filter((g) => g.puis !== 'sortir').map((g) => {
+        const sol = decor.hauteur(g.x, g.z), p = ecran(g.x, sol + g.haut + (g.joie > 0 ? 0.1 : 0), g.z);
+        return { cle: g.cle, nom: g.nom, bete: g.espece, ...p, guichet: g === auGuichet, part: g.puis === 'partir', z: g.z };
       });
     },
-    bouche() { v3.set(0.5, 1.5, 0.3).project(camera); return { x: ((v3.x + 1) / 2) * L, y: ((1 - v3.y) / 2) * H }; },
+    bouche() { return ecran(0.48, 1.32, 0.35); },
   };
 }
 

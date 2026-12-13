@@ -425,7 +425,7 @@ Un live où **ce sont les spectateurs qui jouent** dans le chat. Il marche sur T
 
 ### Le live « Visa for Japan » (décembre 2026)
 
-Un deuxième jeu pour tes lives TikTok. Le spectateur écrit **pourquoi il veut venir au Japon**. Son petit voyageur se présente au guichet, Bunbuku lui répond une blague et tamponne : accepté ou refusé. S'il est accepté, la carte vole jusqu'à un de tes lieux et plante un drapeau à son nom. Ce jeu tourne **seulement sur ton PC** : la carte publique ne change pas.
+Un deuxième jeu pour tes lives TikTok. Le spectateur écrit **pourquoi il veut venir au Japon**. Son petit voyageur se présente au guichet, Bunbuku lui répond une blague et tamponne : accepté ou refusé. S'il est accepté, la porte s'ouvre, il monte le chemin, puis la carte vole jusqu'à un de tes lieux : il atterrit juste à côté avec une ombrelle, et tient un drapeau avec sa photo et son pseudo. Ce jeu tourne **seulement sur ton PC** : la carte publique ne change pas.
 
 1. **Double-clique sur « Lancer le live »** dans le dossier D:\Business\Claude Code\Maps Japon\outils\live\visa. Une fenêtre noire s'ouvre : laisse-la ouverte pendant tout le live. La **régie** s'ouvre dans ton navigateur.
 2. **Pour essayer tout de suite, sans être en live :** ouvre http://localhost:8130/?live&essai (de faux spectateurs jouent).
@@ -435,7 +435,10 @@ Un deuxième jeu pour tes lives TikTok. Le spectateur écrit **pourquoi il veut 
 
 Bon à savoir :
 - Les insultes et les liens ne s'affichent jamais. Ils sont listés dans la régie.
-- Un cadeau fait passer devant tout le monde. À 500 « j'aime », un feu d'artifice part sur le Japon (pour un autre nombre, ajoute &likes=300 à l'adresse).
+- **Les mots magiques** : quand quelqu'un écrit *sakura*, *snow*, *momiji*, *ninja*, *sumo*, *neko*, *ghost*, *matsuri*, *dragon*, *tanuki*, *shinkansen* ou *luck* (ou leur version française : neige, chat, fantôme, train, chance…), il se passe quelque chose à l'écran. Tu peux aussi les lancer toi-même avec les boutons de la régie.
+- **Un visa sur dix est en or.** Un abonnement ou un partage fait voler des grues en papier.
+- **Les photos de profil** s'affichent au-dessus des pseudos. Si une photo te gêne, clique sur « Cacher sa photo » dans la régie (ou cache-les toutes). Quelqu'un sans photo reçoit le portrait de son personnage.
+- Un cadeau fait tomber une pluie de pièces et fait passer devant tout le monde. À 500 « j'aime », un feu d'artifice part sur le Japon (pour un autre nombre, ajoute &likes=300 à l'adresse).
 - En français : http://localhost:8130/?live=fr
 
 ### Le live YouTube (tout seul)

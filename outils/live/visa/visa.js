@@ -1,12 +1,15 @@
 // ================================================================
 //  Le live « Visa for Japan » (2026-12-12, le propriétaire, devant trois exemples de lives TikTok : « on va commencer par le 1 »).
 //  Le spectateur écrit dans le chat pourquoi il veut venir au Japon. Son personnage s'avance au guichet, Bunbuku répond une
-//  blague et tamponne : 入国許可 (permis d'entrer) ou 不許可 (refusé). Accepté, la carte vole jusqu'à un vrai lieu de la carte,
-//  y plante son drapeau, et lui donne un métier pour rire. Un palier de « j'aime » lance les feux d'artifice sur le Japon.
+//  blague et tamponne : 入国許可 (permis d'entrer) ou 不許可 (refusé). Accepté, il passe la porte et monte le chemin ; la carte
+//  vole jusqu'à un vrai lieu, il y atterrit sous son ombrelle, plante son drapeau, et reçoit un métier pour rire. Un palier de
+//  « j'aime » lance les feux d'artifice sur le Japon ; douze mots magiques (sakura, ninja, sumo…) changent la scène.
 //
 //  Ce fichier prend la place de site/live.js, mais seulement sur le PC (serveur.py le sert à sa place) : la carte en ligne
 //  n'en sait rien. Il reçoit donc les mêmes outils que lui (app.js, lancerLive).
-//    scene.js      le guichet en 3D et les personnages (ceux de la balade)
+//    scene.js      le poste de contrôle en 3D et les personnages (ceux de la balade) ; decor.js : son décor et son chemin
+//    magie.js      les mots magiques et les petits effets (cadeaux, abonnements)
+//    arrivee.js    le voyageur qui se pose à côté du lieu avec son drapeau ; les portraits de ceux qui n'ont pas de photo
 //    repliques.js  ce que Bunbuku comprend et répond (tout est écrit d'avance : aucune IA, rien ne sort du PC)
 //    missions.js   le métier et le petit fait vrai de chaque lieu
 //    filtre.js     ce qui n'a pas le droit d'aller à l'écran
@@ -18,6 +21,9 @@
 import { echapper } from '/commun.js';
 import { creerHanabi } from '/hanabi.js';
 import { creerScene } from '/visa/scene.js';
+import { FOND, DEVANT } from '/visa/decor.js';
+import { creerArrivee } from '/visa/arrivee.js';
+import { MOTS, FORTUNES, motsDans } from '/visa/magie.js';
 import { repondre, missionDe, themesDe, CALME, INVITES } from '/visa/repliques.js';
 import { verifier, pseudoPropre, messagePropre } from '/visa/filtre.js';
 
@@ -25,9 +31,12 @@ const PENTE = 35; // l'inclinaison de la vue du Japon
 const SCENE_Y = 740; // le haut de la toile du guichet dans la colonne (sur 1920), comme dans visa.css
 const FILE_MAX = 12;
 const SUR_PLACE = 6.5; // s devant le lieu, la carte arrivée
+const ZOOM_LIEU = 12.1, ORBITE = 34; // la vue du lieu, et de combien elle tourne autour (degrés)
+const OR = 10; // un visa sur dix est en or
+const REPOS_MOT = 50, REPOS_MAGIE = 5, REPOS_MAGE = 25; // s avant de rejouer le même mot, entre deux mots, pour la même personne
 const VOL = 4.6; // s de vol
 const ENTRE_DEUX = 8; // passages à attendre avant de revenir au guichet, quand il y a du monde
-const MEMO = 'visaJour'; // localStorage : { jour, numero, visas: { clé: { nom, lieu } } }, effacé le lendemain
+const MEMO = 'visaJour'; // localStorage : { jour, numero, visas: { clé: { nom, lieu } }, mots trouvés, cachees : photos cachées }, effacé le lendemain
 const MEMO_BANNIS = 'visaBannis';
 const SOURCE = 'visas-du-jour';
 const JAPON = [[122.9, 24.0], [146.0, 45.6]];
@@ -51,6 +60,8 @@ const TEXTES = {
     cadeau: (nom, c) => `Thank you ${nom} for the ${c}!`, likes: (n, b) => `${n} / ${b} likes: fireworks over Japan`,
     fete: (n) => `${n} likes!`, fete2: 'Fireworks over Japan', suivant: (n) => `Next goal: ${n}`, pause: 'Bunbuku is having tea. Back in a minute.',
     chatOk: 'chat connected', chatAttente: 'waiting for TikFinity', chatAttenteYT: 'waiting for Streamer.bot', essai: 'test mode (fake viewers)',
+    magie: (nom, mot) => `${nom}: ${mot}`, essaie: 'Type a magic word:', trouves: (n, t) => `${n} / ${t} found today`, defi: (m) => `Someone could write “${m}” in the chat. I say nothing.`,
+    or: (n) => `Golden visa no. ${n}`, orAnnonce: 'Every 10th visa is golden', fortune: (rang, nom) => `${rang} for ${nom}`,
     voyageur: (n) => `Traveller ${n}`, nombre: (n) => n.toLocaleString('en-US'),
   },
   fr: {
@@ -66,6 +77,8 @@ const TEXTES = {
     cadeau: (nom, c) => `Merci ${nom} pour le cadeau : ${c} !`, likes: (n, b) => `${n} / ${b} j’aime : feux d’artifice sur le Japon`,
     fete: (n) => `${n} j’aime !`, fete2: 'Feux d’artifice sur le Japon', suivant: (n) => `Prochain palier : ${n}`, pause: 'Bunbuku boit son thé. De retour dans une minute.',
     chatOk: 'chat branché', chatAttente: 'en attente de TikFinity', chatAttenteYT: 'en attente de Streamer.bot', essai: 'mode essai (faux spectateurs)',
+    magie: (nom, mot) => `${nom} : ${mot}`, essaie: 'Écris un mot magique :', trouves: (n, t) => `${n} / ${t} trouvés aujourd’hui`, defi: (m) => `Quelqu’un pourrait écrire « ${m} » dans le chat. Moi, je ne dis rien.`,
+    or: (n) => `Visa d’or n° ${n}`, orAnnonce: 'Un visa sur dix est en or', fortune: (rang, nom) => `${rang} pour ${nom}`,
     voyageur: (n) => `Voyageur ${n}`, nombre: (n) => n.toLocaleString('fr-FR'),
   },
 };
@@ -102,6 +115,7 @@ export function brancherLive(map, maplibregl, outils) {
       </header>
       <section class="visa-fiche">
         <p class="visa-fiche-tete"></p>
+        <img class="visa-fiche-photo" alt="" referrerpolicy="no-referrer">
         <p class="visa-ligne"><small>${echapper(X.nom)}</small><b class="visa-nom"></b></p>
         <p class="visa-ligne"><small>${echapper(X.motif)}</small><q class="visa-motif"></q></p>
         <p class="visa-retente">${echapper(X.retente)}</p>
@@ -109,8 +123,7 @@ export function brancherLive(map, maplibregl, outils) {
       </section>
       <section class="visa-ouvert"><b>${echapper(X.ouvert)}</b><span>${echapper(X.exemples)}</span></section>
       <section class="visa-fete"><b></b><span>${echapper(X.fete2)}</span><small></small></section>
-      <canvas class="visa-scene"></canvas>
-      <div class="visa-noms"></div>
+      <div class="visa-poste">${FOND}<canvas class="visa-scene"></canvas>${DEVANT}<div class="visa-noms"></div></div>
       <p class="visa-bulle"></p>
       <svg class="visa-queue" viewBox="0 0 1080 1920"><path/></svg>
       <section class="visa-lieu">
@@ -126,6 +139,7 @@ export function brancherLive(map, maplibregl, outils) {
         <div class="visa-sceau petit"><b>入国許可</b><span>${echapper(X.oui)}</span></div>
       </section>
       <p class="visa-route"></p>
+      <p class="visa-mots"></p>
       <p class="visa-annonce"></p>
       <p class="visa-pause">${echapper(X.pause)}</p>
       <p class="visa-musique"></p>
@@ -186,17 +200,17 @@ export function brancherLive(map, maplibregl, outils) {
     if (vueVieille) { calculerVue(); vueVieille = false; }
     map.flyTo({ ...(ou || vue), duration: duree, essential: true });
   }
-  const arrivee = (l) => ({ center: [l.lng, l.lat], zoom: 12.1, pitch: 58, bearing: vue.bearing + 30, padding: bande(1020, 1500, 40) });
+  const arrivee = (l) => ({ center: [l.lng, l.lat], zoom: ZOOM_LIEU, pitch: 58, bearing: vue.bearing + 30, padding: bande(1080, 1570, 40) });
   function volerVers(l, duree) {
     const jeton = ++jetonVol, a = arrivee(l);
     map.stop();
     map.flyTo({ ...a, duration: VOL * 1000, essential: true });
     map.once('moveend', () => {
-      if (jeton === jetonVol) map.easeTo({ bearing: a.bearing + 34, duration: duree * 1000, easing: (x) => x, essential: true });
+      if (jeton === jetonVol) map.easeTo({ bearing: a.bearing + ORBITE, duration: duree * 1000, easing: (x) => x, essential: true });
     });
   }
 
-  // ---- Les drapeaux du jour : un petit drapeau rouge par lieu visité ; celui du moment porte son nom
+  // ---- Les drapeaux du jour : un petit drapeau rouge par lieu visité ; celui du moment est dans la main du voyageur (arrivee.js)
   function dessinerDrapeau() {
     const c = document.createElement('canvas');
     c.width = 52; c.height = 76;
@@ -223,15 +237,43 @@ export function brancherLive(map, maplibregl, outils) {
     map.getSource(SOURCE)?.setData({ type: 'FeatureCollection', features: lieux().filter((l) => ids.has(l.id))
       .map((l) => ({ type: 'Feature', geometry: { type: 'Point', coordinates: [l.lng, l.lat] }, properties: {} })) });
   }
-  let drapeau = null;
-  function planter(l, nom) {
+  const voyages = creerArrivee(maplibregl, map, scene, () => b.u);
+  let cible = null; // le rond rouge au sol, sur le lieu lui-même
+  function poser(l, v) {
     oterDrapeau();
     const e = document.createElement('div');
-    e.className = 'visa-drapeau';
-    e.innerHTML = `<div><b>${echapper(raccourcir(nom, 16))}</b></div>`;
-    drapeau = new maplibregl.Marker({ element: e, anchor: 'bottom-left', opacityWhenCovered: '1' }).setLngLat([l.lng, l.lat]).addTo(map);
+    e.className = 'visa-cible';
+    e.innerHTML = '<i></i>';
+    cible = new maplibregl.Marker({ element: e, anchor: 'center', opacityWhenCovered: '1' }).setLngLat([l.lng, l.lat]).addTo(map);
+    voyages.atterrir(enScene(v), l, {
+      cap: arrivee(l).bearing + ORBITE / 2, zoom: ZOOM_LIEU, evite: lieux().filter((x) => x !== l), fanion: `<img alt="" referrerpolicy="no-referrer"><b>${echapper(raccourcir(v.nom, 14))}</b>`, auSol: () => son('drapeau'),
+    });
+    mettrePhoto(document.querySelector('.visa-fanion img'), v);
   }
-  function oterDrapeau() { drapeau?.remove(); drapeau = null; }
+  function oterDrapeau() { voyages.oter(); cible?.remove(); cible = null; }
+
+  // ---- Les photos de profil (TikTok, YouTube) : jamais gardées ; la régie peut en cacher une, ou toutes. Qui n'en a pas
+  // reçoit le portrait de son personnage.
+  const profils = new Map(), cachees = new Set();
+  let photosOk = true;
+  function photoDe(d) {
+    const u = d.user || {}, liste = (x) => (Array.isArray(x) ? x : x?.url || x?.urls || x?.urlList || []);
+    return [d.profilePictureUrl, u.profilePictureUrl, d.profileImageUrl, u.profileImageUrl, ...liste(u.profilePicture), ...liste(u.avatarThumb), ...liste(d.profilePicture), ...liste(d.userDetails?.profilePictureUrls)]
+      .find((x) => typeof x === 'string' && /^https:\/\/[^\s"'<>]+$/.test(x)) || null;
+  }
+  const photoPermise = (v) => (photosOk && !v.bete && !cachees.has(v.cle) ? profils.get(v.cle) : null);
+  function mettrePhoto(img, v) {
+    if (!img) return;
+    const vraie = photoPermise(v), dessinee = () => { img.onerror = null; img.src = voyages.portrait(enScene(v)); };
+    if (!vraie) { dessinee(); return; }
+    img.onerror = () => { profils.delete(v.cle); dessinee(); };
+    img.src = vraie;
+  }
+  /** Une photo cachée disparaît partout, tout de suite. */
+  function refairePhotos() {
+    for (const [, e] of etiquettes) mettrePhoto(e.querySelector('img'), e.voyageur);
+    if (courant) { mettrePhoto($('.visa-fiche-photo'), courant); mettrePhoto(document.querySelector('.visa-fanion img'), courant); }
+  }
 
   // ---- Les photos (comme « Devine le lieu » : celle du tableau, sinon une image de ses vidéos ou de Commons)
   let lesCredits = {};
@@ -243,8 +285,9 @@ export function brancherLive(map, maplibregl, outils) {
   }
 
   // ================ La mémoire du jour (un rechargement de la page la garde, le lendemain l'efface)
-  let memo = { jour: new Date().toLocaleDateString('sv'), numero: 0, visas: {} };
-  try { const m = JSON.parse(localStorage.getItem(MEMO)); if (m?.jour === memo.jour && m.visas && !essai) memo = m; } catch { /* pas grave */ }
+  let memo = { jour: new Date().toLocaleDateString('sv'), numero: 0, visas: {}, mots: [] };
+  try { const m = JSON.parse(localStorage.getItem(MEMO)); if (m?.jour === memo.jour && m.visas && !essai) memo = { mots: [], ...m }; } catch { /* pas grave */ }
+  for (const c of memo.cachees || []) cachees.add(c);
   const garder = () => { if (!essai) try { localStorage.setItem(MEMO, JSON.stringify(memo)); } catch { /* pas grave */ } };
   let bannis = {};
   try { bannis = JSON.parse(localStorage.getItem(MEMO_BANNIS)) || {}; } catch { /* pas grave */ }
@@ -270,6 +313,7 @@ export function brancherLive(map, maplibregl, outils) {
     if (avis) { alerter(pseudo, texte, avis); return; }
     const s = messagePropre(texte);
     if (!s || /^@/.test(s) || (/^[\x00-\x7f]{1,2}$/.test(s) && !/hi|yo/i.test(s))) return;
+    surMagie(cle, pseudo, s);
     if (courant?.cle === cle) return;
     const themes = themesDe(s);
     const faible = !themes.length ? s.length < 6 : themes.every((t) => t.id === 'salut' || t.id === 'pays');
@@ -284,12 +328,19 @@ export function brancherLive(map, maplibregl, outils) {
       if (file.length >= FILE_MAX) return;
       if (passe.has(cle) && file.length >= 2 && passages - passe.get(cle) < ENTRE_DEUX) return;
     }
-    const nom = pseudoPropre(pseudo) || X.voyageur(++anonymes);
+    const nom = nomDe(cle, pseudo);
     const n = ranger({ cle, nom, texte: s, retour, rang: cadeau ? 3 : retour ? 2 : faible ? 0 : 1 });
     refuses.delete(cle); prioritaires.delete(cle);
     if (retour) annoncer(X.revient(raccourcir(nom)));
     else if (courant || n > 1) annoncer(X.arrive(raccourcir(nom), n + (courant ? 1 : 0)));
     montrerFile();
+  }
+  const sansNom = new Map(); // un pseudo qui ne passe pas le filtre : « Traveller 3 », toujours le même
+  function nomDe(cle, pseudo) {
+    const n = pseudoPropre(pseudo);
+    if (n) return n;
+    if (!sansNom.has(cle)) sansNom.set(cle, X.voyageur(++anonymes));
+    return sansNom.get(cle);
   }
   function alerter(pseudo, texte, sorte) {
     alertes.unshift({ nom: String(pseudo).slice(0, 40), texte: String(texte).slice(0, 160), sorte, t: Date.now() });
@@ -298,25 +349,30 @@ export function brancherLive(map, maplibregl, outils) {
   const enScene = (v) => ({ cle: v.cle, nom: v.nom, bete: v.bete });
   const montrerFile = () => scene.attendre(file.map(enScene));
 
-  // ---- Les noms au-dessus des têtes
+  // ---- Au-dessus des têtes : la photo, et le nom dessous
   const etiquettes = new Map();
   (function suivreLesTetes() {
     requestAnimationFrame(suivreLesTetes);
     if (!['guichet', 'guichet-vide', 'calme', 'fete'].includes(racine.dataset.phase)) return;
     const vues = new Set();
-    scene.tetes().sort((p, q) => q.x - p.x).forEach((t, i) => {
+    for (const t of scene.tetes()) {
       vues.add(t.cle);
       let e = etiquettes.get(t.cle);
       if (!e) {
         e = document.createElement('span');
-        e.textContent = t.cle.startsWith('balade-') ? t.nom.split(/[ ,]/)[0] : raccourcir(t.nom, 14);
+        e.innerHTML = '<img alt="" referrerpolicy="no-referrer"><b></b>';
+        e.lastElementChild.textContent = t.cle.startsWith('balade-') ? t.nom.split(/[ ,]/)[0] : raccourcir(t.nom, 16);
+        e.voyageur = { cle: t.cle, nom: t.nom, bete: t.bete };
+        mettrePhoto(e.firstElementChild, e.voyageur);
         $('.visa-noms').append(e);
-        e.moitie = e.offsetWidth / 2 + 10 * b.u; // (l'étiquette du bord reste lisible en entier)
         etiquettes.set(t.cle, e);
       }
-      e.classList.toggle('ici', t.guichet);
-      e.style.transform = `translate(${Math.max(t.x, t.x > -60 * b.u ? e.moitie : -999).toFixed(1)}px, ${(t.y - (i % 2 ? 46 : 4) * b.u).toFixed(1)}px) translate(-50%, -100%)`;
-    });
+      e.classList.toggle('ici', t.guichet || t.part);
+      // (sur le chemin, l'étiquette rapetisse avec la distance)
+      const k = t.part ? borner(9.2 / (10.2 - t.z), 0.45, 1) : 1;
+      e.style.transform = `translate(${t.x.toFixed(1)}px, ${(t.y - 8 * b.u).toFixed(1)}px) translate(-50%, -100%) scale(${k.toFixed(3)})`;
+      e.style.zIndex = t.part ? 1 : t.guichet ? 3 : 2;
+    }
     for (const [c, e] of etiquettes) if (!vues.has(c)) { e.remove(); etiquettes.delete(c); }
   })();
 
@@ -346,7 +402,8 @@ export function brancherLive(map, maplibregl, outils) {
     void e.offsetWidth;
     e.classList.add('visible'); q.classList.add('visible');
     const bas = (e.offsetTop + e.offsetHeight) / b.u, m = scene.bouche(), x = m.x / b.u - 62, y = m.y / b.u + SCENE_Y;
-    q.firstElementChild.setAttribute('d', `M 432 ${bas - 3} Q 520 ${bas + 60} ${x} ${y} Q ${x - 40} ${bas + 40} 492 ${bas - 3}`);
+    // (la pointe descend entre la tête du voyageur et l'enseigne)
+    q.firstElementChild.setAttribute('d', `M 490 ${bas - 3} C 496 ${bas + 60} 494 ${y - 60} ${x} ${y} C 516 ${y - 70} 526 ${bas + 60} 548 ${bas - 3}`);
     const duree = borner(1.3 + texte.length * 0.058, 3.2, 7.5);
     scene.parler(Math.min(duree - 0.8, texte.length * 0.045));
     son('parole', texte.length);
@@ -363,10 +420,11 @@ export function brancherLive(map, maplibregl, outils) {
     const debut = saut, saute = () => saut !== debut;
     const rythme = () => (file.length > 5 ? 0.75 : 1);
     const presse = v.bete ? () => file.length > 0 : null; // un personnage de la balade s'efface devant un vrai spectateur
-    const n = v.bete ? 0 : ++memo.numero;
+    const n = v.bete ? 0 : ++memo.numero, dor = n > 0 && n % OR === 0;
     const f = $('.visa-fiche');
     const finir = () => {
       if (saute()) scene.sortir(false);
+      partant = false;
       taire();
       passages++;
       if (!v.bete) passe.set(v.cle, passages);
@@ -374,7 +432,10 @@ export function brancherLive(map, maplibregl, outils) {
     };
     taire();
     f.classList.remove('tamponnee', 'refusee');
-    f.querySelector('.visa-fiche-tete').textContent = v.bete ? X.invite : `${X.demande} ${X.numero(n)}`;
+    f.classList.toggle('or', dor);
+    f.querySelector('.visa-fiche-tete').textContent = v.bete ? X.invite : dor ? X.or(n) : `${X.demande} ${X.numero(n)}`;
+    mettrePhoto(f.querySelector('.visa-fiche-photo'), v);
+    if (dor) annoncer(X.orAnnonce, true);
     f.querySelector('.visa-nom').textContent = raccourcir(v.nom, 24);
     f.querySelector('.visa-motif').textContent = v.texte;
     phase('guichet');
@@ -388,7 +449,7 @@ export function brancherLive(map, maplibregl, outils) {
     const choisir = () => {
       const r = v.invite
         ? { ok: avisRegie ? avisRegie === 'oui' : !v.invite.non, texte: v.invite.rep[langue], langue, lieu: lieux().find((l) => l.id === v.invite.lieu) || null }
-        : repondre(v.texte, { langue, lieux: lieux(), vus, retour: v.retour, avis: avisRegie });
+        : repondre(v.texte, { langue, lieux: lieux(), vus, retour: v.retour, avis: avisRegie || (dor ? 'oui' : null) });
       return r.ok && !r.lieu ? { ...r, lieu: hasard(lieux()) } : r;
     };
     reponse = choisir();
@@ -408,12 +469,15 @@ export function brancherLive(map, maplibregl, outils) {
     f.querySelector('.visa-sceau span').textContent = reponse.ok ? X.oui : X.non;
     f.classList.toggle('refusee', !reponse.ok);
     const ok = reponse.ok;
+    await attendre(4.5, () => !scene.magie.occupee()); // (un mot magique est à l'écran : il finit d'abord)
+    if (saute()) return finir();
+    partant = ok;
     scene.tamponner(() => {
       f.classList.add('tamponnee');
       son(ok ? 'accepte' : 'refuse');
-      if (ok) scene.accepter();
+      if (ok) { scene.accepter(); scene.ouvrir(); son('porte'); if (dor) scene.magie.petit('or'); }
     });
-    await attendre(1.9);
+    await attendre(1.7);
     if (saute()) return finir();
 
     if (!ok) {
@@ -424,17 +488,21 @@ export function brancherLive(map, maplibregl, outils) {
       await attendre(0.9);
       return finir();
     }
-    scene.sortir(true);
-    await attendre(0.75);
+    // la porte est ouverte : il monte le chemin jusqu'au torii, et la carte prend la suite
+    const monte = scene.sortir(true, file.length > 3 ? 1.35 : 1);
+    await attendre(0.7);
     taire();
+    await attendre(Math.max(0.2, monte - 0.7));
+    if (saute()) return finir();
     await emmener(v, reponse, n, presse);
     return finir();
   }
 
-  /** Le voyage : la carte vole au lieu, le drapeau se plante, la carte du lieu et le métier s'affichent. */
+  /** Le voyage : la carte vole au lieu, le voyageur se pose à côté avec son drapeau, la carte du lieu et son métier s'affichent. */
   async function emmener(v, r, n, presse) {
-    const l = r.lieu, image = imageDe(l), m = missionDe(l, r.langue), e = $('.visa-lieu');
-    e.querySelector('.visa-lieu-qui').innerHTML = `${n ? `${echapper(X.visa(n))} · ` : ''}<b>${echapper(raccourcir(v.nom, 24))}</b>`;
+    const l = r.lieu, image = imageDe(l), m = missionDe(l, r.langue), e = $('.visa-lieu'), dor = n > 0 && n % OR === 0;
+    e.classList.toggle('or', dor);
+    e.querySelector('.visa-lieu-qui').innerHTML = `${n ? `${echapper(dor ? X.or(n) : X.visa(n))} · ` : ''}<b>${echapper(raccourcir(v.nom, 24))}</b>`;
     e.querySelector('.visa-lieu-role').textContent = m.role;
     const ph = e.querySelector('.visa-lieu-photo');
     ph.hidden = !image;
@@ -453,20 +521,21 @@ export function brancherLive(map, maplibregl, outils) {
     aLire = `${v.nom}: ${m.role}. ${m.fait}`;
     volerVers(l, SUR_PLACE + 4);
     setTimeout(() => { if (['vol', 'lieu'].includes(racine.dataset.phase)) scene.montrer(false); }, 900);
-    await attendre(VOL - 1.1);
-    planter(l, v.nom);
-    son('drapeau');
+    await attendre(VOL - 2.1);
+    poser(l, v);
+    await attendre(1);
     l.el?.classList.add('actif');
     phase('lieu');
     const tot = performance.now() + 3500; // (un personnage de la balade laisse au moins voir le lieu)
     if (n) {
       memo.visas[v.cle] = { nom: v.nom, lieu: l.id };
       vus.set(l.id, (vus.get(l.id) || 0) + 1);
-      garder(); majCompte(); majDrapeaux();
+      garder(); majCompte();
     }
     await attendre((1.1 + SUR_PLACE) * (file.length > 5 ? 0.8 : 1), presse && (() => performance.now() > tot && presse()));
     l.el?.classList.remove('actif');
     oterDrapeau();
+    majDrapeaux(); // (son petit drapeau reste sur le Japon toute la journée)
     scene.montrer(true);
     allerAuJapon(2800);
   }
@@ -482,7 +551,8 @@ export function brancherLive(map, maplibregl, outils) {
     montrerFile();
     await attendre(1.2, quelquun);
     if (quelquun()) return;
-    await attendre(dire(piocher('calme', CALME[langue])) + 1, quelquun);
+    const secrets = MOTS.filter((m) => !memo.mots.includes(m.id));
+    await attendre(dire(secrets.length && Math.random() < 0.4 ? X.defi(hasard(secrets).mot[langue]) : piocher('calme', CALME[langue])) + 1, quelquun);
     taire();
     aLire = '';
     if (quelquun()) return;
@@ -509,6 +579,7 @@ export function brancherLive(map, maplibregl, outils) {
     e.lastElementChild.textContent = X.likes(X.nombre(likes || 0), X.nombre(palier));
   }
   async function fete() {
+    await attendre(6, () => !scene.magie.occupee());
     fetesDues = 0;
     taire();
     $('.visa-fete b').textContent = X.fete(X.nombre(palierAtteint));
@@ -519,35 +590,88 @@ export function brancherLive(map, maplibregl, outils) {
     $('.visa-nuit').replaceChildren(...toiles);
     allerAuJapon(1800, vueFete);
     scene.fete(10);
+    scene.nuit(true);
     son('fete');
     const tirs = setInterval(() => son('feu'), 900);
     await attendre(10);
     clearInterval(tirs);
+    scene.nuit(false);
     phase(file.length ? 'guichet-vide' : 'calme');
     allerAuJapon(1600);
     await attendre(0.9);
     setTimeout(() => toiles.forEach((e) => e.remove()), 900);
   }
 
-  // ---- Les annonces (arrivées, mercis) : une à la fois ; les mercis passent devant
+  // ---- Les annonces (arrivées, mercis, mots magiques) : une à la fois ; les mots magiques, puis les mercis, passent devant
   const annonces = [];
   let annonceEnCours = false;
   function annoncer(texte, merci = false) {
     if (!merci && annonces.length > 2) return;
-    if (merci) annonces.unshift({ texte, merci }); else annonces.push({ texte, merci });
+    const a = { html: echapper(texte), classe: merci ? 'merci' : '', merci, duree: merci ? 3400 : 1900 };
+    if (merci) annonces.splice(annonces.findLastIndex((x) => x.classe === 'magie') + 1, 0, a); else annonces.push(a);
     annonces.length = Math.min(annonces.length, 6);
+    if (!annonceEnCours) annonceSuivante();
+  }
+  function annoncerMagie(kanji, titre, texte, duree) {
+    annonces.unshift({ html: `<i lang="ja">${echapper(kanji)}</i><b>${echapper(titre)}</b><small>${echapper(texte)}</small>`, classe: 'magie', duree });
     if (!annonceEnCours) annonceSuivante();
   }
   function annonceSuivante() {
     const a = annonces.shift(), e = $('.visa-annonce');
     annonceEnCours = !!a;
     e.classList.toggle('visible', !!a);
+    $('.visa-mots').classList.toggle('cache', !!a);
     if (!a) return;
-    e.textContent = a.texte;
-    e.classList.toggle('merci', a.merci);
+    e.innerHTML = a.html;
+    e.classList.toggle('merci', a.classe === 'merci');
+    e.classList.toggle('magie', a.classe === 'magie');
     if (a.merci) son('merci');
-    setTimeout(() => { e.classList.remove('visible'); setTimeout(annonceSuivante, 380); }, a.merci ? 3400 : 1900);
+    setTimeout(() => { e.classList.remove('visible'); setTimeout(annonceSuivante, 380); }, a.duree);
   }
+
+  // ---- Les mots magiques (magie.js) : un à la fois, seulement quand on voit le poste de contrôle et que personne n'est en train de partir
+  const magies = [], joues = new Map(), mages = new Map(), dus = [];
+  let partant = false, finMagie = 0;
+  const maintenant = () => performance.now() / 1000;
+  const posteVisible = () => ['guichet', 'guichet-vide', 'calme'].includes(racine.dataset.phase) && !partant && !enPause;
+  function surMagie(cle, pseudo, texte) {
+    const t = maintenant();
+    if (magies.length >= 3 || t - (mages.get(cle) ?? -1e9) < REPOS_MAGE) return;
+    const m = motsDans(texte).find((x) => !magies.some((y) => y.mot === x) && t - (joues.get(x.id) ?? -1e9) > REPOS_MOT);
+    if (!m) return;
+    mages.set(cle, t);
+    magies.push({ mot: m, nom: nomDe(cle, pseudo) });
+  }
+  function jouerMagie({ mot, nom }) {
+    const duree = scene.magie.jouer(mot.id);
+    joues.set(mot.id, maintenant());
+    finMagie = maintenant() + duree;
+    if (!memo.mots.includes(mot.id)) { memo.mots.push(mot.id); garder(); montrerMots(); }
+    const qui = raccourcir(nom, 18);
+    if (mot.id === 'daruma') {
+      const f = hasard(FORTUNES);
+      annoncerMagie(f.ja, X.fortune(f[langue], qui), f.dit[langue], 5600);
+    } else annoncerMagie(mot.kanji, X.magie(qui, mot.mot[langue]), mot.dit[langue], 4200);
+    son(`magie-${mot.id}`);
+  }
+  /** Les koban d'un cadeau, la grue d'un abonnement : tout de suite si l'on voit le poste, sinon au retour de la carte. */
+  function petitEffet(sorte, n = 1) {
+    if (posteVisible()) { scene.magie.petit(sorte, n); son(sorte); } else if (dus.length < 4) dus.push([sorte, n]);
+  }
+  setInterval(() => {
+    if (!posteVisible()) return;
+    if (dus.length) { const [q, n] = dus.shift(); scene.magie.petit(q, n); son(q); }
+    if (magies.length && !scene.magie.occupee() && maintenant() - finMagie > REPOS_MAGIE) jouerMagie(magies.shift());
+  }, 300);
+  scene.quandChoc(() => son('choc'));
+  // l'invitation sous la scène : trois mots à essayer, d'abord ceux que personne n'a encore écrits aujourd'hui
+  let tourMots = 0;
+  function montrerMots() {
+    const reste = MOTS.filter((m) => !memo.mots.includes(m.id)), l = reste.length >= 3 ? reste : MOTS, i = tourMots % l.length;
+    $('.visa-mots').innerHTML = `<span>${echapper(X.essaie)}</span> <b>${[0, 1, 2].map((k) => echapper(l[(i + k) % l.length].mot[langue])).join(' · ')}</b>${memo.mots.length ? ` <small>${echapper(X.trouves(memo.mots.length, MOTS.length))}</small>` : ''}`;
+  }
+  montrerMots();
+  setInterval(() => { tourMots += 3; montrerMots(); }, 9000);
 
   // ================ Les événements (TikFinity, au format de TikTok-Live-Connector ; Streamer.bot pour YouTube)
   function evenement(sorte, d = {}) {
@@ -556,15 +680,17 @@ export function brancherLive(map, maplibregl, outils) {
     const pseudo = String(d.nickname || u.nickname || d.uniqueId || u.uniqueId || '');
     const nom = () => raccourcir(pseudoPropre(pseudo) || pseudoPropre(cle) || X.voyageur('').trim(), 20);
     if (bannis[cle]) return;
+    const photo2 = cle && photoDe(d);
+    if (photo2) { if (profils.size > 500) profils.delete(profils.keys().next().value); profils.set(cle, photo2); }
     if (sorte === 'chat') surChat(cle, pseudoPropre(pseudo) ? pseudo : cle, d.comment);
     else if (sorte === 'like') surLikes(d);
-    else if (sorte === 'follow') annoncer(X[youtube ? 'abonneYT' : 'abonne'](nom()), true);
-    else if (sorte === 'share') annoncer(X.partage(nom()), true);
+    else if (sorte === 'follow') { annoncer(X[youtube ? 'abonneYT' : 'abonne'](nom()), true); petitEffet('grue', 3); } else if (sorte === 'share') { annoncer(X.partage(nom()), true); petitEffet('grue', 1); }
     else if (sorte === 'gift') {
       const g = d.giftDetails || {};
       if ((d.giftType ?? g.giftType) === 1 && d.repeatEnd === false) return; // une série de roses : on attend la fin
       const n = Number(d.repeatCount) || 1, quoi = messagePropre(d.giftName || g.giftName || d.extendedGiftInfo?.name || 'gift');
       annoncer(X.cadeau(nom(), n > 1 ? `${quoi} ×${n}` : quoi), true);
+      petitEffet('koban', n);
       const ici = file.find((v) => v.cle === cle);
       if (ici) { file.splice(file.indexOf(ici), 1); ici.rang = 3; ranger(ici); montrerFile(); } else if (courant?.cle !== cle) prioritaires.add(cle);
     }
@@ -572,7 +698,7 @@ export function brancherLive(map, maplibregl, outils) {
   function evenementYouTube(type, d) {
     const u = d.user || {};
     const nom = String(u.name || d.userName || d.displayName || '?');
-    const p = { uniqueId: String(u.id || d.userId || nom), nickname: nom };
+    const p = { uniqueId: String(u.id || d.userId || nom), nickname: nom, profilePictureUrl: photoDe(d) };
     if (type === 'Message') evenement('chat', { ...p, comment: d.message ?? d.text ?? '' });
     else if (type === 'NewSubscriber' || type === 'NewSponsor' || type === 'MembershipGift') evenement('follow', p);
     else if (type === 'SuperChat' || type === 'SuperSticker') evenement('gift', { ...p, giftName: String(d.amount || d.amountDisplayString || 'Super Chat') });
@@ -613,7 +739,7 @@ export function brancherLive(map, maplibregl, outils) {
     const noms = ['sakura.dreams', 'mike_travels', 'yuki22', 'Léa', 'tokyo_nights', 'ramen_lover', 'Kenji', 'emma', 'onsen_addict', 'hana', 'leo.trip', 'mochi_cat', 'fuji.view', 'nora', 'Diego', 'priya', 'tom_b', 'さくら', 'Inès', 'bigfoot77'];
     const messages = ['I want to eat ramen every day', 'to see the cats', 'je veux manger des sushis', 'Himeji', 'mount fuji!!', 'to escape my ex', 'to become a ninja', 'pizza', 'hello', 'asdfgh', 'Nara', 'hokaido', 'je veux voir la neige',
       'get rich', '🍜🍜🍜', 'I love Japan so much', 'anime', 'because I am bored', 'are you AI?', 'vivre au japon', 'learn japanese', 'cherry blossoms', 'I want to pet a bear', 'to find my soulmate', 'to work as a teacher', 'drink sake with my friends',
-      'just to sleep', 'haunted places', 'I want to take the shinkansen and see every single castle of the country with my grandmother', 'onsen please', 'the beach', 'Korea', 'volcano', 'je veux voir les temples et les lanternes', 'surprise me', 'fuck you', 'Motonosumi'];
+      'just to sleep', 'haunted places', 'I want to take the shinkansen and see every single castle of the country with my grandmother', 'onsen please', 'the beach', 'Korea', 'volcano', 'je veux voir les temples et les lanternes', 'surprise me', 'fuck you', 'Motonosumi', 'sumo', 'neko', 'sakura', 'dragon', 'matsuri with my family', 'ghost stories', 'good luck', 'tanuki!!', 'momiji'];
     let i = 0, total = 0;
     const ordre = [...messages].sort(() => Math.random() - 0.5);
     (function suivant() {
@@ -656,6 +782,8 @@ export function brancherLive(map, maplibregl, outils) {
     s.connect(f).connect(g).connect(ctx.destination);
     s.start(debut, Math.random()); s.stop(debut + duree + 0.05);
   }
+  /** Des cordes pincées, comme un koto : l'attaque nette, une longue traîne. */
+  const koto = (notes, debut, pas, volume) => notes.forEach((f, i) => { const t = debut + i * pas; note(f, t, 1.3, volume, 'triangle'); note(f * 2, t, 0.5, volume * 0.3); bruit(t, 0.02, volume * 0.5, 3000, 'bandpass'); });
   const coupDeTampon = (m) => { note(120, m, 0.16, 0.3, 'sine', 55); bruit(m, 0.06, 0.22, 1800); };
   function son(sorte, n = 0) {
     if (!ctx || ctx.state !== 'running') return;
@@ -667,6 +795,22 @@ export function brancherLive(map, maplibregl, outils) {
     else if (sorte === 'drapeau') { bruit(m, 0.09, 0.16, 900); note(196, m, 1.8, 0.1); note(294, m + 0.02, 1.7, 0.06); note(392, m + 0.04, 1.5, 0.045); note(1568, m + 0.06, 0.8, 0.02); }
     else if (sorte === 'merci') { note(784, m, 0.35, 0.05); note(1046, m + 0.1, 0.5, 0.05); }
     else if (sorte === 'fete') [392, 523, 659, 784, 1046].forEach((f, i) => note(f, m + i * 0.1, 0.9, 0.05, 'triangle'));
+    else if (sorte === 'porte') { bruit(m, 0.5, 0.05, 420); note(150, m, 0.45, 0.045, 'triangle', 110); note(98, m + 0.42, 0.25, 0.12, 'sine', 70); }
+    else if (sorte === 'choc') { note(95, m, 0.6, 0.32, 'sine', 38); bruit(m, 0.16, 0.16, 500); }
+    else if (sorte === 'koban') for (let i = 0; i < 9; i++) { const t = m + 0.15 + i * 0.09 + Math.random() * 0.05, f = hasard([2637, 2960, 3322]); note(f, t, 0.22, 0.022); note(f * 1.5, t, 0.12, 0.01); }
+    else if (sorte === 'grue') { for (let i = 0; i < 5; i++) bruit(m + i * 0.28, 0.12, 0.03, 2600, 'bandpass'); koto([880, 1175, 1319], m + 0.1, 0.16, 0.035); }
+    else if (sorte === 'magie-sakura') koto([587, 659, 880, 988, 1175, 988, 1319], m, 0.17, 0.06);
+    else if (sorte === 'magie-momiji') koto([1175, 988, 880, 659, 587, 440], m, 0.2, 0.06);
+    else if (sorte === 'magie-neige') [2093, 2637, 2349, 3136, 2793].forEach((f, i) => note(f, m + i * 0.26, 1.3, 0.022));
+    else if (sorte === 'magie-ninja') { bruit(m, 0.5, 0.12, 900); bruit(m + 0.95, 0.35, 0.07, 3800, 'highpass'); note(1760, m + 0.95, 0.25, 0.03, 'sawtooth', 900); bruit(m + 1.88, 0.55, 0.14, 900); note(330, m + 2.65, 0.14, 0.12, 'triangle', 250); }
+    else if (sorte === 'magie-sumo') [0, 0.42, 0.7, 0.9, 1.04, 1.14].forEach((t) => { note(1480, m + t, 0.07, 0.07, 'triangle', 1300); bruit(m + t, 0.04, 0.07, 2600, 'bandpass'); });
+    else if (sorte === 'magie-neko') [0, 0.7, 2.6].forEach((t, i) => { const f = [760, 900, 620][i]; note(f, m + t, 0.16, 0.05, 'triangle', f * 1.55); note(f * 1.5, m + t + 0.15, 0.34, 0.05, 'triangle', f * 0.85); });
+    else if (sorte === 'magie-obake') { note(392, m, 1.6, 0.06, 'sine', 311); note(415, m + 1.4, 1.8, 0.06, 'sine', 277); note(196, m, 3.2, 0.05, 'triangle', 185); for (let i = 0; i < 5; i++) note(620, m + 0.7 + i * 0.65, 0.07, 0.05, 'triangle', 480); }
+    else if (sorte === 'magie-matsuri') { for (let k = 0; k < 4; k++) [[0, 1], [0.5, 1], [1, 0.6], [1.25, 0.6], [1.5, 1]].forEach(([t, f]) => { note(110, m + k * 2 + t, 0.4, 0.24 * f, 'sine', 55); bruit(m + k * 2 + t, 0.07, 0.07 * f, 800); }); koto([880, 988, 1175, 988, 880, 784, 659, 784], m + 0.5, 0.5, 0.045); }
+    else if (sorte === 'magie-dragon') { bruit(m, 2.6, 0.13, 260); note(82, m, 2.4, 0.16, 'triangle', 165); note(123, m + 0.5, 2.2, 0.07, 'triangle', 247); koto([587, 880, 1175, 1760], m + 2.2, 0.12, 0.05); }
+    else if (sorte === 'magie-tanuki') { bruit(m, 0.5, 0.13, 900); for (let i = 0; i < 12; i++) note(i % 2 ? 520 : 390, m + 0.7 + i * 0.42, 0.1, 0.07, 'triangle', i % 2 ? 480 : 350); note(1400, m + 3.2, 1.6, 0.018, 'sine', 2300); bruit(m + 5.4, 0.5, 0.13, 900); }
+    else if (sorte === 'magie-train') { [440, 554].forEach((f) => note(f, m, 0.55, 0.05, 'triangle')); bruit(m + 0.5, 2.4, 0.2, 620); bruit(m + 0.7, 1.8, 0.045, 3200, 'bandpass'); for (let i = 0; i < 8; i++) note(140, m + 0.95 + i * 0.17, 0.07, 0.09, 'sine', 80); }
+    else if (sorte === 'magie-daruma') { note(1100, m, 0.52, 0.05, 'sine', 240); koto([784, 988, 1175, 1568], m + 1.5, 0.11, 0.06); }
     else if (sorte === 'feu') { const t = m + Math.random() * 0.4; note(90, t, 0.7, 0.16, 'sine', 42); bruit(t, 0.5, 0.09, 700); bruit(t + 0.25, 0.8, 0.012, 5200, 'highpass'); }
   }
 
@@ -702,6 +846,7 @@ export function brancherLive(map, maplibregl, outils) {
   function bannir(cle) {
     const v = courant?.cle === cle ? courant : file.find((x) => x.cle === cle);
     bannis[cle] = v?.nom || cle;
+    profils.delete(cle);
     try { localStorage.setItem(MEMO_BANNIS, JSON.stringify(bannis)); } catch { /* pas grave */ }
     if (v && v === courant) saut++; else if (v) { file.splice(file.indexOf(v), 1); montrerFile(); }
     if (memo.visas[cle]) { delete memo.visas[cle]; garder(); majCompte(); majDrapeaux(); }
@@ -714,13 +859,20 @@ export function brancherLive(map, maplibregl, outils) {
     else if (o.ordre === 'accepter') avisRegie = 'oui';
     else if (o.ordre === 'refuser') avisRegie = 'non';
     else if (o.ordre === 'appeler' && i >= 0) { const [v] = file.splice(i, 1); v.rang = 4; file.unshift(v); montrerFile(); }
+    else if (o.ordre === 'magie') { const m = MOTS.find((x) => x.id === o.id); if (m) { magies.length = Math.min(magies.length, 2); magies.unshift({ mot: m, nom: 'Bunbuku' }); finMagie = 0; } }
+    else if (o.ordre === 'effet' && ['koban', 'grue'].includes(o.id)) petitEffet(o.id, 4);
+    else if (o.ordre === 'fete') { palierAtteint = likes || palier; fetesDues = 1; }
+    else if (o.ordre === 'photos') { photosOk = !photosOk; refairePhotos(); }
+    else if (o.ordre === 'photo' && o.cle) { if (!cachees.delete(String(o.cle))) cachees.add(String(o.cle)); memo.cachees = [...cachees]; garder(); refairePhotos(); }
     else if (o.ordre === 'essai' && o.texte) { const nom = String(o.nom || 'Test'); evenement('chat', { uniqueId: `essai-${nom}`, nickname: nom, comment: String(o.texte) }); }
   }
   const resume = () => ({
     vu: Date.now(), phase: racine.dataset.phase, pause: enPause, chat: essai ? 'essai' : chatOk ? 'ok' : 'attente', youtube, langue,
     son: ctx?.state === 'running', visas: Object.keys(memo.visas).length, likes, palier, aLire,
-    courant: courant && { cle: courant.cle, nom: courant.nom, texte: courant.texte, balade: !!courant.bete, ok: reponse?.ok ?? null, lieu: reponse?.lieu ? enLangue(reponse.lieu.nom) : null },
-    file: file.map(({ cle, nom, texte, rang: r }) => ({ cle, nom, texte, rang: r })), alertes,
+    photos: photosOk, mots: memo.mots, magies: magies.map((m) => m.mot.id),
+    courant: courant && { cle: courant.cle, nom: courant.nom, texte: courant.texte, balade: !!courant.bete, photo: profils.get(courant.cle) || null, cachee: cachees.has(courant.cle), ok: reponse?.ok ?? null, lieu: reponse?.lieu ? enLangue(reponse.lieu.nom) : null },
+    file: file.map(({ cle, nom, texte, rang: r }) => ({ cle, nom, texte, rang: r, photo: profils.get(cle) || null, cachee: cachees.has(cle) })), alertes,
+    motsMagiques: MOTS.map((m) => ({ id: m.id, kanji: m.kanji, mot: m.mot.en, dit: m.dit.fr, trouve: memo.mots.includes(m.id) })),
   });
   (async function ecouterLaRegie() {
     let dernier = null;
@@ -762,5 +914,5 @@ export function brancherLive(map, maplibregl, outils) {
   })().catch((e) => console.error('Visa :', e));
 
   // pour la console et les essais : window.live.chat('pseudo', 'ramen'), window.live.evenement('like', { totalLikeCount: 500 })
-  return { chat: (nom, texte) => evenement('chat', { uniqueId: nom, nickname: nom, comment: texte }), evenement, etat: resume, ordre: obeir };
+  return { chat: (nom, texte) => evenement('chat', { uniqueId: nom, nickname: nom, comment: texte }), evenement, etat: resume, ordre: obeir, scene, voyages };
 }

@@ -31,10 +31,14 @@
   li { display: flex; align-items: center; gap: 8px; padding: 7px 0; border-top: 1px solid rgba(138, 107, 69, .35); }
   li:first-child { border-top: 0; }
   li > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  #file li { flex-wrap: wrap; } #file li > div { flex: 1 1 180px; } #file li .actions { display: flex; flex-wrap: wrap; gap: 6px; flex: 1 1 100%; }
   li b { margin-right: 6px; }
   form { display: grid; grid-template-columns: 130px 1fr auto; gap: 8px; }
   input { font: inherit; min-width: 0; padding: 8px 10px; border: 1px solid var(--trait); border-radius: 5px; background: #fffaf0; color: var(--encre); }
   dl { margin: 0; } dt { font-weight: 600; } dd { margin: 0 0 8px; color: var(--encre2); }
+  .visage { flex: none; width: 34px; height: 34px; border-radius: 50%; object-fit: cover; border: 1px solid var(--trait); }
+  #qui { display: flex; align-items: center; gap: 10px; } #qui .visage { width: 52px; height: 52px; }
+  #mots button[disabled] { opacity: .55; cursor: default; } #mots .trouve { border-width: 2px; border-color: var(--vert); }
   .alerte { color: var(--rouge); font-weight: 700; }
   #coupe { grid-column: 1 / -1; padding: 12px 16px; background: var(--rouge); color: var(--clair); border-radius: 6px; font-weight: 600; }
   [hidden] { display: none !important; }
@@ -52,7 +56,7 @@
 
   <section>
     <h2>Au guichet</h2>
-    <div class="nom" id="nom">Personne</div>
+    <div id="qui"><img class="visage" id="photo" alt="" referrerpolicy="no-referrer" hidden><div class="nom" id="nom">Personne</div></div>
     <div id="texte" class="discret"></div>
     <p class="lire" id="lire" lang="en"></p>
     <div id="issue" class="discret"></div>
@@ -60,6 +64,7 @@
       <button class="vert" id="accepter">Accepter</button>
       <button id="refuser">Refuser</button>
       <button id="passer">Passer au suivant</button>
+      <button id="cacher">Cacher sa photo</button>
       <button class="rouge" id="bannir">Bannir</button>
     </div>
   </section>
@@ -67,6 +72,18 @@
   <section>
     <h2>La file <span id="nfile"></span></h2>
     <ol id="file"></ol>
+  </section>
+
+  <section style="grid-column: 1 / -1">
+    <h2>Les mots magiques <span id="ntrouves" class="discret"></span></h2>
+    <p class="discret" style="margin:0">Quand quelqu’un écrit un de ces mots dans le chat, il se passe quelque chose à l’écran. Tu peux aussi les lancer toi-même. Un cadre vert : déjà trouvé aujourd’hui.</p>
+    <div class="boutons" id="mots"></div>
+    <div class="boutons">
+      <button id="koban">Pluie de pièces d’or</button>
+      <button id="grue">Grues en papier</button>
+      <button id="fete">Feux d’artifice</button>
+      <button id="photos">Cacher toutes les photos de profil</button>
+    </div>
   </section>
 
   <section>
@@ -92,6 +109,8 @@
       <dt lang="en">Approved! Let’s see where you go.</dt><dd>Accepté ! Voyons où tu vas.</dd>
       <dt lang="en">Refused! Sorry. Try another reason.</dt><dd>Refusé ! Désolé. Essaie une autre raison.</dd>
       <dt lang="en">This is a real place. It is on my map, the link is in my bio.</dt><dd>C’est un vrai lieu. Il est sur ma carte, le lien est dans ma bio.</dd>
+      <dt lang="en">There are twelve magic words. Try “ninja” or “snow” in the chat!</dt><dd>Il y a douze mots magiques. Essayez « ninja » ou « snow » dans le chat !</dd>
+      <dt lang="en">Every tenth visa is a golden visa.</dt><dd>Un visa sur dix est un visa d’or.</dd>
       <dt lang="en">Tap the screen: at the next goal, there are fireworks over Japan.</dt><dd>Tapote l’écran : au prochain palier, il y a des feux d’artifice sur le Japon.</dd>
     </dl>
   </section>
@@ -105,7 +124,8 @@
   const bouton = (texte, o) => { const b = element('button', texte, 'petit'); b.onclick = () => ordre(o); return b; };
   const RANGS = { 4: 'appelé', 3: 'cadeau', 2: '2e essai' };
 
-  let fileVue = '', alertesVues = '';
+  let fileVue = '', alertesVues = '', motsVus = '';
+  const visage = (adresse) => { const i = document.createElement('img'); i.className = 'visage'; i.alt = ''; i.referrerPolicy = 'no-referrer'; i.src = adresse; return i; };
   function peindre() {
     const vivant = etat.vu && Date.now() - etat.vu < 4000;
     $('coupe').hidden = !!vivant;
@@ -122,6 +142,18 @@
     ecrire('texte', c ? `« ${c.texte} »` : 'Bunbuku attend. Tu peux inviter les gens à écrire.');
     ecrire('lire', etat.aLire || '');
     ecrire('issue', !c || c.ok === null ? '' : c.ok ? `Il va accepter : ${c.lieu}` : 'Il va refuser (la personne pourra réessayer)');
+    $('photo').hidden = !c?.photo;
+    if (c?.photo && $('photo').src !== c.photo) $('photo').src = c.photo;
+    $('cacher').hidden = !c?.photo;
+    ecrire('cacher', c?.cachee ? 'Remettre sa photo' : 'Cacher sa photo');
+    ecrire('photos', etat.photos === false ? 'Remettre les photos de profil' : 'Cacher toutes les photos de profil');
+    const mots = JSON.stringify(etat.motsMagiques || []);
+    if (mots !== motsVus) {
+      motsVus = mots;
+      const l = etat.motsMagiques || [];
+      ecrire('ntrouves', l.length ? `(${l.filter((m) => m.trouve).length} trouvés sur ${l.length})` : '');
+      $('mots').replaceChildren(...l.map((m) => { const b = element('button', `${m.kanji} ${m.mot}`, m.trouve ? 'trouve' : ''); b.title = m.dit; b.onclick = () => ordre({ ordre: 'magie', id: m.id }); return b; }));
+    }
     for (const id of ['accepter', 'refuser', 'passer', 'bannir']) $(id).disabled = !c;
     $('bannir').hidden = !!c?.balade;
     const f = JSON.stringify(etat.file || []);
@@ -131,7 +163,10 @@
       $('file').replaceChildren(...(etat.file?.length ? etat.file.map((v) => {
         const li = document.createElement('li'), d = document.createElement('div');
         d.append(element('b', v.nom), element('span', v.texte), ...(RANGS[v.rang] ? [element('small', ` (${RANGS[v.rang]})`, 'discret')] : []));
-        li.append(d, bouton('En premier', { ordre: 'appeler', cle: v.cle }), bouton('Enlever', { ordre: 'passer', cle: v.cle }), bouton('Bannir', { ordre: 'bannir', cle: v.cle }));
+        if (v.photo) li.append(visage(v.photo));
+        const actions = element('div', '', 'actions');
+        li.append(d, actions);
+        actions.append(bouton('En premier', { ordre: 'appeler', cle: v.cle }), bouton('Enlever', { ordre: 'passer', cle: v.cle }), ...(v.photo ? [bouton(v.cachee ? 'Remettre sa photo' : 'Cacher sa photo', { ordre: 'photo', cle: v.cle })] : []), bouton('Bannir', { ordre: 'bannir', cle: v.cle }));
         return li;
       }) : [element('li', 'Personne pour l’instant.', 'discret')]));
     }
@@ -151,6 +186,10 @@
   $('accepter').onclick = () => ordre({ ordre: 'accepter' });
   $('refuser').onclick = () => ordre({ ordre: 'refuser' });
   $('passer').onclick = () => ordre({ ordre: 'passer' });
+  $('cacher').onclick = () => etat.courant && ordre({ ordre: 'photo', cle: etat.courant.cle });
+  $('photos').onclick = () => ordre({ ordre: 'photos' });
+  for (const id of ['koban', 'grue']) $(id).onclick = () => ordre({ ordre: 'effet', id });
+  $('fete').onclick = () => ordre({ ordre: 'fete' });
   $('bannir').onclick = () => { const c = etat.courant; if (c && confirm(`Bannir ${c.nom} de ce jeu ?`)) ordre({ ordre: 'bannir', cle: c.cle }); };
   $('essai').onsubmit = (e) => {
     e.preventDefault();
