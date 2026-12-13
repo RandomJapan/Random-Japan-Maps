@@ -5,6 +5,8 @@
 // du premier vrai live (13/12/2026). Trous de plus de 60 ms en 40 secondes, trois mesures alternées : 90, 116 et 43 sans cette limite,
 // 16, 17 et 8 avec. Plus bas, c'est pire : à 30, la capture rate une image dès qu'elle est un peu en avance.
 // Mesuré en filmant l'onglet comme LIVE Studio (getDisplayMedia à 30 images par seconde, l'heure de chaque VideoFrame).
+// Confirmé dans le vrai live, sur deux enregistrements d'écran du téléphone du propriétaire, mêmes scènes, même débit : 22 images
+// neuves par seconde avant, 28 à 30 après ; trous de plus de 60 ms pour 10 secondes : 58 → 13 (calme), 56 → 23 (Bunbuku parle).
 //
 // Tout passe par là, la carte (MapLibre) comme les scènes : ce module remplace requestAnimationFrame, donc visa.js l'importe en premier.
 const PAS = 1000 / 60;
