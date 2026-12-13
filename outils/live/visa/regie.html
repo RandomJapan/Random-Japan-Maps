@@ -136,10 +136,13 @@
   </section>
 
   <section style="grid-column: 1 / -1">
-    <h2>À coller dans la description du live</h2>
-    <p class="discret" style="margin:0 0 8px">Les licences de la carte et des musiques demandent de dire d’où elles viennent. Ce n’est plus écrit pendant le jeu (seulement au démarrage et pendant la pause) : mets cette ligne dans la description de ton live, ou dans un commentaire épinglé.</p>
+    <h2>À coller dans TikTok LIVE Studio, avant de passer en LIVE</h2>
+    <p class="discret" style="margin:0 0 8px">Le titre du live (32 caractères au plus) :</p>
+    <p id="titre-live" style="margin:0"></p>
+    <div class="boutons"><button id="copier-titre">Copier le titre</button></div>
+    <p class="discret" style="margin:16px 0 8px">La case « À propos de moi » (240 caractères au plus). La fin dit d’où viennent la carte et les musiques : leurs licences le demandent, garde-la.</p>
     <p id="credits" style="margin:0"></p>
-    <div class="boutons"><button id="copier">Copier</button></div>
+    <div class="boutons"><button id="copier">Copier « À propos de moi »</button></div>
   </section>
 
   <section style="grid-column: 1 / -1">
@@ -163,6 +166,11 @@
 <script type="module">
   const $ = (id) => document.getElementById(id);
   let etat = {};
+  // Le titre (32 caractères au plus) et « À propos de moi » (240 avec les crédits) dans LIVE Studio. « Jeu » y est dit : ce n'est pas un vrai visa.
+  const PRESENTE = {
+    en: { titre: 'Japan visa game: type to play', apropos: 'Type why you want to visit Japan and Bunbuku stamps your visa! Just a game, not a real visa.' },
+    fr: { titre: 'Jeu : ton visa pour le Japon', apropos: 'Écris ta raison d’aller au Japon : Bunbuku tamponne ton visa. Un jeu, pas un vrai visa.' },
+  };
   const ordre = (o) => fetch('/visa/api/ordre', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(o) }).catch(() => {});
   const ecrire = (id, texte) => { if ($(id).textContent !== texte) $(id).textContent = texte; };
   const element = (balise, texte, classe) => { const e = document.createElement(balise); e.textContent = texte; if (classe) e.className = classe; return e; };
@@ -187,7 +195,9 @@
     ecrire('nom', c ? c.nom : 'Personne');
     ecrire('texte', c ? `« ${c.texte} »` : 'Bunbuku attend. Tu peux inviter les gens à écrire.');
     ecrire('lire', etat.aLire || '');
-    if (etat.credits) ecrire('credits', etat.credits);
+    const presente = PRESENTE[etat.langue] || PRESENTE.en;
+    ecrire('titre-live', presente.titre);
+    if (etat.credits) ecrire('credits', `${presente.apropos} ${etat.credits}`);
     ecrire('issue', !c || c.ok === null ? '' : c.ok ? `Il va accepter : ${c.lieu}` : 'Il va refuser (la personne pourra réessayer)');
     $('photo').hidden = !c?.photo;
     if (c?.photo && $('photo').src !== c.photo) $('photo').src = c.photo;
@@ -260,7 +270,7 @@
   $('bonus').onsubmit = (e) => e.preventDefault();
   for (const b of $('bonus-boutons').children) b.onclick = () => ordre({ ordre: b.dataset.ordre, nom: $('bnom').value.trim() || 'Test', ...(b.dataset.pieces ? { pieces: Number(b.dataset.pieces) } : {}) });
   $('adresse').textContent = `${location.origin}/index.html?live`;
-  for (const [bouton, texte] of [['copier', 'credits'], ['copier-adresse', 'adresse']]) {
+  for (const [bouton, texte] of [['copier', 'credits'], ['copier-titre', 'titre-live'], ['copier-adresse', 'adresse']]) {
     const avant = $(bouton).textContent;
     $(bouton).onclick = async () => { try { await navigator.clipboard.writeText($(texte).textContent); $(bouton).textContent = 'Copié'; setTimeout(() => { $(bouton).textContent = avant; }, 1600); } catch { getSelection().selectAllChildren($(texte)); } };
   }

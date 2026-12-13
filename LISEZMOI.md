@@ -441,6 +441,11 @@ Une seule fois, dans **TikTok LIVE Studio** :
 3. Active « **Résolution personnalisée** » : largeur **1080**, hauteur **1920**. Active « **Activer le son** », sinon le live est muet. Clique sur « Ajouter », puis étire l'image pour remplir tout l'écran.
 4. Ajoute ton **microphone** dans « Mixage audio », et mets un **casque** : sinon ton micro reprend la voix de Bunbuku. Si tu l'entends en double, coupe le son du bureau dans le mixage.
 
+5. Dans les informations du LIVE, colle les deux textes tout prêts, en bas de la régie :
+   - le **titre** (32 caractères au plus) : « Japan visa game: type to play ». Le mot « game » compte : sans lui, quelqu'un pourrait croire à de vrais visas ;
+   - la case « **À propos de moi** » (240 caractères au plus) : la phrase qui explique le jeu, puis les crédits de la carte et des musiques. Il n'y a pas d'autre « description » dans LIVE Studio.
+   - Le sujet reste « **Gaming** », et si LIVE Studio demande quel jeu, « **Autres jeux** ». La couverture reste sur « **Auto** » : elle montre le jeu. Les paramètres vidéo proposés (1080 × 1920, 60 FPS, 6400, AMD H265) conviennent. Si l'image saccade, passe à 30 FPS avec « Modifier ».
+
 À chaque live, dans cet ordre :
 1. « Lancer le live » (la fenêtre noire et la régie s'ouvrent), puis LIVE Studio, puis TikFinity.
 2. Attends que Bunbuku soit à l'écran dans LIVE Studio. La régie doit dire « son ouvert ».
@@ -456,7 +461,7 @@ Bon à savoir :
 - **Un visa sur dix est en or.** Un abonnement ou un partage fait voler des grues en papier.
 - **S'abonner fait gagner une place** dans la file (une fois par jour et par personne).
 - **Le texte suit la voix** : la bulle de Bunbuku n'affiche que la phrase qu'il est en train de dire. Ce que dit l'annonceuse s'écrit aussi, sur une plaque sombre marquée 案内.
-- **Les crédits** de la carte et des musiques ne sont plus à l'écran pendant le jeu : seulement au démarrage et pendant la pause. Les licences demandent quand même de les citer : dans la régie, « À coller dans la description du live », clique sur « Copier ».
+- **Les crédits** de la carte et des musiques ne sont plus à l'écran pendant le jeu : seulement au démarrage et pendant la pause. Les licences demandent quand même de les citer : ils sont à la fin du texte « À propos de moi » tout prêt, en bas de la régie.
 - **Les cadeaux TikTok donnent des bonus**, affichés en grand dans un bandeau rouge. La liste est toujours visible en bas à gauche (sans le chat par-dessus), et revient régulièrement sur le panneau de bois, car le chat de TikTok couvre le bas de l'écran. Les pièces s'additionnent dans la journée :
   - dès **1 pièce**, la personne passe devant tout le monde ;
   - dès **10 pièces**, elle porte une tenue toute la journée (samouraï, ninja, kimono ou tengu ; elle en change en écrivant le mot) ;
