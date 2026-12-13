@@ -444,7 +444,8 @@ Une seule fois, dans **TikTok LIVE Studio** :
 5. Dans les informations du LIVE, colle les deux textes tout prêts, en bas de la régie :
    - le **titre** (32 caractères au plus) : « Japan visa game: type to play ». Le mot « game » compte : sans lui, quelqu'un pourrait croire à de vrais visas ;
    - la case « **À propos de moi** » (240 caractères au plus) : la phrase qui explique le jeu, puis les crédits de la carte et des musiques. Il n'y a pas d'autre « description » dans LIVE Studio.
-   - Le sujet reste « **Gaming** », et si LIVE Studio demande quel jeu, « **Autres jeux** ». La couverture reste sur « **Auto** » : elle montre le jeu. Les paramètres vidéo proposés (1080 × 1920, 60 FPS, 6400, AMD H265) conviennent. Si l'image saccade, passe à 30 FPS avec « Modifier ».
+   - Le sujet reste « **Gaming** », et si LIVE Studio demande quel jeu, « **Autres jeux** ». La couverture reste sur « **Auto** » : elle montre le jeu. Les paramètres vidéo proposés (1080 × 1920, 60 FPS, 6400, AMD H265) conviennent. **Laisse 60 FPS** : LIVE Studio filme le jeu à 30 images par seconde au plus, et en passant tout à 30 on verrait deux fois plus d'à-coups.
+   - Quand le jeu a changé, pas besoin de refaire la scène : sélectionne la source « Lien », puis « **Actualiser** » (le rideau se ferme quelques secondes).
 
 À chaque live, dans cet ordre :
 1. « Lancer le live » (la fenêtre noire et la régie s'ouvrent), puis LIVE Studio, puis TikFinity.

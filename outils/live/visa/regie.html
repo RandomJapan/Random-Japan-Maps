@@ -168,8 +168,8 @@
   let etat = {};
   // Le titre (32 caractères au plus) et « À propos de moi » (240 avec les crédits) dans LIVE Studio. « Jeu » y est dit : ce n'est pas un vrai visa.
   const PRESENTE = {
-    en: { titre: 'Japan visa game: type to play', apropos: 'Type why you want to visit Japan and Bunbuku stamps your visa! Just a game, not a real visa.' },
-    fr: { titre: 'Jeu : ton visa pour le Japon', apropos: 'Écris ta raison d’aller au Japon : Bunbuku tamponne ton visa. Un jeu, pas un vrai visa.' },
+    en: { titre: 'Japan visa game: type to play', apropos: 'Type one word: ramen, cats, my ex… Bunbuku stamps your visa for Japan! It’s just a game.' },
+    fr: { titre: 'Jeu : ton visa pour le Japon', apropos: 'Écris un mot : ramen, chats, mon ex… Bunbuku tamponne ton visa ! C’est juste un jeu.' },
   };
   const ordre = (o) => fetch('/visa/api/ordre', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(o) }).catch(() => {});
   const ecrire = (id, texte) => { if ($(id).textContent !== texte) $(id).textContent = texte; };

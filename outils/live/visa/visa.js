@@ -26,6 +26,7 @@
 //  (le chat YouTube par Streamer.bot) ; &musique=non.
 //  Les commentaires, cadeaux, abonnements et « j'aime » arrivent par TikFinity (ws://localhost:21213), comme pour « Devine le lieu ».
 // ================================================================
+import '/visa/cadence.js'; // (en premier : 60 images par seconde, pour la capture de LIVE Studio)
 import { echapper } from '/commun.js';
 import { creerHanabi } from '/hanabi.js';
 import { creerScene } from '/visa/scene.js';
