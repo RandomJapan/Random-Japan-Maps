@@ -55,7 +55,8 @@
     <span id="compte"></span>
     <button id="pause">Pause</button>
   </header>
-  <p id="coupe">L’écran du live n’est pas ouvert. Ouvre <a style="color:inherit" href="/?live" target="_blank">http://localhost:8130/?live</a> (ou ajoute cette adresse dans TikTok LIVE Studio).</p>
+  <div id="coupe">L’écran du live n’est pas ouvert. Dans TikTok LIVE Studio, ajoute une source « Lien » avec cette adresse, en 1080 × 1920, et active le son :
+    <div class="boutons" style="align-items:center"><code id="adresse" style="font-size:18px">http://localhost:8130/index.html?live</code><button id="copier-adresse">Copier l’adresse</button><a style="color:inherit;font-weight:400" href="/index.html?live&amp;essai" target="_blank">Essayer ici, avec de faux spectateurs</a></div></div>
 
   <section>
     <h2>Au guichet</h2>
@@ -177,7 +178,7 @@
     const chat = { ok: 'chat branché (TikFinity)', essai: 'mode essai : faux spectateurs', attente: 'chat pas branché : lance TikFinity' }[etat.chat] || 'chat';
     ecrire('chat', etat.youtube ? chat.replaceAll('TikFinity', 'Streamer.bot') : chat);
     $('chat').classList.toggle('ok', vivant && etat.chat !== 'attente');
-    ecrire('son', etat.son ? 'son ouvert' : 'son bloqué : clique une fois sur l’écran du live');
+    ecrire('son', !vivant ? 'son' : etat.son ? 'son ouvert' : 'son bloqué : clique une fois sur l’écran du live');
     $('son').classList.toggle('ok', vivant && !!etat.son);
     ecrire('compte', vivant ? `${etat.visas} visa${etat.visas > 1 ? 's' : ''} aujourd’hui${etat.likes === null ? '' : ` · ${etat.likes} j’aime, palier à ${etat.palier}`}` : '');
     ecrire('pause', etat.pause ? 'Reprendre' : 'Pause');
@@ -258,7 +259,11 @@
   $('expliquer').onclick = () => ordre({ ordre: 'expliquer' });
   $('bonus').onsubmit = (e) => e.preventDefault();
   for (const b of $('bonus-boutons').children) b.onclick = () => ordre({ ordre: b.dataset.ordre, nom: $('bnom').value.trim() || 'Test', ...(b.dataset.pieces ? { pieces: Number(b.dataset.pieces) } : {}) });
-  $('copier').onclick = async () => { try { await navigator.clipboard.writeText($('credits').textContent); $('copier').textContent = 'Copié'; setTimeout(() => { $('copier').textContent = 'Copier'; }, 1600); } catch { getSelection().selectAllChildren($('credits')); } };
+  $('adresse').textContent = `${location.origin}/index.html?live`;
+  for (const [bouton, texte] of [['copier', 'credits'], ['copier-adresse', 'adresse']]) {
+    const avant = $(bouton).textContent;
+    $(bouton).onclick = async () => { try { await navigator.clipboard.writeText($(texte).textContent); $(bouton).textContent = 'Copié'; setTimeout(() => { $(bouton).textContent = avant; }, 1600); } catch { getSelection().selectAllChildren($(texte)); } };
+  }
   $('fete').onclick = () => ordre({ ordre: 'fete' });
   $('bannir').onclick = () => { const c = etat.courant; if (c && confirm(`Bannir ${c.nom} de ce jeu ?`)) ordre({ ordre: 'bannir', cle: c.cle }); };
   $('essai').onsubmit = (e) => {

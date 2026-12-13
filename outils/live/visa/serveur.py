@@ -2,7 +2,10 @@
 
 Il sert la carte du dossier site/ telle quelle, sauf deux fichiers qu'il remplace à la volée : live.js et live.css
 deviennent le jeu du guichet (visa.js, visa.css, ici). La carte en ligne ne change donc pas d'une ligne : ce live
-n'existe que sur ce PC, à l'adresse http://localhost:8130/?live.
+n'existe que sur ce PC, à l'adresse http://localhost:8130/index.html?live.
+
+« index.html » est indispensable dans TikTok LIVE Studio : son champ « Lien » refuse une adresse sans un point suivi de
+lettres (http://localhost:8130/?live → « Saisis l'URL correcte »). Dans un navigateur, les deux marchent.
 
     /                    le dossier site/
     /live.js, /live.css  visa.js, visa.css (ce dossier)
@@ -12,7 +15,8 @@ n'existe que sur ce PC, à l'adresse http://localhost:8130/?live.
     /visa/api/voix       un texte, et qui le dit : répond le son (voix.py, fabriqué sur ce PC par Kokoro)
     /visa/api/ordre      la régie y dépose un ordre (passer, bannir, pause…) ; la page du jeu vient les chercher
 
-Rien ne sort du PC : il n'écoute que sur 127.0.0.1, et refuse les demandes venues d'un autre site.
+Rien ne sort du PC : il n'écoute que sur 127.0.0.1, et refuse les demandes venues d'un autre site. Une seule exception,
+la page d'accueil (elle est publique) : avant d'accepter un lien, LIVE Studio la demande depuis sa propre fenêtre.
 
     python outils/live/visa/serveur.py [--port 8130] [--ouvrir]
 """
@@ -48,8 +52,13 @@ class Guichet(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a):
         pass
 
+    def accueil(self):
+        return self.command in ('GET', 'HEAD') and urlsplit(self.path).path in ('/', '/index.html')
+
     def end_headers(self):
         self.send_header('Cache-Control', 'no-cache')
+        if self.accueil():
+            self.send_header('Access-Control-Allow-Origin', '*')
         super().end_headers()
 
     def translate_path(self, chemin):
@@ -65,7 +74,7 @@ class Guichet(http.server.SimpleHTTPRequestHandler):
         """Seulement ce PC : l'adresse demandée est bien localhost, et la demande ne vient pas de la page d'un autre site."""
         bons = {f'localhost:{self.server.server_port}', f'127.0.0.1:{self.server.server_port}'}
         origine = self.headers.get('Origin')
-        return self.headers.get('Host') in bons and (not origine or urlsplit(origine).netloc in bons)
+        return self.headers.get('Host') in bons and (not origine or urlsplit(origine).netloc in bons or self.accueil())
 
     def repondre(self, objet, code=200):
         corps = json.dumps(objet, ensure_ascii=False).encode()
@@ -155,7 +164,7 @@ if __name__ == '__main__':
             webbrowser.open(f'http://localhost:{a.port}/regie')
         raise SystemExit(0)
     passer_devant()
-    print(f'\n  Le live « Visa for Japan » est prêt.\n\n    L\'écran du live :  http://localhost:{a.port}/?live'
+    print(f'\n  Le live « Visa for Japan » est prêt.\n\n    L\'écran du live :  http://localhost:{a.port}/index.html?live'
           f'\n    La régie :         http://localhost:{a.port}/regie\n\n  Laisse cette fenêtre ouverte pendant le live ; ferme-la pour tout arrêter.\n', flush=True)
     if a.ouvrir:
         webbrowser.open(f'http://localhost:{a.port}/regie')

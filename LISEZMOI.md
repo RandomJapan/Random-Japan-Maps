@@ -428,10 +428,27 @@ Un live où **ce sont les spectateurs qui jouent** dans le chat. Il marche sur T
 Un deuxième jeu pour tes lives TikTok. Le spectateur écrit **pourquoi il veut venir au Japon**. Son petit voyageur se présente au guichet, Bunbuku lui répond de sa voix, une blague pour lui, et tamponne : accepté ou refusé. S'il est accepté, la porte s'ouvre, il monte le chemin, puis la carte vole jusqu'à un de tes lieux : il atterrit juste à côté avec une ombrelle, et tient un drapeau avec sa photo et son pseudo. Ce jeu tourne **seulement sur ton PC** : la carte publique ne change pas.
 
 1. **Double-clique sur « Lancer le live »** dans le dossier D:\Business\Claude Code\Maps Japon\outils\live\visa. Une fenêtre noire s'ouvre : laisse-la ouverte pendant tout le live. La **régie** s'ouvre dans ton navigateur.
-2. **Pour essayer tout de suite, sans être en live :** ouvre http://localhost:8130/?live&essai (de faux spectateurs jouent). Au début, l'écran affiche « Bunbuku is opening the counter… » pendant 7 à 16 secondes : le jeu prépare ses images et ses voix pour que la suite soit fluide.
-3. **Pour le vrai live :** lance **TikFinity**, puis dans **TikTok LIVE Studio**, ajoute une source **Lien** avec l'adresse **http://localhost:8130/?live** en **1080 × 1920**. Si LIVE Studio refuse cette adresse, ouvre-la dans une fenêtre Edge et ajoute cette fenêtre comme source.
+2. **Pour essayer tout de suite, sans être en live :** dans la régie, clique sur « Essayer ici, avec de faux spectateurs » (de faux spectateurs jouent). Au début, l'écran affiche « Bunbuku is opening the counter… » pendant 7 à 16 secondes : le jeu prépare ses images et ses voix pour que la suite soit fluide. Ferme cet essai avant le vrai live, sinon le jeu tourne deux fois.
+3. **Pour le vrai live :** suis « Le mettre sur TikTok, pas à pas », juste en dessous.
 4. **Pendant le live, garde la régie sous les yeux**, sur un autre écran ou à côté (les spectateurs ne la voient pas). Elle te montre la phrase à lire à voix haute et qui attend. Tu peux accepter, refuser, passer, bannir ou mettre en pause.
 5. **Parle pendant le live**, même avec quelques phrases simples : TikTok limite les lives sans personne. Des phrases toutes prêtes sont en bas de la régie.
+
+**Le mettre sur TikTok, pas à pas**
+
+Une seule fois, dans **TikTok LIVE Studio** :
+1. Crée une nouvelle **scène** en **Portrait**. Si ton ancienne scène contient « Devine le lieu », ne les mélange pas : deux jeux tourneraient en même temps.
+2. « **Ajouter une source** », puis « **Lien** ». Colle l'adresse **http://localhost:8130/index.html?live** (bouton « Copier l'adresse » de la régie). Attention : sans « index.html », LIVE Studio répond « Saisis l'URL correcte ».
+3. Active « **Résolution personnalisée** » : largeur **1080**, hauteur **1920**. Active « **Activer le son** », sinon le live est muet. Clique sur « Ajouter », puis étire l'image pour remplir tout l'écran.
+4. Ajoute ton **microphone** dans « Mixage audio », et mets un **casque** : sinon ton micro reprend la voix de Bunbuku. Si tu l'entends en double, coupe le son du bureau dans le mixage.
+
+À chaque live, dans cet ordre :
+1. « Lancer le live » (la fenêtre noire et la régie s'ouvrent), puis LIVE Studio, puis TikFinity.
+2. Attends que Bunbuku soit à l'écran dans LIVE Studio. La régie doit dire « son ouvert ».
+3. Passe en LIVE. Puis, dans TikFinity, clique sur « **Connect to TikTok LIVE** ». La régie doit dire « chat branché (TikFinity) ».
+4. Depuis un autre téléphone, écris « ramen » dans le live : ton personnage doit arriver au guichet.
+5. **Parle tout de suite, et souvent** : dis bonjour, lis les phrases de la régie.
+
+Pour un premier essai tranquille, LIVE Studio a un réglage « **Qui peut regarder** » : choisis « Amis » ou « Personnes sélectionnées », si ton compte le propose. L'image et le son se vérifient comme ça. Les commentaires peut-être pas : TikFinity n'arrive peut-être pas à lire un live privé. Dans ce cas, recopie un message à la main dans la régie. Ce réglage ne vaut que pour ce live : le suivant est public.
 
 Bon à savoir :
 - Les insultes et les liens ne s'affichent jamais. Ils sont listés dans la régie.
@@ -451,7 +468,7 @@ Bon à savoir :
 - **Pour offrir un bonus toi-même** (ou essayer) : régie, « Donner un bonus », écris le pseudo et clique.
 - **Les photos de profil** s'affichent au-dessus des pseudos. Si une photo te gêne, clique sur « Cacher sa photo » dans la régie (ou cache-les toutes). Quelqu'un sans photo reçoit le portrait de son personnage.
 - À 500 « j'aime », un feu d'artifice part sur le Japon (pour un autre nombre, ajoute &likes=300 à l'adresse).
-- En français : http://localhost:8130/?live=fr
+- En français : http://localhost:8130/index.html?live=fr
 
 ### Le live YouTube (tout seul)
 
