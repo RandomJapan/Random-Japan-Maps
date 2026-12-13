@@ -123,6 +123,7 @@ export function creerScene(toile) {
   scene.add(tampon);
 
   // ---- Les voyageurs
+  const ALLURE = 1.28; // tout ce qui bouge sur l'île va un peu plus vite que la vraie vie (2026-12-13, le propriétaire : « les animations un peu plus rapides aussi »)
   const gens = []; // { cle, objet, animer, saluer, x, z, cx, cz, cap, vitesse, route (points à suivre), puis, haut, joie }
   /** Le personnage d'un voyageur ; pose : 'drapeau' (le bras levé, pour l'arrivée au lieu). */
   function creerVoyageur(v, pose = null) {
@@ -223,11 +224,11 @@ export function creerScene(toile) {
   let surChoc = null; // (visa.js : le bruit d'un choc, sumo ou daruma)
 
   /** Bunbuku : sa respiration de la balade, puis sa bouche et son corps qui suivent sa voix, et le geste du moment. */
-  function animerBunbuku(dt) {
+  function animerBunbuku(dt, vrai) {
     bunbuku.animer(dt, temps, auGuichet ? (poste > 0.5 ? -0.75 : -0.5) : 0);
     corpsB.position.y = 0; teteB.rotation.z = 0;
     brasLivre.rotation.set(-0.25, 0, -0.35); brasSake.rotation.z = 0.35;
-    parle = Math.max(0, parle - dt);
+    parle = Math.max(0, parle - vrai); // (sa voix, elle, ne suit pas l'allure)
     const force = parle > 0 ? (voix ? voix() : 0.35 + 0.35 * Math.sin(temps * 21) * Math.sin(temps * 7.3)) : 0;
     ouverture += (force - ouverture) * Math.min(1, dt * 26);
     gueule.visible = ouverture > 0.05;
@@ -317,13 +318,13 @@ export function creerScene(toile) {
 
   function image(m) {
     requestAnimationFrame(image);
-    const dt = Math.min(0.05, (m - avant) / 1000);
+    const vrai = Math.min(0.05, (m - avant) / 1000), dt = vrai * ALLURE;
     avant = m;
     if (!visible || !L) return;
     temps += dt;
     mats.vent.ventTemps.value = temps;
     decor.image(dt, temps, nuit);
-    animerBunbuku(dt);
+    animerBunbuku(dt, vrai);
     if (coup > 0) {
       const avantCoup = coup;
       coup = Math.max(0, coup - dt / 0.62);
@@ -358,7 +359,7 @@ export function creerScene(toile) {
       g.objet.rotation.y = g.cap + (danse ? Math.sin((temps + g.decale) * 3.6) * 0.5 : 0);
       g.perso.animer(dt, d > 0.02 || enRoute ? g.vitesse : 0, g.bete ? temps : temps + g.decale, false);
     }
-    if (fete > 0) { fete = Math.max(0, fete - dt); if (Math.random() < dt * 14) lancerConfettis(5, -3.2 + Math.random() * 6, 2.6, 0.9); }
+    if (fete > 0) { fete = Math.max(0, fete - vrai); if (Math.random() < dt * 14) lancerConfettis(5, -3.2 + Math.random() * 6, 2.6, 0.9); }
     for (let i = confettis.length - 1; i >= 0; i--) {
       const c = confettis[i];
       c.t += dt; c.vy -= 4.4 * dt; c.vx *= 1 - dt; c.vy = Math.max(c.vy, -1.5);
@@ -366,7 +367,7 @@ export function creerScene(toile) {
       c.m.rotation.set(c.t * c.r, c.t * 3, c.r);
       if (c.m.position.y < (c.m.position.z > 2.6 ? MER : 0.01) || c.t > 5) { scene.remove(c.m); confettis.splice(i, 1); }
     }
-    magie.image(dt, temps);
+    magie.image(vrai, temps); // (les mots magiques gardent leur durée : leurs bruits sont réglés dessus)
     // la nuit tombe quand un mot magique la demande : les lanternes s'allument (styles.js, lueur)
     nuit += (nuitVoulue - nuit) * Math.min(1, dt * 3);
     mats.lueur.value = nuit;
@@ -420,6 +421,12 @@ export function creerScene(toile) {
       magie.fumee(g.x, 0.6, g.z + 0.3, 14, 0.42, 0.9);
       return true;
     },
+    /** Dessine une fois ces voyageurs, puis les range (avant l'ouverture : leurs matières sont prêtes quand un costume sort). */
+    echauffer(liste) {
+      const l = liste.map((v, i) => { const { perso } = creerVoyageur(v); perso.objet.position.set(-1.6 + i * 0.6, 0, 1.6); perso.animer(0.016, 0, 0, false); scene.add(perso.objet); return perso.objet; });
+      rendu.render(scene, camera);
+      l.forEach(jeter);
+    },
     present: (cle) => !!trouver(cle),
     saluer() { auGuichet?.perso.saluer?.(); bunbuku.saluer(); },
     parler(s) { parle = s; },
@@ -453,8 +460,8 @@ export function creerScene(toile) {
       g.puis = 'partir';
       [g.cx, g.cz] = pts.shift();
       g.route = pts;
-      setTimeout(() => { if (!gens.some((x) => x.puis === 'partir' && x !== g && x.z > -1)) decor.porte(false); }, (4.4 / g.allure) * 1000 + 900);
-      return (long - 1.4) / g.allure;
+      setTimeout(() => { if (!gens.some((x) => x.puis === 'partir' && x !== g && x.z > -1)) decor.porte(false); }, ((4.4 / g.allure) * 1000 + 900) / ALLURE);
+      return (long - 1.4) / g.allure / ALLURE;
     },
     fete(s = 7) { fete = s; },
     quandChoc(f) { surChoc = f; },

@@ -163,7 +163,7 @@ export function personnaliser(r, c) {
     fin = tirer(`f-${sorte}-${L}`, F[sorte]);
     const raison = RAISONS[`${r.theme}/${r.lieu?.id}`]?.[L === 'fr' ? 1 : 0];
     if (raison) fin = `{lieu}. ${raison}`;
-    else if (c.presse || r.texte.includes(c.lieu) || debut.length + r.texte.length + fin.length > 165) fin = tirer(`f-simple-${L}`, F.simple);
+    else if (c.presse || r.texte.includes(c.lieu) || debut.length + r.texte.length + fin.length > 140) fin = tirer(`f-simple-${L}`, F.simple);
   }
   const tout = [debut, r.texte, fin].filter(Boolean).join(' ');
   const mettre = (s, nom) => s.replaceAll('{nom}', nom).replaceAll('{avant}', c.avant || '').replaceAll('{visite}', c.visite).replaceAll('{numero}', c.numero).replaceAll('{heure}', dite)

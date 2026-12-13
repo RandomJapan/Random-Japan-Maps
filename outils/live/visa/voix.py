@@ -21,12 +21,14 @@ import wave
 
 # qui, langue → (le mélange de voix, la vitesse de lecture, la hauteur : 1 = telle quelle, moins = plus grave, le silence entre deux phrases)
 REGLAGES = {
-    # (2026-12-13, les quatre voix envoyées au propriétaire. 1, celle-ci, la plus nette sur dix phrases du jeu. 2 : bm_george 0.6 et
-    #  am_fenrir 0.4, 1.12, 0.90. 3 : bm_george 0.5 et am_santa 0.5, 1.18, 0.93. 4 : am_puck 0.7 et am_fenrir 0.3, 1.04, 0.90)
-    ('bunbuku', 'en'): ({'bm_fable': 0.6, 'bm_lewis': 0.4}, 1.3, 0.92, 0.2),
-    ('bunbuku', 'fr'): ({'ff_siwis': 0.4, 'bm_fable': 0.35, 'bm_lewis': 0.25}, 1.24, 0.88, 0.2),
-    ('annonceuse', 'en'): ({'jf_alpha': 0.6, 'af_heart': 0.4}, 1.05, 1.0, 0.2),
-    ('annonceuse', 'fr'): ({'ff_siwis': 0.7, 'jf_alpha': 0.3}, 1.08, 1.0, 0.2),
+    # (2026-12-13 : celle de Bunbuku est la voix 1, choisie par le propriétaire entre quatre, puis accélérée à sa demande de 1,3
+    #  à 1,6 : « plus rapide pour que l'utilisateur ne s'ennuie pas ». À 1,7, des mots se perdent.
+    #  Les trois autres voix étaient, 2 : bm_george 0.6 et am_fenrir 0.4, 1.12, 0.90. 3 : bm_george 0.5 et am_santa 0.5, 1.18,
+    #  0.93. 4 : am_puck 0.7 et am_fenrir 0.3, 1.04, 0.90)
+    ('bunbuku', 'en'): ({'bm_fable': 0.6, 'bm_lewis': 0.4}, 1.6, 0.92, 0.1),
+    ('bunbuku', 'fr'): ({'ff_siwis': 0.4, 'bm_fable': 0.35, 'bm_lewis': 0.25}, 1.45, 0.88, 0.12),
+    ('annonceuse', 'en'): ({'jf_alpha': 0.6, 'af_heart': 0.4}, 1.3, 1.0, 0.12),
+    ('annonceuse', 'fr'): ({'ff_siwis': 0.7, 'jf_alpha': 0.3}, 1.28, 1.0, 0.12),
 }
 SORTIE = 32000  # Hz
 LONGUEUR = 320  # caractères au plus
@@ -46,8 +48,9 @@ class Voix:
         self.raison = None
         threading.Thread(target=self._travail, daemon=True).start()
 
-    def wav(self, texte, qui='bunbuku', langue='en', patience=12):
-        """Les octets du WAV, ou None. Un seul fil fabrique les voix ; Bunbuku passe devant l'annonceuse (on l'attend à l'écran)."""
+    def wav(self, texte, qui='bunbuku', langue='en', patience=9, avance=False):
+        """Les octets du WAV, ou None. Un seul fil fabrique les voix ; Bunbuku passe devant l'annonceuse (on l'attend à l'écran),
+        et ce qui se prépare d'avance passe en dernier. Une phrase que plus personne n'attend n'est pas fabriquée."""
         t = propre(texte)
         if not re.search(r'\w', t) or (qui, langue) not in REGLAGES:
             return None
@@ -57,8 +60,9 @@ class Voix:
                 self.cache[cle] = self.cache.pop(cle)
                 return self.cache[cle]
         fini, boite = threading.Event(), {}
-        self.demandes.put((0 if qui == 'bunbuku' else 1, next(self.ordre), cle, fini, boite))
-        if not fini.wait(patience):
+        self.demandes.put((2 if avance else 0 if qui == 'bunbuku' else 1, next(self.ordre), cle, fini, boite))
+        if not fini.wait(60 if avance else patience):
+            boite['tant_pis'] = True
             return None
         son = boite.get('son')
         if son:
@@ -78,6 +82,8 @@ class Voix:
             print('Pas de voix (le live continue avec ses petits sons) :', self.raison, flush=True)
         while True:
             _, _, cle, fini, boite = self.demandes.get()
+            if 'tant_pis' in boite:
+                continue
             try:
                 with self.verrou:
                     deja = self.cache.get(cle)

@@ -6,6 +6,7 @@
 //  Le même atelier dessine les portraits de ceux qui n'ont pas de photo de profil.
 //
 //  creerArrivee(maplibregl, map, scene, unite) → { atterrir(voyageur, lieu, o), oter(), portrait(voyageur) → une image (data:) }
+//    preparer(voyageur) : le dessine d'avance, pendant que Bunbuku parle (rien à fabriquer au moment où il tombe)
 //    unite() : la taille d'une unité de la colonne en pixels ; ils sont dessinés avec les matières de scene.js (outils).
 // ================================================================
 import { ombrelleShanshan } from '/balade/personnages.js';
@@ -14,7 +15,7 @@ const PI = Math.PI;
 const LARGE = 300, HAUT = 460, PAR_METRE = 146, SOL = 40; // la toile (unités), l'échelle, le sol au-dessus du bas
 const MAIN = [-0.37, 1.16]; // la main levée (pose « drapeau »), pour une taille de 1
 const MAT = 2.4; // la hauteur du mât (m)
-const DESCENTE = 1.7, CHUTE = 620; // s, unités
+const DESCENTE = 1.15, CHUTE = 560; // s, unités
 
 export function creerArrivee(maplibregl, map, scene, unite) {
   const { THREE, mats, style, creerVoyageur, jeter, ctx } = scene.outils, { atelier, maillage } = ctx;
@@ -102,7 +103,18 @@ export function creerArrivee(maplibregl, map, scene, unite) {
   }
 
   // ================ L'atterrissage
-  let voyage = null;
+  let voyage = null, pret = null; // pret : le prochain voyageur, déjà dessiné
+  const cleDe = (v) => `${v.cle} ${v.bete || ''} ${v.tenue || ''}`;
+  function preparer(v) {
+    if (pret?.cle === cleDe(v)) return;
+    if (pret) jeter(pret.perso.objet);
+    pret = { cle: cleDe(v), ...creerVoyageur(v, 'drapeau') };
+    // (un premier dessin, invisible : ses formes partent tout de suite vers la carte graphique)
+    if (voyage) return;
+    monde.add(pret.perso.objet);
+    dessiner();
+    pret.perso.objet.removeFromParent();
+  }
   function dessiner() {
     const u = unite();
     regler(LARGE * u, HAUT * u, (HAUT * u) / 620);
@@ -136,7 +148,9 @@ export function creerArrivee(maplibregl, map, scene, unite) {
   /** v : { cle, nom, bete } ; l : le lieu ; o : { cap, zoom (la vue à l'arrivée), evite (les autres lieux), fanion (le HTML du drapeau), auSol() } */
   function atterrir(v, l, o) {
     oter();
-    const place = trouverPlace(l, o), { perso, bete } = creerVoyageur(v, 'drapeau'), T = perso.objet.children[0].scale.x;
+    preparer(v);
+    const place = trouverPlace(l, o), { perso, bete } = pret, T = perso.objet.children[0].scale.x;
+    pret = null;
     // il regarde vers le lieu, un peu ; à gauche du lieu, la main au drapeau est du côté du lieu : on tourne le personnage
     const sens = place.droite ? -1 : 1;
     perso.objet.rotation.y = sens * 0.32;
@@ -162,12 +176,12 @@ export function creerArrivee(maplibregl, map, scene, unite) {
     (function image(m) {
       if (voyage !== moi) return;
       moi.image = requestAnimationFrame(image);
-      const dt = Math.min(0.05, Math.max(0, (m - avant) / 1000) || 0);
+      const dt = Math.min(0.1, Math.max(0, (m - avant) / 1000) || 0);
       avant = m || avant;
       t += dt;
       const f = Math.min(1, t / DESCENTE), reste = 1 - f, apres = t - DESCENTE;
       // il descend en se balançant, de plus en plus doucement
-      const h = CHUTE * (reste * 0.55 + reste * reste * 0.45), balance = Math.sin(t * 4.2) * reste;
+      const h = CHUTE * (reste * 0.55 + reste * reste * 0.45), balance = Math.sin(t * 5) * reste;
       descente.style.transform = `translate(${(balance * 4).toFixed(2)}rem, ${(-h / 10).toFixed(2)}rem) rotate(${(balance * 7).toFixed(2)}deg)`;
       ombre.style.transform = `translateX(-50%) scale(${(0.35 + 0.65 * f).toFixed(3)})`;
       ombre.style.opacity = (0.15 + 0.35 * f).toFixed(2);
@@ -176,12 +190,12 @@ export function creerArrivee(maplibregl, map, scene, unite) {
       else {
         if (!pose) { pose = true; fanion.classList.add('visible'); o.auSol?.(); }
         // les genoux plient, puis deux sauts de joie, et il salue
-        const saut = apres < 0.5 ? 0 : Math.max(0, Math.sin((apres - 0.5) * 7.5)) * 0.22 * (apres < 0.5 + (4 * PI) / 7.5 ? 1 : 0);
+        const saut = apres < 0.35 ? 0 : Math.max(0, Math.sin((apres - 0.35) * 9)) * 0.22 * (apres < 0.35 + (4 * PI) / 9 ? 1 : 0);
         perso.objet.position.y = pont + saut;
         const ecrase = apres < 0.3 ? Math.sin((apres / 0.3) * PI) * 0.14 : 0;
         perso.objet.scale.set(1 + ecrase * 0.6, 1 - ecrase, 1 + ecrase * 0.6);
         if (bete) perso.objet.scale.multiplyScalar(1.25);
-        if (apres > 2.6 && !salue) { salue = true; (perso.saluer || perso.sauter)?.(); }
+        if (apres > 1.9 && !salue) { salue = true; (perso.saluer || perso.sauter)?.(); }
       }
       // l'ombrelle se replie en se posant, et le mât prend sa place dans la main
       const pli = Math.min(1, Math.max(0, apres) / 0.22);
@@ -200,5 +214,5 @@ export function creerArrivee(maplibregl, map, scene, unite) {
     })(avant);
     return { repere, ...place };
   }
-  return { atterrir, oter, portrait, DESCENTE };
+  return { preparer, atterrir, oter, portrait };
 }

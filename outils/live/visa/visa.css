@@ -8,10 +8,21 @@
 body.mode-live > :not(#carte):not(.live):not(#chargement):not(script) { display: none !important; }
 body.mode-live { cursor: none; }
 body.mode-live .repere-nom { display: none !important; }
+/* (les légendes et les décorations de la carte n'apparaissaient qu'une demi-seconde, en plein vol, et le freinaient) */
+body.mode-live .legende { display: none !important; }
 
 .visa { position: fixed; inset: 0; z-index: 20; pointer-events: none; color: var(--encre); font-family: var(--police); }
 .visa :is(p, h2) { margin: 0; }
 .live-boite { position: absolute; left: var(--x); top: var(--y); width: 108rem; height: 192rem; overflow: hidden; }
+
+/* Le rideau : tant que la page se prépare (visa.js, repeter), on ne voit que le titre */
+.visa-rideau {
+  position: fixed; inset: 0; z-index: 9; display: grid; place-content: center; text-align: center; background: var(--grain) 0 0 / 24rem 24rem, var(--papier);
+  opacity: 0; visibility: hidden; transition: opacity .5s, visibility 0s .5s;
+}
+.visa:is([data-phase="attente"], .repete) .visa-rideau { opacity: .999; visibility: visible; transition: none; } /* (pas 1 : sous un rideau opaque, le navigateur ne dessinerait rien d'avance) */
+.visa-rideau b { font: 400 10rem/1.1 var(--police-titre); color: var(--rouge); }
+.visa-rideau span { margin-top: 1.6rem; font-size: 3.4rem; font-weight: 600; color: var(--encre-2); }
 
 /* Une plaque de parchemin à double filet, comme les cartouches de la carte */
 .visa-face, .visa-comptes, .visa-fiche, .visa-ouvert, .visa-fete, .visa-lieu, .visa-route, .visa-retente, .visa-pause {
@@ -64,7 +75,7 @@ body.mode-live .repere-nom { display: none !important; }
 /* ---- Les grandes plaques du milieu entrent et sortent selon la phase */
 .visa-fiche, .visa-ouvert, .visa-fete, .visa-lieu {
   position: absolute; left: 4rem; right: 4rem; box-sizing: border-box; opacity: 0; transform: translateY(-2.4rem) rotate(-.8deg);
-  transition: opacity .25s var(--ease), transform .55s cubic-bezier(.3, 1.35, .5, 1);
+  transition: opacity .2s var(--ease), transform .42s cubic-bezier(.3, 1.35, .5, 1);
 }
 .visa[data-phase="guichet"] .visa-fiche, .visa[data-phase="calme"] .visa-ouvert, .visa[data-phase="fete"] .visa-fete,
 .visa[data-phase="lieu"] .visa-lieu { opacity: 1; transform: none; }
@@ -126,23 +137,23 @@ body.mode-live .repere-nom { display: none !important; }
 
 /* ---- L'île du poste de contrôle : la toile 3D couvre tout l'écran, transparente. Au départ d'un voyageur, elle s'envole vers le
    haut en grandissant (on descend vers la carte) ; au retour, elle se repose. */
-.visa-poste { position: absolute; inset: 0; transition: transform .95s cubic-bezier(.2, .9, .25, 1), opacity 0s; }
+.visa-poste { position: absolute; inset: 0; transition: transform .8s cubic-bezier(.2, .9, .25, 1), opacity 0s; }
 .visa-poste > * { position: absolute; inset: 0; width: 100%; height: 100%; }
 .visa:is([data-phase="attente"], [data-phase="vol"], [data-phase="lieu"]) .visa-poste {
-  transform: translateY(-178rem) scale(1.3); opacity: 0; transition: transform .95s cubic-bezier(.55, 0, .85, .4), opacity 0s .95s;
+  transform: translateY(-178rem) scale(1.3); opacity: 0; transition: transform .72s cubic-bezier(.55, 0, .85, .4), opacity 0s .72s;
 }
 /* (la fête : l'île descend, le Japon passe au milieu sous les feux d'artifice) */
 .visa[data-phase="fete"] .visa-poste { transform: translateY(52rem); }
 /* Les préfectures visitées : leur nombre de voyageurs, sur la carte */
 .visa-prefs { position: absolute; inset: 0; opacity: 0; transition: opacity .25s; }
-.visa:is([data-phase="guichet"], [data-phase="guichet-vide"], [data-phase="calme"]) .visa-prefs { opacity: 1; transition: opacity .5s 1.7s; }
+.visa:is([data-phase="guichet"], [data-phase="guichet-vide"], [data-phase="calme"]) .visa-prefs { opacity: 1; transition: opacity .4s 1.35s; }
 .visa-prefs svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .visa-prefs path { stroke: var(--encre); stroke-width: 2.5; }
 .visa-prefs b {
   position: absolute; min-width: 3.7rem; height: 3.7rem; margin: -1.85rem; padding: 0 .5rem; box-sizing: border-box; display: grid; place-items: center; border-radius: 1.85rem;
   background: var(--rouge); color: var(--papier-clair); border: .25rem solid var(--papier-clair); outline: .15rem solid #7d2315; font-size: 2.4rem; line-height: 1;
 }
-.visa-prefs .neuve { animation: visa-neuve .7s 2.1s cubic-bezier(.3, 1.5, .5, 1) backwards; z-index: 1; }
+.visa-prefs .neuve { animation: visa-neuve .6s 1.65s cubic-bezier(.3, 1.5, .5, 1) backwards; z-index: 1; }
 @keyframes visa-neuve { from { transform: scale(0); } 55% { transform: scale(2.1); } }
 .montre-carte .visa-prefs b { animation: visa-saute .6s ease 3; }
 .visa-noms span { position: absolute; left: 0; top: 0; display: flex; flex-direction: column; align-items: center; transform-origin: 50% 100%; }
@@ -211,12 +222,12 @@ body.mode-live .repere-nom { display: none !important; }
 }
 .visa-fanion b { font: 700 4.3rem/1.1 var(--police); }
 .visa-fanion img { width: 7rem; height: 7rem; box-sizing: border-box; border-radius: 50%; object-fit: cover; border: .35rem solid #fffaf0; background: var(--papier-clair); }
-.visa-fanion.visible { clip-path: polygon(0 0, 100% 0, calc(100% - 2.6rem) 50%, 100% 100%, 0 100%); transition: clip-path .45s .18s cubic-bezier(.3, 1.2, .5, 1); }
+.visa-fanion.visible { clip-path: polygon(0 0, 100% 0, calc(100% - 2.6rem) 50%, 100% 100%, 0 100%); transition: clip-path .36s .12s cubic-bezier(.3, 1.2, .5, 1); }
 /* (à droite du lieu, le drapeau flotte vers le lieu : vers la gauche) */
 .adroite .visa-fanion { transform: translateX(-100%); flex-direction: row-reverse; padding: 0 1.2rem 0 4.6rem; clip-path: polygon(100% 0, 100% 0, 100% 50%, 100% 100%, 100% 100%); }
 .adroite .visa-fanion.visible { clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 2.6rem 50%); }
 .visa-cible { pointer-events: none; width: 12rem; height: 6.4rem; }
-.visa-cible i { position: absolute; inset: 0; border: .7rem solid var(--rouge); border-radius: 50%; animation: visa-cible .5s .9s cubic-bezier(.3, 1.4, .5, 1) backwards; }
+.visa-cible i { position: absolute; inset: 0; border: .7rem solid var(--rouge); border-radius: 50%; animation: visa-cible .4s .75s cubic-bezier(.3, 1.4, .5, 1) backwards; }
 @keyframes visa-cible { from { transform: scale(2.4); opacity: 0; } }
 
 /* ---- Le grand bandeau : quelqu'un vient d'utiliser le bonus d'un cadeau */
@@ -244,7 +255,7 @@ body.mode-live .repere-nom { display: none !important; }
   opacity: 0; transform: translate(-50%, 1.6rem); transition: opacity .3s, transform .4s var(--ease);
 }
 .visa-route { top: 41rem; } /* (pendant le vol, avant la carte du lieu) */
-.visa[data-phase="vol"] .visa-route { opacity: 1; transform: translate(-50%, 0); transition-delay: .7s; }
+.visa[data-phase="vol"] .visa-route { opacity: 1; transform: translate(-50%, 0); transition-delay: .45s; }
 .visa[data-phase="lieu"] .visa-route { transition: none; } /* (sinon elle s'efface par-dessus la carte du lieu qui arrive) */
 .visa-pause { top: 66rem; z-index: 3; font-size: 3.4rem; }
 .en-pause .visa-pause { opacity: 1; transform: translate(-50%, 0); }

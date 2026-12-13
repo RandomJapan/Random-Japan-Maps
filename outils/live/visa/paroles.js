@@ -12,7 +12,7 @@
 // ================================================================
 export function creerParoles(ctx, { musique, carillon }) {
   const sons = new Map(), file = [];
-  const SOUFFLE = 0.8; // secondes de silence entre deux phrases
+  const SOUFFLE = 0.55; // secondes de silence entre deux phrases
   let marche = true, finParole = -1e9, volume = 1, volMusique = 0.26, enCours = null, reserve = 0, manque = 0, muet = 0, dernierCarillon = -1e9;
   const sortie = ctx?.createGain();
   if (sortie) {
@@ -27,11 +27,11 @@ export function creerParoles(ctx, { musique, carillon }) {
   const maintenant = () => performance.now() / 1000;
 
   /** Le son d'une phrase : { tampon, forces (50 par seconde, de 0 à 1) }, ou null. */
-  function chercher(texte, qui, langue) {
+  function chercher(texte, qui, langue, avance = false) {
     const cle = `${qui}|${langue}|${texte}`;
     if (sons.has(cle)) return sons.get(cle);
     const p = (async () => {
-      const r = await fetch('/visa/api/voix', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ texte, qui, langue }) });
+      const r = await fetch('/visa/api/voix', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ texte, qui, langue, avance }) });
       if (!r.ok) throw new Error(`voix ${r.status}`);
       const tampon = await ctx.decodeAudioData(await r.arrayBuffer()), d = tampon.getChannelData(0), pas = Math.round(tampon.sampleRate / 50);
       const forces = new Float32Array(Math.ceil(d.length / pas));
@@ -68,7 +68,7 @@ export function creerParoles(ctx, { musique, carillon }) {
     if (!possible()) return 0;
     const moi = ++tour;
     reserve = maintenant() + 6; // (l'annonceuse ne commence plus rien : Bunbuku va parler)
-    const s = await Promise.race([chercher(texte, 'bunbuku', langue), new Promise((ok) => setTimeout(ok, 3500, null))]);
+    const s = await Promise.race([chercher(texte, 'bunbuku', langue), new Promise((ok) => setTimeout(ok, 4500, null))]);
     if (s) await attendreQue(() => !enCours || enCours.qui === 'bunbuku', 4);
     if (moi === tour) reserve = 0;
     if (!s || moi !== tour || !encore()) return 0;
@@ -94,7 +94,7 @@ export function creerParoles(ctx, { musique, carillon }) {
     occupee = true;
     const a = file.shift(), s = await chercher(a.texte, 'annonceuse', a.langue);
     if (s && !enCours && reserve < maintenant() && a.perime > maintenant()) {
-      if (t - dernierCarillon > 14) { dernierCarillon = t; carillon?.(); await new Promise((ok) => setTimeout(ok, 620)); }
+      if (t - dernierCarillon > 14) { dernierCarillon = t; carillon?.(); await new Promise((ok) => setTimeout(ok, 480)); }
       if (!enCours && reserve < maintenant()) jouer(s, 'annonceuse'); else file.unshift(a);
     } else if (s && a.perime > maintenant()) file.unshift(a);
     occupee = false;
@@ -103,7 +103,7 @@ export function creerParoles(ctx, { musique, carillon }) {
   return {
     parler, annoncer, possible,
     taire: () => { tour++; reserve = 0; couper('bunbuku'); },
-    preparer: (texte, langue, qui = 'bunbuku') => { if (possible()) chercher(texte, qui, langue); },
+    preparer: (texte, langue, avance = false) => { if (possible()) chercher(texte, 'bunbuku', langue, avance); },
     force() { if (enCours?.qui !== 'bunbuku') return 0; const f = enCours.forces, i = Math.floor((ctx.currentTime - enCours.debut) * 50); return i >= 0 && i < f.length ? f[i] : 0; },
     quiParle: () => enCours?.qui || null,
     silence: () => (enCours || file.length || occupee || reserve > maintenant() ? 0 : maintenant() - finParole), // depuis combien de secondes plus personne ne parle

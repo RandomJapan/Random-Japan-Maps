@@ -114,7 +114,7 @@ class Guichet(http.server.SimpleHTTPRequestHandler):
                 del ordres[:-50]
             return self.repondre({'ok': True})
         if self.path == '/visa/api/voix':
-            son = voix.wav(str(recu.get('texte', '')), str(recu.get('qui', '')), str(recu.get('langue', '')))
+            son = voix.wav(str(recu.get('texte', '')), str(recu.get('qui', '')), str(recu.get('langue', '')), avance=bool(recu.get('avance')))
             if not son:
                 return self.send_error(503)  # (la page garde ses petits sons)
             self.send_response(200)
@@ -130,6 +130,17 @@ class Serveur(http.server.ThreadingHTTPServer):
     allow_reuse_address = False  # (sous Windows, deux serveurs pourraient sinon écouter la même porte)
 
 
+def passer_devant():
+    """Sous Windows, ce programme passe juste devant les autres : sur un PC chargé, la voix de Bunbuku se fabrique encore à temps."""
+    try:
+        import ctypes
+        k = ctypes.windll.kernel32
+        k.GetCurrentProcess.restype = ctypes.c_void_p
+        k.SetPriorityClass(ctypes.c_void_p(k.GetCurrentProcess()), 0x8000)
+    except Exception:
+        pass  # (la voix viendra un peu plus tard)
+
+
 if __name__ == '__main__':
     p = argparse.ArgumentParser()
     p.add_argument('--port', type=int, default=8130)
@@ -142,6 +153,7 @@ if __name__ == '__main__':
         if a.ouvrir:
             webbrowser.open(f'http://localhost:{a.port}/regie')
         raise SystemExit(0)
+    passer_devant()
     print(f'\n  Le live « Visa for Japan » est prêt.\n\n    L\'écran du live :  http://localhost:{a.port}/?live'
           f'\n    La régie :         http://localhost:{a.port}/regie\n\n  Laisse cette fenêtre ouverte pendant le live ; ferme-la pour tout arrêter.\n', flush=True)
     if a.ouvrir:
