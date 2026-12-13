@@ -2239,6 +2239,7 @@ addEventListener('keydown', (e) => {
     if (!e.repeat && ACTION.includes(e.code)) dialogue.appuyer();
     else if (['ArrowUp', 'KeyW'].includes(e.code)) dialogue.deplacer(-1);
     else if (['ArrowDown', 'KeyS'].includes(e.code)) dialogue.deplacer(1);
+    else if (['ArrowLeft', 'ArrowRight', 'KeyA', 'KeyD'].includes(e.code)) dialogue.cote();
     else if (e.code === 'Escape') dialogue.annuler();
     e.preventDefault();
     return;

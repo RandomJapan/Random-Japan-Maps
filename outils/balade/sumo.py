@@ -1,6 +1,8 @@
 """Le sumo des compagnons (site/balade/sumo.js) joué tout seul dans Edge sans fenêtre : on va au rival, on accepte le duel, on choisit à
-chaque tour la technique qui bat ce que le compagnon d'en face laisse voir (sinon une au hasard), jusqu'à la fin ; puis la revanche.
-Affiche les textes, prend des photos (--photos dossier), vérifie ce qui est gardé (le niveau battu, le koban).
+chaque tour la technique qui bat ce que le compagnon d'en face annonce (à la revanche, quand il hésite entre deux sortes : celle des deux
+qui bat l'autre, qui ne perd jamais), jusqu'à la fin ; puis la revanche. Affiche les textes, prend des photos (--photos dossier), vérifie
+ce qui est gardé (le niveau battu, le koban), et à chaque tour que le panneau est du même côté que la scène (le nom et le pion du
+compagnon du joueur du côté de l'image où il lutte ; « !!! côtés » sinon).
   python outils/balade/sumo.py --lieu isaniwa [--compagnon kon] [--langue fr] [--tel] [--taille 844x390] [--photos dossier] [--perdre] [--duels 2]
 --perdre : on choisit exprès ce qui perd, pour voir la défaite."""
 import sys, json, random
@@ -15,10 +17,13 @@ PERDRE, DUELS = '--perdre' in ARGS, int(opt('--duels', '2'))
 if PHOTOS: PHOTOS.mkdir(parents=True, exist_ok=True)
 random.seed(int(opt('--graine', '7')))
 
-# ce que bat chaque sorte, et les mots qui la trahissent dans le texte du tour (les trois langues)
+# ce que bat chaque sorte ; le nom des sortes dans le texte du tour (il doit y être en toutes lettres : c'est ce que lit le joueur)
 BAT = {'charge': 'ruse', 'ruse': 'garde', 'garde': 'charge'}
-SIGNES = {'charge': ['gratte le sol', 'paws the ground', 'じめんを'], 'ruse': ['pétille', 'twinkle', 'きらりと'], 'garde': ['plante ses pattes', 'digs his paws', 'ふんばって']}
 NOMS = {'fr': {'Charge': 'charge', 'Ruse': 'ruse', 'Garde': 'garde'}, 'en': {'Charge': 'charge', 'Trick': 'ruse', 'Guard': 'garde'}, 'ja': {'つっこみ': 'charge', 'わざ': 'ruse', 'まもり': 'garde'}}[LANGUE]
+# la scène et le panneau du même côté ? (l'abscisse à l'écran des deux compagnons ; celle de leurs noms et de leurs pions dans le panneau)
+COTES = """(() => { const M = balade.monde(), cam = balade.camera, x = (e) => M.compagnons[e].objet.position.clone().project(cam).x;
+  const lui = Object.keys(M.compagnons).find((e) => e !== %r && M.compagnons[e].objet.visible), g = (q) => { const b = document.querySelector(q).getBoundingClientRect(); return b.left + b.width / 2; };
+  return { scene: Math.sign(x(%r) - x(lui)), noms: Math.sign(g('.arene-noms .moi b') - g('.arene-noms .lui b')), pions: Math.sign(g('.arene-pion.moi') - g('.arene-pion.lui')), lui }; })()""" % (COMP, COMP)
 
 
 def photo(b, nom):
@@ -52,14 +57,32 @@ def duel(b, n):
                 continue
             # un tour : ce que le rival laisse voir
             tours += 1
-            vu = next((g for g, mots in SIGNES.items() if any(k in t for k in mots)), None)
-            grand = next((g for nom, g in NOMS.items() if nom in t and ('élan' in t or 'drive' in t or 'いきおい' in t)), None)
+            signe = (b.p.evaluate("document.querySelector('.arene').dataset.signe") or '').split()
+            dit = sorted(g for nom, g in NOMS.items() if nom in t)
+            if sorted(signe) != dit: print(f'   !!! le texte du tour ne nomme pas ce que le rival prépare : {signe} / {t!r}')
             elan = b.p.evaluate("document.querySelectorAll('.arene-noms .moi .arene-elan i.plein').length")
-            cible = vu or grand
-            if cible:
+            c = b.p.evaluate(COTES)
+            if not (c['scene'] == c['noms'] == c['pions']): print('   !!! côtés : scène', c['scene'], '; noms', c['noms'], '; pions', c['pions'])
+            elif tours == 1: print('   côtés : le compagnon du joueur est à', 'droite' if c['scene'] > 0 else 'gauche', 'dans la scène et dans le panneau')
+            if tours == 1 and not b.tel:
+                # les quatre techniques sont en deux colonnes : droite, bas, gauche, haut font le tour des quatre cases
+                actif = "[...document.querySelectorAll('.dialogue-choix button')].findIndex((x) => x.classList.contains('actif'))"
+                tour = [b.p.evaluate(actif)]
+                for k in ('ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowUp'):
+                    b.p.keyboard.press(k)
+                    tour.append(b.p.evaluate(actif))
+                print('   flèches :', 'le tour des quatre cases' if tour == [0, 1, 3, 2, 0] else f'!!! {tour}')
+            if len(signe) == 1:
+                cible = signe[0]
                 bon = next(g for g, v in BAT.items() if v == cible)       # la sorte qui bat celle du rival
                 if PERDRE: bon = BAT[cible]                                 # … ou celle qu'elle bat
-            else: bon = random.choice(list(BAT))
+            elif len(signe) == 2:
+                # il hésite : celle des deux qui bat l'autre ne perd jamais (égalité ou victoire) ; pour perdre, l'autre
+                sure = next(g for g in signe if BAT[g] in signe)
+                cible, bon = '/'.join(signe), (next(g for g in signe if g != sure) if PERDRE else sure)
+            else:
+                cible, bon = None, random.choice(list(BAT))
+                print('   !!! rien d’annoncé')
             i = ['charge', 'ruse', 'garde'].index(bon)
             # (la botte secrète, si l'élan est plein et qu'elle est de la bonne sorte : son nom de sorte n'est pas dans le bouton, on l'essaie au 4e tour)
             if tours == 1: photo(b, f'sumo-{n}-menu')

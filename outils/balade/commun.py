@@ -1,6 +1,6 @@
 """Outils communs des contrôles de la balade (outils/balade/ ; nés le 2026-10-29 avec les Trente Bouddhas, rangés dans le dépôt le 2026-11-25) :
 ouvrir un lieu dans Edge sans fenêtre (avec la vraie carte graphique), finir les dialogues, placer le joueur, prendre des photos.
-Le site doit être servi sur le port 8123 (le serveur « carte-japon »). Options communes : --port, --tel (un téléphone), --visiteur (sans le
+Le site doit être servi sur le port 8123 (le serveur « carte-japon »). Options communes : --port, --tel (un téléphone ; --tel --couche : tenu couché ; avec --petit : un petit téléphone couché, 667 × 375), --visiteur (sans le
 mode développeur), --fermee (Yakushima pas encore ouverte), --ancien fichier.js (le fichier du lieu remplacé par celui-là, pour comparer),
 --ancien-moteur fichier.js (balade.js), --ancien-monde fichier.js (monde.js)."""
 import sys, io
@@ -17,7 +17,9 @@ TEL = '--tel' in ARGS
 class Balade:
     def __init__(self, pw, perso='fille', compagnon='kon', tel=TEL, port=PORT, taille=(1280, 720), stockage=None, lieu='itsukushima'):
         self.nav = pw.chromium.launch(channel='msedge', headless=True, args=['--enable-gpu', '--use-angle=d3d11', '--ignore-gpu-blocklist'])
-        ctx = self.nav.new_context(viewport={'width': 390, 'height': 844}, device_scale_factor=2, is_mobile=True, has_touch=True) if tel else self.nav.new_context(viewport={'width': taille[0], 'height': taille[1]})
+        # (--tel : un téléphone tenu debout, 390 × 844 ; avec --couche : tenu couché, 844 × 390, toujours au doigt)
+        l, h = ((667, 375) if '--petit' in ARGS else (844, 390)) if '--couche' in ARGS else (390, 844)
+        ctx = self.nav.new_context(viewport={'width': l, 'height': h}, device_scale_factor=2, is_mobile=True, has_touch=True) if tel else self.nav.new_context(viewport={'width': taille[0], 'height': taille[1]})
         self.p = p = ctx.new_page()
         # (--ancien fichier.js : la balade avec cette version-là du fichier du lieu, pour comparer)
         if opt('--ancien'): ctx.route(f'**/balade/{lieu}.js*', lambda r: r.fulfill(path=opt('--ancien'), content_type='application/javascript'))

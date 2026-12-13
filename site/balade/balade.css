@@ -532,11 +532,13 @@ body.en-danse .aide { bottom: var(--bas); }
 }
 .arene-noms { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; line-height: 1.2; }
 .arene-noms > span { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 7px; }
-.arene-noms .lui { justify-content: flex-end; text-align: right; }
+/* (a-gauche, a-droite : la place dans le panneau, celle du lutteur dans l'image ; moi, lui : la couleur — bleu, le joueur ; rouge, le rival) */
+.arene-noms .a-droite { justify-content: flex-end; text-align: right; }
 .arene-noms b { font-size: 17px; font-weight: 800; }
 .arene-noms .moi b, .arene-mot .moi { color: #2f5f8a; }
 .arene-noms .lui b, .arene-mot .lui { color: var(--rouge-fonce); }
 .arene-noms small { font-size: 12.5px; color: var(--encre-2); flex-basis: 100%; }
+.arene-noms small.don { font-size: 11.5px; opacity: 0.85; }
 .arene-elan { display: inline-flex; gap: 3px; }
 .arene-elan i { width: 11px; height: 11px; border-radius: 50%; border: 2px solid var(--encre); box-sizing: border-box; }
 .arene-elan i.plein { background: #f2c443; }
@@ -546,7 +548,7 @@ body.en-danse .aide { bottom: var(--bas); }
 .arene-pion.moi { background: #5b93c9; }
 .arene-pion.lui { background: var(--rouge); }
 .arene-mot { margin: 0; min-height: 1.45em; text-align: center; font-size: 16.5px; }
-.arene-mot > span { color: var(--encre-2); margin: 0 4px; }
+.arene-mot > span:not(.genre) { color: var(--encre-2); margin: 0 4px; }
 .arene-regle { margin: 3px 0 0; text-align: center; font-size: 12.5px; color: var(--encre-2); }
 .genre { font-weight: 800; }
 .genre.charge { color: #c8452e; }
@@ -558,9 +560,34 @@ body.en-danse .aide { bottom: var(--bas); }
 .genre-rond.garde { background: #4aa06a; }
 .dialogue-choix small { font-size: 13px; color: var(--encre-2); white-space: nowrap; }
 .dialogue-choix .technique.pas-prete { opacity: 0.45; }
+/* (une technique : « Charge ★ » puis « bat la Ruse » ; sur un écran étroit les deux morceaux passent l'un sous l'autre, jamais coupés) */
+.dialogue-choix .technique small { display: block; white-space: normal; }
+.dialogue-choix .technique small > span { white-space: nowrap; }
+.dialogue-choix .technique .bat { margin-left: 5px; }
+/* (les quatre techniques : en deux colonnes sur un écran couché aussi, le détail sous le nom ; en une colonne de quatre longues lignes, le menu
+   cachait les lutteurs. Haut, bas, gauche, droite : dialogue.js, deplacer et cote) */
+@media (orientation: landscape) {
+  .dialogue-choix.nombreux.deux { display: grid; grid-template-columns: repeat(2, auto); gap: 2px 8px; }
+  .dialogue-choix.nombreux.deux button { font-size: 18px; line-height: 1.25; }
+}
 @media (orientation: portrait) {
   .dialogue-choix.nombreux.deux { grid-template-columns: repeat(2, 1fr); }
   .dialogue-choix.nombreux.deux button { font-size: 16.5px; line-height: 1.25; }
+  /* (colonnes étroites : « bat la Ruse » toujours sur sa ligne, pour quatre cases pareilles) */
+  .dialogue-choix .technique .bat { display: block; margin-left: 0; }
+}
+/* (un téléphone tenu couché, au doigt : la boîte de texte est déjà au-dessus du bouton A, et les quatre techniques ne tiennent pas entre elle
+   et le panneau du haut ; le menu se pose tout en bas, entre la manette et le bouton A) */
+@media (orientation: landscape) and (max-height: 430px) {
+  body.tactile .dialogue-choix.nombreux.deux {
+    bottom: calc(var(--bas) + 4px); left: 50%; right: auto; transform: translateX(-50%); box-sizing: border-box;
+    width: max-content; max-width: calc(100vw - 290px); padding: 4px 8px; gap: 0 6px;
+  }
+  body.tactile .dialogue-choix.nombreux.deux button { font-size: 15.5px; line-height: 1.2; padding: 2px 6px 2px 22px; }
+  body.tactile .dialogue-choix.nombreux.deux button.actif::before { top: 4px; left: 5px; font-size: 12px; }
+  /* (le nom d'une technique d'un seul tenant : coupé en deux, le menu ne tenait plus au-dessus du bord de l'écran) */
+  body.tactile .dialogue-choix.nombreux.deux .technique { white-space: nowrap; }
+  body.tactile .dialogue-choix.nombreux.deux small { font-size: 11.5px; }
 }
 /* (un téléphone tenu couché : une seule ligne entre les boutons du haut — un nom, la piste, l'autre nom ; ce qui se passe, dessous) */
 @media (max-height: 430px) {
@@ -569,13 +596,21 @@ body.en-danse .aide { bottom: var(--bas); }
     display: grid; grid-template-columns: auto 1fr auto; align-items: center;
   }
   .arene-noms { display: contents; }
-  .arene-noms .moi { grid-area: 1 / 1; }
-  .arene-noms .lui { grid-area: 1 / 3; }
+  .arene-noms .a-gauche { grid-area: 1 / 1; }
+  .arene-noms .a-droite { grid-area: 1 / 3; }
   .arene-noms b { font-size: 15.5px; }
   .arene-piste { grid-area: 1 / 2; margin: 0 14px; }
   .arene-mot { grid-area: 2 / 1 / 3 / 4; min-height: 0; font-size: 15px; margin-top: 4px; }
   .arene-mot:empty { display: none; }
   .arene-noms small, .arene-regle { display: none; }
+}
+/* (un petit téléphone couché : entre les boutons du haut, la piste n'avait plus que 35 px, les deux pions l'un sur l'autre ; elle passe sous
+   les noms, sur toute la largeur du panneau) */
+@media (max-height: 430px) and (max-width: 760px) {
+  .arene:not(.concours) { grid-template-columns: 1fr 1fr; padding: 4px 10px 5px; }
+  .arene-noms .a-droite { grid-area: 1 / 2; }
+  .arene-piste { grid-area: 2 / 1 / 3 / 3; margin: 6px 6px 3px; }
+  .arene-mot { grid-area: 3 / 1 / 4 / 3; font-size: 13.5px; margin-top: 3px; }
 }
 .carnet-role { display: flex; align-items: center; gap: 10px; margin: 10px 0 0; padding: 8px 12px; border: 2px dashed #b9a98c; border-radius: 10px; font-size: 14.5px; }
 .carnet-role .point { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: #3a3236; color: #f6f1e4; font-weight: 800; flex: none; }

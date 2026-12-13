@@ -6,8 +6,13 @@
 //      plus forte gagne la différence.
 //    - Chaque compagnon a ses quatre techniques (une par sorte, plus forte dans la sienne, et sa botte secrète, force 3, qui demande
 //      l'élan plein : un rond d'élan par tour, trois ronds) et un don (LUTTEURS) : c'est là que les compagnons diffèrent.
-//    - Avant de choisir, on lit parfois sur le compagnon d'en face ce qu'il prépare (plus souvent au premier duel qu'à la revanche) ;
-//      sa botte secrète s'annonce toujours.
+//    - Avant de choisir, on lit sur le compagnon d'en face ce qu'il prépare, dit en toutes lettres (« une Ruse arrive ») : au premier
+//      duel toujours ; à la revanche il cache mieux son jeu et hésite souvent entre deux sortes, la vraie et une autre (jamais « rien » :
+//      on choisit toujours en sachant quelque chose). Sa botte secrète s'annonce toujours. Dans le menu, chaque technique dit ce qu'elle
+//      bat. (Retour du propriétaire, 2026-12-13 : « c'est vraiment au hasard en fonction de quel coup tu envoies » — le signe venait 7 fois
+//      sur 10, sans nommer la sorte : il ne l'avait pas vu comme un indice.)
+//    - Le panneau du haut est du même côté que la scène : selon cote, le compagnon du joueur est à gauche ou à droite de l'image, et
+//      son nom, son élan et son pion aussi (même retour : au cercle d'Udo, « Fuwa » était écrit à gauche, et Fuwa luttait à droite).
 //  Le lieu déclare : sumo: { x, z, cap (du côté du joueur vers celui du rival), cote (1 ou −1 : de quel côté la caméra regarde),
 //  rayon, banniere: [x, z], rival: { id, nom: { fr, en, ja }, especes: ['pon', 'kon'] (son compagnon : le premier qui n'est pas celui
 //  du joueur), tenue } }. Le compagnon du rival est un des compagnons du jeu que le joueur n'a pas pris (ils sont tous dans la scène).
@@ -44,20 +49,21 @@ const TX = {
       chapu: ['Glissade', 'Pirouette', 'Boule de poils', 'Grande vague'], gao: ['Coup de tête', 'Grimace', 'Gardien du toit', 'Grand rugissement'],
       fuwa: ['Coup de queue', 'Tourbillon', 'Petit nuage', 'Bourrasque de mer'], saya: ['Tête de bois', 'Yeux qui brillent', 'Racines', 'Vieux cèdre'],
     },
-    dons: { flair: 'Flair : devine souvent ce que l’autre prépare', lourd: 'Lourd : recule d’un pas de moins', vive: 'Vive : gagne les égalités', gardien: 'Gardien : sa Garde repousse plus loin', flotte: 'Flotte : revient une fois dans le cercle', seve: 'Sève : commence avec de l’élan' },
+    dons: { flair: 'Flair : lit mieux le jeu de l’autre', lourd: 'Lourd : recule d’un pas de moins', vive: 'Vive : gagne les égalités', gardien: 'Gardien : sa Garde repousse plus loin', flotte: 'Flotte : revient une fois dans le cercle', seve: 'Sève : part avec deux ronds d’élan' },
     rivaux: { kon: 'Yuki', pon: 'Donta', chapu: 'Sui', gao: 'Maru', fuwa: 'Kumo', saya: 'Mori' },
     botte: 'botte', aime: (g) => `aime la ${g}`,
     defi: (n, r) => [`Tu voyages avec ${n} ? Voici ${r}, mon compagnon.`, 'Ça te dit, un sumo des compagnons ? Le premier qui sort du cercle a perdu.'],
-    revanche: (r) => [`Te revoilà ! ${r} veut sa revanche. Cette fois, il cache mieux son jeu…`], plaisir: ['Vous êtes les champions d’ici ! Un duel pour le plaisir ?'],
+    revanche: (r) => [`Te revoilà ! ${r} veut sa revanche.`, 'Cette fois, il cache mieux son jeu : souvent, tu le verras hésiter entre deux sortes.'], plaisir: ['Vous êtes les champions d’ici ! Un duel pour le plaisir ?'],
     oui: 'Oui', non: 'Non', refus: ['Une autre fois, alors !'],
-    regles: ['Chaque tour, tu choisis une technique. Il y en a trois sortes.', 'La Charge bat la Ruse. La Ruse bat la Garde. La Garde bat la Charge.', 'Le gagnant du tour repousse l’autre. Regarde bien mon compagnon : parfois, on devine ce qu’il prépare.', 'Et quand l’élan est plein, trois ronds jaunes, ta botte secrète est prête !'],
+    regles: ['Chaque tour, tu choisis une technique. Il y en a trois sortes.', 'La Charge bat la Ruse. La Ruse bat la Garde. La Garde bat la Charge.', 'Avant chaque tour, mon compagnon montre ce qu’il prépare : choisis la technique qui le bat. Le gagnant du tour repousse l’autre.', 'Et quand l’élan est plein, trois ronds jaunes, ta botte secrète est prête !'],
     debut: 'Hakkeyoi… nokotta !',
-    signes: { charge: (n) => `${n} gratte le sol…`, ruse: (n) => `${n} a l’œil qui pétille…`, garde: (n) => `${n} plante ses pattes…`, rien: (n) => `${n} ne laisse rien voir…`, botte: (n, g) => `${n} rassemble tout son élan : une grande ${g} arrive !` },
+    signes: { charge: (n, g) => `${n} gratte le sol : une ${g} arrive !`, ruse: (n, g) => `${n} a l’œil qui pétille : une ${g} arrive !`, garde: (n, g) => `${n} plante ses pattes : une ${g} arrive !`, hesite: (n, g1, g2) => `${n} hésite… une ${g1} ou une ${g2} ?`, botte: (n, g) => `${n} rassemble tout son élan : une grande ${g} arrive !` },
     question: (n) => `Que fait ${n} ?`, pasElan: 'Pas encore assez d’élan pour la botte secrète !',
+    annonce: (n, g) => `${n} prépare une ${g}`, grande: (n, g) => `${n} prépare sa botte : une grande ${g}`, doute: (n, g1, g2) => `${n} hésite : ${g1} ou ${g2} ?`, batCourt: (g) => `bat la ${g}`,
     bat: (g1, g2, n, pas) => `La ${g1} bat la ${g2} : ${n} recule de ${pas} pas.`, plusFort: (g, n, pas) => `${g} contre ${g} : ${n} recule de ${pas} pas.`, nul: (g) => `${g} contre ${g} : personne ne bouge !`,
     fatigue: 'Ils fatiguent : chaque pas compte double !', flotte: (n) => `${n} flotte au-dessus de la corde et revient dans le cercle !`,
     gagne: (n, r) => [`${r} sort du cercle… ${n} a gagné !`], perdu: (n, r) => [`${n} sort du cercle… ${r} a gagné.`],
-    apres1: ['Bien joué ! Ton compagnon est costaud.', 'Tiens, c’est pour toi. Reviens me voir : à la revanche, je ne te laisserai rien deviner.'], apres2: ['Encore gagné ! Je m’incline : vous êtes les champions d’ici.'], apres: ['Beau duel ! Quand tu veux pour le prochain.'],
+    apres1: ['Bien joué ! Ton compagnon est costaud.', 'Tiens, c’est pour toi. Reviens me voir : à la revanche, il cachera mieux son jeu.'], apres2: ['Encore gagné ! Je m’incline : vous êtes les champions d’ici.'], apres: ['Beau duel ! Quand tu veux pour le prochain.'],
     apresPerdu: ['Ne lâche rien ! Regarde bien ce que prépare mon compagnon, et reviens quand tu veux.'],
     ruban: 'Sumo des compagnons', koban: ['Tu as gagné un koban !'],
     fier: { kon: '« Kon ! Tu as vu ma feinte ? »', pon: '« Pon pon ! Mon ventre est le plus fort ! »', chapu: '« Chapu ! J’ai glissé plus vite que lui ! »', gao: '« Gao ! Personne ne passe quand je garde. »', fuwa: '« Fuwaaa… J’ai tourné, tourné, et hop ! »', saya: '« Mes racines ont tenu bon… »' },
@@ -70,20 +76,21 @@ const TX = {
       chapu: ['Belly slide', 'Pirouette', 'Fur ball', 'Big wave'], gao: ['Headbutt', 'Scary face', 'Roof guardian', 'Great roar'],
       fuwa: ['Tail whip', 'Whirl', 'Little cloud', 'Sea gust'], saya: ['Wooden head', 'Glowing eyes', 'Roots', 'Old cedar'],
     },
-    dons: { flair: 'Flair: often guesses what the other is up to', lourd: 'Heavy: pushed back one step less', vive: 'Quick: wins the ties', gardien: 'Guardian: his Guard pushes further', flotte: 'Floats: comes back into the ring once', seve: 'Sap: starts with some drive' },
+    dons: { flair: 'Flair: reads the other’s game better', lourd: 'Heavy: pushed back one step less', vive: 'Quick: wins the ties', gardien: 'Guardian: his Guard pushes further', flotte: 'Floats: comes back into the ring once', seve: 'Sap: starts with two drive dots' },
     rivaux: { kon: 'Yuki', pon: 'Donta', chapu: 'Sui', gao: 'Maru', fuwa: 'Kumo', saya: 'Mori' },
     botte: 'secret move', aime: (g) => `likes ${g}`,
     defi: (n, r) => [`You travel with ${n}? This is ${r}, my companion.`, 'How about a companion sumo? The first one out of the ring loses.'],
-    revanche: (r) => [`You’re back! ${r} wants a rematch. This time, he hides his game better…`], plaisir: ['You two are the champions here! A match just for fun?'],
+    revanche: (r) => [`You’re back! ${r} wants a rematch.`, 'This time, he hides his game better: you will often see him torn between two kinds.'], plaisir: ['You two are the champions here! A match just for fun?'],
     oui: 'Yes', non: 'No', refus: ['Another time, then!'],
-    regles: ['Each turn, you pick a move. There are three kinds.', 'Charge beats Trick. Trick beats Guard. Guard beats Charge.', 'The winner of the turn pushes the other back. Watch my companion closely: sometimes you can guess what he’s up to.', 'And when the drive is full, three yellow dots, your secret move is ready!'],
+    regles: ['Each turn, you pick a move. There are three kinds.', 'Charge beats Trick. Trick beats Guard. Guard beats Charge.', 'Before each turn, my companion shows what he is up to: pick the move that beats it. The winner of the turn pushes the other back.', 'And when the drive is full, three yellow dots, your secret move is ready!'],
     debut: 'Hakkeyoi… nokotta!',
-    signes: { charge: (n) => `${n} paws the ground…`, ruse: (n) => `${n} has a twinkle in the eye…`, garde: (n) => `${n} digs his paws in…`, rien: (n) => `${n} gives nothing away…`, botte: (n, g) => `${n} gathers all his drive: a great ${g} is coming!` },
+    signes: { charge: (n, g) => `${n} paws the ground: a ${g} is coming!`, ruse: (n, g) => `${n} has a twinkle in the eye: a ${g} is coming!`, garde: (n, g) => `${n} digs his paws in: a ${g} is coming!`, hesite: (n, g1, g2) => `${n} is torn… ${g1} or ${g2}?`, botte: (n, g) => `${n} gathers all his drive: a great ${g} is coming!` },
     question: (n) => `What does ${n} do?`, pasElan: 'Not enough drive yet for the secret move!',
+    annonce: (n, g) => `${n} is preparing a ${g}`, grande: (n, g) => `${n} readies his secret move: a great ${g}`, doute: (n, g1, g2) => `${n} is torn: ${g1} or ${g2}?`, batCourt: (g) => `beats ${g}`,
     bat: (g1, g2, n, pas) => `${g1} beats ${g2}: ${n} goes back ${pas} ${pas > 1 ? 'steps' : 'step'}.`, plusFort: (g, n, pas) => `${g} against ${g}: ${n} goes back ${pas} ${pas > 1 ? 'steps' : 'step'}.`, nul: (g) => `${g} against ${g}: nobody moves!`,
     fatigue: 'They’re getting tired: every step counts double!', flotte: (n) => `${n} floats over the rope and comes back into the ring!`,
     gagne: (n, r) => [`${r} is out of the ring… ${n} wins!`], perdu: (n, r) => [`${n} is out of the ring… ${r} wins.`],
-    apres1: ['Well played! Your companion is a tough one.', 'Here, this is for you. Come back: in the rematch, I won’t let you guess a thing.'], apres2: ['You won again! I bow to you: you two are the champions here.'], apres: ['Good match! Any time for the next one.'],
+    apres1: ['Well played! Your companion is a tough one.', 'Here, this is for you. Come back: in the rematch, he will hide his game better.'], apres2: ['You won again! I bow to you: you two are the champions here.'], apres: ['Good match! Any time for the next one.'],
     apresPerdu: ['Don’t give up! Watch what my companion is up to, and come back whenever you like.'],
     ruban: 'Companion sumo', koban: ['You won a koban!'],
     fier: { kon: '“Kon! Did you see my feint?”', pon: '“Pon pon! My belly is the strongest!”', chapu: '“Chapu! I slid faster than him!”', gao: '“Gao! Nobody gets past when I guard.”', fuwa: '“Fuwaaa… I spun and spun, and hop!”', saya: '“My roots held on…”' },
@@ -96,16 +103,17 @@ const TX = {
       chapu: ['すべりこみ', 'くるりん', 'まんまる', 'おおなみ'], gao: ['ずつき', 'こわい　かお', 'やねの　まもり', 'おおごえ　ガオー'],
       fuwa: ['しっぽ　ぺちん', 'うずまき', 'ちいさな　くも', 'うみの　とっぷう'], saya: ['きの　あたま', 'ひかる　め', 'ねっこ', 'おおすぎ'],
     },
-    dons: { flair: 'はな：あいての　うごきを　よく　よむ', lourd: 'おもい：さがるのが　１ぽ　すくない', vive: 'すばやい：あいこに　かつ', gardien: 'まもりがみ：まもりで　もっと　おしかえす', flotte: 'ふわふわ：１ど　だけ　どひょうに　もどる', seve: 'じゅえき：さいしょから　いきおいが　ある' },
+    dons: { flair: 'はな：あいての　うごきを　よく　よむ', lourd: 'おもい：さがるのが　１ぽ　すくない', vive: 'すばやい：あいこに　かつ', gardien: 'まもりがみ：まもりで　もっと　おしかえす', flotte: 'ふわふわ：１ど　だけ　どひょうに　もどる', seve: 'じゅえき：いきおい　２つで　はじまる' },
     rivaux: { kon: 'ユキ', pon: 'ドンタ', chapu: 'スイ', gao: 'マル', fuwa: 'クモ', saya: 'モリ' },
     botte: 'ひっさつわざ', aime: (g) => `${g}が　すき`,
     defi: (n, r) => [`${n}と　たびを　してるの？　こっちは　あいぼうの　${r}。`, 'なかまずもう、やってみない？　さきに　どひょうを　でたら　まけだよ。'],
-    revanche: (r) => [`また　きたね！　${r}が　もういちど　やりたいって。こんどは　かんたんに　よませないよ…`], plaisir: ['きみたちが　ここの　チャンピオン！　たのしみで　もう　いっかい？'],
+    revanche: (r) => [`また　きたね！　${r}が　もういちど　やりたいって。`, 'こんどは　かんたんに　よませないよ。ふたつの　しゅるいで　まよう　ことが　おおいんだ。'], plaisir: ['きみたちが　ここの　チャンピオン！　たのしみで　もう　いっかい？'],
     oui: 'はい', non: 'いいえ', refus: ['じゃあ、また　こんど！'],
-    regles: ['まいかい、わざを　ひとつ　えらぶ。３しゅるい　あるよ。', 'つっこみは　わざに　かつ。わざは　まもりに　かつ。まもりは　つっこみに　かつ。', 'かった　ほうが　あいてを　おしだす。ぼくの　あいぼうを　よく　みて。なにを　するか　わかる　ときが　あるよ。', 'いきおいが　いっぱい（きいろい　まる　３つ）に　なったら、ひっさつわざが　つかえる！'],
+    regles: ['まいかい、わざを　ひとつ　えらぶ。３しゅるい　あるよ。', 'つっこみは　わざに　かつ。わざは　まもりに　かつ。まもりは　つっこみに　かつ。', 'まいかい、ぼくの　あいぼうは　つぎに　する　ことを　みせる。それに　かつ　わざを　えらぼう。かった　ほうが　あいてを　おしだす。', 'いきおいが　いっぱい（きいろい　まる　３つ）に　なったら、ひっさつわざが　つかえる！'],
     debut: 'はっけよい… のこった！',
-    signes: { charge: (n) => `${n}は　じめんを　かいている…`, ruse: (n) => `${n}の　めが　きらりと　ひかった…`, garde: (n) => `${n}は　あしを　ふんばっている…`, rien: (n) => `${n}は　なにも　みせない…`, botte: (n, g) => `${n}が　いきおいを　ためている！　おおきな　${g}が　くる！` },
+    signes: { charge: (n, g) => `${n}は　じめんを　かいている… ${g}が　くる！`, ruse: (n, g) => `${n}の　めが　きらりと　ひかった… ${g}が　くる！`, garde: (n, g) => `${n}は　あしを　ふんばっている… ${g}が　くる！`, hesite: (n, g1, g2) => `${n}は　まよっている… ${g1}か　${g2}か？`, botte: (n, g) => `${n}が　いきおいを　ためている！　おおきな　${g}が　くる！` },
     question: (n) => `${n}は　どうする？`, pasElan: 'ひっさつわざには　まだ　いきおいが　たりない！',
+    annonce: (n, g) => `${n}：つぎは　${g}`, grande: (n, g) => `${n}：ひっさつわざ！　おおきな　${g}`, doute: (n, g1, g2) => `${n}：${g1}か　${g2}か？`, batCourt: (g) => `${g}に　かつ`,
     bat: (g1, g2, n, pas) => `${g1}が　${g2}に　かった！　${n}は　${pas}ぽ　さがる。`, plusFort: (g, n, pas) => `${g}と　${g}！　${n}は　${pas}ぽ　さがる。`, nul: (g) => `${g}と　${g}！　どちらも　うごかない！`,
     fatigue: 'ふたりとも　つかれてきた。１ぽが　２ばいに　なる！', flotte: (n) => `${n}は　なわの　うえを　ふわりと　とんで、どひょうに　もどった！`,
     gagne: (n, r) => [`${r}が　どひょうを　でた… ${n}の　かち！`], perdu: (n, r) => [`${n}が　どひょうを　でた… ${r}の　かち。`],
@@ -146,8 +154,10 @@ export function resoudre(a, b, A, B, tour = 1) {
 /** Ce que choisit le rival : l'indice de sa technique (0 à 3). histo : les sortes jouées par le joueur jusqu'ici. */
 export function choixRival(B, niveau, histo, hasard = Math.random) {
   if (B.elan >= ELAN_PLEIN && hasard() < 0.75) return 3;
-  if (niveau >= 2 && histo.length >= 2 && hasard() < 0.5) {
-    // (à la revanche : contre la sorte que le joueur joue le plus)
+  // (à la revanche : contre la sorte que le joueur joue le plus. Un rival qui a du flair — un renard — le fait dès le premier duel, et plus
+  // souvent à la revanche : son don, écrit sous son nom, « lit mieux le jeu de l'autre », vaut pour lui aussi)
+  const flair = LUTTEURS[B.e].don === 'flair';
+  if ((niveau >= 2 || flair) && histo.length >= 2 && hasard() < (flair && niveau >= 2 ? 0.7 : 0.5)) {
     const compte = GENRES.map((g) => histo.filter((h) => h === g).length), plus = GENRES[compte.indexOf(Math.max(...compte))];
     return GENRES.findIndex((g) => BAT[g] === plus);
   }
@@ -244,13 +254,17 @@ export function installerSumo(lieu, ctx, env) {
   const especeRival = () => RIVAL.especes.find((e) => e !== env.espece) || 'pon';
 
   // ---- l'affichage : le cercle vu de côté, l'élan, ce qui se passe
+  // (du même côté que la scène : la caméra regarde depuis n, sa droite est −cote·u ; avec cote > 0, le compagnon du joueur — du côté −u —
+  // est donc à droite de l'image, et son nom, son élan et son pion passent à droite du panneau. Les couleurs suivent : bleu = le joueur.)
+  const MIROIR = cote > 0, COTES = MIROIR ? ['lui', 'moi'] : ['moi', 'lui'];
   let hud = null;
   const affichage = () => {
     if (hud) return hud;
     hud = document.createElement('div');
     hud.className = 'arene cadre';
     hud.hidden = true;
-    hud.innerHTML = '<div class="arene-noms"><span class="moi"><b></b><span class="arene-elan"><i></i><i></i><i></i></span><small></small></span><span class="lui"><span class="arene-elan"><i></i><i></i><i></i></span><b></b><small></small></span></div>'
+    const elan = '<span class="arene-elan"><i></i><i></i><i></i></span>', bas = '<small></small><small class="don"></small>';
+    hud.innerHTML = `<div class="arene-noms"><span class="${COTES[0]} a-gauche"><b></b>${elan}${bas}</span><span class="${COTES[1]} a-droite">${elan}<b></b>${bas}</span></div>`
       + '<div class="arene-piste"><span class="arene-pion moi"></span><span class="arene-pion lui"></span></div><p class="arene-mot"></p><p class="arene-regle"></p>';
     document.body.append(hud);
     return hud;
@@ -261,8 +275,9 @@ export function installerSumo(lieu, ctx, env) {
     for (const [c, F] of [['.moi', D.A], ['.lui', D.B]]) {
       h.querySelector(`.arene-noms ${c} b`).textContent = F.nom;
       h.querySelector(`.arene-noms ${c} small`).innerHTML = T.aime(puce(LUTTEURS[F.e].fort, T));
+      h.querySelector(`.arene-noms ${c} .don`).textContent = T.dons[LUTTEURS[F.e].don];
       [...h.querySelectorAll(`.arene-noms ${c} .arene-elan i`)].forEach((i, k) => i.classList.toggle('plein', k < F.elan));
-      h.querySelector(`.arene-pion${c}`).style.left = `${50 + (D.p / LIMITE) * 42 + (F === D.A ? -4.5 : 4.5)}%`;
+      h.querySelector(`.arene-pion${c}`).style.left = `${50 + (MIROIR ? -1 : 1) * ((D.p / LIMITE) * 42 + (F === D.A ? -4.5 : 4.5))}%`;
     }
     h.querySelector('.arene-regle').innerHTML = [...GENRES, GENRES[0]].map((g) => puce(g, T)).join(' <b>›</b> ');
   };
@@ -352,7 +367,8 @@ export function installerSumo(lieu, ctx, env) {
     const battu = lireRole().sumo?.[lieu.id] || 0, niveau = battu >= 1 ? 2 : 1;
     const invite = battu >= 2 ? T.plaisir : battu === 1 ? T.revanche(nomLui) : T.defi(nomMoi, nomLui);
     if (await env.dialogue.choisir(invite, [T.oui, T.non], qui) !== 0) { await env.dialogue.dire(T.refus, qui); return; }
-    if (!battu && !lireRole().sumoVu) { await env.dialogue.dire(T.regles, qui); noterRole((r) => { r.sumoVu = true; }); }
+    // (sumoVu = 2 : les règles du 2026-12-13 au soir, « mon compagnon montre ce qu'il prépare » ; qui avait lu les premières les relit une fois)
+    if (lireRole().sumoVu !== 2) { await env.dialogue.dire(T.regles, qui); noterRole((r) => { r.sumoVu = 2; }); }
     env.M.bruitage.sons(['claque', 'creux', 'plouf', 'oiseau/top', 'oiseau/arrivee', 'oiseau/rate']);
 
     // ---- en place : le voyageur derrière son compagnon, la caméra de côté, les deux lutteurs qui entrent
@@ -390,12 +406,19 @@ export function installerSumo(lieu, ctx, env) {
       majHud(D, T);
       if (D.tour === FATIGUE + 1) { mot(T.fatigue); await env.attendre(1500); }
       const ib = choixRival(B, niveau, histo), tb = B.tech[ib];
-      // (ce qu'on lit sur lui : sa botte toujours ; sinon plus ou moins souvent, selon le niveau et le flair du compagnon)
-      const lisible = Math.random() < Math.min(0.95, (niveau >= 2 ? 0.45 : 0.7) + (LUTTEURS[A.e].don === 'flair' ? 0.25 : 0));
-      const signe = tb.botte ? T.signes.botte(nomLui, T.genres[tb.genre]) : lisible ? T.signes[tb.genre](nomLui) : T.signes.rien(nomLui);
-      if (tb.botte) { bond(B, 0.2, 0.3); env.M.bruitage.cri(B.e, { pan: pan(B), force: 0.7 }); } else if (lisible) tasser(B, tb.genre === 'garde' ? 0.85 : 1.1, 0.5);
-      mot('');
-      const options = A.tech.map((t, i) => `<span class="technique${t.cout > A.elan ? ' pas-prete' : ''}"><i class="genre-rond ${t.genre}"></i>${T.tech[A.e][i]} <small>${T.genres[t.genre]} ${'★'.repeat(t.force)}${t.botte ? ` · ${T.botte}` : ''}</small></span>`);
+      // (ce qu'on lit sur lui, dit en toutes lettres. Sa botte : toujours. Au premier duel : toujours ce qu'il prépare. À la revanche, il
+      // cache mieux son jeu : il hésite entre deux sortes, la vraie et une autre — on choisit en le sachant, ce qui bat l'une sans perdre
+      // contre l'autre, ou le pari — ; net une fois sur trois, deux fois sur trois avec le flair du renard. Jamais « rien ».)
+      const net = tb.botte || niveau < 2 || Math.random() < (LUTTEURS[A.e].don === 'flair' ? 0.67 : 0.34);
+      const faux = GENRES.filter((g) => g !== tb.genre)[Math.floor(Math.random() * 2)], deux = GENRES.filter((g) => g === tb.genre || g === faux);
+      const signe = tb.botte ? T.signes.botte(nomLui, T.genres[tb.genre]) : net ? T.signes[tb.genre](nomLui, T.genres[tb.genre]) : T.signes.hesite(nomLui, ...deux.map((g) => T.genres[g]));
+      if (tb.botte) { bond(B, 0.2, 0.3); env.M.bruitage.cri(B.e, { pan: pan(B), force: 0.7 }); } else if (net) tasser(B, tb.genre === 'garde' ? 0.85 : 1.1, 0.5);
+      // (le panneau le redit, la sorte dans sa couleur ; data-signe : pour les essais)
+      const nl = `<b class="lui">${nomLui}</b>`;
+      mot(tb.botte ? T.grande(nl, puce(tb.genre, T)) : net ? T.annonce(nl, puce(tb.genre, T)) : T.doute(nl, ...deux.map((g) => puce(g, T))));
+      affichage().dataset.signe = (net ? [tb.genre] : deux).join(' ');
+      // (chaque technique : sa sorte, sa force, et ce qu'elle bat)
+      const options = A.tech.map((t, i) => `<span class="technique${t.cout > A.elan ? ' pas-prete' : ''}"><i class="genre-rond ${t.genre}"></i>${T.tech[A.e][i]} <small><span>${T.genres[t.genre]} ${'★'.repeat(t.force)}${t.botte ? ` · ${T.botte}` : ''}</span> <span class="bat">${T.batCourt(puce(BAT[t.genre], T))}</span></small></span>`);
       let ia;
       for (;;) {
         ia = await env.dialogue.choisir([`${signe}\n${T.question(nomMoi)}`], options, { depart: dernier, obligatoire: true, grille: 2 });
@@ -407,7 +430,10 @@ export function installerSumo(lieu, ctx, env) {
       histo.push(ta.genre);
       A.elan -= ta.cout; B.elan -= tb.cout;
       majHud(D, T);
-      mot(`<b class="moi">${T.tech[A.e][ia]}</b> <span>·</span> <b class="lui">${T.tech[B.e][ib]}</b>`);
+      {
+        const m = `<b class="moi">${T.tech[A.e][ia]}</b>`, l = `<b class="lui">${T.tech[B.e][ib]}</b>`;
+        mot(`${MIROIR ? l : m} <span>·</span> ${MIROIR ? m : l}`);
+      }
       const r = resoudre(ta, tb, A, B, D.tour);
       await jouerTour(ta, tb, r);
       majHud(D, T);

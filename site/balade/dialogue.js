@@ -9,7 +9,7 @@ const VITESSE = 48; // lettres par seconde
 
 /**
  * el : { boite, nom, texte, suite, choix } (éléments de la page) ; son : { bip(), choix() } ou null.
- * Renvoie { dire(pages, o), choisir(pages, options, o), appuyer(), deplacer(sens), ouvert() }.
+ * Renvoie { dire(pages, o), choisir(pages, options, o), appuyer(), deplacer(sens), cote(), ouvert() }.
  */
 export function creerDialogue(el, son = null) {
   let ouvert = false;
@@ -119,11 +119,18 @@ export function creerDialogue(el, son = null) {
   return {
     ouvert: () => ouvert,
     appuyer,
-    /** Haut / bas dans un choix (sens : -1 ou 1). */
+    /** Haut / bas dans un choix (sens : -1 ou 1). En deux colonnes (grille : 2, plus de trois options) : la ligne du dessus, du dessous. */
     deplacer(sens) {
       if (!ouvert || !options || el.choix.hidden) return;
-      choixCourant = (choixCourant + sens + options.length) % options.length;
+      const pas = reglages.grille === 2 && options.length > 3 ? 2 : 1;
+      choixCourant = (choixCourant + sens * pas + options.length) % options.length;
       marquer();
+    },
+    /** Gauche / droite dans un choix en deux colonnes (les techniques du sumo des compagnons) : l'option d'à côté. Ailleurs : rien. */
+    cote() {
+      if (!ouvert || !options || el.choix.hidden || reglages.grille !== 2 || options.length <= 3) return;
+      const voisin = choixCourant % 2 ? choixCourant - 1 : choixCourant + 1;
+      if (voisin < options.length) { choixCourant = voisin; marquer(); }
     },
     /** Échap dans un choix : la dernière option (« Non »), sauf dans un choix qu'on ne peut pas refuser. */
     annuler() {
