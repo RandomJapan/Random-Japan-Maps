@@ -425,7 +425,7 @@ Un live où **ce sont les spectateurs qui jouent** dans le chat. Il marche sur T
 
 ### Le live « Visa for Japan » (décembre 2026)
 
-Un deuxième jeu pour tes lives TikTok. Le spectateur écrit **pourquoi il veut venir au Japon**. Son petit voyageur se présente au guichet, Bunbuku lui répond une blague et tamponne : accepté ou refusé. S'il est accepté, la porte s'ouvre, il monte le chemin, puis la carte vole jusqu'à un de tes lieux : il atterrit juste à côté avec une ombrelle, et tient un drapeau avec sa photo et son pseudo. Ce jeu tourne **seulement sur ton PC** : la carte publique ne change pas.
+Un deuxième jeu pour tes lives TikTok. Le spectateur écrit **pourquoi il veut venir au Japon**. Son petit voyageur se présente au guichet, Bunbuku lui répond de sa voix, une blague pour lui, et tamponne : accepté ou refusé. S'il est accepté, la porte s'ouvre, il monte le chemin, puis la carte vole jusqu'à un de tes lieux : il atterrit juste à côté avec une ombrelle, et tient un drapeau avec sa photo et son pseudo. Ce jeu tourne **seulement sur ton PC** : la carte publique ne change pas.
 
 1. **Double-clique sur « Lancer le live »** dans le dossier D:\Business\Claude Code\Maps Japon\outils\live\visa. Une fenêtre noire s'ouvre : laisse-la ouverte pendant tout le live. La **régie** s'ouvre dans ton navigateur.
 2. **Pour essayer tout de suite, sans être en live :** ouvre http://localhost:8130/?live&essai (de faux spectateurs jouent).
@@ -437,8 +437,18 @@ Bon à savoir :
 - Les insultes et les liens ne s'affichent jamais. Ils sont listés dans la régie.
 - **Les mots magiques** : quand quelqu'un écrit *sakura*, *snow*, *momiji*, *ninja*, *sumo*, *neko*, *ghost*, *matsuri*, *dragon*, *tanuki*, *shinkansen* ou *luck* (ou leur version française : neige, chat, fantôme, train, chance…), il se passe quelque chose à l'écran. Tu peux aussi les lancer toi-même avec les boutons de la régie.
 - **Un visa sur dix est en or.** Un abonnement ou un partage fait voler des grues en papier.
+- **S'abonner fait gagner une place** dans la file (une fois par jour et par personne).
+- **Les cadeaux TikTok donnent des bonus**, affichés en grand dans un bandeau rouge. Les pièces s'additionnent dans la journée :
+  - dès **1 pièce**, la personne passe devant tout le monde ;
+  - dès **10 pièces**, elle porte une tenue toute la journée (samouraï, ninja, kimono ou tengu ; elle en change en écrivant le mot) ;
+  - dès **99 pièces**, elle prend la place de Bunbuku pendant 3 passages : elle écrit *yes* ou *no* pour accepter ou refuser les suivants.
+- **Les compteurs** : en haut, combien de personnes attendent et combien de visas ont été donnés. Sur le panneau de bois et sur la carte, combien de personnes sont parties dans chaque préfecture. Ils repartent à zéro le lendemain.
+- **Les voix** : Bunbuku a la sienne, et une annonceuse de gare dit qui arrive, qui passe au guichet et où il a atterri. Elle attend que Bunbuku ait fini. Tout est fabriqué sur ton PC, gratuitement.
+  - Dans la régie, **« Je parle »** les fait taire 20 secondes, le temps de dire quelque chose. Tu peux aussi les couper, ou régler leur volume et celui de la musique.
+- **Quand personne n'écrit**, Bunbuku explique le jeu tout seul. Le bouton « Bunbuku explique le jeu » le relance.
+- **Pour offrir un bonus toi-même** (ou essayer) : régie, « Donner un bonus », écris le pseudo et clique.
 - **Les photos de profil** s'affichent au-dessus des pseudos. Si une photo te gêne, clique sur « Cacher sa photo » dans la régie (ou cache-les toutes). Quelqu'un sans photo reçoit le portrait de son personnage.
-- Un cadeau fait tomber une pluie de pièces et fait passer devant tout le monde. À 500 « j'aime », un feu d'artifice part sur le Japon (pour un autre nombre, ajoute &likes=300 à l'adresse).
+- À 500 « j'aime », un feu d'artifice part sur le Japon (pour un autre nombre, ajoute &likes=300 à l'adresse).
 - En français : http://localhost:8130/?live=fr
 
 ### Le live YouTube (tout seul)

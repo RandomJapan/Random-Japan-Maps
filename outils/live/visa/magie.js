@@ -42,7 +42,7 @@ export const FORTUNES = [
 ];
 
 export function creerMagie(s) {
-  const { THREE, ctx, atelier, scene, decor, bunbuku, gens, jeter, lancerConfettis, BUNBUKU } = s;
+  const { THREE, ctx, atelier, scene, decor, bunbuku, gens, jeter, lancerConfettis, BUNBUKU, MX, MER } = s;
   const maillage = ctx.maillage;
   const hasard = (a, b) => a + Math.random() * (b - a);
   const lisse = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -72,25 +72,25 @@ export function creerMagie(s) {
   };
   const matPluie = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }); // (à plat : éclairés, les pétales de dos viraient au brun)
   const m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), e3 = new THREE.Euler(), p3 = new THREE.Vector3(), s3 = new THREE.Vector3(), coul = new THREE.Color();
-  function pluie({ forme, couleurs, n, chute, balance = 0.5, vent = 0.35, taille = 1, dure, tour = 2.4, pese = false, profond = 3.2 }) {
+  function pluie({ forme, couleurs, n, chute, balance = 0.5, vent = 0.35, taille = 1, dure, tour = 2.4, pese = false, profond = 5 }) {
     const geo = FORMES[forme](), mesh = new THREE.InstancedMesh(geo, matPluie, n);
     mesh.frustumCulled = false;
-    const naitre = (g, haut) => Object.assign(g, { x: hasard(-5.2, 4.6), y: haut, z: hasard(2.5 - profond, 2.5), v: chute * hasard(0.75, 1.3), vy: 0, r: hasard(0, 6.3), w: hasard(-tour, tour), t: hasard(0.75, 1.25) * taille, p: hasard(0, 6.3), pose: 0 });
-    const l = Array.from({ length: n }, (_, i) => { mesh.setColorAt(i, coul.set(couleurs[i % couleurs.length])); return naitre({}, hasard(3.6, 3.6 + chute * (pese ? 0.9 : Math.min(4, dure * 0.5)))); });
+    const naitre = (g, haut) => Object.assign(g, { x: hasard(-4.2, 3.9), y: haut, z: hasard(2.6 - profond, 2.6), v: chute * hasard(0.75, 1.3), vy: 0, r: hasard(0, 6.3), w: hasard(-tour, tour), t: hasard(0.75, 1.25) * taille, p: hasard(0, 6.3), pose: 0 });
+    const l = Array.from({ length: n }, (_, i) => { mesh.setColorAt(i, coul.set(couleurs[i % couleurs.length])); return naitre({}, hasard(4.6, 4.6 + chute * (pese ? 0.9 : Math.min(4, dure * 0.5)))); });
     scene.add(mesh);
     let t = 0;
     suivre((dt, temps) => {
       t += dt;
       let reste = 0;
       l.forEach((g, i) => {
-        const sol = decor.hauteur(g.x, g.z) + 0.02;
+        const sol = (g.z > 2.45 || g.x > 3.0 ? MER : decor.hauteur(g.x, g.z)) + 0.02;
         if (!g.pose) {
           if (pese) { g.vy += 9 * dt; g.y -= g.vy * dt; if (g.y < sol && g.vy > 1.6) { g.y = sol; g.vy *= -0.36; g.w *= 0.6; } } else { g.y -= g.v * dt; g.x += (vent + Math.sin(temps * 1.7 + g.p) * balance) * dt; }
           g.r += g.w * dt;
           if (g.y <= sol) { g.y = sol; g.pose = 0.001; }
         } else {
           g.pose += dt;
-          if (g.pose > 1.6) { if (t < dure - 3.4 && !pese) naitre(g, hasard(3.5, 4.2)); else g.t = Math.max(0, g.t - dt * 2.2); }
+          if (g.pose > 1.6) { if (t < dure - 3.4 && !pese) naitre(g, hasard(4.5, 5.2)); else g.t = Math.max(0, g.t - dt * 2.2); }
         }
         if (g.t > 0) reste++;
         const couche = Math.min(1, g.pose * 8);
@@ -247,10 +247,10 @@ export function creerMagie(s) {
 
   // ================ Les douze tours
   const TOURS = {
-    sakura() { pluie({ forme: 'petale', couleurs: ['#f6b9ca', '#fbdbe3', '#f09bb4'], n: 230, chute: 0.85, taille: 1.5, dure: 9, tour: 3 }); return 7.5; },
-    momiji() { pluie({ forme: 'erable', couleurs: ['#c8372d', '#e0692c', '#e8a13a', '#a82c24'], n: 230, chute: 0.95, taille: 2.0, dure: 9, tour: 2.6 }); return 7.5; },
+    sakura() { pluie({ forme: 'petale', couleurs: ['#f6b9ca', '#fbdbe3', '#f09bb4'], n: 320, chute: 1.0, taille: 1.5, dure: 9, tour: 3 }); return 7.5; },
+    momiji() { pluie({ forme: 'erable', couleurs: ['#c8372d', '#e0692c', '#e8a13a', '#a82c24'], n: 320, chute: 1.1, taille: 2.0, dure: 9, tour: 2.6 }); return 7.5; },
     neige() {
-      pluie({ forme: 'flocon', couleurs: ['#ffffff'], n: 260, chute: 0.9, balance: 0.3, vent: -0.15, taille: 1.05, dure: 13, tour: 0.5 });
+      pluie({ forme: 'flocon', couleurs: ['#ffffff'], n: 380, chute: 1.05, balance: 0.3, vent: -0.15, taille: 1.05, dure: 13, tour: 0.5 });
       decor.neiger(1);
       let t = 0;
       suivre((dt) => { t += dt; if (t < 11) return true; decor.neiger(0); return false; });
@@ -266,7 +266,7 @@ export function creerMagie(s) {
       const rondin = groupe(maillage(atelier().cylindre(0.17, 0.17, 0.8, 14, '#8a6242', { y: 0.4 }).cylindre(0.13, 0.13, 0.81, 14, '#e2c28c', { y: 0.4, trait: false }).cylindre(0.06, 0.06, 0.815, 10, '#b98c56', { y: 0.4, trait: false }).cone(0.05, 0.16, 6, '#8a6242', { x: 0.19, y: 0.55, rz: -0.9 }).fin(0, false)));
       o.visible = rondin.visible = false;
       entrer(o); entrer(rondin);
-      const z = 1.95, x0 = -3.0, x1 = 1.95;
+      const z = 2.0, x0 = -2.7, x1 = 1.75;
       fumee(x0, 0.2, z, 11, 0.36);
       let t = 0, x = x0, etape = 0, ouf = 0;
       suivre((dt, temps) => {
@@ -293,7 +293,7 @@ export function creerMagie(s) {
     },
 
     sumo() {
-      const l = lutteur(), X = -1.9, Z = 2.0;
+      const l = lutteur(), X = -1.55, Z = 2.02;
       entrer(l.o);
       l.o.rotation.y = -PI / 2;
       let t = 0, frappe = 0;
@@ -303,7 +303,7 @@ export function creerMagie(s) {
         const marche = (v) => { const ph = temps * 7; l.jambes[0].rotation.x = Math.sin(ph) * 0.5 * v; l.jambes[1].rotation.x = -Math.sin(ph) * 0.5 * v; l.haut.rotation.z = Math.sin(ph) * 0.06 * v; l.bras[0].rotation.x = -Math.sin(ph) * 0.4 * v; l.bras[1].rotation.x = Math.sin(ph) * 0.4 * v; };
         for (const i of [0, 1]) { l.bras[i].rotation.z = (i ? 1 : -1) * 0.5; l.jambes[i].rotation.z = 0; }
         let x = X, cap = 0.35;
-        if (t < ENTRE) { x = -5.6 + (X + 5.6) * (t / ENTRE); cap = PI / 2; marche(1); } else if (sort > 0) { x = X - sort * 2.6; cap = -PI / 2; marche(1); } else {
+        if (t < ENTRE) { x = -4.3 + (X + 4.3) * (t / ENTRE); cap = PI / 2; marche(1); } else if (sort > 0) { x = X - sort * 2.6; cap = -PI / 2; marche(1); } else {
           // 四股 : la jambe se lève de côté, le corps penche de l'autre, et le pied s'abat
           marche(0);
           const u = (t - ENTRE) / COUP, k = Math.min(N - 1, Math.floor(u)), f = u - k, c = k % 2 ? 1 : 0, sg = c ? 1 : -1;
@@ -329,7 +329,7 @@ export function creerMagie(s) {
     },
 
     neko() {
-      const l = ['roux', 'blanc', 'noir', 'gris', 'roux'].map((r, i) => { const c = chat(r); c.o.scale.setScalar(i === 4 ? 0.85 : 1.35); entrer(c.o); return { ...c, x: 4.9 + i * 0.95, z: 1.95 + (i % 2) * 0.22, p: i * 1.3, v: i === 4 ? 1.75 : 1.45 }; });
+      const l = ['roux', 'blanc', 'noir', 'gris', 'roux'].map((r, i) => { const c = chat(r); c.o.scale.setScalar(i === 4 ? 0.85 : 1.35); entrer(c.o); return { ...c, x: 3.6 + i * 0.95, z: 1.95 + (i % 2) * 0.22, p: i * 1.3, v: i === 4 ? 1.75 : 1.45 }; });
       let t = 0;
       suivre((dt, temps) => {
         t += dt;
@@ -343,7 +343,7 @@ export function creerMagie(s) {
           const cap = pause ? 0 : -PI / 2;
           c.o.rotation.y += (cap - c.o.rotation.y) * Math.min(1, dt * 9);
           c.marcher(pause || attend ? 0 : temps * 9 + c.p);
-          if (c.x > -5.2) reste = true;
+          if (c.x > -4.2) reste = true;
         }
         if (reste && t < 14) return true;
         for (const c of l) jeter(c.o);
@@ -359,17 +359,17 @@ export function creerMagie(s) {
       const flamme = new THREE.MeshBasicMaterial({ color: '#4f8fd0' }), coeur = new THREE.MeshBasicMaterial({ color: '#d6f0ff' });
       const goutte = new THREE.SphereGeometry(0.12, 14, 12); // (hitodama : une flamme ronde, sa queue en l'air)
       { const q = goutte.attributes.position; for (let i = 0; i < q.count; i++) { const y = q.getY(i); if (y > 0) { const f = y / 0.12, k = 1 - 0.85 * f ** 0.7; q.setXYZ(i, q.getX(i) * k + 0.09 * Math.sin(f * 4.4), y * 3.4, q.getZ(i) * k); } } }
-      for (let i = 0; i < 4; i++) { const g = groupe(new THREE.Mesh(goutte, flamme), new THREE.Mesh(goutte, coeur)); g.children[1].scale.setScalar(0.6); g.children[1].position.set(0, -0.02, 0.08); entrer(g); feux.push({ g, p: i * 1.7, x: -3.1 + i * 1.75 }); }
+      for (let i = 0; i < 4; i++) { const g = groupe(new THREE.Mesh(goutte, flamme), new THREE.Mesh(goutte, coeur)); g.children[1].scale.setScalar(0.6); g.children[1].position.set(0, -0.02, 0.08); entrer(g); feux.push({ g, p: i * 1.7, x: -2.8 + i * 1.6 }); }
       let t = 0;
       suivre((dt, temps) => {
         t += dt;
-        const D = 8, x = 4.8 - (9.8 * t) / D, ph = t * 3.1, h = Math.abs(Math.sin(ph * PI / 2)) * 0.55;
+        const D = 8, x = 3.3 - (7.4 * t) / D, ph = t * 3.1, h = Math.abs(Math.sin(ph * PI / 2)) * 0.55;
         p.o.position.set(x, h, 1.95);
         p.o.rotation.set(0, -0.5, Math.sin(ph * PI / 2) * 0.1);
         p.o.scale.set(1 + 0.12 * (h < 0.08 ? 1 : 0), 1 - 0.14 * (h < 0.08 ? 1 : 0), 1);
         p.langue.rotation.x = -0.2 + Math.sin(t * 9) * 0.25;
         p.bras.forEach((b, i) => { b.rotation.z = (i ? 1 : -1) * (0.3 + Math.sin(t * 11 + i) * 0.35); });
-        for (const f of feux) { const k = lisse(0.3, 1.2, t) * (1 - lisse(D - 1.2, D - 0.2, t)); f.g.position.set(f.x + Math.sin(temps * 0.9 + f.p) * 0.4, 1.95 + Math.sin(temps * 1.6 + f.p) * 0.2, 1.2); f.g.scale.setScalar(Math.max(0.001, k * (1 + Math.sin(temps * 12 + f.p) * 0.06))); }
+        for (const f of feux) { const k = lisse(0.3, 1.2, t) * (1 - lisse(D - 1.2, D - 0.2, t)); f.g.position.set(f.x + Math.sin(temps * 0.9 + f.p) * 0.4, 2.15 + Math.sin(temps * 1.6 + f.p) * 0.2, 1.2); f.g.scale.setScalar(Math.max(0.001, k * (1 + Math.sin(temps * 12 + f.p) * 0.06))); }
         for (const g of gens) if (!g.puis && Math.abs(g.x - x) < 1.5) g.peur = 0.3;
         if (t > D - 1.0) s.nuit(0);
         if (t < D) return true;
@@ -388,7 +388,7 @@ export function creerMagie(s) {
         for (let k = 0; k < 24; k++) a.baton(pt(k / 24), pt((k + 1) / 24), 0.009, '#3d3029', 4, { trait: false });
         for (let k = 0; k < n; k++) { const p = pt((k + 0.5) / n), c = k % 2 ? '#f3e2b8' : '#c8402c'; a.ovale(0.115, c, { x: p[0], y: p[1] - 0.17, z: p[2], sy: 1.2, sorte: 'lumiere' }, 14).cylindre(0.055, 0.055, 0.03, 10, '#3d3029', { x: p[0], y: p[1] - 0.03, z: p[2] }).cylindre(0.055, 0.055, 0.03, 10, '#3d3029', { x: p[0], y: p[1] - 0.31, z: p[2] }); }
       };
-      fil(-4.9, -0.55, 3.2, 1.0, 8, 0.5); fil(1.75, 5.4, 3.25, 1.0, 6, 0.42);
+      fil(-4.2, 0.3, 3.1, 1.0, 9, 0.5); fil(-4.4, 3.6, 3.75, -1.6, 13, 0.55);
       l.push(entrer(groupe(maillage(a.fin(0, false), false))));
       s.nuit(1); s.fete(8);
       let t = 0;
@@ -411,7 +411,7 @@ export function creerMagie(s) {
       suivre((dt, temps) => {
         t += dt;
         // il arrive par la gauche, plonge devant la file, remonte et fait le tour de la maison
-        const D = 6.4, f = t / D, pos = (u) => [-6.5 + 12.6 * u, 0.55 + 0.75 * Math.cos(u * PI * 2.2), 1.2 - 1.9 * lisse(0.45, 0.8, u)];
+        const D = 6.4, f = t / D, pos = (u) => [-5.4 + 10.6 * u, 0.75 + 0.85 * Math.cos(u * PI * 2.2), 1.9 - 3.4 * lisse(0.4, 0.85, u)];
         const [x, y, z] = pos(f), [x2, y2, z2] = pos(f + 0.02);
         o.position.set(x, y, z);
         o.rotation.set(0, Math.atan2(x2 - x, z2 - z), 0, 'YXZ');
@@ -427,20 +427,21 @@ export function creerMagie(s) {
 
     tanuki() {
       const b = bouilloire(), [x, y, z] = BUNBUKU;
-      b.o.position.set(x, 0.68, 0.72); b.o.visible = false; b.o.rotation.y = -0.2; b.o.scale.setScalar(1.12);
+      const cote = !s.enPoste(), X = cote ? bunbuku.objet.position.x : x, Z = cote ? bunbuku.objet.position.z : 0.72, Y = cote ? 0 : 0.68;
+      b.o.position.set(X, Y, Z); b.o.visible = false; b.o.rotation.y = -0.2; b.o.scale.setScalar(1.12);
       entrer(b.o);
-      fumee(x, y + 0.4, z + 0.5, 14, 0.42, 0.9);
+      fumee(X, Y + 0.2, cote ? Z : z + 0.5, 14, 0.42, 0.9);
       let t = 0, fait = 0;
       suivre((dt, temps) => {
         t += dt;
         if (t > 0.22 && fait === 0) { fait = 1; bunbuku.objet.visible = false; b.o.visible = true; }
         if (fait === 1) { // elle danse sur le comptoir, comme dans le conte
           const p = t * 7.5;
-          b.o.position.y = 0.68 + Math.abs(Math.sin(p)) * 0.1; b.o.rotation.z = Math.sin(p) * 0.13; b.o.rotation.y = -0.2 + Math.sin(p * 0.5) * 0.35;
+          b.o.position.y = Y + Math.abs(Math.sin(p)) * 0.1; b.o.rotation.z = Math.sin(p) * 0.13; b.o.rotation.y = -0.2 + Math.sin(p * 0.5) * 0.35;
           b.queue.rotation.y = Math.sin(p) * 0.4; b.pattes.forEach((q, i) => { q.rotation.x = Math.sin(p + i * PI) * 0.7; });
-          if (Math.random() < dt * 3.2) fumee(x, 1.72, 0.72, 2, 0.09, 1.1);
+          if (Math.random() < dt * 3.2) fumee(X, Y + 1.04, Z, 2, 0.09, 1.1);
         }
-        if (t > 5.4 && fait === 1) { fait = 2; fumee(x, y + 0.4, z + 0.5, 14, 0.42, 0.9); }
+        if (t > 5.4 && fait === 1) { fait = 2; fumee(X, Y + 0.2, cote ? Z : z + 0.5, 14, 0.42, 0.9); }
         if (t > 5.62) { bunbuku.objet.visible = true; jeter(b.o); return false; }
         return true;
       });
@@ -454,10 +455,10 @@ export function creerMagie(s) {
       let t = 0, souffle = false;
       suivre((dt) => {
         t += dt;
-        const x = -7 + Math.max(0, t - 0.5) * 11.5;
-        tr.o.position.set(x, -0.12 + Math.sin(t * 40) * 0.004, 2.75);
+        const x = -6 + Math.max(0, t - 0.5) * 11.5;
+        tr.o.position.set(x, -0.1 + Math.sin(t * 40) * 0.004, 2.25);
         if (x > -4 && !souffle) { souffle = true; s.secouer(0.12); for (const g of gens) g.peur = 0.9; }
-        if (x - tr.long * 0.78 < 6) return true;
+        if (x - tr.long * 0.78 < 4.6) return true;
         jeter(tr.o);
         return false;
       });
@@ -465,12 +466,12 @@ export function creerMagie(s) {
     },
 
     daruma() {
-      const d = entrer(daruma()), X = 1.95, Z = 1.75;
+      const d = entrer(daruma()), X = -0.9, Z = 2.02;
       let t = 0, pose = false;
       suivre((dt) => {
         t += dt;
         // il tombe, rebondit, se balance et se redresse toujours (sept fois à terre, huit fois debout)
-        const y = t < 0.55 ? 4 - 13.2 * t * t : Math.max(0, 0.5 * Math.abs(Math.sin((t - 0.55) * 5)) * Math.exp(-(t - 0.55) * 2.6));
+        const y = t < 0.55 ? 5 - 16.5 * t * t : Math.max(0, 0.5 * Math.abs(Math.sin((t - 0.55) * 5)) * Math.exp(-(t - 0.55) * 2.6));
         if (t >= 0.55 && !pose) { pose = true; s.secouer(0.09); s.choc?.(); fumee(X, 0, Z, 8, 0.15, 0.6); }
         d.position.set(X, y, Z);
         d.rotation.set(0, -0.12, t < 0.55 ? 0 : Math.sin((t - 0.55) * 7.5) * 0.75 * Math.exp(-(t - 0.55) * 0.75));
@@ -489,23 +490,23 @@ export function creerMagie(s) {
     koban(n = 1) { pluie({ forme: 'koban', couleurs: ['#e8b941', '#f2cf63', '#d19f2c'], n: Math.min(90, 14 + n * 6), chute: 3, taille: 1.1, dure: 3, tour: 9, pese: true, profond: 1.4 }); },
     grue(n = 1) {
       for (let k = 0; k < Math.min(5, n); k++) {
-        const g = grue(...GRUES[Math.floor(Math.random() * GRUES.length)]), y0 = hasard(2.3, 2.75), z = hasard(1.3, 1.8), retard = k * 0.45;
+        const g = grue(...GRUES[Math.floor(Math.random() * GRUES.length)]), y0 = hasard(2.5, 3.1), z = hasard(0.9, 1.8), retard = k * 0.45;
         g.o.scale.setScalar(1.15);
         entrer(g.o);
         let t = -retard;
         suivre((dt) => {
           t += dt;
-          const x = -5.2 + t * 2.3;
+          const x = -4.2 + t * 2.3;
           g.o.position.set(x, y0 + Math.sin(t * 2.1) * 0.16, z);
           g.o.rotation.set(0.75, 0.25, 0.08 + Math.cos(t * 2.1) * 0.1);
           g.ailes.forEach((a, i) => { a.rotation.x = (i ? 1 : -1) * Math.sin(t * 11) * 0.6; });
-          if (x < 5.4) return true;
+          if (x < 4.2) return true;
           jeter(g.o);
           return false;
         });
       }
     },
-    or() { lancerConfettis(40, -0.6, 1.7, 1.1); petits.koban(6); },
+    or() { lancerConfettis(40, 0.14, 1.7, 1.3); petits.koban(6); },
   };
 
   let occupee = 0;
@@ -515,6 +516,7 @@ export function creerMagie(s) {
     occupee: () => occupee > 0,
     reste: () => occupee,
     petit(sorte, n) { petits[sorte]?.(n); },
+    fumee,
     image(dt, temps) {
       occupee = Math.max(0, occupee - dt);
       for (let i = actifs.length - 1; i >= 0; i--) if (!actifs[i].maj(dt, temps)) actifs.splice(i, 1);

@@ -68,7 +68,7 @@ export function creerArrivee(maplibregl, map, scene, unite) {
   const portraits = new Map(), FONDS = ['#cfe0dc', '#f3d9c9', '#e9dcae', '#d5dcc0', '#d9cfe0', '#f2cfd3'];
   const objectif = new THREE.PerspectiveCamera(20, 1, 0.1, 20);
   function portrait(v) {
-    const cle = `${v.cle}`;
+    const cle = `${v.cle} ${v.tenue || ''}`; // (sa tenue gagnée change son portrait)
     if (portraits.has(cle)) return portraits.get(cle);
     const { perso, bete, haut } = creerVoyageur(v), T = 144;
     const caches = monde.children.filter((o) => o.visible && !o.isLight);

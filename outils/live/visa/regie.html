@@ -42,6 +42,9 @@
   .alerte { color: var(--rouge); font-weight: 700; }
   #coupe { grid-column: 1 / -1; padding: 12px 16px; background: var(--rouge); color: var(--clair); border-radius: 6px; font-weight: 600; }
   [hidden] { display: none !important; }
+  label.ligne { display: grid; grid-template-columns: 170px 1fr 52px; align-items: center; gap: 10px; margin-top: 8px; }
+  input[type="range"], input[type="checkbox"] { accent-color: var(--rouge); padding: 0; } input[type="checkbox"] { width: 20px; height: 20px; }
+  #prefs { display: flex; flex-wrap: wrap; gap: 6px 14px; } #prefs b { color: var(--rouge); margin-left: 5px; }
   @media (max-width: 820px) { main { grid-template-columns: 1fr; } form { grid-template-columns: 1fr; } }
 </style>
 <main>
@@ -72,6 +75,36 @@
   <section>
     <h2>La file <span id="nfile"></span></h2>
     <ol id="file"></ol>
+  </section>
+
+  <section>
+    <h2>Les voix</h2>
+    <label class="ligne"><span>Bunbuku et l’annonceuse</span><input type="checkbox" id="voix"><span></span></label>
+    <label class="ligne"><span>Volume des voix</span><input type="range" id="volume" min="0" max="1.4" step="0.05"><span id="nvolume"></span></label>
+    <label class="ligne"><span>Volume de la musique</span><input type="range" id="musique" min="0" max="0.6" step="0.02"><span id="nmusique"></span></label>
+    <p class="discret" style="margin:10px 0 0">Sans les voix, Bunbuku garde ses bulles et ses petits sons. Baisse-les quand tu parles : TikTok veut surtout t’entendre, toi. <span id="panne" class="alerte"></span></p>
+    <div class="boutons"><button id="silence" class="vert">Je parle (20 s sans voix)</button><button id="expliquer">Bunbuku explique le jeu</button></div>
+  </section>
+
+  <section>
+    <h2>Donner un bonus</h2>
+    <form id="bonus" style="grid-template-columns: 1fr">
+      <input id="bnom" placeholder="Pseudo (comme à l’écran)" aria-label="Pseudo" maxlength="30" list="noms"><datalist id="noms"></datalist>
+    </form>
+    <div class="boutons" id="bonus-boutons">
+      <button data-ordre="arrivee">Bienvenue</button>
+      <button data-ordre="abonne">+1 place (abonné)</button>
+      <button data-ordre="cadeau" data-pieces="1">Coupe-file</button>
+      <button data-ordre="cadeau" data-pieces="10">Tenue</button>
+      <button data-ordre="cadeau" data-pieces="99">Place de Bunbuku</button>
+    </div>
+    <p class="discret" style="margin:10px 0 0">Ils partent tout seuls quand TikTok envoie un abonnement ou un cadeau : coupe-file dès 1 pièce, tenue dès 10, place de Bunbuku dès 99 (additionnées dans la journée). Ces boutons servent à essayer, ou à offrir toi-même un bonus.</p>
+    <p id="garde" class="nom" style="font-size:17px;margin:8px 0 0"></p>
+  </section>
+
+  <section style="grid-column: 1 / -1">
+    <h2>Les préfectures visitées aujourd’hui <span id="nprefs" class="discret"></span></h2>
+    <div id="prefs" class="discret"></div>
   </section>
 
   <section style="grid-column: 1 / -1">
@@ -110,6 +143,10 @@
       <dt lang="en">Refused! Sorry. Try another reason.</dt><dd>Refusé ! Désolé. Essaie une autre raison.</dd>
       <dt lang="en">This is a real place. It is on my map, the link is in my bio.</dt><dd>C’est un vrai lieu. Il est sur ma carte, le lien est dans ma bio.</dd>
       <dt lang="en">There are twelve magic words. Try “ninja” or “snow” in the chat!</dt><dd>Il y a douze mots magiques. Essayez « ninja » ou « snow » dans le chat !</dd>
+      <dt lang="en">Welcome to everybody who just arrived!</dt><dd>Bienvenue à tous ceux qui viennent d’arriver !</dd>
+      <dt lang="en">If you follow, you move up one place in the line.</dt><dd>Si tu t’abonnes, tu gagnes une place dans la file.</dd>
+      <dt lang="en">Wow, you are the boss now! Type yes or no.</dt><dd>Waouh, c’est toi le chef maintenant ! Écris oui ou non.</dd>
+      <dt lang="en">Thank you so much for the gift! You don’t have to, the game is free.</dt><dd>Merci beaucoup pour le cadeau ! Tu n’es pas obligé, le jeu est gratuit.</dd>
       <dt lang="en">Every tenth visa is a golden visa.</dt><dd>Un visa sur dix est un visa d’or.</dd>
       <dt lang="en">Tap the screen: at the next goal, there are fireworks over Japan.</dt><dd>Tapote l’écran : au prochain palier, il y a des feux d’artifice sur le Japon.</dd>
     </dl>
@@ -124,7 +161,8 @@
   const bouton = (texte, o) => { const b = element('button', texte, 'petit'); b.onclick = () => ordre(o); return b; };
   const RANGS = { 4: 'appelé', 3: 'cadeau', 2: '2e essai' };
 
-  let fileVue = '', alertesVues = '', motsVus = '';
+  let muet = 0, fileVue = '', alertesVues = '', motsVus = '', prefsVues = '', nomsVus = '';
+  const pourcent = (x) => `${Math.round(x * 100)} %`;
   const visage = (adresse) => { const i = document.createElement('img'); i.className = 'visage'; i.alt = ''; i.referrerPolicy = 'no-referrer'; i.src = adresse; return i; };
   function peindre() {
     const vivant = etat.vu && Date.now() - etat.vu < 4000;
@@ -154,6 +192,22 @@
       ecrire('ntrouves', l.length ? `(${l.filter((m) => m.trouve).length} trouvés sur ${l.length})` : '');
       $('mots').replaceChildren(...l.map((m) => { const b = element('button', `${m.kanji} ${m.mot}`, m.trouve ? 'trouve' : ''); b.title = m.dit; b.onclick = () => ordre({ ordre: 'magie', id: m.id }); return b; }));
     }
+    const r = etat.reglages;
+    if (r) {
+      $('voix').checked = r.voix;
+      muet = r.muet; ecrire('silence', muet ? `Tu parles (${muet} s), rendre la voix` : 'Je parle (20 s sans voix)');
+      for (const [id, k] of [['volume', 'volume'], ['musique', 'musique']]) { if (document.activeElement !== $(id)) $(id).value = r[k]; ecrire(`n${id}`, pourcent(r[k])); }
+      ecrire('panne', r.panne ? 'Les voix ne marchent pas sur ce PC : Bunbuku garde ses petits sons.' : '');
+    }
+    ecrire('garde', etat.garde ? `${etat.garde.nom} tient le comptoir, encore ${etat.garde.reste} passage${etat.garde.reste > 1 ? 's' : ''}.` : '');
+    const prefs = JSON.stringify(etat.prefs || []);
+    if (prefs !== prefsVues) {
+      prefsVues = prefs;
+      ecrire('nprefs', etat.prefs?.length ? `(${etat.prefs.length} sur 47)` : '');
+      $('prefs').replaceChildren(...(etat.prefs?.length ? etat.prefs.map(([nom, n]) => { const e = element('span', nom); e.append(element('b', n)); return e; }) : [element('span', 'Personne n’est encore parti.')]));
+    }
+    const noms = [...new Set([...(c && !c.balade ? [c.nom] : []), ...(etat.file || []).map((v) => v.nom)])];
+    if (noms.join() !== nomsVus) { nomsVus = noms.join(); $('noms').replaceChildren(...noms.map((x) => { const e = document.createElement('option'); e.value = x; return e; })); }
     for (const id of ['accepter', 'refuser', 'passer', 'bannir']) $(id).disabled = !c;
     $('bannir').hidden = !!c?.balade;
     const f = JSON.stringify(etat.file || []);
@@ -189,6 +243,13 @@
   $('cacher').onclick = () => etat.courant && ordre({ ordre: 'photo', cle: etat.courant.cle });
   $('photos').onclick = () => ordre({ ordre: 'photos' });
   for (const id of ['koban', 'grue']) $(id).onclick = () => ordre({ ordre: 'effet', id });
+  $('voix').onchange = () => ordre({ ordre: 'reglage', voix: $('voix').checked });
+  $('volume').oninput = () => ordre({ ordre: 'reglage', volume: Number($('volume').value) });
+  $('musique').oninput = () => ordre({ ordre: 'reglage', musique: Number($('musique').value) });
+  $('silence').onclick = () => ordre({ ordre: 'reglage', silence: muet ? 0 : 20 });
+  $('expliquer').onclick = () => ordre({ ordre: 'expliquer' });
+  $('bonus').onsubmit = (e) => e.preventDefault();
+  for (const b of $('bonus-boutons').children) b.onclick = () => ordre({ ordre: b.dataset.ordre, nom: $('bnom').value.trim() || 'Test', ...(b.dataset.pieces ? { pieces: Number(b.dataset.pieces) } : {}) });
   $('fete').onclick = () => ordre({ ordre: 'fete' });
   $('bannir').onclick = () => { const c = etat.courant; if (c && confirm(`Bannir ${c.nom} de ce jeu ?`)) ordre({ ordre: 'bannir', cle: c.cle }); };
   $('essai').onsubmit = (e) => {

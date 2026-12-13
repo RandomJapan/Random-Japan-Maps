@@ -9,6 +9,7 @@ n'existe que sur ce PC, à l'adresse http://localhost:8130/?live.
     /live-origine.js     le vrai site/live.js (« Devine le lieu ») : visa.js lui reprend la reconnaissance des préfectures
     /visa/…              les autres fichiers de ce dossier (la scène, les répliques, la régie)
     /visa/api/etat       la page du jeu y dépose ce qui se passe ; la régie le lit
+    /visa/api/voix       un texte, et qui le dit : répond le son (voix.py, les voix de Windows transformées sur ce PC)
     /visa/api/ordre      la régie y dépose un ordre (passer, bannir, pause…) ; la page du jeu vient les chercher
 
 Rien ne sort du PC : il n'écoute que sur 127.0.0.1, et refuse les demandes venues d'un autre site.
@@ -23,15 +24,18 @@ import threading
 import webbrowser
 from urllib.parse import unquote, urlsplit
 
+from voix import Voix
+
 ICI = pathlib.Path(__file__).resolve().parent
 SITE = ICI.parents[2] / 'site'
 REMPLACES = {'/live.js': ICI / 'visa.js', '/live.css': ICI / 'visa.css', '/live-origine.js': SITE / 'live.js'}
-ORDRES = {'passer', 'bannir', 'pause', 'essai', 'accepter', 'refuser', 'appeler', 'magie', 'effet', 'fete', 'photo', 'photos'}
+ORDRES = {'passer', 'bannir', 'pause', 'essai', 'accepter', 'refuser', 'appeler', 'magie', 'effet', 'fete', 'photo', 'photos', 'cadeau', 'reglage', 'expliquer', 'abonne', 'arrivee'}
 
 verrou = threading.Lock()
 etat = {}
 ordres = []  # [(numéro, ordre)], les 50 derniers
 numero = 0
+voix = Voix()
 
 
 class Guichet(http.server.SimpleHTTPRequestHandler):
@@ -109,6 +113,15 @@ class Guichet(http.server.SimpleHTTPRequestHandler):
                 ordres.append((numero, recu))
                 del ordres[:-50]
             return self.repondre({'ok': True})
+        if self.path == '/visa/api/voix':
+            son = voix.wav(str(recu.get('texte', '')), str(recu.get('qui', '')), str(recu.get('langue', '')))
+            if not son:
+                return self.send_error(503)  # (la page garde ses petits sons)
+            self.send_response(200)
+            self.send_header('Content-Type', 'audio/wav')
+            self.send_header('Content-Length', str(len(son)))
+            self.end_headers()
+            return self.wfile.write(son)
         self.send_error(404)
 
 
