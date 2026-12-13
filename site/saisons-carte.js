@@ -79,6 +79,12 @@ const NEIGE_PREFECTURES = {
   18: [0.45, 35.9, 200, 1], 20: [0.45, 36.2, 700], 21: [0.3, 35.9, 500], 10: [0.2, 36.5, 500], 9: [0.15, 36.7, 400],
   31: [0.25, 35.4, 300, 1], 32: [0.15, 35.1, 300, 1],
 };
+// Ses contours. De loin, ceux des préfectures (Natural Earth, 32 Ko) ; mais leur côte passe parfois à 1 ou 2 km du vrai
+// rivage, et de près la neige s'étalait sur la mer en plaques claires (Notsuke, 2026-12-13). Dès qu'on s'approche, des
+// contours dont le rivage est celui du relief (outils/fabriquer_neige.py, 250 Ko) les remplacent, pour toute la visite.
+// Une préfecture ajoutée à NEIGE_PREFECTURES, ou plus enneigée, s'ajoute aussi à CODES dans ce script.
+const CONTOURS_NEIGE = 'data/prefectures.geojson', CONTOURS_NEIGE_FINS = 'data/neige-prefectures.geojson';
+const ZOOM_NEIGE_FINE = 5.6; // avant que l'écart se voie (1 km = un point et demi au zoom 6,5), après la vue de départ
 // La banquise d'Okhotsk arrive fin janvier, reste en février et début mars, repart fin mars. La côte qu'elle borde :
 const COTE_OKHOTSK = [[141.68, 45.40], [141.95, 45.50], [142.20, 45.25], [142.55, 44.85], [142.95, 44.55], [143.35, 44.35],
   [143.75, 44.15], [144.10, 44.03], [144.40, 43.98], [144.70, 43.93], [144.95, 44.05], [145.15, 44.20], [145.33, 44.34],
@@ -400,7 +406,7 @@ const SOURCES = {
   // de large) ; tolerance 0 : les traits très courts (de loin) ne sont pas effacés en simplifiant
   'saison-taches': () => ({ type: 'geojson', data: vide(), maxzoom: 10, buffer: 256, tolerance: 0 }),
   'saison-feuilles': () => ({ type: 'geojson', data: vide(), maxzoom: 12 }),
-  'prefectures-neige': () => ({ type: 'geojson', data: 'data/prefectures.geojson', maxzoom: 7 }),
+  'prefectures-neige': () => ({ type: 'geojson', data: CONTOURS_NEIGE, maxzoom: 9 }), // 9 : le rivage fin à ~7 m près
   banquise: () => ({ type: 'geojson', data: vide(), maxzoom: 9 }),
 };
 
@@ -540,6 +546,19 @@ export function brancherDetailsSaison(map, deps, jDepart) {
     setTimeout(une, 12000);
   }
 
+  // La neige au sol : les contours fins la première fois qu'on s'approche (lus et découpés par le worker de MapLibre ;
+  // les anciens restent affichés en attendant)
+  let neigeFine = false;
+  function affinerNeige() {
+    if (neigeFine || map.getZoom() < ZOOM_NEIGE_FINE) return;
+    const source = map.getSource('prefectures-neige');
+    if (!source) return; // pas de neige au sol ce jour-là (maj revient ici si la saison change)
+    neigeFine = true;
+    map.off('zoom', affinerNeige);
+    source.setData(CONTOURS_NEIGE_FINS);
+  }
+  map.on('zoom', affinerNeige);
+
   /** La couche avant laquelle placer une couche de saison ; 'fin' : juste après les couches du style de départ. */
   function ancre(avant) {
     if (avant !== 'fin') return map.getLayer(avant) ? avant : undefined;
@@ -575,6 +594,7 @@ export function brancherDetailsSaison(map, deps, jDepart) {
       }
       for (const [k, v] of Object.entries(e.paint)) map.setPaintProperty(id, k, v); // sans effet si rien ne change
     }
+    affinerNeige();
     // les touches d'aquarelle (une fois par jour, après le chargement), puis le tapis de feuilles près de l'écran
     if (tachesPretes) {
       const lieux = lieuxEnSaison(j, deps.lieux());
