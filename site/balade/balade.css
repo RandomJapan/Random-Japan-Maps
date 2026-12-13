@@ -524,3 +524,114 @@ body.en-danse .aide { bottom: var(--bas); }
   .tableau-offre { font-size: 15px; align-self: start; margin-top: 10px; }
   .tableau-offre b { font-size: 18px; margin-bottom: 4px; }
 }
+
+/* ---- le rôle du compagnon (role.js) : le sumo des compagnons (sumo.js). En haut : les deux lutteurs, leur élan, le cercle vu de côté, ce qui se passe */
+.arene {
+  z-index: 5; position: fixed; top: calc(env(safe-area-inset-top, 0px) + 66px); left: 50%; transform: translateX(-50%); box-sizing: border-box;
+  width: min(560px, calc(100vw - 20px)); padding: 8px 16px 9px; background: rgba(255, 250, 240, 0.95); pointer-events: none;
+}
+.arene-noms { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; line-height: 1.2; }
+.arene-noms > span { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 7px; }
+.arene-noms .lui { justify-content: flex-end; text-align: right; }
+.arene-noms b { font-size: 17px; font-weight: 800; }
+.arene-noms .moi b, .arene-mot .moi { color: #2f5f8a; }
+.arene-noms .lui b, .arene-mot .lui { color: var(--rouge-fonce); }
+.arene-noms small { font-size: 12.5px; color: var(--encre-2); flex-basis: 100%; }
+.arene-elan { display: inline-flex; gap: 3px; }
+.arene-elan i { width: 11px; height: 11px; border-radius: 50%; border: 2px solid var(--encre); box-sizing: border-box; }
+.arene-elan i.plein { background: #f2c443; }
+.arene-piste { position: relative; height: 14px; margin: 9px 8px 7px; border-radius: 7px; background: #e9dcc0; border: 2px solid var(--encre); }
+.arene-piste::before { content: ''; position: absolute; left: 50%; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: rgba(58, 50, 54, 0.35); }
+.arene-pion { position: absolute; top: -5px; width: 20px; height: 20px; margin-left: -10px; border-radius: 50%; border: 2px solid var(--encre); box-sizing: border-box; transition: left 0.4s ease-out; }
+.arene-pion.moi { background: #5b93c9; }
+.arene-pion.lui { background: var(--rouge); }
+.arene-mot { margin: 0; min-height: 1.45em; text-align: center; font-size: 16.5px; }
+.arene-mot > span { color: var(--encre-2); margin: 0 4px; }
+.arene-regle { margin: 3px 0 0; text-align: center; font-size: 12.5px; color: var(--encre-2); }
+.genre { font-weight: 800; }
+.genre.charge { color: #c8452e; }
+.genre.ruse { color: #6a4fb0; }
+.genre.garde { color: #2a7a4a; }
+.genre-rond { display: inline-block; width: 11px; height: 11px; margin-right: 6px; border-radius: 50%; border: 2px solid var(--encre); box-sizing: border-box; vertical-align: 0; }
+.genre-rond.charge { background: #dd5638; }
+.genre-rond.ruse { background: #8a6fd0; }
+.genre-rond.garde { background: #4aa06a; }
+.dialogue-choix small { font-size: 13px; color: var(--encre-2); white-space: nowrap; }
+.dialogue-choix .technique.pas-prete { opacity: 0.45; }
+@media (orientation: portrait) {
+  .dialogue-choix.nombreux.deux { grid-template-columns: repeat(2, 1fr); }
+  .dialogue-choix.nombreux.deux button { font-size: 16.5px; line-height: 1.25; }
+}
+/* (un téléphone tenu couché : une seule ligne entre les boutons du haut — un nom, la piste, l'autre nom ; ce qui se passe, dessous) */
+@media (max-height: 430px) {
+  .arene {
+    top: calc(env(safe-area-inset-top, 0px) + 6px); width: min(430px, calc(100vw - 430px)); padding: 5px 12px 6px;
+    display: grid; grid-template-columns: auto 1fr auto; align-items: center;
+  }
+  .arene-noms { display: contents; }
+  .arene-noms .moi { grid-area: 1 / 1; }
+  .arene-noms .lui { grid-area: 1 / 3; }
+  .arene-noms b { font-size: 15.5px; }
+  .arene-piste { grid-area: 1 / 2; margin: 0 14px; }
+  .arene-mot { grid-area: 2 / 1 / 3 / 4; min-height: 0; font-size: 15px; margin-top: 4px; }
+  .arene-mot:empty { display: none; }
+  .arene-noms small, .arene-regle { display: none; }
+}
+.carnet-role { display: flex; align-items: center; gap: 10px; margin: 10px 0 0; padding: 8px 12px; border: 2px dashed #b9a98c; border-radius: 10px; font-size: 14.5px; }
+.carnet-role .point { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: #3a3236; color: #f6f1e4; font-weight: 800; flex: none; }
+.carnet-role.gagne { border: 2px solid #c8452e; background: #fff4ee; }
+.carnet-role.gagne .point { background: #c8452e; }
+
+/* ---- le concours de fête (concours.js) : en haut, les trois notes et le total, puis le classement ; en bas, la piste de l'épreuve */
+.arene.concours { text-align: center; }
+.concours-titre { font-weight: 800; font-size: 16px; color: var(--rouge-fonce); }
+.concours-notes { display: flex; justify-content: center; gap: 8px; margin: 6px 0 4px; }
+.concours-notes > span { display: flex; flex-direction: column; flex: 1; max-width: 104px; padding: 3px 6px; border: 2px solid var(--encre); border-radius: 8px; background: #fffdf6; }
+.concours-notes small { font-size: 12px; color: var(--encre-2); }
+.concours-notes b { font-size: 19px; line-height: 1.2; }
+.concours-notes .total { background: #fff1c9; }
+.concours-liste { list-style: none; margin: 6px 0 2px; padding: 0; counter-reset: rang; text-align: left; }
+.concours-liste li { counter-increment: rang; display: flex; gap: 8px; padding: 3px 8px; border-radius: 6px; font-size: 16px; }
+.concours-liste li::before { content: counter(rang) '.'; font-weight: 800; }
+.concours-liste li span { flex: 1; }
+.concours-liste li.moi { background: #fff1c9; font-weight: 800; }
+.epreuve {
+  z-index: 5; position: fixed; left: 50%; bottom: 34px; transform: translateX(-50%); box-sizing: border-box;
+  width: min(440px, calc(100vw - 24px)); padding: 12px 16px 8px; background: rgba(255, 250, 240, 0.95); pointer-events: none;
+}
+.epreuve-piste { position: relative; height: 44px; border-radius: 22px; background: #e9dcc0; border: 2px solid var(--encre); overflow: hidden; }
+.epreuve-piste.rythme .cible { position: absolute; left: 18%; top: 50%; width: 38px; height: 38px; margin: -19px 0 0 -19px; border-radius: 50%; border: 4px solid var(--rouge); background: rgba(255, 255, 255, 0.65); box-sizing: border-box; }
+.epreuve-piste.rythme i { position: absolute; top: 50%; width: 24px; height: 24px; margin: -12px 0 0 -12px; border-radius: 50%; background: #5b93c9; border: 2px solid var(--encre); box-sizing: border-box; }
+.epreuve-piste.rythme i.parfait, .epreuve-piste.rythme i.bien, .epreuve-piste.rythme i.juste { transform: scale(1.5); opacity: 0; transition: transform 0.25s, opacity 0.3s; }
+.epreuve-piste.rythme i.parfait { background: #f2c443; }
+.epreuve-piste.rythme i.bien { background: #4aa06a; }
+.epreuve-piste.rythme i.juste { background: #b9a98c; }
+.epreuve-piste.rythme i.rate { background: #8a8680; opacity: 0.4; }
+.epreuve-piste.jauge .zone { position: absolute; right: 0; top: 0; bottom: 0; background: #bfe3c8; }
+.epreuve-piste.jauge .zone.or { background: #f6dc8a; }
+.epreuve-piste.jauge .plein { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: rgba(91, 147, 201, 0.8); border-right: 3px solid var(--encre); }
+.epreuve-piste.temps { display: flex; justify-content: space-around; align-items: center; height: 52px; background: none; border: 0; overflow: visible; }
+.epreuve-piste.temps span { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 50%; border: 3px solid var(--encre); background: #fffdf6; font-weight: 800; font-size: 20px; color: var(--encre-2); opacity: 0.45; box-sizing: border-box; }
+.epreuve-piste.temps span.dit { opacity: 1; background: #5b93c9; color: #fff; }
+.epreuve-piste.temps span.pose { border-style: dashed; }
+.epreuve-piste.temps span.pose.dit { border-style: solid; }
+.epreuve-piste.temps span.pose.parfait { background: #f2c443; color: var(--encre); }
+.epreuve-piste.temps span.pose.bien { background: #4aa06a; }
+.epreuve-piste.temps span.pose.juste { background: #b9a98c; }
+.epreuve-piste.temps span.pose.rate { background: #8a8680; }
+.epreuve-note { margin: 6px 0 0; min-height: 1.4em; text-align: center; font-weight: 800; font-size: 18px; animation: epreuve-mot 0.35s ease-out; }
+.epreuve-note.parfait { color: #b8860b; }
+.epreuve-note.bien { color: #2a7a4a; }
+.epreuve-note.juste { color: var(--encre-2); }
+.epreuve-note.rate { color: var(--rouge-fonce); }
+@keyframes epreuve-mot { from { transform: scale(1.5); opacity: 0.3; } to { transform: scale(1); opacity: 1; } }
+@media (orientation: portrait) { .epreuve { bottom: 215px; } }
+@media (max-height: 430px) {
+  .epreuve { bottom: 8px; width: min(380px, calc(100vw - 400px)); padding: 8px 12px 4px; }
+  .epreuve-piste { height: 36px; }
+  .arene.concours { display: block; }
+  .concours-titre { display: none; }
+  .concours-notes { margin: 0; }
+  .concours-notes > span { flex-direction: row; justify-content: center; align-items: baseline; gap: 5px; padding: 1px 4px; }
+  .concours-liste li { font-size: 14.5px; padding: 1px 8px; }
+}

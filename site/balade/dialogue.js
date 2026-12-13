@@ -46,6 +46,8 @@ export function creerDialogue(el, son = null) {
     el.choix.innerHTML = options.map((o, i) => `<button type="button" data-i="${i}">${o}</button>`).join('');
     // (de courtes options, plus de trois : sur un écran en hauteur, en grille sur toute la largeur, au-dessus de la boîte)
     el.choix.classList.toggle('nombreux', !!reglages.grille && options.length > 3);
+    // (grille 2 : deux colonnes, pour des options un peu longues : les techniques du sumo des compagnons)
+    el.choix.classList.toggle('deux', reglages.grille === 2);
     el.choix.hidden = false;
     choixCourant = reglages.depart || 0;
     marquer();

@@ -166,6 +166,8 @@ export const infos = {
     { id: 'honkan', motif: 'yudama', ja: '神の湯', encre: '#2f5a8a', forme: 'carre' },
     { id: 'sora', motif: 'heron', ja: '空の散歩道', encre: '#3a7a6a' },
   ],
+  // (le rôle du compagnon, role.js : ici, un concours de fête)
+  role: { jeu: 'concours', talents: ['pon', 'chapu', 'saya'] },
   get textes() { return TEXTES; },
 };
 
@@ -1844,6 +1846,19 @@ export function construire(ctx) {
     ...infos, textes: TEXTES,
     objets, monde, terrain, etiquettes, passants, daims: [], interactions, actionDaim: null, vapeurs, bancs, lumieres, actionBete, animes,
     secret: 'botchan', marchand: MARCHAND, tour: TOUR,
+    // (les talents en balade, talents.js : le mandarinier de Pon sur la place, le baquet de Chapu dans la cour des deux bains, la lanterne de
+    // Saya dans la cour de Yu Jinja ; des endroits inventés pour le jeu)
+    talents: [{ id: 'pon', x: -59.0, z: 95.0 }, { id: 'chapu', x: -113.65, z: -26.5 }, { id: 'saya', x: 47.5, z: 55.2, ry: -PI / 2 }],
+    // le concours de fête (concours.js) : l'estrade au sud de la place Hōjōen, le dos à la rue, tournée vers la place (le nord) ; ses trois
+    // juges, dans l'ordre des épreuves : le rythme (c'est à lui qu'on parle pour monter sur scène), le saut, le charme
+    concours: {
+      x: -90, z: 97.6, cap: PI,
+      juges: [
+        { id: 'jugeRythme', nom: { fr: 'Le maître du tambour', en: 'The drum master', ja: 'たいこの　ししょう' }, tenue: { taille: 1.04, peau: '#e0b48c', cheveux: '#2a2226', coiffure: 'rase', chapeau: { sorte: 'bandeau', c: '#f4f0e6' }, haut: '#2f4a7a', manches: 'courtes', col: '#f4f0e6', bas: { sorte: 'pantalon', c: '#f4f0e6' }, chaussures: '#c8a868', semelle: '#8a6a3a' } },
+        { id: 'jugeSaut', nom: { fr: 'Le chef des acrobates', en: 'The head acrobat', ja: 'はしごのりの　かしら' }, tenue: { taille: 1.0, peau: '#ecc4a0', cheveux: '#8a8680', coiffure: 'court', chapeau: { sorte: 'bandeau', c: '#c8402c' }, haut: '#2a3550', manches: 'longues', col: '#c8402c', bas: { sorte: 'pantalon', c: '#2a3550' }, chaussures: '#2f2c30', semelle: '#2f2c30' } },
+        { id: 'jugeCharme', nom: { fr: 'La professeure de danse', en: 'The dance teacher', ja: 'おどりの　せんせい' }, tenue: { taille: 0.92, peau: '#f4d0b0', cheveux: '#d8d4cc', coiffure: 'chignon', haut: '#8a5a8a', manches: 'kimono', col: '#f4efe2', bas: { sorte: 'jupe', c: '#8a5a8a' }, ceinture: '#e8c76a', chaussures: '#c8a868', semelle: '#8a6a3a' } },
+      ],
+    },
     // Sumi : sur la place de la gare, dans la fourche entre le chemin de la galerie et celui de l'horloge (à trois pas et demi de chacun), sa toile
     // tournée vers l'arrivée ; son tableau : le mécanicien du train de Botchan
     peintre: { x: -97, z: 85.6, cap: -1.11, tableau: 'untenshi' },

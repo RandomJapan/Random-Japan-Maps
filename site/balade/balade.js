@@ -33,6 +33,9 @@ import { creerStyle, matieresStyle, eclairerParLampes, LAMPES_GLSL, EAU_GLSL, pa
 import { creerHeros, creerPersonnage, creerCompagnon, COMPAGNONS, COMPAGNONS_SECRETS, creerDaim, creerMarchand } from './personnages.js';
 import { creerPassant, avancerPassant, tourner, lisse, pointDuBanc, ASSIS } from './monde.js';
 import { creerEtiquettes } from './etiquettes.js';
+import { installerSumo, carnetSumo } from './sumo.js';
+import { installerConcours, carnetConcours } from './concours.js';
+import { installerTalents, carnetTalents } from './talents.js';
 import { TEXTES, LANGUES, choisirLangue } from './textes.js';
 import { creerDialogue } from './dialogue.js';
 import { creerCarnet, dessinTampon, aLeTampon, ajouterTampon, lireTampons } from './carnet.js';
@@ -107,6 +110,12 @@ const LIEU = LIEUX[params.get('lieu')] ? params.get('lieu') : 'itsukushima';
 // En essai : en mode développeur seulement, comme un nouveau lieu ; un visiteur garde le style « encre » d'avant, au pixel près. ?style=doux ou
 // ?style=encre l'impose (pour comparer). Pour le sortir pour tout le monde : GRAPHISMES_EN_ESSAI à false.
 const GRAPHISMES_EN_ESSAI = true;
+// Le rôle du compagnon (role.js, 2026-12-13 ; le propriétaire : « une sorte de combat un peu à la Pokémon où tu utilises ton compagnon… », puis
+// « la 1 ou la 2 en fonction du lieu, ça alterne… et on peut aussi rajouter les talents en balade ») : le sumo des compagnons (sumo.js), le
+// concours de fête, les talents en balade. En essai : en mode développeur seulement, quel que soit le lieu ; un visiteur n'en voit ni le cercle,
+// ni le rival, ni la ligne du carnet. Pour le sortir pour tout le monde : ROLE_EN_ESSAI à false.
+const ROLE_EN_ESSAI = true;
+const ROLE = !ROLE_EN_ESSAI || modeDev();
 const DOUX = params.get('style') === 'doux' || (params.get('style') !== 'encre' && (!GRAPHISMES_EN_ESSAI || modeDev()));
 /** Les pièces de tenue qu'on voit : sans celles des lieux en essai, pour un visiteur ; les pièces d'hiver du calendrier de l'Avent de
  *  la carte (tenues.js, noel), seulement celles qu'il a ouvertes (toutes en mode développeur) : rien à chercher ici, ni après Noël. */
@@ -236,6 +245,14 @@ function construire() {
     if (v.length >= 6) lieu.peintre.autre = { tableau: 'voyageur', ...lieu.peintre.autre, x: v[3], z: v[4], cap: v[5] };
   }
   const inkami = installerInkami(lieu, ctx, { parler: () => parlerPeintre(), regarder: (id) => regarderTableau(id) });
+  // le rôle du compagnon (role.js) : ce que le lieu déclare (lieu.sumo…) s'ajoute à son décor, à ses passants, à ce qu'on y fait ; ce que le
+  // moteur prête (lu au moment de s'en servir : rien de tout cela n'existe encore ici)
+  const envRole = {
+    get M() { return M; }, get jeu() { return jeu; }, get dialogue() { return dialogue; }, get renard() { return renard; },
+    get espece() { return espece || 'kon'; }, get langue() { return langue; }, get etat() { return etat; },
+    attendre: (ms) => attendre(ms), panDe: (x, z) => panDe(x, z), nomCompagnon: (e) => tcDe(e, 'nom'), koban: (id, ruban, phrase) => gagnerKoban(id, ruban, phrase),
+  };
+  const role = { sumo: ROLE ? installerSumo(lieu, ctx, envRole) : null, concours: ROLE ? installerConcours(lieu, ctx, envRole) : null, talents: ROLE ? installerTalents(lieu, ctx, envRole) : null };
   // le vent du lieu : d'où il pousse, sa force
   mats.vent.ventDir.value.set(...(lieu.vent?.dir || [0.6, 0.8])).normalize();
   mats.vent.ventForce.value = lieu.vent?.force ?? 1;
@@ -449,7 +466,7 @@ function construire() {
   carteAbri(decor, lieu, mats.abri);
   M = {
     carte, effets, lueurs, betes, mouilleJoueur, mouilleKon, feuillage: densiteFeuillage(lieu), bruitage: creerBruitage({ oiseaux: lieu.oiseaux || [], ambiances: lieu.ambiances || [], betes: [...(lieu.betes?.chats?.length ? ['miaou', 'ronron'] : []), ...(lieu.betes?.chiens?.length ? ['ouaf'] : [])], extras: lieu.sons || [] }), musique: creerMusique(lieu.id), focale: 800,
-    marchand, feux, chutes, barque, miroir, sac: new Set(), trace: null, saison: 'ete', flash: { v: 0, c: new THREE.Color() }, hemiBase: { intensite: 0, couleur: new THREE.Color() },
+    marchand, feux, chutes, barque, miroir, role, sac: new Set(), trace: null, saison: 'ete', flash: { v: 0, c: new THREE.Color() }, hemiBase: { intensite: 0, couleur: new THREE.Color() },
     style, jour, ctx, mats, lieu, groupe, decor, decorsDedans, traitsDecor, voyageurs, compagnons, kon: null, cadre: null, passants, daims, mouettes, eau, courants, ciel, soleil, hemi, etoiles, vapeurs, rais, touffes, finale: passeFinale(THREE, style, { zInverse: rendu.capabilities.reversedDepthBuffer, echantillons: params.get('aa') === '0' ? 0 : 4, flou: params.get('flou') !== '0', creux: params.get('creux') === 'voir' ? 'voir' : params.get('creux') !== '0' }), cible: null, sauvage: null, nuit: { v: 0, cible: 0, fin: null } };
   // (lieu.flou : [début, fin] du lointain flou, en mètres ; 2026-10-29, Motonosumi : « le fond est un peu flou », ses falaises
   // à 50–150 m)
@@ -2154,7 +2171,7 @@ const texteTampon = (L, tp) => {
 const dialogue = creerDialogue({ boite: $('.dialogue'), nom: $('.dialogue-nom'), texte: $('.dialogue-texte'), suite: $('.dialogue-suite'), choix: $('.dialogue-choix') }, son);
 // le carnet montre tous les lieux, dans l'ordre de LIEUX (leurs infos suffisent : pas besoin de les construire)
 const carnet = creerCarnet({ fond: $('.fond-carnet'), page: $('.carnet') }, {
-  lieux: () => Object.values(LIEUX).map(({ infos: L }) => ({ id: L.id, nom: nomDe(L), nomJa: L.nomJa, tampons: L.tampons, textes: L.textes })),
+  lieux: () => Object.values(LIEUX).map(({ infos: L }) => ({ id: L.id, nom: nomDe(L), nomJa: L.nomJa, tampons: L.tampons, textes: L.textes, role: L.role })),
   t, texteLieu: texteTampon,
   // la récompense de tous les tampons du lieu (tenues.js), gagnée ou à gagner
   recompense: (L, complet) => {
@@ -2171,6 +2188,10 @@ const carnet = creerCarnet({ fond: $('.fond-carnet'), page: $('.carnet') }, {
     else if (id && complet) h = `<p class="carnet-secret"><span class="point">？</span><span>${T.carnetSecret}</span></p>`;
     // (un secret en plus, une fois trouvé : la grotte de l'ermite des Trente Bouddhas)
     for (const e of SECRETS_EN_PLUS[L.id] || []) if (secretTrouve(e)) h += `<p class="carnet-secret trouve">${dessinKoban(30, `c-${e}`)}<span>${T.carnetSecretTrouve(T.secrets[e])}</span></p>`;
+    // (le rôle du compagnon, role.js : où l'on en est du sumo ou du concours du lieu)
+    if (ROLE && L.role?.jeu === 'sumo') h += carnetSumo(L.id, langue);
+    if (ROLE && L.role?.jeu === 'concours') h += carnetConcours(L.id, langue);
+    if (ROLE) h += carnetTalents(L, langue);
     if (kobanTrouves() > 0) h += `<p class="carnet-koban">${dessinKoban(22, 'c-total')}<span>${T.carnetKoban(koban())}</span></p>`;
     return h;
   },
@@ -3161,6 +3182,19 @@ async function decouvrirSecret(id) {
   M.bruitage.cri(espece, { pan: panDe(renard.x, renard.z) });
   await dialogue.dire(tc('koban'), { qui: tc('nom') });
   if (memoire.lire('baladeMarchandVu') !== 'oui' && T.marchandOu[M.lieu.id]) await dialogue.dire([T.marchandOu[M.lieu.id]]);
+}
+
+/** Un koban gagné autrement qu'en trouvant un secret (le sumo des compagnons, role.js) : la pièce qui tourne, son ruban, une phrase ; vrai s'il est nouveau. */
+async function gagnerKoban(id, ruban, phrase) {
+  if (!trouverSecret(id)) return false;
+  const el = $('.tampon-obtenu');
+  el.innerHTML = `<div class="tampon-papier piece-gagnee koban-gagne"><span class="ruban">${ruban}</span><div class="tampon-presse koban-tourne">${dessinKoban(120, 'obtenu')}</div></div>`;
+  el.hidden = false;
+  son.koban();
+  await attendre(1100);
+  await dialogue.dire(phrase);
+  el.hidden = true;
+  return true;
 }
 
 /**
@@ -4218,7 +4252,10 @@ function dessiner(dt, temps) {
       c.objet.rotation.y = q.cap;
       c.animer(dt, 0, temps + i * 0.9);
     });
-  } else {
+  }
+  // (le rôle du compagnon : au sumo, le compagnon du rival près de lui ; pendant un duel ou un concours, c'est le jeu qui place le compagnon)
+  const enDuel = M.role.sumo?.dessiner(dt, temps, { trio: trio.actif }), enConcours = M.role.concours?.dessiner(dt, temps), enTalent = M.role.talents?.dessiner(dt, temps);
+  if (!trio.actif && !enDuel && !enConcours && !enTalent) {
     kon.objet.position.set(renard.x, renard.y, renard.z);
     kon.objet.rotation.y = renard.cap;
     pasKon = kon.animer(dt, renard.vitesse, temps, renard.nage);
