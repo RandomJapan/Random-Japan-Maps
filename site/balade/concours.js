@@ -137,14 +137,23 @@ export function noter(juges, doue) {
   return { note: Math.min(10, Math.round(ratio * 10) + (sansFaute ? 1 : 0)), bonus: sansFaute && Math.round(ratio * 10) < 10 };
 }
 
+/** Le jury, qui va de fête en fête : dans l'ordre des épreuves (le rythme, le saut, le charme). Un lieu peut donner les siens (concours.juges). */
+const JURY = [
+  { id: 'jugeRythme', nom: { fr: 'Le maître du tambour', en: 'The drum master', ja: 'たいこの　ししょう' }, tenue: { taille: 1.04, peau: '#e0b48c', cheveux: '#2a2226', coiffure: 'rase', chapeau: { sorte: 'bandeau', c: '#f4f0e6' }, haut: '#2f4a7a', manches: 'courtes', col: '#f4f0e6', bas: { sorte: 'pantalon', c: '#f4f0e6' }, chaussures: '#c8a868', semelle: '#8a6a3a' } },
+  { id: 'jugeSaut', nom: { fr: 'Le chef des acrobates', en: 'The head acrobat', ja: 'はしごのりの　かしら' }, tenue: { taille: 1.0, peau: '#ecc4a0', cheveux: '#8a8680', coiffure: 'court', chapeau: { sorte: 'bandeau', c: '#c8402c' }, haut: '#2a3550', manches: 'longues', col: '#c8402c', bas: { sorte: 'pantalon', c: '#2a3550' }, chaussures: '#2f2c30', semelle: '#2f2c30' } },
+  { id: 'jugeCharme', nom: { fr: 'La professeure de danse', en: 'The dance teacher', ja: 'おどりの　せんせい' }, tenue: { taille: 0.92, peau: '#f4d0b0', cheveux: '#d8d4cc', coiffure: 'chignon', haut: '#8a5a8a', manches: 'kimono', col: '#f4efe2', bas: { sorte: 'jupe', c: '#8a5a8a' }, ceinture: '#e8c76a', chaussures: '#c8a868', semelle: '#8a6a3a' } },
+];
+
 /**
+ * Le lieu déclare concours: { x, z, cap (vers où regarde la scène : son public), public: [X, Z] (où se tient le voyageur, dans le repère de
+ * la scène ; sinon devant elle, derrière la caméra), etroit (les juges serrés devant la scène) ou places ([[X, Z] × 3] : où ils se tiennent) }.
  * Installe le concours du lieu (lieu.concours), s'il en a un : l'estrade, les trois juges, ce qu'on y fait. env : ce que le moteur prête
  * (balade.js). Rend { actif, dessiner(dt, temps) } : pendant le concours, dessiner place le compagnon sur la scène (il rend alors vrai).
  */
 export function installerConcours(lieu, ctx, env) {
   const C = lieu.concours;
   if (!C) return null;
-  const { monde } = lieu, y0 = C.y ?? monde.hauteur(C.x, C.z), L = 4.4, P = 2.4, HS = 0.5;
+  const { monde } = lieu, y0 = C.y ?? monde.hauteur(C.x, C.z), L = 4.4, P = 2.4, HS = 0.5, JUGES = C.juges || JURY;
   // (le repère de la scène : X vers sa droite, Z vers le public)
   const fx = Math.sin(C.cap), fz = Math.cos(C.cap), rx = Math.cos(C.cap), rz = -Math.sin(C.cap);
   const ou = (X, Z = 0) => [C.x + rx * X + fx * Z, C.z + rz * X + fz * Z];
@@ -154,7 +163,9 @@ export function installerConcours(lieu, ctx, env) {
   {
     const a = ctx.atelier(), ROUGE = '#c8402c', BLANC = '#f4efe4', BOIS = '#6a4a30', zf = -P / 2 + 0.1;
     a.boite(L, 0.12, P, '#c79a62', { y: HS - 0.06, nuance: 0.03 })
-      .boite(L - 0.12, HS - 0.12, P - 0.12, '#7a5636', { y: (HS - 0.12) / 2 });
+      .boite(L - 0.12, HS - 0.12, P - 0.12, '#7a5636', { y: (HS - 0.12) / 2 })
+      // (son pied s'enfonce de 50 cm : sur un sol qui penche un peu, rien ne reste en l'air du côté qui descend)
+      .boite(L - 0.14, 0.52, P - 0.14, '#6a4a2e', { y: -0.24, trait: false });
     for (let i = 0; i < 11; i++) a.boite(L / 11, HS - 0.17, 0.03, i % 2 ? BLANC : ROUGE, { x: -L / 2 + (i + 0.5) * (L / 11), y: (HS - 0.17) / 2 + 0.02, z: P / 2 - 0.045, trait: false });
     for (const sg of [-1, 1]) a.boite(0.14, 3.0, 0.14, BOIS, { x: sg * (L / 2 - 0.1), y: HS + 1.5, z: zf });
     a.boite(L + 0.3, 0.16, 0.2, BOIS, { y: HS + 3.0, z: zf })
@@ -182,13 +193,14 @@ export function installerConcours(lieu, ctx, env) {
   }
 
   // ---- les trois juges, au pied de la scène : celui du rythme à gauche (on lui parle pour monter sur scène), les deux autres à droite
-  const PLACES = [[-3.25, 1.7], [3.05, 1.7], [3.95, 2.45]];
-  C.juges.forEach((j, k) => {
+  // (etroit : là où la place manque en largeur — un quai, une terrasse —, ils se serrent devant les coins de la scène : 5,6 m au lieu de 8,6)
+  const PLACES = C.places || (C.etroit ? [[-2.35, 2.05], [2.25, 2.0], [2.4, 3.0]] : [[-3.25, 1.7], [3.05, 1.7], [3.95, 2.45]]);
+  JUGES.forEach((j, k) => {
     const [x, z] = ou(...PLACES[k]);
     lieu.passants.push({ id: j.id, x, z, cap: capVers(...PLACES[k], 0, 0.4), tenue: j.tenue });
     lieu.interactions.push({ id: k ? `concours-${EPREUVES[k]}` : 'concours', passant: j.id, verbe: 'parler', action: (jeu) => (k ? conseil(k) : lancer(jeu)) });
   });
-  const nomJuge = (k) => C.juges[k].nom[env.langue] || C.juges[k].nom.en;
+  const nomJuge = (k) => JUGES[k].nom[env.langue] || JUGES[k].nom.en;
   const conseil = (k) => env.dialogue.dire(textes(env.langue).juges[EPREUVES[k]], { qui: nomJuge(k) });
 
   // ---- l'affichage : en haut, les trois notes et le total ; en bas, la piste de l'épreuve
@@ -332,7 +344,10 @@ export function installerConcours(lieu, ctx, env) {
 
     // ---- en place : le voyageur dans le public, face à la scène (la caméra est juste devant lui : on voit la scène par ses yeux, sans qu'il
     // cache un juge) ; le compagnon saute sur les planches
-    const debout = innerWidth < innerHeight, RECUL = debout ? 5.6 : 7.4, JOUEUR = [0.2, RECUL + 0.7], PIED = [0, P / 2 + 0.9];
+    const debout = innerWidth < innerHeight, RECUL = debout ? 5.6 : 7.4, PIED = [0, P / 2 + 0.9];
+    // (où se tient le voyageur : derrière la caméra s'il y a du sol où marcher, de plain-pied ; sinon au pied de la scène, à gauche)
+    const tenable = ([X, Z]) => { const [x, z] = ou(X, Z), y = monde.hauteur(x, z, y0 + 0.4); return Math.abs(y - y0) < 0.25 && monde.libre(x, z, y); };
+    const JOUEUR = C.public || [[0.2, RECUL + 0.7], [0.2, RECUL + 0.2], [-2.3, 3.1], [2.3, 3.4]].find(tenable) || [-2.3, 3.1];
     const [jx, jz] = ou(...JOUEUR), [cx, cz] = ou(0.2, RECUL), [vx, vz] = ou(0, debout ? 1.1 : 0.2);
     await jeu.fondu(true);
     jeu.placer(jx, jz, capVers(...JOUEUR, 0, 0), y0);

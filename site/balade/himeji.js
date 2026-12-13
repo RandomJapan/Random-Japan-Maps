@@ -157,6 +157,8 @@ export const infos = {
     { id: 'tenshu', motif: 'tenshu', ja: '大天守', encre: '#2a2a2a', forme: 'carre' },
     { id: 'koi', motif: 'koi', ja: '内堀', encre: '#c8582a' },
   ],
+  // (le rôle du compagnon, role.js : ici, un sumo des compagnons)
+  role: { jeu: 'sumo', talents: ['gao', 'fuwa', 'chapu'] },
   get textes() { return TEXTES; },
 };
 
@@ -2615,6 +2617,9 @@ export function construire(ctx) {
     // d'artifice, tirés derrière le donjon)
     // (Sumi, le peintre d'Inkami, son étal et son tableau — inkami.js, 2026-11-19 : sur l'herbe à droite de l'allée, après la grande porte ; le second tableau (le portrait du voyageur) contre le rempart de la première terrasse)
     peintre: { x: 3.2, z: 16.2, cap: 5.76, tableau: 'samourai', autre: { x: -8.1, z: -18.6, cap: 0.0, tableau: 'voyageur' } },
+    // (le rôle du compagnon, en mode développeur : les talents en balade, talents.js, et le sumo des compagnons, sumo.js ; des endroits inventés pour le jeu)
+    talents: [{ id: 'gao', x: 0.0, z: -4.5 }, { id: 'fuwa', x: 0.5, z: -19.5 }, { id: 'chapu', x: -35.0, z: 21.0 }],
+    sumo: { x: 1.5, z: 4.7, cap: PI, cote: -1 },
     secret: 'okiku', marchand: MARCHAND, sons: ['assiette', 'plouf', 'cloche', 'claque', 'papier'],
     feux: { x: 0, y: 0, z: -125, large: 60, haut: [50, 74] },
     // les douves : une eau calme, verte, où l'on voit passer les carpes ; le long des bords, le reflet gris des murs

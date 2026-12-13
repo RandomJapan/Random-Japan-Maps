@@ -9,12 +9,13 @@ sys.path.insert(0, __file__.rsplit('\\', 1)[0].rsplit('/', 1)[0])
 from commun import Balade, opt, ARGS
 sys.stdout.reconfigure(encoding='utf-8')
 LIEU = opt('--lieu') or sys.exit(__doc__)
+# (les quatre nombres : ce qui ne suit pas une option — « --port 8127 » n'en est pas un)
 nombres = []
-for a in ARGS:
+for i, a in enumerate(ARGS):
+    if i and ARGS[i - 1].startswith('--'): continue
     try: nombres.append(float(a))
     except ValueError: pass
 PAS = float(opt('--pas', '0.5'))
-if opt('--pas'): nombres.remove(PAS)
 if len(nombres) < 4: sys.exit(__doc__)
 X0, X1, Z0, Z1 = nombres[:4]
 

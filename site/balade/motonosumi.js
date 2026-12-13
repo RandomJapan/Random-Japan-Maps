@@ -378,6 +378,8 @@ export const infos = {
     { id: 'shiofuki', motif: 'shiofuki', ja: '龍宮の潮吹', encre: '#1f6a9a' },
     { id: 'kitsune', motif: 'aburaage', ja: '白狐', encre: '#a8642a', forme: 'carre' },
   ],
+  // (le rôle du compagnon, role.js : ici, un sumo des compagnons)
+  role: { jeu: 'sumo', talents: ['kon', 'fuwa', 'saya'] },
   get textes() { return TEXTES; },
 };
 
@@ -1996,6 +1998,9 @@ export function construire(ctx) {
     // (le secret, tresors.js ; le marchand ; les sons à fabriquer en plus ; les feux d'artifice, au-dessus de la mer, au nord)
     // (Sumi, le peintre d'Inkami, son étal et son tableau — inkami.js, 2026-11-19 : dans le coin sud-est de l'esplanade, entre le bureau des amulettes et la haie)
     peintre: { x: 10.2, z: 28.0, cap: -2.45, tableau: 'pecheur' },
+    // (le rôle du compagnon, en mode développeur : les talents en balade, talents.js, et le sumo des compagnons, sumo.js ; des endroits inventés pour le jeu)
+    talents: [{ id: 'kon', x: -18.5, z: -37.0 }, { id: 'fuwa', x: -10.0, z: -54.0 }, { id: 'saya', x: -11.5, z: 28.5 }],
+    sumo: { x: -9.5, z: -46.5, cap: PI / 2, cote: -1 },
     secret: 'torii124', marchand: MARCHAND, sons: ['claque', 'papier', 'piece', 'tombe', 'saisen', 'oiseau/shiofuki'],
     feux: { x: -10, y: 0, z: -185, large: 80, haut: [40, 64] },
     // les mouettes (mouettes.js) : au-dessus de la mer et de la crique ; posées sur les buttes, au bord du plateau, et sur le

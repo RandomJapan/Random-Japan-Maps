@@ -392,6 +392,8 @@ export const infos = {
     { id: 'shiraike', motif: 'shiraike', ja: '白池', encre: '#5a8a8a', forme: 'carre' },
     { id: 'chinoike', motif: 'chinoike', ja: '血の池', encre: '#a8281c' },
   ],
+  // (le rôle du compagnon, role.js : ici, un concours de fête)
+  role: { jeu: 'concours', talents: ['chapu', 'gao', 'pon'] },
   get textes() { return TEXTES; },
 };
 
@@ -2423,6 +2425,9 @@ export function construire(ctx) {
     // d'artifice, au-dessus de la baie de Beppu, à l'est : de la rue, on les voit au bout)
     // (Sumi, le peintre d'Inkami, son étal et son tableau — inkami.js, 2026-11-19 : au bout est de la rue de Kannawa, contre une façade à claire-voie ; le second tableau devant la haie, près de l'entrée de l'enfer de la Marmite)
     peintre: { x: 79.6, z: 0.6, cap: 0.0, tableau: 'tamago', autre: { x: 7.0, z: -3.4, cap: 0.0, tableau: 'yukata' } },
+    // (le rôle du compagnon, en mode développeur : les talents en balade, talents.js, et le concours de fête, concours.js ; des endroits inventés pour le jeu)
+    talents: [{ id: 'chapu', x: 23.0, z: 5.5 }, { id: 'gao', x: 63.3, z: -1.7 }, { id: 'pon', x: -7.0, z: 3.0 }],
+    concours: { x: 14.8, z: 2.8, cap: PI },
     secret: 'ippen', marchand: MARCHAND, sons: ['claque', 'papier', 'plouf', 'bulle', 'pschitt', 'oiseau/geyser', 'oiseau/ronfle'],
     feux: { x: 175, y: 0, z: -10, large: 70, haut: [45, 70] },
     // les bêtes (betes.js) : deux chats qui se chauffent sur le sol tiède, des papillons (les asagimadara de l'enfer de la

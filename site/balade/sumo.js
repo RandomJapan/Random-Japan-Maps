@@ -158,6 +158,34 @@ export function choixRival(B, niveau, histo, hasard = Math.random) {
 }
 
 /**
+ * Les rivaux, un par lieu (inventés : des enfants du coin, et leur compagnon). especes : son compagnon, le premier que le voyageur n'a pas.
+ * Un lieu peut donner le sien (sumo.rival) ; un lieu sans rival ici ni chez lui reçoit le premier.
+ */
+const TENUE = { taille: 0.8, peau: '#ecc4a0', cheveux: '#2a2226', coiffure: 'court', chaussures: '#c8a868', semelle: '#8a6a3a' };
+const RIVAUX = {
+  defaut: { nom: { fr: 'Le jeune lutteur', en: 'The young wrestler', ja: 'ちびっこ　りきし' }, especes: ['pon', 'kon'],
+    tenue: { ...TENUE, chapeau: { sorte: 'bandeau', c: '#f4f0e6' }, haut: '#2f4a7a', manches: 'courtes', col: '#f4f0e6', bas: { sorte: 'short', c: '#f4f0e6' } } },
+  aogashima: { nom: { fr: 'La fille de l’île', en: 'The island girl', ja: 'しまの　むすめ' }, especes: ['chapu', 'gao'],
+    tenue: { ...TENUE, peau: '#d9a878', coiffure: 'queue', chapeau: { sorte: 'bandeau', c: '#f4f0e6' }, haut: '#3a7a8a', manches: 'courtes', bas: { sorte: 'short', c: '#f4f0e6' } } },
+  himeji: { nom: { fr: 'L’apprenti samouraï', en: 'The samurai apprentice', ja: 'みならい　ざむらい' }, especes: ['gao', 'saya'],
+    tenue: { ...TENUE, taille: 0.84, coiffure: 'queue', chapeau: { sorte: 'bandeau', c: '#f4f0e6' }, haut: '#2f3a5a', manches: 'kimono', col: '#f4f0e6', bas: { sorte: 'hakama', c: '#55525c' }, ceinture: '#2a2226' } },
+  kinkakuji: { nom: { fr: 'L’écolière en voyage scolaire', en: 'The schoolgirl on a trip', ja: 'しゅうがくりょこうの　こ' }, especes: ['kon', 'pon'],
+    tenue: { ...TENUE, coiffure: 'nattes', chapeau: { sorte: 'ecolier', c: '#f2d24a' }, haut: '#f4f0e6', manches: 'courtes', bas: { sorte: 'jupe', c: '#2a3550' }, sac: { sorte: 'randoseru', c: '#c8402c' }, chaussures: '#f4f0e6', semelle: '#c8c4bc' } },
+  motonosumi: { nom: { fr: 'Le fils du pêcheur', en: 'The fisherman’s son', ja: 'りょうしの　むすこ' }, especes: ['fuwa', 'kon'],
+    tenue: { ...TENUE, peau: '#d9a878', chapeau: { sorte: 'paille', c: '#e8d08a', c2: '#c8402c' }, haut: '#4a6a8a', manches: 'courtes', bas: { sorte: 'short', c: '#3a4a5a' } } },
+  udo: { nom: { fr: 'La ramasseuse de coquillages', en: 'The seashell collector', ja: 'かいがら　ひろいの　こ' }, especes: ['chapu', 'fuwa'],
+    tenue: { ...TENUE, peau: '#e0b48c', coiffure: 'nattes', chapeau: { sorte: 'soleil', c: '#f4f0e6', c2: '#e8a04a' }, haut: '#e8a04a', manches: 'courtes', bas: { sorte: 'short', c: '#f4f0e6' } } },
+  iiyama: { nom: { fr: 'Le roi des boules de neige', en: 'The snowball king', ja: 'ゆきがっせんの　おうさま' }, especes: ['pon', 'saya'],
+    tenue: { ...TENUE, chapeau: { sorte: 'bonnet', c: '#2f4a7a', c2: '#f4f0e6' }, doudoune: '#c8402c', doudoune2: '#f4f0e6', echarpe: '#e8c76a', echarpe2: '#f4f0e6', haut: '#c8402c', manches: 'longues', bas: { sorte: 'pantalon', c: '#3a4a5a' }, chaussures: '#5a4030', semelle: '#2f2c30' } },
+  tottori: { nom: { fr: 'La coureuse des dunes', en: 'The dune runner', ja: 'さきゅうの　ランナー' }, especes: ['saya', 'gao'],
+    tenue: { ...TENUE, coiffure: 'queue', chapeau: { sorte: 'casquette', c: '#f4f0e6', c2: '#c8402c' }, haut: '#e8c76a', manches: 'courtes', bas: { sorte: 'short', c: '#2a3550' }, chaussures: '#f4f0e6', semelle: '#c8402c' } },
+};
+
+/**
+ * Le lieu déclare sumo: { x, z, cap (l'axe du cercle : du voyageur vers le rival), cote (1 ou -1 : de quel côté se met la caméra),
+ * rayon, banniere ([x, z] ; null : pas de bannière ; rien : derrière le cercle, du côté du rival), rival (sinon celui de RIVAUX),
+ * gens ({ rival: [x, z], joueur: [x, z] } : là où l'on ne marche pas jusqu'au cercle — une pelouse derrière une clôture —, le rival et le
+ * voyageur restent au bord du chemin, tournés vers lui ; les compagnons, eux, y vont) }.
  * Installe le sumo du lieu (lieu.sumo), s'il en a un : le cercle, la bannière, le rival, ce qu'on y fait. env : ce que le moteur prête
  * (balade.js). Rend { actif, dessiner(dt, temps, { trio }) } : dessiner place le compagnon du rival, et, pendant un duel, les deux
  * lutteurs (il rend alors vrai : le moteur ne place pas le compagnon du joueur).
@@ -165,7 +193,7 @@ export function choixRival(B, niveau, histo, hasard = Math.random) {
 export function installerSumo(lieu, ctx, env) {
   const S = lieu.sumo;
   if (!S) return null;
-  const { THREE } = ctx, { monde } = lieu;
+  const { THREE } = ctx, { monde } = lieu, RIVAL = { id: 'lutteur', ...(S.rival || RIVAUX[lieu.id] || RIVAUX.defaut) };
   // (le dohyō : une plateforme d'argile carrée, plus large en bas, le cercle de paille dessus ; on n'y monte pas, on en fait le tour)
   const R = S.rayon ?? 1.6, y0 = S.y ?? monde.hauteur(S.x, S.z), HAUT = 0.34, DEMI = R + 0.4, DEMI_BAS = DEMI + 0.2, PAS = (R - 0.25) / LIMITE;
   const ux = Math.sin(S.cap), uz = Math.cos(S.cap), cote = S.cote ?? 1, nx = Math.cos(S.cap) * cote, nz = -Math.sin(S.cap) * cote;
@@ -176,6 +204,8 @@ export function installerSumo(lieu, ctx, env) {
   {
     const a = ctx.atelier(), paille = (x, y, z) => (Math.floor(((Math.atan2(z, x) + PI) / (2 * PI)) * 28) % 2 ? '#d6bf84' : '#c2a765');
     a.cylindre(DEMI * Math.SQRT2, DEMI_BAS * Math.SQRT2, HAUT, 4, '#dcc898', { y: HAUT / 2, ry: PI / 4, nuance: 0.02 });
+    // (son pied s'enfonce de 50 cm : sur un sol qui penche un peu — une plage, un pré —, rien ne reste en l'air du côté qui descend)
+    a.boite(2 * DEMI_BAS - 0.02, 0.52, 2 * DEMI_BAS - 0.02, '#cfbb8c', { y: -0.24, trait: false });
     a.piece(new THREE.TorusGeometry(R, 0.06, 6, 56), '#d6bf84', { rx: PI / 2, y: HAUT + 0.03, teinte: paille });
     for (const sg of [-1, 1]) a.boite(0.6, 0.02, 0.07, '#f8f4ea', { z: sg * 0.36, y: HAUT + 0.01, trait: false });
     for (const sg of [-1, 1]) {
@@ -187,8 +217,10 @@ export function installerSumo(lieu, ctx, env) {
     const coins = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a1, b1]) => ou(a1 * (DEMI_BAS - 0.1), b1 * (DEMI_BAS - 0.1)));
     coins.forEach((c, k) => { const d = coins[(k + 1) % 4]; monde.mur(c[0], c[1], d[0], d[1], 0.1); });
   }
-  if (S.banniere) {
-    const [bx, bz] = S.banniere, yb = monde.hauteur(bx, bz), ry = Math.atan2(nx, nz), a = ctx.atelier(), H = 3.3;
+  // (la bannière : là où le lieu le dit ; sinon derrière le cercle, du côté du rival ; banniere: null = pas de bannière)
+  const BAN = S.banniere === undefined ? ou(DEMI_BAS + 1.0, -(DEMI_BAS + 0.65)) : S.banniere;
+  if (BAN) {
+    const [bx, bz] = BAN, yb = monde.hauteur(bx, bz), ry = Math.atan2(nx, nz), a = ctx.atelier(), H = 3.3;
     a.cylindre(0.028, 0.034, H, 7, '#5a4a32', { y: H / 2 })
       .cylindre(0.016, 0.016, 0.62, 6, '#5a4a32', { x: 0.27, y: H - 0.12, rz: PI / 2 })
       .boite(0.5, 2.3, 0.014, '#f6f1e4', { x: 0.3, y: H - 0.14 - 1.15, trait: false })
@@ -204,10 +236,12 @@ export function installerSumo(lieu, ctx, env) {
   }
 
   // ---- le rival, debout au bord du cercle, face à lui ; son compagnon assis à côté
-  const LOIN = DEMI_BAS + 0.75, [rx, rz] = ou(LOIN), COIN = [DEMI_BAS + 0.4, 0.9], [kx, kz] = ou(...COIN);
-  lieu.passants.push({ id: S.rival.id, x: rx, z: rz, cap: S.cap + PI, tenue: S.rival.tenue });
-  lieu.interactions.push({ id: 'sumo', passant: S.rival.id, verbe: 'parler', action: (jeu) => defier(jeu) });
-  const especeRival = () => S.rival.especes.find((e) => e !== env.espece) || 'pon';
+  // (gens : les deux voyageurs au bord du chemin, les compagnons attendent du côté du chemin — à l'opposé de la caméra)
+  const GENS = S.gens || null, versCercle = ([x, z]) => Math.atan2(S.x - x, S.z - z);
+  const LOIN = DEMI_BAS + 0.75, [rx, rz] = GENS ? GENS.rival : ou(LOIN), COIN = [DEMI_BAS + 0.4, GENS ? -0.9 : 0.9], [kx, kz] = ou(...COIN);
+  lieu.passants.push({ id: RIVAL.id, x: rx, z: rz, cap: GENS ? versCercle(GENS.rival) : S.cap + PI, tenue: RIVAL.tenue });
+  lieu.interactions.push({ id: 'sumo', passant: RIVAL.id, verbe: 'parler', action: (jeu) => defier(jeu) });
+  const especeRival = () => RIVAL.especes.find((e) => e !== env.espece) || 'pon';
 
   // ---- l'affichage : le cercle vu de côté, l'élan, ce qui se passe
   let hud = null;
@@ -313,7 +347,7 @@ export function installerSumo(lieu, ctx, env) {
 
   /** On parle au rival : il propose le duel (ses règles la première fois), on se bat, il donne ce qu'on a gagné. */
   async function defier(jeu) {
-    const T = textes(env.langue), qui = { qui: S.rival.nom[env.langue] || S.rival.nom.en };
+    const T = textes(env.langue), qui = { qui: RIVAL.nom[env.langue] || RIVAL.nom.en };
     const moi = env.espece, lui = especeRival(), nomMoi = env.nomCompagnon(moi), nomLui = T.rivaux[lui];
     const battu = lireRole().sumo?.[lieu.id] || 0, niveau = battu >= 1 ? 2 : 1;
     const invite = battu >= 2 ? T.plaisir : battu === 1 ? T.revanche(nomLui) : T.defi(nomMoi, nomLui);
@@ -322,11 +356,11 @@ export function installerSumo(lieu, ctx, env) {
     env.M.bruitage.sons(['claque', 'creux', 'plouf', 'oiseau/top', 'oiseau/arrivee', 'oiseau/rate']);
 
     // ---- en place : le voyageur derrière son compagnon, la caméra de côté, les deux lutteurs qui entrent
-    const [jx, jz] = ou(-LOIN);
+    const [jx, jz] = GENS ? GENS.joueur : ou(-LOIN);
     // (sur un téléphone tenu debout, le menu des techniques prend le bas de l'écran : on vise plus près, le cercle monte dans l'image)
     const debout = innerWidth < innerHeight, [cx, cz] = ou(0, 4.6), [vx, vz] = ou(0, debout ? 1.5 : 0);
     await jeu.fondu(true);
-    jeu.placer(jx, jz, S.cap, y0);
+    jeu.placer(jx, jz, GENS ? versCercle(GENS.joueur) : S.cap, GENS ? monde.hauteur(jx, jz) : y0);
     jeu.cadrer({ de: [cx, y0 + HAUT + (debout ? 3.0 : 2.5), cz], vers: [vx, y0 + HAUT + (debout ? 0 : 0.45), vz], champ: 46, entier: true });
     D = { A: lutteur(moi, -1, nomMoi), B: lutteur(lui, 1, nomLui), p: 0, tour: 0, niveau };
     const { A, B } = D, ren = env.renard;
@@ -423,7 +457,7 @@ export function installerSumo(lieu, ctx, env) {
     } else await env.dialogue.dire(T.apresPerdu, qui);
     // (la caméra revient au joueur, du côté d'où l'on a regardé le duel)
     jeu.cadrer(null);
-    jeu.cameraDerriere(Math.atan2(nx, nz) - S.cap - PI);
+    jeu.cameraDerriere(GENS ? 0 : Math.atan2(nx, nz) - S.cap - PI);
   }
 
   return {

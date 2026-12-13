@@ -268,6 +268,8 @@ export const infos = {
     { id: 'otonbu', motif: 'belvedere', ja: '大凸部', encre: '#2f4a8a', forme: 'carre' },
     { id: 'etoiles', motif: 'etoiles', ja: '星空', encre: '#1f3a6a' },
   ],
+  // (le rôle du compagnon, role.js : ici, un sumo des compagnons)
+  role: { jeu: 'sumo', talents: ['fuwa', 'kon', 'pon'] },
   get textes() { return TEXTES; },
 };
 
@@ -1727,6 +1729,9 @@ export function construire(ctx) {
     // tirés du cratère du petit volcan)
     // (Sumi, le peintre d'Inkami, son étal et son tableau — inkami.js, 2026-11-19 : au bord de la route, à la sortie du tunnel)
     peintre: { x: -43.4, z: -26.0, cap: 2.09, tableau: 'campeur' },
+    // (le rôle du compagnon, en mode développeur : les talents en balade, talents.js, et le sumo des compagnons, sumo.js ; des endroits inventés pour le jeu)
+    talents: [{ id: 'fuwa', x: 25.0, z: -41.0 }, { id: 'kon', x: -42.0, z: 16.5 }, { id: 'pon', x: -35.0, z: -43.0 }],
+    sumo: { x: -24.5, z: -4.25, cap: 0, cote: -1 },
     secret: 'tresor', marchand: { x: MARCHAND.x, z: MARCHAND.z, cap: MARCHAND.ouverture }, sons: ['pelle', 'boite'],
     feux: { x: MARUYAMA.x, y: 9, z: MARUYAMA.z, large: 46, haut: [40, 62] },
     // les bêtes (betes.js) : trois grives des îles d'Izu (chacune entre ses coins : le bois près du sauna, l'herbe

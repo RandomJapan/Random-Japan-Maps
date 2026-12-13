@@ -25,17 +25,26 @@ class Balade:
         if opt('--ancien-monde'): ctx.route('**/balade/monde.js*', lambda r: r.fulfill(path=opt('--ancien-monde'), content_type='application/javascript'))
         self.tel = tel
         self.erreurs = []
-        p.on('pageerror', lambda e: (self.erreurs.append(str(e)), print('erreur page :', e)))
+        p.on('pageerror', lambda e: (self.erreurs.append(str(e)), print('erreur page :', e, '|', ' < '.join(l.strip() for l in (getattr(e, 'stack', '') or '').splitlines()[1:5]))))  # (avec d'où elle vient : les quatre premières lignes de la pile)
         p.on('console', lambda m: m.type == 'error' and 'supported source' not in m.text and print('console :', m.text))
         url = f'http://localhost:{port}/balade/?lieu={lieu}&perso={perso}&langue=fr&compagnon={compagnon}'
-        p.goto(url)
-        p.evaluate("localStorage.clear()")
-        if '--visiteur' not in ARGS: p.evaluate("localStorage.setItem('modeDev', 'oui')")  # (--visiteur : sans le mode développeur)
-        if '--fermee' not in ARGS: p.evaluate("localStorage.setItem('baladeYakushima', 'oui')")  # (--fermee : l'île pas encore ouverte)
-        if stockage:
-            for k, v in stockage.items(): p.evaluate(f"localStorage.setItem({k!r}, {v!r})")
-        p.goto(url)
-        p.wait_for_function('window.__pret === true', timeout=90000)
+        # (le petit serveur local refuse parfois une connexion quand plusieurs contrôles tournent ensemble : on recommence, quatre fois au plus)
+        for essai in range(4):
+            try:
+                p.goto(url)
+                p.evaluate("localStorage.clear()")
+                if '--visiteur' not in ARGS: p.evaluate("localStorage.setItem('modeDev', 'oui')")  # (--visiteur : sans le mode développeur)
+                if '--fermee' not in ARGS: p.evaluate("localStorage.setItem('baladeYakushima', 'oui')")  # (--fermee : l'île pas encore ouverte)
+                if stockage:
+                    for k, v in stockage.items(): p.evaluate(f"localStorage.setItem({k!r}, {v!r})")
+                p.goto(url)
+                p.wait_for_function('window.__pret === true', timeout=90000 if essai == 3 else 45000)
+                break
+            except Exception as e:
+                if essai == 3: raise
+                print(f'   (chargement raté, essai {essai + 2} : {str(e)[:90]})')
+                self.erreurs.clear()
+                p.wait_for_timeout(3000)
         self.finir()
         p.evaluate("document.querySelector('.aide')?.classList.add('vue')")
 
@@ -83,9 +92,16 @@ class Balade:
         q = self.p.evaluate(f"""(() => {{ const M = balade.monde(), L = M.lieu, i = L.interactions.find((q) => q.id === '{id}');
           let cx = i.x, cz = i.z, cy = i.y;
           if (i.passant) {{ const pp = M.passants.find((q) => q.id === i.passant); cx = pp.etat.x; cz = pp.etat.z; cy = pp.etat.y; }}
-          for (const dd of [{d}, {d} + 0.4, {d} - 0.3, {d} + 0.8, {d} + 1.3]) for (let k = 0; k < 16; k++) {{
+          // (d'abord un endroit d'où aucun mur ne sépare de la chose : sans cela, on se retrouvait DANS un mur creux, quatre murs autour d'un
+          // vide que monde.libre dit libre, la chose de l'autre côté ; photo prise à travers le mur, Iiyama, 2026-12-13. À défaut, comme avant.)
+          const coupe = (ax, az, bx, bz, [x0, z0, x1, z1]) => {{
+            const o = (px, pz, qx, qz, rx, rz) => Math.sign((qx - px) * (rz - pz) - (qz - pz) * (rx - px));
+            return o(ax, az, bx, bz, x0, z0) !== o(ax, az, bx, bz, x1, z1) && o(x0, z0, x1, z1, ax, az) !== o(x0, z0, x1, z1, bx, bz); }};
+          for (const sansMur of [true, false]) for (const dd of [{d}, {d} + 0.4, {d} - 0.3, {d} + 0.8, {d} + 1.3]) for (let k = 0; k < 16; k++) {{
             const t = k * Math.PI / 8, x = cx + Math.sin(t) * dd, z = cz + Math.cos(t) * dd, y = L.monde.hauteur(x, z, (cy ?? 0) + 0.7);
-            if (L.monde.libre(x, z, y) && Math.abs(y - (cy ?? y)) < 0.8) return {{ x, z, ix: cx, iz: cz, y }};
+            if (!L.monde.libre(x, z, y) || Math.abs(y - (cy ?? y)) >= 0.8) continue;
+            if (sansMur && L.monde.murs.some((m) => (m[5] ?? -Infinity) <= y + 1 && (m[6] ?? Infinity) >= y && coupe(x, z, cx, cz, m))) continue;
+            return {{ x, z, ix: cx, iz: cz, y }};
           }} return {{ x: cx + {d}, z: cz, ix: cx, iz: cz, y: cy ?? null }}; }})()""")
         self.aller(q['x'], q['z'], (q['ix'], q['iz']), h='Infinity' if q.get('y') is None else str(q['y'] + 0.3))
         return self.bulle()

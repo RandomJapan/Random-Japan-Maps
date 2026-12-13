@@ -20,6 +20,13 @@
       "runtimeArgs": ["-X", "utf8", "outils/live/visa/serveur.py", "--port", "8130"],
       "port": 8130,
       "autoPort": false
+    },
+    {
+      "name": "balade-essais",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["-X", "utf8", "outils/balade/serveur.py", "--port", "8127"],
+      "port": 8127,
+      "autoPort": false
     }
   ]
 }

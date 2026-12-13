@@ -373,6 +373,8 @@ export const infos = {
     { id: 'matcha', motif: 'matcha', ja: '抹茶', encre: '#3f7a3a', forme: 'carre' },
     { id: 'goshuin', motif: 'goshuin', ja: '御朱印', encre: '#c0392b' },
   ],
+  // (le rôle du compagnon, role.js : ici, un sumo des compagnons)
+  role: { jeu: 'sumo', talents: ['kon', 'pon', 'gao'] },
   get textes() { return TEXTES; },
 };
 
@@ -2908,6 +2910,9 @@ export function construire(ctx) {
     // départ, au milieu de la foule du point de vue : le propriétaire, le 2026-11-20 : « il est au milieu de trop de personnages […] si tu peux lui
     // trouver un endroit bien à lui »)
     peintre: { x: 79.0, z: 63.3, cap: -2.0, tableau: 'kimono' },
+    // (le rôle du compagnon, en mode développeur : les talents en balade, talents.js, et le sumo des compagnons, sumo.js ; des endroits inventés pour le jeu)
+    talents: [{ id: 'kon', x: 45.0, z: 58.8 }, { id: 'pon', x: -16.0, z: -28.6 }, { id: 'gao', x: 66.5, z: 57.95 }],
+    sumo: { x: 60.0, z: 54.0, cap: PI / 2, cote: 1, banniere: [63.4, 55.8], gens: { rival: [61.7, 57.45], joueur: [58.3, 57.4] } },
     secret: 'phenix', marchand: MARCHAND, sons: ['cloche', 'claque', 'papier', 'plouf', 'piece', 'bol', 'tombe', 'chasen', 'pinceau', 'tampon', 'waniguchi'],
     feux: { x: -26, y: 0, z: -112, large: 50, haut: [42, 62] },
     // les bêtes (betes.js) : un héron cendré sur les îles, des libellules, des papillons, un milan au-dessus de l'étang ; les

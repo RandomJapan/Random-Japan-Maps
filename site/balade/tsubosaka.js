@@ -339,6 +339,8 @@ export const infos = {
     { id: 'fresque', motif: 'fresque', ja: '釈迦一代記', encre: '#8a6a3a', forme: 'carre' },
     { id: 'osato', motif: 'osato', ja: 'お里沢市', encre: '#a84a5a' },
   ],
+  // (le rôle du compagnon, role.js : ici, un concours de fête)
+  role: { jeu: 'concours', talents: ['kon', 'saya', 'fuwa'] },
   get textes() { return TEXTES; },
 };
 
@@ -4026,6 +4028,9 @@ export function construire(ctx) {
     // le propriétaire, le 2026-11-20 : « quand on spawn, on est obligé de tourner la caméra pour le voir […] l'allée elle est grande au début, donc il
     // pourrait être sur l'allée ». Le second tableau au pied du mur, à côté du grand Bouddha)
     peintre: { x: -134.0, z: -35.0, cap: -1.35, tableau: 'junrei', autre: { x: -23.2, z: 4.8, cap: 3.14, tableau: 'jardinier' } },
+    // (le rôle du compagnon, en mode développeur : les talents en balade, talents.js, et le concours de fête, concours.js ; des endroits inventés pour le jeu)
+    talents: [{ id: 'kon', x: -77.0, z: -20.0 }, { id: 'saya', x: -135.0, z: -14.0 }, { id: 'fuwa', x: -106.0, z: -23.0 }],
+    concours: { x: -148.0, z: -23.2, cap: PI },
     secret: 'rakan', marchand: MARCHAND, sons: ['waniguchi', 'magie', 'pouf', 'papier', 'kane', 'caillou', 'bol', 'slurp', 'pinceau', 'tampon', 'oiseau/goutte', 'oiseau/shamisen0', 'oiseau/shamisen2', 'oiseau/shamisen4'],
     // (pour les essais : où sont les rakan, et les trois à part)
     rakans: RAKANS.map(({ id, x, z, y, special, rocher }) => ({ id, x, z, y, special: special || null, rocher })),

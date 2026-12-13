@@ -1140,10 +1140,6 @@ export function construire(ctx) {
     // le joueur a pris Pon)
     sumo: {
       x: 6.4, z: -6.9, cap: PI / 2, cote: -1, rayon: 1.6, banniere: [9.6, -9.75],
-      rival: {
-        id: 'lutteur', nom: { fr: 'Le jeune lutteur', en: 'The young wrestler', ja: 'ちびっこ　りきし' }, especes: ['pon', 'kon'],
-        tenue: { taille: 0.8, peau: '#ecc4a0', cheveux: '#2a2226', coiffure: 'court', chapeau: { sorte: 'bandeau', c: '#f4f0e6' }, haut: '#2f4a7a', manches: 'courtes', col: '#f4f0e6', bas: { sorte: 'short', c: '#f4f0e6' }, chaussures: '#c8a868', semelle: '#8a6a3a' },
-      },
     },
     // Sumi : dans le renfoncement de la rue, entre deux maisons, sa toile tournée vers ceux qui montent vers l'escalier ; son tableau : le tireur de pousse-pousse
     peintre: { x: -73, z: -7.3, cap: -0.5, tableau: 'shafu' },

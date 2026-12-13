@@ -453,6 +453,8 @@ export const infos = {
     { id: 'ochichi', motif: 'ochichi', ja: 'お乳岩', encre: '#3a6a7a', forme: 'carre' },
     { id: 'undama', motif: 'kameishi', ja: '運玉', encre: '#8a5a2a' },
   ],
+  // (le rôle du compagnon, role.js : ici, un sumo des compagnons)
+  role: { jeu: 'sumo', talents: ['fuwa', 'chapu', 'pon'] },
   get textes() { return TEXTES; },
 };
 
@@ -3423,6 +3425,9 @@ export function construire(ctx) {
     // l'est, devant la grotte)
     // (Sumi, le peintre d'Inkami, son étal et son tableau — inkami.js, 2026-11-19 : dans le coin du parking, contre le pignon de la première boutique, à côté de l'arrêt du car ; le second tableau sur la terrasse du pont rouge, la mer derrière)
     peintre: { x: -88.0, z: 5.2, cap: -2.75, tableau: 'miko', autre: { x: 27.2, z: 2.2, cap: -2.21, tableau: 'batelier' } },
+    // (le rôle du compagnon, en mode développeur : les talents en balade, talents.js, et le sumo des compagnons, sumo.js ; des endroits inventés pour le jeu)
+    talents: [{ id: 'fuwa', x: 32.5, z: -5.5 }, { id: 'chapu', x: -50.5, z: -31.0 }, { id: 'pon', x: -28.5, z: -8.2 }],
+    sumo: { x: -38.0, z: 3.6, cap: PI / 2, cote: 1, banniere: [-41.9, 6.6] },
     secret: 'plumes', marchand: MARCHAND, sons: ['claque', 'cloche', 'pinceau', 'papier', 'piece', 'caillou', 'tombe', 'oiseau/goutte', 'oiseau/aosagi', 'oiseau/corne'],
     feux: { x: 150, y: 0, z: -30, large: 90, haut: [42, 66] },
     // les mouettes (mouettes.js) : au-dessus de la mer, de la crique du port et du platier ; posées près du rocher de la tortue,

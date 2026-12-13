@@ -369,6 +369,8 @@ export const infos = {
     { id: 'hotoke', motif: 'hotoke', ja: '三十仏', encre: '#7a5a3a', forme: 'carre' },
     { id: 'yamabiko', motif: 'yamabiko', ja: '山彦', encre: '#3a5a6a' },
   ],
+  // (le rôle du compagnon, role.js : ici, un concours de fête)
+  role: { jeu: 'concours', talents: ['saya', 'gao', 'kon'] },
   get textes() { return TEXTES; },
 };
 
@@ -2020,6 +2022,9 @@ export function construire(ctx) {
     // (le secret, tresors.js ; le marchand ; les sons à fabriquer en plus ; les feux d'artifice, au-dessus de la vallée, au sud)
     // (Sumi, le peintre d'Inkami, son étal et son tableau — inkami.js, 2026-11-19 : au bord de la clairière de l'arrivée, sous le plaqueminier, près de la ferme)
     peintre: { x: -7.6, z: 56.4, cap: 0.0, tableau: 'yamabushi' },
+    // (le rôle du compagnon, en mode développeur : les talents en balade, talents.js, et le concours de fête, concours.js ; des endroits inventés pour le jeu)
+    talents: [{ id: 'saya', x: -16.8, z: -28.0 }, { id: 'gao', x: 15.5, z: -29.5 }, { id: 'kon', x: 1.6, z: 60.4 }],
+    concours: { x: -6.3, z: 66.7, cap: PI, etroit: true },
     secret: 'oni', marchand: MARCHAND, sons: ['claque', 'papier', 'kane', 'pouf', 'roc', 'oiseau/goutte'],
     // (sous la cascade, on est trempé : balade.js ; sur les pierres de gué et dans la bouche de la grotte, qui avance le long de
     // la ligne y est ramené vers son milieu)

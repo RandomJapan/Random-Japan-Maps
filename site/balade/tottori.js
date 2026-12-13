@@ -417,6 +417,8 @@ export const infos = {
     { id: 'musee', motif: 'sculpture', ja: '砂の美術館', encre: '#8a6a3a', forme: 'carre' },
     { id: 'oasis', motif: 'oasis', ja: 'オアシス', encre: '#1f6a9a' },
   ],
+  // (le rôle du compagnon, role.js : ici, un sumo des compagnons)
+  role: { jeu: 'sumo', talents: ['pon', 'gao', 'fuwa'] },
   get textes() { return TEXTES; },
 };
 
@@ -2030,6 +2032,9 @@ export function construire(ctx) {
     // points ; jamais à moins de 300 m : depuis la crête ou la plage, elles sortiraient du haut de l'image)
     // (Sumi, le peintre d'Inkami, son étal et son tableau — inkami.js, 2026-11-19 : sur le palier du haut du grand escalier, côté nord : les dunes et la mer derrière)
     peintre: { x: 196.9, z: 35.4, cap: 0.64, tableau: 'chamelier' },
+    // (le rôle du compagnon, en mode développeur : les talents en balade, talents.js, et le sumo des compagnons, sumo.js ; des endroits inventés pour le jeu)
+    talents: [{ id: 'pon', x: 228.1, z: 32.9 }, { id: 'gao', x: 29.0, z: 27.5 }, { id: 'fuwa', x: 48.0, z: -51.5 }],
+    sumo: { x: 190.8, z: 44.2, cap: 0, cote: 1, rayon: 1.2 },
     secret: 'caravane', marchand: MARCHAND, sons: ['oiseau/chameau', 'oiseau/grelots', 'oiseau/glisse', 'oiseau/poudre', 'oiseau/poulies', 'oiseau/top', 'oiseau/depart', 'oiseau/porte', 'oiseau/rate', 'oiseau/arrivee', 'oiseau/clac', 'oiseau/trouve'],
     feux: { x: 30, y: 0, z: -235, large: 170, haut: [85, 120], echelle: 2.2, loin: 300 },
     mouettes: {

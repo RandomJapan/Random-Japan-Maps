@@ -299,6 +299,8 @@ export const infos = {
     { id: 'nabe', motif: 'nabe', ja: 'のろし鍋', encre: '#8a4a2a', forme: 'carre' },
     { id: 'jinja', motif: 'kamakura', ja: 'かまくら神社', encre: '#b8322a' },
   ],
+  // (le rôle du compagnon, role.js : ici, un sumo des compagnons)
+  role: { jeu: 'sumo', talents: ['pon', 'chapu', 'gao'] },
   get textes() { return TEXTES; },
 };
 
@@ -1822,6 +1824,9 @@ export function construire(ctx) {
     // (Sumi, le peintre d'Inkami, son étal et son tableau — inkami.js : sur la place de la fête, à droite du chemin qui va du départ à la montée du
     // château, la toile tournée vers qui arrive ; le second tableau, seul, au village des kamakura : contre le talus, à gauche de l'arche)
     peintre: { x: 4.6, z: 32.4, cap: -0.3, tableau: 'yukizo', autre: { x: -9.5, z: -309.6, cap: 0.25, tableau: 'kamakura' } },
+    // (le rôle du compagnon, en mode développeur : les talents en balade, talents.js, et le sumo des compagnons, sumo.js ; des endroits inventés pour le jeu)
+    talents: [{ id: 'pon', x: 17.5, z: 19.5 }, { id: 'chapu', x: -13.5, z: 19.5 }, { id: 'gao', x: 13.5, z: -13.05 }],
+    sumo: { x: -2.5, z: 22.5, cap: PI / 2, cote: -1 },
     get feux() { return zJoueur > Z_CRETE ? { x: 150, y: 0, z: -40, large: 90, haut: [70, 105], echelle: 1.5, loin: 150 } : { x: 0, y: YB, z: -490, large: 90, haut: [70, 105], echelle: 1.5, loin: 150 }; },
     sons: ['pelle', 'saisen', 'claque', 'slurp', 'pouf', 'oiseau/top', 'oiseau/depart', 'oiseau/rate', 'oiseau/arrivee', 'oiseau/torche', 'oiseau/feu', 'oiseau/glisse'],
     aspectSol: (x, z, h) => aspectSol(P, x, z, h),

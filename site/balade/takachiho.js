@@ -545,6 +545,8 @@ export const infos = {
     { id: 'meoto', motif: 'meoto', ja: '夫婦杉', encre: '#3a5a3a', forme: 'carre' },
     { id: 'ishi', motif: 'ishi', ja: '天安河原', encre: '#4a4a5a' },
   ],
+  // (le rôle du compagnon, role.js : ici, un concours de fête)
+  role: { jeu: 'concours', talents: ['saya', 'chapu', 'fuwa'] },
   get textes() { return TEXTES; },
 };
 
@@ -4008,6 +4010,9 @@ export function construire(ctx) {
     // la toile tournée vers le pont ; avant, juste à la sortie du pont, sur le chemin : le propriétaire, le 2026-11-20 : « il est juste à la sortie du
     // pont, donc c'est compliqué de passer sur le pont et tout, tu peux le reculer juste de quelques mètres ». Le second tableau au bord de l'étang des carpes)
     peintre: { x: -18.5, z: 66.2, cap: 1.57, tableau: 'uzume', autre: { x: -34.3, z: 12.6, cap: 0.0, tableau: 'somen' } },
+    // (le rôle du compagnon, en mode développeur : les talents en balade, talents.js, et le concours de fête, concours.js ; des endroits inventés pour le jeu)
+    talents: [{ id: 'saya', x: 25.0, z: 66.0 }, { id: 'chapu', x: 16.5, z: 72.0 }, { id: 'fuwa', x: -28.0, z: 71.5 }],
+    concours: { x: -30.3, z: 60.3, cap: PI / 2 },
     secret: 'miroir', marchand: MARCHAND, sons: ['rame', 'coq', 'caillou', 'roc', 'slurp', 'cloche', 'claque'],
     feux: { x: 34, y: 0, z: -92, large: 50, haut: [45, 66] },
     // la barque qu'on loue (balade.js : embarquer, piloter)

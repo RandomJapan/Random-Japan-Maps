@@ -105,6 +105,8 @@ export const infos = {
     { id: 'daim', motif: 'daim', ja: '神鹿', encre: '#7a4a2a', forme: 'carre' },
     { id: 'momiji', motif: 'momiji', ja: 'もみじ饅頭', encre: '#c4561e' },
   ],
+  // (le rôle du compagnon, role.js : ici, un concours de fête)
+  role: { jeu: 'concours', talents: ['chapu', 'saya', 'gao'] },
   get textes() { return TEXTES; },
 };
 
@@ -1430,6 +1432,9 @@ export function construire(ctx) {
     // (le secret, tresors.js ; le marchand ; les sons à fabriquer en plus ; les feux d'artifice, sur la mer derrière le torii)
     // (Sumi, le peintre d'Inkami, son étal et son tableau — inkami.js, 2026-11-19 : sur l'herbe au bord de l'allée de sable, devant le sanctuaire ; le grand torii derrière)
     peintre: { x: 24.0, z: 17.5, cap: 0.79, tableau: 'kannushi' },
+    // (le rôle du compagnon, en mode développeur : les talents en balade, talents.js, et le concours de fête, concours.js ; des endroits inventés pour le jeu)
+    talents: [{ id: 'chapu', x: 5.0, z: 18.3 }, { id: 'saya', x: 29.0, z: 33.0 }, { id: 'gao', x: 47.5, z: 17.0 }],
+    concours: { x: 34.0, z: 12.9, cap: Math.PI },
     secret: 'corbeaux', marchand: MARCHAND, sons: ['oiseau/corbeau'],
     feux: { x: 0, y: 0, z: -108, large: 70, haut: [30, 52] },
     aspectSol: (x, z, h) => aspectSol(P, x, z, h),

@@ -569,6 +569,8 @@ export const infos = {
     { id: 'wilson', motif: 'wilson', ja: 'ウィルソン株', encre: '#8a3a4a', forme: 'carre' },
     { id: 'jomonsugi', motif: 'jomonsugi', ja: '縄文杉', encre: '#2f5a3a' },
   ],
+  // (le rôle du compagnon, role.js : ici, un concours de fête)
+  role: { jeu: 'concours', talents: ['saya', 'kon', 'chapu'] },
   get textes() { return TEXTES; },
 };
 
@@ -4104,6 +4106,9 @@ export function construire(ctx) {
     // « à l'aube, juste avant le départ ». Avant, au bout du quai de Miyanoura : le propriétaire, le 2026-11-20 : « sur le port, c'est peut-être pas le
     // meilleur endroit »)
     peintre: { x: -49.6, z: 25.6, cap: 3.14, tableau: 'guide' },
+    // (le rôle du compagnon, en mode développeur : les talents en balade, talents.js, et le concours de fête, concours.js ; des endroits inventés pour le jeu)
+    talents: [{ id: 'saya', x: 5.0, z: 87.0 }, { id: 'kon', x: 19.9, z: 93.6 }, { id: 'chapu', x: -46.5, z: -52.5 }],
+    concours: { x: -8.3, z: -53.8, cap: 0 },
     secret: 'esprits', esprits: secretEsprits, marchand: MARCHAND, sons: ['claque', 'cloche', 'papier', 'oiseau/singe', 'oiseau/corne', 'oiseau/esprit', 'oiseau/cerf'],
     // (le bassin caché : son eau, qui reflète le cerf ; le reflet ne se fait que la caméra tout près)
     // (2026-11-02, « de l'eau qui sort du lac » : un rectangle au niveau de l'eau ; partout où le sol y passait plus bas, en haut des marches, on le voyait

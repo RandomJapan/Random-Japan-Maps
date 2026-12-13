@@ -443,6 +443,8 @@ export const infos = {
     { id: 'kokiriko', motif: 'sasara', ja: 'こきりこ', encre: '#8a3a2a', forme: 'carre' },
     { id: 'hosui', motif: 'hosui', ja: '放水銃', encre: '#2a6a9a' },
   ],
+  // (le rôle du compagnon, role.js : ici, un concours de fête)
+  role: { jeu: 'concours', talents: ['pon', 'saya', 'kon'] },
   get textes() { return TEXTES; },
 };
 
@@ -3131,6 +3133,9 @@ export function construire(ctx) {
     // d'artifice, tirés au-dessus de la gorge de la rivière, à l'est)
     // (Sumi, le peintre d'Inkami, son étal et son tableau — inkami.js, 2026-11-19 : sous l'arbre du pré, à côté de l'arrêt du car ; le second tableau au carrefour du village)
     peintre: { x: 38.0, z: -51.0, cap: 3.14, tableau: 'kokiriko', autre: { x: 6.0, z: -18.0, cap: 3.14, tableau: 'paysan' } },
+    // (le rôle du compagnon, en mode développeur : les talents en balade, talents.js, et le concours de fête, concours.js ; des endroits inventés pour le jeu)
+    talents: [{ id: 'pon', x: 19.5, z: -64.5 }, { id: 'saya', x: 24.0, z: -45.6 }, { id: 'kon', x: -2.5, z: -38.5 }],
+    concours: { x: -8.7, z: -55.3, cap: -PI / 2 },
     secret: 'heike', marchand: MARCHAND, sons: ['jets', 'papier', 'cloche', 'claque'],
     feux: { x: 95, y: 6, z: 8, large: 44, haut: [42, 64] },
     // la danse de la kokiriko : on l'entend en s'approchant (et la musique de la balade baisse)
