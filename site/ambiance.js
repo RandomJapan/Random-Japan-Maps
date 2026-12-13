@@ -200,6 +200,7 @@ export function palette(m) {
     nuit: m.nuit,
     neigeSol: rgb(lumiereRelief([246, 244, 240], 300, m)), // la neige au sol du nord (saisons-carte.js)
     glace: rgb(lumiereRelief([221, 233, 235], 0, m)), // les lacs gelés et la banquise
+    glaceClaire: rgb(lumiereRelief([234, 241, 240], 0, m)), glaceGrise: rgb(lumiereRelief([205, 222, 226], 0, m)), // ses glaçons, de près
   };
 }
 

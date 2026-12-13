@@ -89,6 +89,11 @@ const ZOOM_NEIGE_FINE = 5.6; // avant que l'écart se voie (1 km = un point et d
 const COTE_OKHOTSK = [[141.68, 45.40], [141.95, 45.50], [142.20, 45.25], [142.55, 44.85], [142.95, 44.55], [143.35, 44.35],
   [143.75, 44.15], [144.10, 44.03], [144.40, 43.98], [144.70, 43.93], [144.95, 44.05], [145.15, 44.20], [145.33, 44.34],
   [145.20, 44.10], [145.05, 43.85], [145.10, 43.60], [145.30, 43.45]];
+// De loin, des plaques simples (de 2 à 7 km de large, cinq à sept côtés). De près, on voyait des morceaux de carton
+// découpé (2026-12-13, demandé par le propriétaire) : chacune s'y brise en glaçons, préparés en s'approchant.
+const ZOOM_GLACONS = 7.6; // ils se préparent ici…
+const FONDU_GLACONS = [8.2, 8.8], FONDU_PLAQUES = [8.8, 9.5]; // … apparaissent ici sur les plaques, qui fondent ensuite dessous
+const LARGEUR_GLACON = 0.95; // km, en moyenne
 
 // ---------------------------------------------------------------- Les couleurs des touches d'aquarelle
 const COULEURS = {
@@ -274,7 +279,7 @@ function distanceLigne(lng, lat, ligne) {
   return d;
 }
 
-/** Les plaques de la banquise, tirées une fois pour toutes : [polygone, distance à la côte, tirage]. */
+/** Les plaques de la banquise, tirées une fois pour toutes : [polygone, distance à la côte, tirage, [lng, lat, rayon]]. */
 let plaques = null;
 function preparerBanquise() {
   plaques = [];
@@ -290,8 +295,138 @@ function preparerBanquise() {
       const a = a0 + ((k % cotes) / cotes) * 6.28, rr = r * (0.65 + 0.5 * hasard(i * 9.1 + k));
       anneau.push([lng + (rr * Math.cos(a)) / kmLng(lat), lat + (rr * Math.sin(a)) / KM_LAT]);
     }
-    plaques.push([{ type: 'Polygon', coordinates: [anneau] }, d, h()]);
+    plaques.push([{ type: 'Polygon', coordinates: [anneau] }, d, h(), [lng, lat, r]]);
   }
+}
+
+/** Ce qu'il reste d'un polygone (km) du côté du point a, coupé à mi-chemin du point b. */
+function couper(poly, a, b) {
+  const nx = b[0] - a[0], ny = b[1] - a[1], c = ((a[0] + b[0]) * nx + (a[1] + b[1]) * ny) / 2;
+  const res = [];
+  for (let i = 0; i < poly.length; i++) {
+    const p = poly[i], q = poly[(i + 1) % poly.length];
+    const dp = p[0] * nx + p[1] * ny - c, dq = q[0] * nx + q[1] * ny - c;
+    if (dp <= 0) res.push(p);
+    if (dp * dq < 0) res.push([p[0] + ((q[0] - p[0]) * dp) / (dp - dq), p[1] + ((q[1] - p[1]) * dp) / (dp - dq)]);
+  }
+  return res;
+}
+/** Un polygone aux coins usés (chaque coin remplacé par deux points ; part : ce qu'il perd de chaque côté). */
+const user = (poly, part) => poly.flatMap((p, i) => {
+  const q = poly[(i + 1) % poly.length];
+  return [[p[0] + (q[0] - p[0]) * part, p[1] + (q[1] - p[1]) * part], [q[0] + (p[0] - q[0]) * part, q[1] + (p[1] - q[1]) * part]];
+});
+
+function dedans(x, y, poly) {
+  let v = false;
+  for (let i = 0, k = poly.length - 1; i < poly.length; k = i++) {
+    const a = poly[i], b = poly[k];
+    if ((a[1] > y) !== (b[1] > y) && x < ((b[0] - a[0]) * (y - a[1])) / (b[1] - a[1]) + a[0]) v = !v;
+  }
+  return v;
+}
+/** Un polygone et le cercle qui l'entoure, pour écarter vite ceux qui sont loin. */
+const cerne = (poly, x, y) => ({ poly, x, y, r: Math.sqrt(poly.reduce((v, q) => Math.max(v, (q[0] - x) ** 2 + (q[1] - y) ** 2), 0)) });
+const seTouchent = (a, b) => Math.hypot(a.x - b.x, a.y - b.y) < a.r + b.r
+  && (a.poly.some((q) => dedans(q[0], q[1], b.poly)) || b.poly.some((q) => dedans(q[0], q[1], a.poly)));
+/** Sans les points qui ne changent presque rien à la forme (moins de 9 m d'écart), jamais deux de suite. */
+function alleger(poly) {
+  const res = [];
+  let garde = true; // le point d'avant est gardé
+  poly.forEach((q, i) => {
+    const a = poly[(i + poly.length - 1) % poly.length], b = poly[(i + 1) % poly.length];
+    const ecart = Math.abs((b[0] - a[0]) * (q[1] - a[1]) - (b[1] - a[1]) * (q[0] - a[0])) / Math.hypot(b[0] - a[0], b[1] - a[1]);
+    garde = !garde || ecart > 0.009;
+    if (garde) res.push(q);
+  });
+  return res;
+}
+
+/**
+ * Une plaque de la banquise vue de près : ses glaçons et les débris autour. t : leur blancheur (0, 1 ou 2), 3 pour les
+ * débris, 4 pour les halos (le tour des glaçons, un trait très court sous chaque débris).
+ * @param avant - les plaques déjà brisées : là où deux plaques se recouvrent, seule la première garde ses glaçons
+ */
+function briser([geometry, , tirage, [lng, lat, r]], avant) {
+  let g = tirage * 7310 + 2.2;
+  const h = () => hasard(g += 1.618);
+  const kx = kmLng(lat);
+  const enKm = (anneau) => anneau.slice(0, -1).map(([x, y]) => [(x - lng) * kx, (y - lat) * KM_LAT]);
+  const enDegres = ([x, y]) => [Math.round((lng + x / kx) * 1e5) / 1e5, Math.round((lat + y / KM_LAT) * 1e5) / 1e5];
+  const contour = enKm(geometry.coordinates[0]);
+  // des points au hasard : chaque glaçon est la part de la plaque la plus proche du sien ; un sur trois a un voisin
+  // tout près, pour des morceaux de toutes les tailles
+  const germes = [];
+  for (let i = Math.max(3, Math.round((1.9 * r * r) / (LARGEUR_GLACON * LARGEUR_GLACON))); i > 0; i--) {
+    const a = h() * 6.28, d = r * Math.sqrt(h()), x = d * Math.cos(a), y = d * Math.sin(a);
+    germes.push([x, y]);
+    if (h() < 0.35) { const b = h() * 6.28; germes.push([x + 0.3 * Math.cos(b), y + 0.3 * Math.sin(b)]); }
+  }
+  const tons = [[], [], [], []], halos = [];
+  const occupe = []; // les plaques voisines déjà brisées, puis les glaçons posés
+  for (const [q, , , [x, y, r2]] of avant) {
+    const dx = (x - lng) * kx, dy = (y - lat) * KM_LAT;
+    if (Math.abs(dx) < (r + r2) * 1.5 && Math.abs(dy) < (r + r2) * 1.5) occupe.push(cerne(enKm(q.coordinates[0]), dx, dy));
+  }
+  const prendre = (poly, x, y) => {
+    const n = cerne(poly, x, y);
+    if (occupe.some((o) => seTouchent(n, o))) return false;
+    occupe.push(n);
+    return true;
+  };
+  for (const a of germes) {
+    let c = contour;
+    for (const b of germes) if (b !== a && c.length) c = couper(c, a, b);
+    if (c.length < 3) continue;
+    const mx = c.reduce((v, q) => v + q[0], 0) / c.length, my = c.reduce((v, q) => v + q[1], 0) / c.length;
+    const bord = Math.min(1, Math.hypot(mx, my) / r); // au bord de la plaque, ils s'écartent, tournent, et certains manquent
+    let aire = 0, tour = 0;
+    c.forEach((q, i) => { const n = c[(i + 1) % c.length]; aire += (q[0] * n[1] - n[0] * q[1]) / 2; tour += Math.hypot(n[0] - q[0], n[1] - q[1]); });
+    if (h() < 0.4 * bord * bord || aire < 0.02 || (12.57 * aire) / (tour * tour) < 0.42) continue; // ni miettes ni échardes
+    const taille = Math.sqrt(aire);
+    // coins usés ; les longs côtés rentrent un peu au milieu : une cassure n'est pas tirée à la règle
+    const use = user(c, 0.2);
+    const forme = alleger(user(use.flatMap((q, i) => {
+      const n = use[(i + 1) % use.length];
+      if (Math.hypot(n[0] - q[0], n[1] - q[1]) < 0.35) return [q];
+      const k = 0.3 + 0.4 * h(), creux = 0.07 * h();
+      return [q, [q[0] + (n[0] - q[0]) * k - (n[1] - q[1]) * creux, q[1] + (n[1] - q[1]) * k + (n[0] - q[0]) * creux]];
+    }), 0.25));
+    const e = Math.max(0.5, 1 - (0.05 + 0.07 * h()) / taille), tourne = (h() - 0.5) * 0.8 * bord, ecarte = 1 + 0.45 * bord * bord * h() * h();
+    const poser = (rot, k) => ([x, y]) => [mx * k + ((x - mx) * Math.cos(rot) - (y - my) * Math.sin(rot)) * e, my * k + ((x - mx) * Math.sin(rot) + (y - my) * Math.cos(rot)) * e];
+    const t = Math.floor(h() * 3);
+    // tourné et écarté, s'il n'en touche pas un autre ; sinon à sa place ; sinon, de l'eau libre
+    const pose = [poser(tourne, ecarte), poser(0, 1)].find((f) => prendre(forme.map(f), ...f([mx, my])));
+    if (!pose) continue;
+    const glacon = forme.map(pose);
+    tons[t].push([[...glacon, glacon[0]].map(enDegres)]);
+    // Le halo. Sur un trait si large, un tour serré fait des pointes de l'autre côté : un petit glaçon n'a qu'un trait
+    // dans sa longueur, un grand un tour sans côtés courts, rentré dessous.
+    const trace = use.map(pose), [cx, cy] = pose([mx, my]);
+    if (taille < 0.62) {
+      const bout = trace.reduce((v, q) => (Math.hypot(q[0] - cx, q[1] - cy) > Math.hypot(v[0] - cx, v[1] - cy) ? q : v));
+      const dx = (bout[0] - cx) * 0.6, dy = (bout[1] - cy) * 0.6;
+      halos.push([[cx - dx, cy - dy], [cx + dx, cy + dy]].map(enDegres));
+      continue;
+    }
+    const rentre = 1 - 0.1 / taille, tourHalo = [];
+    for (const q of trace) {
+      const n = [cx + (q[0] - cx) * rentre, cy + (q[1] - cy) * rentre], dernier = tourHalo[tourHalo.length - 1];
+      if (!dernier || Math.hypot(n[0] - dernier[0], n[1] - dernier[1]) > 0.26) tourHalo.push(n);
+    }
+    if (tourHalo.length > 2) halos.push([...tourHalo, tourHalo[0]].map(enDegres));
+  }
+  // les débris, autour et dans les fissures
+  for (let i = Math.round(4 + 4 * r); i > 0; i--) {
+    const a = h() * 6.28, d = r * (0.5 + h()), t = 0.06 + 0.13 * h() * h(), cotes = 6 + Math.floor(3 * h()), a0 = h() * 6.28;
+    const x = d * Math.cos(a), y = d * Math.sin(a), ovale = 1.1 + 0.5 * h();
+    const debris = Array.from({ length: cotes }, (_, k) => { const b = a0 + (k / cotes) * 6.28, rr = t * (0.85 + 0.3 * h()); return [x + rr * Math.cos(b) * ovale, y + rr * Math.sin(b)]; });
+    if (!prendre(debris, x, y)) continue;
+    tons[3].push([[...debris, debris[0]].map(enDegres)]);
+    halos.push([[x - 0.2 * t, y], [x + 0.2 * t, y]].map(enDegres));
+  }
+  const objet = (type, coordinates, t) => ({ type: 'Feature', geometry: { type, coordinates }, properties: { t } });
+  return [...tons.map((c, t) => objet('MultiPolygon', c, t)), objet('MultiLineString', halos, 4)].filter((o) => o.geometry.coordinates.length);
 }
 
 /** Entre deux mois-jours (le premier peut être après le second : par-dessus le nouvel an), avec 5 jours de fondu. */
@@ -346,10 +481,11 @@ const lacsGeles = (j) => Object.entries(LACS_GELES).filter(([, [du, au]]) => ent
 const banquiseDuJour = (j) => Math.round(lisse(22, 46, j) * (1 - lisse(69, 91, j)) * 10) / 10;
 // Noël (case du 11 décembre du calendrier de l'Avent) : la banquise arrive avant sa date (phenologie.js, HIVER_NOEL)
 const forceBanquise = (j) => Math.max(banquiseDuJour(j), HIVER_NOEL.jourBanquise ? banquiseDuJour(HIVER_NOEL.jourBanquise) : 0);
-function banquise(force) {
+function plaquesDuJour(force) {
   if (!plaques) preparerBanquise();
-  return { type: 'FeatureCollection', features: plaques.filter(([, d, tirage]) => tirage < force * Math.exp(-d / 24) * 1.15).map(([geometry]) => ({ type: 'Feature', geometry, properties: {} })) };
+  return plaques.filter(([, d, tirage]) => tirage < force * Math.exp(-d / 24) * 1.15);
 }
+const banquise = (force) => ({ type: 'FeatureCollection', features: plaquesDuJour(force).map(([geometry]) => ({ type: 'Feature', geometry, properties: {} })) });
 
 // ---------------------------------------------------------------- Les couches
 const filtreNeige = (neiges) => ['in', ['get', 'code'], ['literal', neiges.map(([code]) => code)]];
@@ -370,6 +506,9 @@ const TACHES = TAILLES.map((km, k) => ({
   largeur: auSol(km * PX_KM),
   flou: auSol(km * PX_KM * (km > 2 ? 0.5 : 0.4)), // bords fondus : la moitié de la largeur pour les lavis
 }));
+
+const apparait = (o) => ['interpolate', ['linear'], ['zoom'], FONDU_GLACONS[0], 0, FONDU_GLACONS[1], o]; // les glaçons de la banquise…
+const fond = (o) => ['interpolate', ['linear'], ['zoom'], FONDU_PLAQUES[0], o, FONDU_PLAQUES[1], 0]; // … et ses plaques de loin
 
 /** Les couches de saison, et la couche avant laquelle chacune se place. */
 const COUCHES = {
@@ -399,7 +538,13 @@ const COUCHES = {
   'lacs-glace-motif': [{ type: 'fill', source: 'eaux', paint: { 'fill-pattern': 'motif-glace' } }, 'lacs-bord'],
   // la banquise d'Okhotsk, sous le relief (la terre la cache), au-dessus des lignes d'eau
   banquise: [{ type: 'fill', source: 'banquise' }, 'couleurs-relief'],
-  'banquise-bord': [{ type: 'line', source: 'banquise', paint: { 'line-width': 0.7, 'line-opacity': 0.8 } }, 'couleurs-relief'],
+  'banquise-bord': [{ type: 'line', source: 'banquise', paint: { 'line-width': 0.7, 'line-opacity': fond(0.8) } }, 'couleurs-relief'],
+  // de près, ses glaçons : la glace sous l'eau (un halo fondu), l'épaisseur du côté de l'ombre, le dessus, un trait fin.
+  // minzoom 6, comme les touches : un seuil à eux ferait redessiner le relief une fois de plus, partout au Japon
+  'glacons-halo': [{ type: 'line', source: 'glacons', minzoom: 6, filter: ['==', ['get', 't'], 4], layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-width': auSol(0.5 * PX_KM), 'line-blur': auSol(0.42 * PX_KM), 'line-opacity': apparait(0.55) } }, 'couleurs-relief'],
+  'glacons-ombre': [{ type: 'fill', source: 'glacons', minzoom: 6, filter: ['<', ['get', 't'], 4], paint: { 'fill-antialias': false, 'fill-opacity': apparait(0.45), 'fill-translate': [1.2, 1.8] } }, 'couleurs-relief'],
+  glacons: [{ type: 'fill', source: 'glacons', minzoom: 6, filter: ['<', ['get', 't'], 4], paint: { 'fill-antialias': false, 'fill-opacity': apparait(0.97) } }, 'couleurs-relief'],
+  'glacons-bord': [{ type: 'line', source: 'glacons', minzoom: 6, filter: ['<', ['get', 't'], 4], paint: { 'line-width': 0.6, 'line-opacity': apparait(0.45) } }, 'couleurs-relief'],
 };
 const SOURCES = {
   // une touche déborde de sa tuile : la marge (256 px, 16 km au zoom 10) est plus large que la plus grande (12 km
@@ -408,6 +553,7 @@ const SOURCES = {
   'saison-feuilles': () => ({ type: 'geojson', data: vide(), maxzoom: 12 }),
   'prefectures-neige': () => ({ type: 'geojson', data: CONTOURS_NEIGE, maxzoom: 9 }), // 9 : le rivage fin à ~7 m près
   banquise: () => ({ type: 'geojson', data: vide(), maxzoom: 9 }),
+  glacons: () => ({ type: 'geojson', data: vide(), maxzoom: 11 }),
 };
 
 /** L'état de chaque couche ce jour-là : { id: { filtre?, paint } } (celles qui n'ont rien à montrer n'y sont pas). */
@@ -426,8 +572,12 @@ function etatCouches(j, p) {
     res['lacs-glace-motif'] = { filtre: filtreLacs(geles), paint: { 'fill-opacity': 0.9 * sombreDe(p) } };
   }
   if (forceBanquise(j) > 0.05) {
-    res.banquise = { paint: { 'fill-color': p.glace, 'fill-opacity': 0.95 } };
+    res.banquise = { paint: { 'fill-color': p.glace, 'fill-opacity': fond(0.95) } };
     res['banquise-bord'] = { paint: { 'line-color': p.eau } };
+    res['glacons-halo'] = { paint: { 'line-color': p.glace } };
+    res['glacons-ombre'] = { paint: { 'fill-color': p.eau } };
+    res.glacons = { paint: { 'fill-color': ['match', ['get', 't'], 0, p.glace, 1, p.glaceClaire, p.glaceGrise] } };
+    res['glacons-bord'] = { paint: { 'line-color': p.eau } };
   }
   return res;
 }
@@ -559,6 +709,25 @@ export function brancherDetailsSaison(map, deps, jDepart) {
   }
   map.on('zoom', affinerNeige);
 
+  // Les glaçons de la banquise : la première fois qu'on s'approche de la mer d'Okhotsk, par tranches de
+  // 3 ms pour ne figer aucune image
+  let cleGlacons = '';
+  function preparerGlacons(centre = map.getCenter().toArray(), zoom = map.getZoom()) {
+    if (zoom < ZOOM_GLACONS || !(cleBanquise > 0.05) || cleBanquise === cleGlacons || !map.getSource('glacons')) return;
+    if (centre[0] < 139.5 || centre[0] > 148 || centre[1] < 41.5 || centre[1] > 47.5) return;
+    const cle = cleGlacons = cleBanquise;
+    const liste = plaquesDuJour(Number(cle)), features = [];
+    let fait = 0;
+    const suite = () => {
+      if (cle !== cleGlacons) return; // la banquise a changé entre-temps
+      for (const fin = performance.now() + 3; fait < liste.length && performance.now() < fin; fait++) features.push(...briser(liste[fait], liste.slice(0, fait)));
+      if (fait < liste.length) setTimeout(suite, 0);
+      else map.getSource('glacons').setData({ type: 'FeatureCollection', features });
+    };
+    suite();
+  }
+  map.on('move', () => preparerGlacons());
+
   /** La couche avant laquelle placer une couche de saison ; 'fin' : juste après les couches du style de départ. */
   function ancre(avant) {
     if (avant !== 'fin') return map.getLayer(avant) ? avant : undefined;
@@ -617,6 +786,7 @@ export function brancherDetailsSaison(map, deps, jDepart) {
       cleBanquise = String(force);
       map.getSource('banquise').setData(banquise(force));
     }
+    preparerGlacons();
   }
 
   return {
@@ -625,6 +795,7 @@ export function brancherDetailsSaison(map, deps, jDepart) {
     majLieux() { if (jour !== null) { cleTaches = ''; maj(jour, couleurs); } },
     /** Avant un plongeon : le tapis autour du lieu d'arrivée ([lng, lat]), prêt avant que la caméra n'y soit. */
     preparerTapis(centre) {
+      preparerGlacons(centre, ZOOM_GLACONS);
       if (!tachesPretes) return;
       const proches = enSaison.filter((t) => loinDe(centre, t) < t[2] + RAYON_ARRIVEE);
       proches.sort((p1, p2) => loinDe(centre, p1) - loinDe(centre, p2));
