@@ -5,7 +5,7 @@ D:/Business/Modeles-IA/kokoro (onnx/model.onnx, voices/*.bin, et lib/espeakng_lo
 le dépôt. Sans eux, Kokoro() lève une erreur, et le live garde ses petits sons à la place des voix.
 
     k = Kokoro()
-    k.dire('Hello, traveller.', {'bm_george': 0.6, 'am_fenrir': 0.4}, 'en', vitesse=1.0) → un tableau numpy, 24 000 Hz, mono
+    k.dire('Hello, traveller.', {'bm_george': 0.6, 'am_fenrir': 0.4}, 'en', vitesse=1.0) → (un tableau numpy, 24 000 Hz, mono ; le début de chaque ligne)
 
 Un mélange de plusieurs voix fait une voix qui n'existe nulle part ailleurs. Les noms japonais (les lieux de la carte, les
 préfectures) sont prononcés par romaji() : sans ça, la voix les lit comme des mots anglais.
@@ -173,26 +173,31 @@ class Kokoro:
         return self.styles[cle]
 
     def dire(self, texte, melange, langue='en', vitesse=1.0, souffle=0.16):
-        """Phrase par phrase : le ton retombe à chaque point, et le souffle entre deux phrases est réglé ici."""
-        np, style, bouts = self.np, self.style(melange), []
+        """Phrase par phrase : le ton retombe à chaque point, et le souffle entre deux phrases est réglé ici.
+        Chaque ligne du texte est un morceau que la page affiche d'un coup : on répond (le son, l'instant où commence chaque
+        ligne, en secondes), pour que le texte à l'écran suive la voix."""
+        np, style, bouts, debuts, n = self.np, self.style(melange), [], [], 0
         with self.verrou:
-            phrases = [p for p in re.split(r'(?<=[.!?…])\s+', texte.strip()) if re.search(r'\w', p)]
-            # (un mot tout seul est mal dit : il va avec la phrase d'à côté)
-            groupes = []
-            for p in phrases:
-                if groupes and len(groupes[-1]) < 8:
-                    groupes[-1] += ' ' + p
-                else:
-                    groupes.append(p)
-            if len(groupes) > 1 and len(groupes[-1]) < 8:
-                groupes[-2:] = [' '.join(groupes[-2:])]
-            for g in groupes:
-                ids = [self.alphabet[c] for c in self.sons(g, langue) if c in self.alphabet][:508]
-                if not ids:
-                    continue
-                x = self.session.run(None, {'input_ids': np.array([[0, *ids, 0]], np.int64), 'style': style[len(ids)].astype(np.float32),
-                                            'speed': np.array([vitesse], np.float32)})[0].reshape(-1)
-                fort = np.flatnonzero(np.abs(x) > 0.01)
-                if len(fort):
-                    bouts += [x[max(0, fort[0] - 480):fort[-1] + 1400], np.zeros(int(souffle * FREQUENCE), np.float32)]
-        return np.concatenate(bouts[:-1]) if bouts else None
+            for ligne in texte.strip('\n').split('\n'):
+                debuts.append(n / FREQUENCE)
+                phrases = [p for p in re.split(r'(?<=[.!?…])(?<!\b[ap]\.m\.)\s+', ligne.strip()) if re.search(r'\w', p)]
+                # (un mot tout seul est mal dit : il va avec la phrase d'à côté)
+                groupes = []
+                for p in phrases:
+                    if groupes and len(groupes[-1]) < 8:
+                        groupes[-1] += ' ' + p
+                    else:
+                        groupes.append(p)
+                if len(groupes) > 1 and len(groupes[-1]) < 8:
+                    groupes[-2:] = [' '.join(groupes[-2:])]
+                for g in groupes:
+                    ids = [self.alphabet[c] for c in self.sons(g, langue) if c in self.alphabet][:508]
+                    if not ids:
+                        continue
+                    x = self.session.run(None, {'input_ids': np.array([[0, *ids, 0]], np.int64), 'style': style[len(ids)].astype(np.float32),
+                                                'speed': np.array([vitesse], np.float32)})[0].reshape(-1)
+                    fort = np.flatnonzero(np.abs(x) > 0.01)
+                    if len(fort):
+                        bouts += [x[max(0, fort[0] - 480):fort[-1] + 1400], np.zeros(int(souffle * FREQUENCE), np.float32)]
+                        n += len(bouts[-2]) + len(bouts[-1])
+        return (np.concatenate(bouts[:-1]) if bouts else None), debuts

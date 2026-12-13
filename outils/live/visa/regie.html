@@ -135,6 +135,13 @@
   </section>
 
   <section style="grid-column: 1 / -1">
+    <h2>À coller dans la description du live</h2>
+    <p class="discret" style="margin:0 0 8px">Les licences de la carte et des musiques demandent de dire d’où elles viennent. Ce n’est plus écrit pendant le jeu (seulement au démarrage et pendant la pause) : mets cette ligne dans la description de ton live, ou dans un commentaire épinglé.</p>
+    <p id="credits" style="margin:0"></p>
+    <div class="boutons"><button id="copier">Copier</button></div>
+  </section>
+
+  <section style="grid-column: 1 / -1">
     <h2>Quelques phrases à dire (TikTok veut t’entendre)</h2>
     <dl>
       <dt lang="en">Welcome! Tell Bunbuku why you want to come to Japan.</dt><dd>Bienvenue ! Dis à Bunbuku pourquoi tu veux venir au Japon.</dd>
@@ -179,6 +186,7 @@
     ecrire('nom', c ? c.nom : 'Personne');
     ecrire('texte', c ? `« ${c.texte} »` : 'Bunbuku attend. Tu peux inviter les gens à écrire.');
     ecrire('lire', etat.aLire || '');
+    if (etat.credits) ecrire('credits', etat.credits);
     ecrire('issue', !c || c.ok === null ? '' : c.ok ? `Il va accepter : ${c.lieu}` : 'Il va refuser (la personne pourra réessayer)');
     $('photo').hidden = !c?.photo;
     if (c?.photo && $('photo').src !== c.photo) $('photo').src = c.photo;
@@ -250,6 +258,7 @@
   $('expliquer').onclick = () => ordre({ ordre: 'expliquer' });
   $('bonus').onsubmit = (e) => e.preventDefault();
   for (const b of $('bonus-boutons').children) b.onclick = () => ordre({ ordre: b.dataset.ordre, nom: $('bnom').value.trim() || 'Test', ...(b.dataset.pieces ? { pieces: Number(b.dataset.pieces) } : {}) });
+  $('copier').onclick = async () => { try { await navigator.clipboard.writeText($('credits').textContent); $('copier').textContent = 'Copié'; setTimeout(() => { $('copier').textContent = 'Copier'; }, 1600); } catch { getSelection().selectAllChildren($('credits')); } };
   $('fete').onclick = () => ordre({ ordre: 'fete' });
   $('bannir').onclick = () => { const c = etat.courant; if (c && confirm(`Bannir ${c.nom} de ce jeu ?`)) ordre({ ordre: 'bannir', cle: c.cle }); };
   $('essai').onsubmit = (e) => {

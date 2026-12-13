@@ -115,6 +115,24 @@ export function nomDit(nom, langue) {
 const heureDeTokyo = (langue) => { const h = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Tokyo', hour: 'numeric', hour12: false }).format(new Date())) % 24; return { h, dite: langue === 'fr' ? `${h} heures` : h === 0 ? 'midnight' : h === 12 ? 'noon' : `${h % 12 || 12} ${h < 12 ? 'a.m.' : 'p.m.'}` }; };
 const nombreDit = (n, langue) => (langue === 'fr' ? (n === 1 ? 'Une personne est' : `${n} personnes sont`) : n === 1 ? 'One person is' : `${n} people are`);
 
+// ---- Le texte suit la voix : il s'affiche par morceaux d'une à trois phrases, chacun au moment où il est dit
+const COURT = 30, LONG = 88; // lettres : en dessous, le morceau prend la phrase d'après ; jamais plus long que LONG (deux lignes)
+const enPhrases = (s) => String(s).trim().split(/(?<=[.!?…])(?<!\b[ap]\.m\.)\s+/); // (« 1 a.m. in Tokyo » : une seule phrase)
+/** Des phrases [à l'écran, dite] → des morceaux assez longs pour être lus, assez courts pour suivre la voix. */
+function enMorceaux(paires) {
+  const l = [];
+  for (const [a, b] of paires) {
+    const d = l.at(-1);
+    if (d && (d[0].length < COURT || a.length < COURT / 2) && d[0].length + a.length < LONG) { d[0] += ` ${a}`; d[1] += ` ${b}`; } else l.push([a, b]);
+  }
+  return l;
+}
+/** Un texte et ce que la voix en dit → ses morceaux ; s'ils n'ont pas les mêmes phrases, tout reste d'un bloc. */
+export function decouper(texte, voix = texte) {
+  const a = enPhrases(texte), b = enPhrases(voix);
+  return a.length === b.length ? enMorceaux(a.map((x, i) => [x, b[i]])) : [[texte, voix]];
+}
+
 /** Le mot de la personne à reprendre à l'écran : celui du thème s'il est court et lisible. */
 function motDe(texte) {
   const s = String(texte).replace(/["“”«»⟦⟧|{}]/g, '').trim();
@@ -125,7 +143,7 @@ function motDe(texte) {
  * r : la réponse de repliques.js ; c : { nom, texte, numero, visite (son combientième visa du jour), avant (le lieu d'avant),
  *   tenue, cadeau, abonne, garde, retour, file, pref (le nom de la préfecture), rang (son rang dans la préfecture), total
  *   (préfectures visitées, la sienne comprise), lieu (le nom du lieu), presse (beaucoup de monde : plus court) }
- * → { texte (à l'écran), voix (dit) }
+ * → { morceaux : [[à l'écran, dit]…], texte et voix (les mêmes, entiers) }
  */
 export function personnaliser(r, c) {
   const L = r.langue === 'fr' ? 'fr' : 'en', O = OUVERTURES[L], brut = c.texte.normalize('NFKC'), lettres = brut.replace(/[^\p{L}]/gu, '');
@@ -165,13 +183,14 @@ export function personnaliser(r, c) {
     if (raison) fin = `{lieu}. ${raison}`;
     else if (c.presse || r.texte.includes(c.lieu) || debut.length + r.texte.length + fin.length > 140) fin = tirer(`f-simple-${L}`, F.simple);
   }
-  const tout = [debut, r.texte, fin].filter(Boolean).join(' ');
+  const phrases = enPhrases([debut, r.texte, fin].filter(Boolean).join(' '));
   const mettre = (s, nom) => s.replaceAll('{nom}', nom).replaceAll('{avant}', c.avant || '').replaceAll('{visite}', c.visite).replaceAll('{numero}', c.numero).replaceAll('{heure}', dite)
     .replaceAll('{lieu}', c.lieu || '').replaceAll('{pref}', c.pref || '').replaceAll('{total}', c.total).replaceAll('{rang}', c.rang).replaceAll('{autres}', nombreDit(c.rang - 1, L)).replaceAll('{mot}', mot || '');
   const cote = (s, k) => s.replace(/⟦([^|⟧]*)\|([^⟧]*)⟧/g, (_, a, b) => (k ? b : a));
-  const majuscule = (s) => s.replace(/(^[“«\s]*|[.!?] )\p{Ll}/gu, (x) => x.toUpperCase());
+  const majuscule = (s) => s.replace(/(^[“«\s]*|(?<![ap]\.m)[.!?] )\p{Ll}/gu, (x) => x.toUpperCase());
   // (le pseudo reste écrit comme la personne l'écrit : pas de majuscule ajoutée à « mike_travels »)
-  return { texte: majuscule(mettre(cote(tout, 0), '\uE000')).replaceAll('\uE000', c.nom), voix: majuscule(mettre(cote(tout, 1), nomDit(c.nom, L))) };
+  const morceaux = enMorceaux(phrases.map((p) => [majuscule(mettre(cote(p, 0), '\uE000')).replaceAll('\uE000', c.nom), majuscule(mettre(cote(p, 1), nomDit(c.nom, L)))]));
+  return { morceaux, texte: morceaux.map((m) => m[0]).join(' '), voix: morceaux.map((m) => m[1]).join(' ') };
 }
 
 // ================ Personne ? Bunbuku explique le jeu (le propriétaire : « quand il n'y a personne Bunbuku explique le concept »)
@@ -204,7 +223,7 @@ export const ANNONCES = {
     : fr(`Welcome, ${noms[0]}, ${noms[1]}, and ${noms.length - 2} more.`, `Bienvenue, ${noms[0]}, ${noms[1]}, et ${noms.length - 2} autres.`))(L),
   guichet: (nom, L) => fr(`${nom}, please come to the counter.`, `${nom}, au guichet, s’il vous plaît.`)(L),
   arrive: (nom, lieu, fait, L) => `${fr(`${nom} has landed. ${lieu}.`, `${nom} a atterri. ${lieu}.`)(L)} ${fait}`.trim(),
-  abonne: (nom, place, L) => (place ? fr(`Thank you ${nom}. You move up one place.`, `Merci ${nom}. Tu gagnes une place.`) : fr(`Thank you for following, ${nom}.`, `Merci pour l’abonnement, ${nom}.`))(L),
+  abonne: (nom, place, L) => (place ? fr(`Thank you, ${nom}. You move up one place.`, `Merci, ${nom}. Tu gagnes une place.`) : fr(`Thank you for following, ${nom}.`, `Merci pour l’abonnement, ${nom}.`))(L),
   pass: (nom, L) => fr(`${nom} skips the line.`, `${nom} passe devant tout le monde.`)(L),
   tenue: (nom, quoi, L) => fr(`${nom} puts on the ${quoi} costume.`, `${nom} enfile la tenue de ${quoi}.`)(L),
   garde: (nom, L) => fr(`${nom} takes the place of Bunbuku.`, `${nom} prend la place de Bunbuku.`)(L),

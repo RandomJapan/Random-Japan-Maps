@@ -7,7 +7,8 @@ Tout se fait sur ce PC, gratuitement et sans rien envoyer : Kokoro (kokoro.py) l
     bunbuku     un vieux tanuki grognon : deux voix de Kokoro mélangées, un peu ralenties (la gorge grandit), dans une petite pièce
     annonceuse  la dame des gares : une voix japonaise mélangée à une voix américaine, avec l'écho d'un quai
 
-    Voix().wav(texte, 'bunbuku' | 'annonceuse', 'en' | 'fr') → les octets d'un WAV mono, ou None (la page garde ses petits sons)
+    Voix().wav(texte, 'bunbuku' | 'annonceuse', 'en' | 'fr') → (les octets d'un WAV mono, [l'instant où commence chaque ligne du
+    texte]), ou None (la page garde ses petits sons)
 
     python voix.py "Hello, traveller." bunbuku en sortie.wav     (pour écouter)
 """
@@ -38,7 +39,8 @@ def propre(texte):
     """Ce qui se lit : pas de balise, pas d'émoji, pas de contrôle."""
     t = re.sub(r'[<>&{}\[\]|\\^~`*_#]', ' ', str(texte))
     t = re.sub(r'[\U00010000-\U0010ffff☀-➿️‍]', ' ', t).replace('…', '...').replace('’', "'")
-    return re.sub(r'\s+', ' ', ''.join(c for c in t if c.isprintable())).strip()[:LONGUEUR]
+    # (les lignes restent : chacune est un morceau que la page affiche au moment où il est dit)
+    return '\n'.join(re.sub(r'\s+', ' ', ''.join(c for c in l if c.isprintable())).strip() for l in t.strip().split('\n'))[:LONGUEUR]
 
 
 class Voix:
@@ -49,7 +51,7 @@ class Voix:
         threading.Thread(target=self._travail, daemon=True).start()
 
     def wav(self, texte, qui='bunbuku', langue='en', patience=9, avance=False):
-        """Les octets du WAV, ou None. Un seul fil fabrique les voix ; Bunbuku passe devant l'annonceuse (on l'attend à l'écran),
+        """(Les octets du WAV, les débuts des lignes), ou None. Un seul fil fabrique les voix ; Bunbuku passe devant l'annonceuse (on l'attend à l'écran),
         et ce qui se prépare d'avance passe en dernier. Une phrase que plus personne n'attend n'est pas fabriquée."""
         t = propre(texte)
         if not re.search(r'\w', t) or (qui, langue) not in REGLAGES:
@@ -96,8 +98,9 @@ class Voix:
     @staticmethod
     def _fabriquer(k, qui, langue, texte):
         melange, vitesse, hauteur, silence = REGLAGES[qui, langue]
-        x = k.dire(texte, melange, langue, vitesse, silence)
-        return None if x is None or not len(x) else habiller(x, k.FREQUENCE, qui, hauteur)
+        x, debuts = k.dire(texte, melange, langue, vitesse, silence)
+        # (une voix plus grave est aussi plus lente : les débuts s'étirent avec elle)
+        return None if x is None or not len(x) else (habiller(x, k.FREQUENCE, qui, hauteur), [round(d / hauteur, 3) for d in debuts])
 
 
 def habiller(x, fe, qui, hauteur):
@@ -132,7 +135,7 @@ if __name__ == '__main__':
     m = Voix()
     son = m.wav(texte, qui, langue, 60)
     if son:
-        open(sortie, 'wb').write(son)
-        print(f'{sortie} : {len(son)} octets')
+        open(sortie, 'wb').write(son[0])
+        print(f'{sortie} : {len(son[0])} octets, débuts {son[1]}')
     else:
         print('Pas de voix :', m.raison)

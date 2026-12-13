@@ -119,9 +119,10 @@ class Guichet(http.server.SimpleHTTPRequestHandler):
                 return self.send_error(503)  # (la page garde ses petits sons)
             self.send_response(200)
             self.send_header('Content-Type', 'audio/wav')
-            self.send_header('Content-Length', str(len(son)))
+            self.send_header('Content-Length', str(len(son[0])))
+            self.send_header('X-Debuts', json.dumps(son[1]))  # (quand commence chaque ligne du texte : la page l'affiche à ce moment-là)
             self.end_headers()
-            return self.wfile.write(son)
+            return self.wfile.write(son[0])
         self.send_error(404)
 
 

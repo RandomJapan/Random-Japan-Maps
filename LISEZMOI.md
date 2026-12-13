@@ -428,7 +428,7 @@ Un live où **ce sont les spectateurs qui jouent** dans le chat. Il marche sur T
 Un deuxième jeu pour tes lives TikTok. Le spectateur écrit **pourquoi il veut venir au Japon**. Son petit voyageur se présente au guichet, Bunbuku lui répond de sa voix, une blague pour lui, et tamponne : accepté ou refusé. S'il est accepté, la porte s'ouvre, il monte le chemin, puis la carte vole jusqu'à un de tes lieux : il atterrit juste à côté avec une ombrelle, et tient un drapeau avec sa photo et son pseudo. Ce jeu tourne **seulement sur ton PC** : la carte publique ne change pas.
 
 1. **Double-clique sur « Lancer le live »** dans le dossier D:\Business\Claude Code\Maps Japon\outils\live\visa. Une fenêtre noire s'ouvre : laisse-la ouverte pendant tout le live. La **régie** s'ouvre dans ton navigateur.
-2. **Pour essayer tout de suite, sans être en live :** ouvre http://localhost:8130/?live&essai (de faux spectateurs jouent). Au début, l'écran affiche « Bunbuku is opening the counter… » pendant environ 5 secondes : le jeu prépare ses images pour que la suite soit fluide.
+2. **Pour essayer tout de suite, sans être en live :** ouvre http://localhost:8130/?live&essai (de faux spectateurs jouent). Au début, l'écran affiche « Bunbuku is opening the counter… » pendant 7 à 16 secondes : le jeu prépare ses images et ses voix pour que la suite soit fluide.
 3. **Pour le vrai live :** lance **TikFinity**, puis dans **TikTok LIVE Studio**, ajoute une source **Lien** avec l'adresse **http://localhost:8130/?live** en **1080 × 1920**. Si LIVE Studio refuse cette adresse, ouvre-la dans une fenêtre Edge et ajoute cette fenêtre comme source.
 4. **Pendant le live, garde la régie sous les yeux**, sur un autre écran ou à côté (les spectateurs ne la voient pas). Elle te montre la phrase à lire à voix haute et qui attend. Tu peux accepter, refuser, passer, bannir ou mettre en pause.
 5. **Parle pendant le live**, même avec quelques phrases simples : TikTok limite les lives sans personne. Des phrases toutes prêtes sont en bas de la régie.
@@ -438,7 +438,9 @@ Bon à savoir :
 - **Les mots magiques** : quand quelqu'un écrit *sakura*, *snow*, *momiji*, *ninja*, *sumo*, *neko*, *ghost*, *matsuri*, *dragon*, *tanuki*, *shinkansen* ou *luck* (ou leur version française : neige, chat, fantôme, train, chance…), il se passe quelque chose à l'écran. Tu peux aussi les lancer toi-même avec les boutons de la régie.
 - **Un visa sur dix est en or.** Un abonnement ou un partage fait voler des grues en papier.
 - **S'abonner fait gagner une place** dans la file (une fois par jour et par personne).
-- **Les cadeaux TikTok donnent des bonus**, affichés en grand dans un bandeau rouge. Les pièces s'additionnent dans la journée :
+- **Le texte suit la voix** : la bulle de Bunbuku n'affiche que la phrase qu'il est en train de dire. Ce que dit l'annonceuse s'écrit aussi, sur une plaque sombre marquée 案内.
+- **Les crédits** de la carte et des musiques ne sont plus à l'écran pendant le jeu : seulement au démarrage et pendant la pause. Les licences demandent quand même de les citer : dans la régie, « À coller dans la description du live », clique sur « Copier ».
+- **Les cadeaux TikTok donnent des bonus**, affichés en grand dans un bandeau rouge. La liste est toujours visible en bas à gauche (sans le chat par-dessus), et revient régulièrement sur le panneau de bois, car le chat de TikTok couvre le bas de l'écran. Les pièces s'additionnent dans la journée :
   - dès **1 pièce**, la personne passe devant tout le monde ;
   - dès **10 pièces**, elle porte une tenue toute la journée (samouraï, ninja, kimono ou tengu ; elle en change en écrivant le mot) ;
   - dès **99 pièces**, elle prend la place de Bunbuku pendant 3 passages : elle écrit *yes* ou *no* pour accepter ou refuser les suivants.

@@ -32,7 +32,7 @@ import { creerScene } from '/visa/scene.js';
 import { creerArrivee } from '/visa/arrivee.js';
 import { MOTS, FORTUNES, motsDans } from '/visa/magie.js';
 import { repondre, missionDe, themesDe, CALME, INVITES } from '/visa/repliques.js';
-import { personnaliser, nomDit, direAuChef, EXPLICATION, ANNONCES } from '/visa/personnel.js';
+import { personnaliser, decouper, nomDit, direAuChef, EXPLICATION, ANNONCES } from '/visa/personnel.js';
 import { PALIERS, GARDE, TENUES, tenueDite, piecesDe } from '/visa/cadeaux.js';
 import { creerParoles } from '/visa/paroles.js';
 import { PREFECTURES } from '/regions.js';
@@ -76,6 +76,9 @@ const TEXTES = {
     voyageur: (n) => `Traveller ${n}`, nombre: (n) => n.toLocaleString('en-US'),
     attendent: 'Waiting', visas: 'Visas', prefs: (n) => `${n} of 47 prefectures visited today`, vide: 'Nobody has left yet.\nBe the first one today.', prefIci: (p) => `${p} today`,
     astuces: ['Follow: you move up one place', 'Gift (18+): a pass, a costume or Bunbuku’s chair'],
+    cadeaux: 'Gifts', pieces: { pass: '1 Rose', tenue: '10 Roses', garde: '99 coins' }, gains: { pass: 'first in line', tenue: 'a costume all day', garde: 'Bunbuku’s chair' }, rang1: '1st',
+    somme: '1 Rose = 1 coin. They add up all day.', tarif: 'Gifts (18+), in coins', panneauCadeaux: { pass: 'First in line', tenue: 'A costume', garde: 'Bunbuku’s chair' },
+    credits: 'Map', musiques: 'Music',
     bienvenue: (noms, n) => `Welcome, ${noms}${n ? ` +${n}` : ''}!`,
     plusUne: '+1 place in the line', prochain: 'You are already next', credit: 'You will start one place higher', suit: (nom) => `${nom} follows!`,
     merci: (nom) => `Thank you, ${nom}!`,
@@ -101,6 +104,9 @@ const TEXTES = {
     voyageur: (n) => `Voyageur ${n}`, nombre: (n) => n.toLocaleString('fr-FR'),
     attendent: 'En attente', visas: 'Visas', prefs: (n) => `${n} préfecture${n > 1 ? 's' : ''} sur 47 visitée${n > 1 ? 's' : ''} aujourd’hui`, vide: 'Personne n’est encore parti.\nÀ toi d’ouvrir la route.', prefIci: (p) => `${p} aujourd’hui`,
     astuces: ['Abonne-toi : tu gagnes une place', 'Cadeau (18+) : coupe-file, tenue ou chaise de Bunbuku'],
+    cadeaux: 'Cadeaux', pieces: { pass: '1 Rose', tenue: '10 Roses', garde: '99 pièces' }, gains: { pass: 'premier de la file', tenue: 'une tenue du jour', garde: 'chaise de Bunbuku' }, rang1: '1er',
+    somme: '1 Rose = 1 pièce. Tout s’additionne.', tarif: 'Cadeaux (18+), en pièces', panneauCadeaux: { pass: 'Premier de la file', tenue: 'Une tenue', garde: 'Chaise de Bunbuku' },
+    credits: 'Carte', musiques: 'Musique',
     bienvenue: (noms, n) => `Bienvenue, ${noms}${n ? ` +${n}` : ''} !`,
     plusUne: '+1 place dans la file', prochain: 'Tu es déjà le prochain', credit: 'Tu partiras une place plus haut', suit: (nom) => `${nom} s’abonne !`,
     merci: (nom) => `Merci, ${nom} !`,
@@ -157,7 +163,8 @@ export function brancherLive(map, maplibregl, outils) {
       </section>
       <section class="visa-ouvert"><i lang="ja">開</i><b>${echapper(X.ouvert)}</b><span>${echapper(X.exemples)}</span></section>
       <section class="visa-fete"><b></b><span>${echapper(X.fete2)}</span><small></small></section>
-      <p class="visa-bulle"></p>
+      <p class="visa-bulle"><span></span></p>
+      <p class="visa-annonce"><i lang="ja">案内</i><span></span></p>
       <svg class="visa-queue" viewBox="0 0 1080 1920"><path/></svg>
       <section class="visa-lieu">
         <p class="visa-lieu-qui"></p>
@@ -173,11 +180,15 @@ export function brancherLive(map, maplibregl, outils) {
       </section>
       <p class="visa-route"></p>
       <section class="visa-banniere"><img alt="" referrerpolicy="no-referrer"><div><b></b><span></span><small></small></div><i lang="ja"></i></section>
-      <p class="visa-pause">${echapper(X.pause)}</p>
-      <p class="visa-musique"></p>
+      <p class="visa-pause">${echapper(X.pause)}<small class="visa-credits"></small></p>
+      ${youtube ? '' : `<section class="visa-cadeaux">
+        <h3>${echapper(X.cadeaux)}<small>18+</small></h3>
+        ${PALIERS.map((p) => `<p data-palier="${p.id}"><span class="visa-vignette">${p.id === 'pass' ? `<i>${echapper(X.rang1)}</i>` : '<img alt="">'}</span><span><b>${echapper(X.pieces[p.id])}</b>${echapper(X.gains[p.id])}</span></p>`).join('')}
+        <small>${echapper(X.somme)}</small>
+      </section>`}
       <p class="visa-etat"></p>
     </div>
-    <div class="visa-rideau"><b>${echapper(X.titre)}</b><span>${echapper(X.prepare)}</span></div>
+    <div class="visa-rideau"><b>${echapper(X.titre)}</b><span>${echapper(X.prepare)}</span><small class="visa-credits"></small></div>
     <svg width="0" height="0"><filter id="encre"><feTurbulence type="fractalNoise" baseFrequency=".035" numOctaves="2" seed="4" result="b"/><feDisplacementMap in="SourceGraphic" in2="b" scale="5" result="d"/>
       <feTurbulence type="fractalNoise" baseFrequency=".5" numOctaves="2" seed="8"/><feColorMatrix values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -7 4.9"/><feComposite in="d" operator="in"/></filter></svg>`;
   document.body.append(racine);
@@ -203,12 +214,14 @@ export function brancherLive(map, maplibregl, outils) {
 
   // ================ La carte
   let vue = null, vueFete = null, vueVieille = false;
+  // (le Japon tient dans un petit coin de l'écran, à côté des cadeaux : les limites de la carte publique l'en empêcheraient)
+  map.setMaxBounds(null); map.setMinZoom(1.5);
   function cadrerJapon(padding) {
     map.jumpTo({ pitch: PENTE, bearing: CAP, padding: { top: 0, bottom: 0, left: 0, right: 0 } });
     const c = map.cameraForBounds(JAPON, { padding, bearing: CAP, maxZoom: 7 });
     map.jumpTo({ center: c.center, zoom: c.zoom, padding });
     const largeur = innerWidth - padding.left - padding.right, hauteur = innerHeight - padding.top - padding.bottom;
-    for (let k = 0; k < 3; k++) {
+    for (let k = 0; k < 5; k++) {
       const pts = BOUTS.map((p) => map.project(p));
       const xs = pts.map((p) => p.x), ys = pts.map((p) => p.y);
       const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
@@ -219,7 +232,7 @@ export function brancherLive(map, maplibregl, outils) {
   }
   function calculerVue() {
     vueFete = cadrerJapon(bande(720, 1180, 30)); // pendant les feux d'artifice, le Japon monte au milieu et l'île descend
-    vue = cadrerJapon(bande(1622, 1890, 24));
+    vue = cadrerJapon(bande(1640, 1886, youtube ? 24 : 378, 22)); // (à gauche, la liste des cadeaux ; et le chat de TikTok couvre surtout ce coin-là)
     placerPrefectures();
   }
   addEventListener('resize', () => {
@@ -296,7 +309,7 @@ export function brancherLive(map, maplibregl, outils) {
         const dx = l[i].x - l[j].x || 0.1, dy = l[i].y - l[j].y || 0.1, d = Math.hypot(dx, dy);
         if (d < 41) { const k = (41 - d) / d / 2; l[i].x += dx * k; l[i].y += dy * k; l[j].x -= dx * k; l[j].y -= dy * k; }
       }
-      for (const p of l) { p.x = borner(p.x, 30, 1050); p.y = borner(p.y, 1598, 1890); }
+      for (const p of l) { p.x = borner(p.x, youtube ? 30 : 396, 1050); p.y = borner(p.y, 1598, 1890); }
     }
     $('.visa-prefs').innerHTML = `<svg viewBox="0 0 1080 1920">${l.filter((p) => Math.hypot(p.x - p.x0, p.y - p.y0) > 20).map((p) => `<path d="M${p.x0.toFixed(0)} ${p.y0.toFixed(0)}L${p.x.toFixed(0)} ${p.y.toFixed(0)}"/>`).join('')}</svg>`
       + l.map((p) => `<b class="${p.c === String(neuve) ? 'neuve' : ''}" style="left:${(p.x / 10).toFixed(2)}rem;top:${(p.y / 10).toFixed(2)}rem">${p.n}</b>`).join('');
@@ -389,10 +402,12 @@ export function brancherLive(map, maplibregl, outils) {
     rouler($('[data-quoi="attente"]'), file.length);
     rouler($('[data-quoi="visas"]'), totalVisas());
     const l = Object.entries(memo.prefs).sort((a, b2) => b2[1] - a[1] || a[0] - b2[0]).map(([c, n]) => [nomPref(c), n]);
-    const pages = Math.max(1, Math.ceil(l.length / 4)), k = page % pages;
-    scene.panneau({ attente: file.length, titre: X.attendent, sous: X.prefs(l.length), vide: X.vide, rangs: l.slice(k * 4, k * 4 + 4) });
+    const pages = Math.max(1, Math.ceil(l.length / 4)), k = page % (pages + (youtube ? 0 : 1));
+    // (la dernière page dit ce que donnent les cadeaux : en plein live, le chat de TikTok couvre la liste du bas de l'écran)
+    const cadeaux = k === pages;
+    scene.panneau({ attente: file.length, titre: X.attendent, sous: cadeaux ? X.tarif : X.prefs(l.length), vide: X.vide, rangs: cadeaux ? PALIERS.map((p) => [X.panneauCadeaux[p.id], p.pieces]) : l.slice(k * 4, k * 4 + 4) });
   }
-  setInterval(() => { page++; if (Object.keys(memo.prefs).length > 4) majCompte(); }, 6500);
+  setInterval(() => { page++; majCompte(); }, 6500);
 
   // ================ La file
   const file = []; // { cle, nom, texte, rang (3 cadeau, 2 deuxième essai, 1 une raison, 0 un simple bonjour), retour }
@@ -516,13 +531,32 @@ export function brancherLive(map, maplibregl, outils) {
   // ---- La bulle de Bunbuku : d'un coup, avec sa pointe jusqu'à lui
   let aLire = ''; // ce que l'animateur peut lire à voix haute (régie)
   let tourBulle = 0;
-  /** Bunbuku parle : sa bulle s'ouvre avec sa voix (ou ses petits sons). Répond la durée à attendre. */
-  async function dire(texte, { voix = texte, langue: L = langue, geste = null, plan = 'parle' } = {}) {
+  const lignes = (morceaux) => morceaux.map((m) => m[1]).join('\n'); // (ce qu'on envoie à la voix : une ligne par morceau affiché)
+  /** Bunbuku parle : sa bulle s'ouvre avec sa voix (ou ses petits sons), et montre à chaque instant ce qu'il est en train de dire
+   *  (le propriétaire : « il faut toujours suivre la voix avec le texte »). Sans voix, tout le texte d'un coup. Répond la durée à
+   *  attendre. */
+  async function dire(texte, { voix = texte, morceaux = decouper(texte, voix), langue: L = langue, geste = null, plan = 'parle' } = {}) {
     const moi = ++tourBulle, e = $('.visa-bulle'), q = $('.visa-queue');
-    const dit = await paroles.parler(voix, L, () => moi === tourBulle);
+    const son0 = await paroles.parler(lignes(morceaux), L, () => moi === tourBulle), dit = son0?.duree || 0;
     if (moi !== tourBulle) return 0;
-    e.textContent = texte;
-    e.classList.toggle('longue', texte.length > 118);
+    const mot = e.firstElementChild, ecrire = (t) => {
+      mot.textContent = t;
+      e.classList.toggle('courte', t.length <= 42); e.classList.toggle('longue', t.length > 118);
+      mot.classList.remove('change'); void mot.offsetWidth; mot.classList.add('change');
+    };
+    ecrire(dit ? morceaux[0][0] : texte);
+    if (dit && morceaux.length > 1) {
+      let k = 0;
+      (function suivre() {
+        const t = paroles.ou();
+        if (moi !== tourBulle || t === null) return;
+        let n = k;
+        while (n + 1 < morceaux.length && t >= (son0.debuts[n + 1] ?? Infinity) - 0.05) n++;
+        if (n !== k) ecrire(morceaux[k = n][0]);
+        if (k + 1 < morceaux.length) requestAnimationFrame(suivre);
+      })();
+    }
+    annonceEcrite(null);
     e.classList.remove('visible'); q.classList.remove('visible');
     void e.offsetWidth;
     e.classList.add('visible'); q.classList.add('visible');
@@ -537,7 +571,21 @@ export function brancherLive(map, maplibregl, outils) {
     aLire = texte;
     return duree;
   }
-  const taire = () => { tourBulle++; paroles.taire(); scene.parler(0); $('.visa-bulle').classList.remove('visible'); $('.visa-queue').classList.remove('visible'); };
+  const fermerBulle = () => { $('.visa-bulle').classList.remove('visible'); $('.visa-queue').classList.remove('visible'); };
+  const taire = () => { tourBulle++; paroles.taire(); scene.parler(0); fermerBulle(); };
+  /** Laisser Bunbuku finir sa phrase : sur un PC chargé, le son prend du retard sur l'horloge. */
+  const finirSaPhrase = (max = 1.5, sortirSi = null) => attendre(max, () => paroles.quiParle() !== 'bunbuku' || sortirSi?.());
+  /** Ce que dit l'annonceuse, écrit pendant qu'elle le dit, à la place de la bulle de Bunbuku (devant un lieu, sa carte le montre déjà). */
+  function annonceEcrite(t) {
+    const e = $('.visa-annonce'), oui = !!t && racine.dataset.phase !== 'lieu';
+    if (oui) { e.lastElementChild.textContent = t; e.classList.toggle('longue', t.length > 40); fermerBulle(); }
+    e.classList.toggle('visible', oui);
+  }
+  /** L'annonceuse : dit les noms comme ils se prononcent, les écrit comme ils s'écrivent. noms : un nom, ou une liste. */
+  function annoncer(sorte, noms, o, ...suite) {
+    const phrase = (f) => ANNONCES[sorte](Array.isArray(noms) ? noms.map(f) : f(noms), ...suite, langue);
+    paroles.annoncer(phrase((n) => nomDit(n, langue)), langue, { ...o, ecrit: phrase((n) => raccourcir(n)) });
+  }
 
   // ================ Un passage au guichet
   let avisRegie = null, reponse = null;
@@ -566,7 +614,7 @@ export function brancherLive(map, maplibregl, outils) {
     f.querySelector('.visa-fiche-tete').textContent = v.bete ? X.invite : dor ? X.or(n) : `${X.demande} ${X.numero(n)}`;
     mettrePhoto(f.querySelector('.visa-fiche-photo'), v);
     if (dor) afficher({ kanji: '金', gros: X.orAnnonce, petit: X.or(n), rang: 2 });
-    if (!v.bete) paroles.annoncer(ANNONCES.guichet(nomDit(v.nom, langue), langue), langue, { rang: 2, perime: 2.5 });
+    if (!v.bete) annoncer('guichet', v.nom, { rang: 2, perime: 2.5 });
     f.querySelector('.visa-nom').textContent = raccourcir(v.nom, 24);
     f.querySelector('.visa-motif').textContent = v.texte;
     phase('guichet');
@@ -581,19 +629,19 @@ export function brancherLive(map, maplibregl, outils) {
         ? { ok: avisRegie ? avisRegie === 'oui' : !v.invite.non, texte: v.invite.rep[langue], langue, lieu: lieux().find((l) => l.id === v.invite.lieu) || null }
         : repondre(v.texte, { langue, lieux: lieux(), vus, retour: v.retour, avis: avisRegie || (dor ? 'oui' : null) });
       if (r.ok && !r.lieu) r.lieu = hasard(lieux());
-      if (v.bete) return { ...r, dit: r.texte };
+      if (v.bete) return { ...r, morceaux: decouper(r.texte) };
       const L = r.langue, l = r.lieu, c = l?.prefecture, avant = memo.visas[v.cle];
       const p = personnaliser(r, {
         nom: raccourcir(v.nom, 16), texte: v.texte, numero: n, visite: (avant?.fois || 0) + 1, avant: avant && nomDuLieu(lieux().find((x) => x.id === avant.lieu), L), tenue: memo.tenues[v.cle], cadeau: genereux.has(v.cle),
         abonne: nouveauxAbonnes.has(v.cle), garde: garde?.cle === v.cle, retour: v.retour, file: file.length, presse: file.length > 3,
         pref: c && nomPref(c, L), rang: (memo.prefs[c] || 0) + 1, total: Object.keys(memo.prefs).length + (c && !memo.prefs[c] ? 1 : 0), lieu: nomDuLieu(l, L),
       });
-      return { ...r, texte: p.texte, dit: p.voix };
+      return { ...r, texte: p.texte, morceaux: p.morceaux };
     };
-    const parler = (r, geste) => dire(r.texte, { voix: r.dit, langue: r.langue, geste });
+    const parler = (r, geste) => dire(r.texte, { morceaux: r.morceaux, langue: r.langue, geste });
     // (sa réponse est choisie pendant qu'il s'avance : la voix, la photo et le vol se préparent, et Bunbuku répond aussitôt)
     reponse = choisir();
-    paroles.preparer(reponse.dit, reponse.langue);
+    paroles.preparer(lignes(reponse.morceaux), reponse.langue);
     if (reponse.ok) {
       preparerVol?.({ ...vue }, arrivee(reponse.lieu)).catch(() => {});
       const i = imageDe(reponse.lieu);
@@ -615,6 +663,7 @@ export function brancherLive(map, maplibregl, outils) {
     if (avisRegie && (avisRegie === 'oui') !== reponse.ok) { // l'animateur a décidé autrement : Bunbuku change d'avis
       reponse = choisir();
       await attendre(await parler(reponse, ['oh']) * rythme());
+      await finirSaPhrase();
       if (saute()) return finir();
     }
     // un donateur a pris la place de Bunbuku : c'est lui qui décide (pas pour un visa d'or, ni pour un deuxième essai : ils passent toujours)
@@ -629,6 +678,7 @@ export function brancherLive(map, maplibregl, outils) {
       if (garde) garde.ecoute = null;
       if (saute()) return finir();
       await attendre(await bulle(avis || 'tait') * 0.95);
+      await finirSaPhrase();
       if (saute()) return finir();
       if (avis) reponse = { ...reponse, ok: avis === 'oui', lieu: reponse.lieu || hasard(lieux()) };
     }
@@ -652,6 +702,7 @@ export function brancherLive(map, maplibregl, outils) {
 
     if (!ok) {
       if (!v.bete) refuses.add(v.cle);
+      await finirSaPhrase();
       taire();
       await attendre(1.5 * rythme());
       scene.sortir(false);
@@ -662,10 +713,12 @@ export function brancherLive(map, maplibregl, outils) {
     // la porte est ouverte : il monte le chemin jusqu'au torii, et la carte prend la suite
     scene.cadrer('depart');
     const monte = scene.sortir(true, file.length > 3 ? 1.45 : 1.2);
+    const parti = performance.now();
     await attendre(0.5);
+    await finirSaPhrase();
     taire();
     voyages.preparer(enScene(v));
-    await attendre(Math.max(0.2, monte - 0.5));
+    await attendre(Math.max(0.2, monte - (performance.now() - parti) / 1000));
     if (saute()) return finir();
     await emmener(v, reponse, n, presse);
     return finir();
@@ -702,7 +755,7 @@ export function brancherLive(map, maplibregl, outils) {
     await attendre(0.65);
     l.el?.classList.add('actif');
     phase('lieu');
-    if (n) paroles.annoncer(ANNONCES.arrive(nomDit(v.nom, langue), nomDuLieu(l, langue), m.fait || '', langue), langue, { rang: 2, perime: 4 });
+    if (n) annoncer('arrive', v.nom, { rang: 2, perime: 4 }, nomDuLieu(l, langue), m.fait || '');
     const tot = performance.now() + 3000; // (un personnage de la balade laisse au moins voir le lieu)
     if (n) {
       memo.visas[v.cle] = { nom: v.nom, lieu: l.id, fois: (memo.visas[v.cle]?.fois || 0) + 1 };
@@ -744,6 +797,7 @@ export function brancherLive(map, maplibregl, outils) {
     if (tour === 1) {
       const secrets = MOTS.filter((m) => !memo.mots.includes(m.id));
       await attendre(await dire(secrets.length && Math.random() < 0.4 ? X.defi(hasard(secrets).mot[langue]) : piocher('calme', CALME[langue]), { geste: [hasard(['pense', 'rit', 'oui'])] }) + 1, quelquun);
+      await finirSaPhrase(1.5, autre);
       taire();
       aLire = '';
       scene.cadrer('large');
@@ -762,7 +816,7 @@ export function brancherLive(map, maplibregl, outils) {
   }
   /** Bunbuku explique le jeu, pas à pas (personnel.js) ; le premier message du chat l'arrête net. */
   async function expliquer(stop) {
-    for (const p of EXPLICATION) paroles.preparer(p[langue].dit, langue, true);
+    for (const p of EXPLICATION) paroles.preparer(lignes(decouper(p[langue].dit)), langue, true);
     const ici = () => racine.dataset.phase === 'calme' && !stop();
     for (const p of EXPLICATION) {
       if (stop()) break;
@@ -772,7 +826,8 @@ export function brancherLive(map, maplibregl, outils) {
       if (p.fait === 'tampon') setTimeout(() => { if (ici()) scene.tamponner(() => { son('choc'); scene.coupDeZoom(); }); }, d * 520);
       else if (p.fait === 'carte') racine.classList.add('montre-carte');
       else if (p.fait === 'bonus') { petitEffet('grue', 2); setTimeout(() => { if (ici()) petitEffet('koban', 3); }, d * 550); }
-      await attendre(d + 0.35, stop);
+      await attendre(d + 0.2, stop);
+      await finirSaPhrase(2, stop);
       racine.classList.remove('montre-carte');
     }
     taire();
@@ -814,7 +869,8 @@ export function brancherLive(map, maplibregl, outils) {
     scene.nuit(true);
     scene.cadrer('large');
     son('fete');
-    paroles.annoncer(ANNONCES.fete(X.nombre(palierAtteint), langue), langue, { rang: 3, perime: 4 });
+    const annonce = ANNONCES.fete(X.nombre(palierAtteint), langue);
+    paroles.annoncer(annonce, langue, { rang: 3, perime: 4, ecrit: annonce });
     const tirs = setInterval(() => son('feu'), 900);
     await attendre(10);
     clearInterval(tirs);
@@ -823,6 +879,15 @@ export function brancherLive(map, maplibregl, outils) {
     allerAuJapon(1600);
     await attendre(0.9);
     setTimeout(() => toiles.forEach((e) => e.remove()), 900);
+  }
+
+  // ---- La liste des cadeaux, en bas à gauche, à la place des crédits : les quatre tenues défilent, puis la tête de Bunbuku
+  {
+    const image = (id) => $(`[data-palier="${id}"] img`);
+    let k = 0;
+    const tourner = () => { if (image('tenue')) image('tenue').src = voyages.portrait({ cle: 'vitrine', nom: '', tenue: Object.keys(TENUES)[k++ % 4] }); };
+    if (image('garde')) image('garde').src = voyages.portrait({ cle: 'bunbuku', nom: '', bete: 'bunbuku' });
+    tourner(); setInterval(tourner, 3400);
   }
 
   // ---- Le volet du haut : le titre se retourne, comme le tableau d'une gare, et montre qui arrive, qui s'abonne, quel mot vient
@@ -879,8 +944,7 @@ export function brancherLive(map, maplibregl, outils) {
     e.classList.remove('sort'); e.classList.add('visible');
     son('bandeau');
     scene.reagir('saut');
-    const nom = nomDit(a.v.nom, langue);
-    paroles.annoncer(a.sorte === 'tenue' ? ANNONCES.tenue(nom, TENUES[memo.tenues[a.v.cle]]?.nom[langue] || '', langue) : ANNONCES[a.sorte](nom, langue), langue, { rang: 3, perime: 12 });
+    annoncer(a.sorte, a.v.nom, { rang: 3, perime: 12 }, ...(a.sorte === 'tenue' ? [TENUES[memo.tenues[a.v.cle]]?.nom[langue] || ''] : []));
     setTimeout(() => { e.classList.add('sort'); setTimeout(() => { e.classList.remove('visible', 'sort'); setTimeout(bandeauSuivant, 250); }, 420); }, 3600);
   }
 
@@ -901,7 +965,7 @@ export function brancherLive(map, maplibregl, outils) {
     while (aSaluer.length && t - aSaluer[0].t > 40) aSaluer.shift();
     if (!aSaluer.length || enPause || paroles.silence() < 2.5 || t - dernierSalut < 10) return;
     dernierSalut = t;
-    paroles.annoncer(ANNONCES.bienvenue(aSaluer.splice(0).map((v) => v.nom), langue), langue, { rang: 1, perime: 4 });
+    annoncer('bienvenue', aSaluer.splice(0).map((v) => v.nom), { rang: 1, perime: 4 });
   }, 300);
   setInterval(() => {
     const t = maintenant();
@@ -909,7 +973,7 @@ export function brancherLive(map, maplibregl, outils) {
     dernierAccueil = t;
     const l = nouveaux.splice(0), noms = l.slice(0, 2).map((v) => raccourcir(v.nom, l.length > 1 ? 11 : 16));
     afficher({ v: l[0], gros: X.bienvenue(noms.join(', '), l.length - noms.length), petit: X.consigne, duree: 2400 });
-    for (const v of l) aSaluer.push({ nom: nomDit(v.nom, langue), t });
+    for (const v of l) aSaluer.push({ nom: v.nom, t });
     if (['guichet', 'guichet-vide', 'calme'].includes(racine.dataset.phase)) { l.slice(0, 3).forEach((v, i) => setTimeout(() => scene.bateau(enScene(v)), i * 700)); son('barque'); }
   }, 400);
 
@@ -923,7 +987,7 @@ export function brancherLive(map, maplibregl, outils) {
     const ici = file.find((x) => x.cle === cle), monte = !!ici && avancer(ici);
     if (!ici && courant?.cle !== cle) avances.add(cle);
     afficher({ v, gros: X.suit(nom), petit: monte ? X.plusUne : ici ? X.prochain : courant?.cle === cle ? X.abonne(nom) : X.credit, rang: 2, duree: 3200 });
-    paroles.annoncer(ANNONCES.abonne(nomDit(v.nom, langue), monte, langue), langue, { rang: 2, perime: 9 });
+    annoncer('abonne', v.nom, { rang: 2, perime: 9 }, monte);
   }
 
   // ---- Les cadeaux TikTok : leurs pièces s'additionnent dans la journée (cadeaux.js)
@@ -963,6 +1027,7 @@ export function brancherLive(map, maplibregl, outils) {
       phase(file.length ? 'guichet-vide' : 'calme');
       const t = hasard(X.gardeMerci);
       await attendre(await dire(t.replace('{chef}', raccourcir(ancien.nom, 14)), { voix: t.replace('{chef}', nomDit(ancien.nom, langue)), geste: ['rit'] }));
+      await finirSaPhrase();
       taire();
     }
     finDeGarde = false;
@@ -1145,7 +1210,7 @@ export function brancherLive(map, maplibregl, outils) {
   const koto = (notes, debut, pas, volume) => notes.forEach((f, i) => { const t = debut + i * pas; note(f, t, 1.3, volume, 'triangle'); note(f * 2, t, 0.5, volume * 0.3); bruit(t, 0.02, volume * 0.5, 3000, 'bandpass'); });
   const coupDeTampon = (m) => { note(120, m, 0.16, 0.3, 'sine', 55); bruit(m, 0.06, 0.22, 1800); };
   function son(sorte, n = 0) {
-    if (!ctx || ctx.state !== 'running') return;
+    if (!ctx || ctx.state !== 'running' || racine.classList.contains('repete')) return;
     const m = ctx.currentTime;
     if (sorte === 'sonnette') { note(2093, m, 0.9, 0.05); note(4186, m, 0.5, 0.018); note(2093, m + 0.16, 1.1, 0.045); }
     else if (sorte === 'parole') { for (let i = 0, t = m + 0.05; i < Math.min(16, n / 6); i++, t += 0.075 + Math.random() * 0.06) note(hasard([165, 185, 196, 220, 247]), t, 0.09, 0.045, 'triangle'); }
@@ -1180,21 +1245,29 @@ export function brancherLive(map, maplibregl, outils) {
 
   const audio = new Audio();
   audio.volume = 0.26; // (ensuite, paroles.js : elle baisse sous les voix)
-  const paroles = creerParoles(ctx, { musique: audio, carillon: () => son('carillon') });
+  const paroles = creerParoles(ctx, { musique: audio, carillon: () => son('carillon'), surAnnonce: annonceEcrite });
   try { paroles.regler(JSON.parse(localStorage.getItem(MEMO_SON)) || {}); } catch { /* pas grave */ }
-  let morceaux = [], auteurs = {}, rang = 0;
+  let morceaux = [], rang = 0;
+  /** D'où viennent la carte et les musiques : leurs licences demandent de le dire. Pas pendant le jeu (le propriétaire : « enlève
+   *  les crédits ») : sur le rideau d'ouverture, sur l'écran de pause, et dans la régie, prêt à coller dans la description du live. */
+  let lesCreditsEcrits = '';
+  function ecrireCredits(auteurs = []) {
+    const deux = langue === 'fr' ? ' :' : ':', musiques = auteurs.length ? ` ${X.musiques}${deux} ${auteurs.map((a) => `${a.nom} (${new URL(a.site).host})`).join(', ')}, ${auteurs[0].licence}.` : '';
+    lesCreditsEcrits = `${X.credits}${deux} © OpenStreetMap (openstreetmap.org/copyright), © Mapterhorn, Natural Earth.${musiques}`;
+    for (const e of racine.querySelectorAll('.visa-credits')) e.textContent = lesCreditsEcrits;
+  }
+  ecrireCredits();
   function morceauSuivant() {
     if (!morceaux.length) return;
-    const m = morceaux[rang++ % morceaux.length], a = auteurs[m.auteur];
+    const m = morceaux[rang++ % morceaux.length];
     audio.src = m.fichier;
-    $('.visa-musique').textContent = `♪ ${m.titre} · ${a?.nom || ''}${a?.licence ? ` (${a.licence})` : ''}`;
     audio.play().catch(() => {});
   }
   audio.addEventListener('ended', morceauSuivant);
   audio.addEventListener('error', () => setTimeout(morceauSuivant, 1000));
   if (outils.musique !== false) {
     fetch('data/musique.json').then((r) => r.json()).then((d) => {
-      auteurs = d.auteurs || {};
+      ecrireCredits(Object.values(d.auteurs || {}).filter((a) => a.licence));
       morceaux = (d.morceaux || []).filter((m) => !m.voix).sort(() => Math.random() - 0.5);
       morceauSuivant();
     }).catch(() => {});
@@ -1243,7 +1316,7 @@ export function brancherLive(map, maplibregl, outils) {
     } else if (o.ordre === 'essai' && o.texte) { const nom = String(o.nom || 'Test'); evenement('chat', { uniqueId: `essai-${nom}`, nickname: nom, comment: String(o.texte) }); }
   }
   const resume = () => ({
-    vu: Date.now(), phase: racine.dataset.phase, pause: enPause, chat: essai ? 'essai' : chatOk ? 'ok' : 'attente', youtube, langue,
+    vu: Date.now(), credits: lesCreditsEcrits, phase: racine.dataset.phase, pause: enPause, chat: essai ? 'essai' : chatOk ? 'ok' : 'attente', youtube, langue,
     son: ctx?.state === 'running', visas: totalVisas(), likes, reglages: paroles.reglages(), quiParle: paroles.quiParle(), garde: garde && { nom: garde.nom, reste: garde.reste }, venus: venus.size,
     prefs: Object.entries(memo.prefs).sort((x, y) => y[1] - x[1]).map(([c, n]) => [nomPref(c, 'fr'), n]), palier, aLire,
     photos: photosOk, mots: memo.mots, magies: magies.map((m) => m.mot.id),
@@ -1279,7 +1352,7 @@ export function brancherLive(map, maplibregl, outils) {
     jetonVol++;
     racine.classList.add('repete');
     scene.echauffer(Object.keys(TENUES).map((tenue) => ({ cle: 'repetition', nom: '', tenue })));
-    scene.magie.petit('grue', 1); scene.magie.petit('koban', 1);
+    await scene.repeter(pause); // (les douze mots magiques, une barque, la fumée, les confettis : chacun une fois, sans bruit)
     $('.visa-route').textContent = X.route('Bunbuku');
     for (const zoom of [7.6, 9.4, 10.8]) { map.jumpTo({ ...a, zoom, pitch: 46 }); await calme(1100); }
     phase('vol');
@@ -1293,16 +1366,23 @@ export function brancherLive(map, maplibregl, outils) {
     oterDrapeau();
     map.stop();
     map.jumpTo(vue);
+    // le premier drapeau et la première préfecture teintée de la journée
+    const prefs = map.getSource(SOURCE_PREFS) && Object.keys(centres)[0];
+    map.getSource(SOURCE)?.setData({ type: 'FeatureCollection', features: [{ type: 'Feature', geometry: { type: 'Point', coordinates: [l.lng, l.lat] }, properties: {} }] });
+    if (prefs) map.setFeatureState({ source: SOURCE_PREFS, id: Number(prefs) }, { n: 1 });
+    repondre('ramen', { langue, lieux: tous, vus: new Map() });
+    preparerVol?.({ ...vue }, a).catch(() => {});
     phase('guichet');
     f.classList.add('tamponnee');
     await pause(350);
     await calme(1500);
+    if (prefs) map.setFeatureState({ source: SOURCE_PREFS, id: Number(prefs) }, { n: memo.prefs[prefs] || 0 });
+    majDrapeaux();
     f.classList.remove('tamponnee');
     phase('attente');
     racine.classList.remove('repete');
   }
 
-  outils.sources?.(true);
   etatChat(false);
   majLikes();
   (async () => {
@@ -1312,6 +1392,7 @@ export function brancherLive(map, maplibregl, outils) {
     outils.montrerLieux?.(false); // les drapeaux du jour se voient mieux sans les points des lieux
     try { poserCalque(); teinterPrefectures(); montrerPrefectures(); } catch (e) { console.warn('Visa, drapeaux :', e); }
     if (parametres.get('repetition') !== 'non') await repeter().catch((e) => { console.warn('Visa, répétition :', e); racine.classList.remove('repete'); oterDrapeau(); map.jumpTo(vue); });
+    await paroles.chaude(lignes(decouper(EXPLICATION[0][langue].dit)), langue, 25); // (sous le rideau : sinon ses premières phrases seraient muettes)
     phase('calme');
     scene.mesurer();
     majCompte();

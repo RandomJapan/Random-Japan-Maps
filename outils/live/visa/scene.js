@@ -127,6 +127,7 @@ export function creerScene(toile) {
   const gens = []; // { cle, objet, animer, saluer, x, z, cx, cz, cap, vitesse, route (points à suivre), puis, haut, joie }
   /** Le personnage d'un voyageur ; pose : 'drapeau' (le bras levé, pour l'arrivée au lieu). */
   function creerVoyageur(v, pose = null) {
+    if (v.bete === 'bunbuku') return { perso: creerMarchand(ctx), bete: true, haut: 1.28 }; // (son portrait, dans la liste des cadeaux)
     const bete = BETES.includes(v.bete), T = typeof v.tenue === 'string' ? { ...allureDe(v.cle), sac: null, appareil: false, echarpe: null, ...TENUES[v.tenue].T } : v.tenue || allureDe(v.cle);
     const perso = bete ? creerCompagnon(ctx, v.bete) : creerPersonnage(ctx, pose ? { ...T, pose } : T);
     if (bete) perso.objet.scale.setScalar(1.25);
@@ -426,6 +427,24 @@ export function creerScene(toile) {
       const l = liste.map((v, i) => { const { perso } = creerVoyageur(v); perso.objet.position.set(-1.6 + i * 0.6, 0, 1.6); perso.animer(0.016, 0, 0, false); scene.add(perso.objet); return perso.objet; });
       rendu.render(scene, camera);
       l.forEach(jeter);
+    },
+    /** Derrière le rideau : chaque mot magique, une barque, la fumée et les confettis passent une fois, en accéléré. Leurs matières
+     *  se fabriquaient sinon au moment où ils arrivaient (des arrêts de 60 à 110 ms : le propriétaire les a vus). pause(ms) : attendre. */
+    async repeter(pause) {
+      const figer = visible;
+      visible = false; // (la boucle s'arrête : c'est nous qui faisons avancer le temps)
+      const jouer = (s, pas = 12) => { for (let t = 0, i = 0; t < s; t += 0.05, i++) { magie.image(0.05, temps += 0.05); decor.image(0.05, temps, 0); animerBarques(0.05); if (i % pas === 2) rendu.render(scene, camera); } };
+      bateau({ cle: 'repetition', nom: '' });
+      lancerConfettis(5, 0, 1.5, 1);
+      jouer(0.6, 4);
+      for (const b of barques.splice(0)) { b.o.traverse((m) => { if (m.geometry && m.geometry !== coque.geometrie) m.geometry.dispose(); }); b.o.removeFromParent(); }
+      for (const c of confettis.splice(0)) scene.remove(c.m);
+      magie.petit('grue', 1); magie.petit('koban', 1); magie.fumee(0, 0.6, 1, 4, 0.3, 0.8);
+      jouer(9, 24);
+      for (const id of magie.mots) { magie.jouer(id); jouer(14); await pause(0); }
+      nuitVoulue = nuit = 0; secousse = 0; fete = 0; geste = null;
+      decor.neiger(0); for (let i = 0; i < 120; i++) decor.image(0.05, temps += 0.05, 0); // (la neige du sol a fondu)
+      visible = figer;
     },
     present: (cle) => !!trouver(cle),
     saluer() { auGuichet?.perso.saluer?.(); bunbuku.saluer(); },

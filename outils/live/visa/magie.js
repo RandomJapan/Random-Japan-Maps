@@ -514,6 +514,7 @@ export function creerMagie(s) {
     /** Joue un mot ; renvoie sa durée (s), pendant laquelle aucun autre ne commence. */
     jouer(id) { if (!TOURS[id]) return 0; const d = TOURS[id](); occupee = d; return d; },
     occupee: () => occupee > 0,
+    mots: Object.keys(TOURS),
     reste: () => occupee,
     petit(sorte, n) { petits[sorte]?.(n); },
     fumee,
