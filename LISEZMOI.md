@@ -443,7 +443,7 @@ Bon à savoir :
   - dès **10 pièces**, elle porte une tenue toute la journée (samouraï, ninja, kimono ou tengu ; elle en change en écrivant le mot) ;
   - dès **99 pièces**, elle prend la place de Bunbuku pendant 3 passages : elle écrit *yes* ou *no* pour accepter ou refuser les suivants.
 - **Les compteurs** : en haut, combien de personnes attendent et combien de visas ont été donnés. Sur le panneau de bois et sur la carte, combien de personnes sont parties dans chaque préfecture. Ils repartent à zéro le lendemain.
-- **Les voix** : Bunbuku a la sienne, et une annonceuse de gare dit qui arrive, qui passe au guichet et où il a atterri. Elle attend que Bunbuku ait fini. Tout est fabriqué sur ton PC, gratuitement.
+- **Les voix** : Bunbuku a la sienne, et une annonceuse de gare dit qui arrive, qui passe au guichet et où il a atterri. Elle attend que Bunbuku ait fini. Tout est fabriqué sur ton PC, gratuitement, par Kokoro, une petite IA de voix rangée dans `D:\Business\Modeles-IA\kokoro` (ne supprime pas ce dossier). Pour changer la voix de Bunbuku : écoute `videos/live/choix-voix-bunbuku.mp3` et donne-moi un numéro.
   - Dans la régie, **« Je parle »** les fait taire 20 secondes, le temps de dire quelque chose. Tu peux aussi les couper, ou régler leur volume et celui de la musique.
 - **Quand personne n'écrit**, Bunbuku explique le jeu tout seul. Le bouton « Bunbuku explique le jeu » le relance.
 - **Pour offrir un bonus toi-même** (ou essayer) : régie, « Donner un bonus », écris le pseudo et clique.

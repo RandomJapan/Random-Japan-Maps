@@ -486,7 +486,7 @@ export function brancherLive(map, maplibregl, outils) {
         $('.visa-noms').append(e);
         etiquettes.set(t.cle, e);
       }
-      e.classList.toggle('ici', t.guichet || t.part);
+      e.classList.toggle('ici', !!(t.guichet || t.part)); // (« !! » : avec undefined, toggle inverse à chaque image, et l'étiquette des barques clignotait)
       // (sur le chemin, l'étiquette rapetisse avec la distance)
       const k = t.part ? borner(13.2 / (14.5 - t.z), 0.45, 1) : 1;
       e.style.transform = `translate(${t.x.toFixed(1)}px, ${(t.y - 8 * b.u).toFixed(1)}px) translate(-50%, -100%) scale(${k.toFixed(3)})`;

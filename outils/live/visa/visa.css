@@ -245,6 +245,7 @@ body.mode-live .repere-nom { display: none !important; }
 }
 .visa-route { top: 41rem; } /* (pendant le vol, avant la carte du lieu) */
 .visa[data-phase="vol"] .visa-route { opacity: 1; transform: translate(-50%, 0); transition-delay: .7s; }
+.visa[data-phase="lieu"] .visa-route { transition: none; } /* (sinon elle s'efface par-dessus la carte du lieu qui arrive) */
 .visa-pause { top: 66rem; z-index: 3; font-size: 3.4rem; }
 .en-pause .visa-pause { opacity: 1; transform: translate(-50%, 0); }
 .visa-musique, .visa-etat { position: absolute; bottom: 1rem; padding: .2rem .8rem; border-radius: .3rem; font-size: 1.6rem; color: var(--papier-clair); background: rgba(30, 20, 12, .55); }

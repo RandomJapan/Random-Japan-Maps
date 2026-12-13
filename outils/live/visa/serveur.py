@@ -9,7 +9,7 @@ n'existe que sur ce PC, à l'adresse http://localhost:8130/?live.
     /live-origine.js     le vrai site/live.js (« Devine le lieu ») : visa.js lui reprend la reconnaissance des préfectures
     /visa/…              les autres fichiers de ce dossier (la scène, les répliques, la régie)
     /visa/api/etat       la page du jeu y dépose ce qui se passe ; la régie le lit
-    /visa/api/voix       un texte, et qui le dit : répond le son (voix.py, les voix de Windows transformées sur ce PC)
+    /visa/api/voix       un texte, et qui le dit : répond le son (voix.py, fabriqué sur ce PC par Kokoro)
     /visa/api/ordre      la régie y dépose un ordre (passer, bannir, pause…) ; la page du jeu vient les chercher
 
 Rien ne sort du PC : il n'écoute que sur 127.0.0.1, et refuse les demandes venues d'un autre site.
