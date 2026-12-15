@@ -26,7 +26,7 @@
 //  (le chat YouTube par Streamer.bot) ; &musique=non.
 //  Les commentaires, cadeaux, abonnements et « j'aime » arrivent par TikFinity (ws://localhost:21213), comme pour « Devine le lieu ».
 // ================================================================
-import '/visa/cadence.js'; // (en premier : 60 images par seconde, pour la capture de LIVE Studio)
+import { cadence } from '/visa/cadence.js'; // (en premier : un rythme régulier, pour la capture de LIVE Studio)
 import { echapper } from '/commun.js';
 import { creerHanabi } from '/hanabi.js';
 import { creerScene } from '/visa/scene.js';
@@ -190,6 +190,7 @@ export function brancherLive(map, maplibregl, outils) {
       <p class="visa-etat"></p>
     </div>
     <div class="visa-rideau"><b>${echapper(X.titre)}</b><span>${echapper(X.prepare)}</span><small class="visa-credits"></small></div>
+    <div class="visa-voile"></div>
     <svg width="0" height="0"><filter id="encre"><feTurbulence type="fractalNoise" baseFrequency=".035" numOctaves="2" seed="4" result="b"/><feDisplacementMap in="SourceGraphic" in2="b" scale="5" result="d"/>
       <feTurbulence type="fractalNoise" baseFrequency=".5" numOctaves="2" seed="8"/><feColorMatrix values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -7 4.9"/><feComposite in="d" operator="in"/></filter></svg>`;
   document.body.append(racine);
@@ -1317,7 +1318,7 @@ export function brancherLive(map, maplibregl, outils) {
     } else if (o.ordre === 'essai' && o.texte) { const nom = String(o.nom || 'Test'); evenement('chat', { uniqueId: `essai-${nom}`, nickname: nom, comment: String(o.texte) }); }
   }
   const resume = () => ({
-    vu: Date.now(), credits: lesCreditsEcrits, phase: racine.dataset.phase, pause: enPause, chat: essai ? 'essai' : chatOk ? 'ok' : 'attente', youtube, langue,
+    vu: Date.now(), cadence: cadence(), credits: lesCreditsEcrits, phase: racine.dataset.phase, pause: enPause, chat: essai ? 'essai' : chatOk ? 'ok' : 'attente', youtube, langue,
     son: ctx?.state === 'running', visas: totalVisas(), likes, reglages: paroles.reglages(), quiParle: paroles.quiParle(), garde: garde && { nom: garde.nom, reste: garde.reste }, venus: venus.size,
     prefs: Object.entries(memo.prefs).sort((x, y) => y[1] - x[1]).map(([c, n]) => [nomPref(c, 'fr'), n]), palier, aLire,
     photos: photosOk, mots: memo.mots, magies: magies.map((m) => m.mot.id),

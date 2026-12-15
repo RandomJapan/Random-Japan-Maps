@@ -52,6 +52,7 @@
     <h1>Régie · Visa for Japan</h1>
     <span class="point" id="chat">chat</span>
     <span class="point" id="son">son</span>
+    <span class="point" id="rythme" hidden></span>
     <span id="compte"></span>
     <button id="pause">Pause</button>
   </header>
@@ -189,6 +190,13 @@
     ecrire('son', !vivant ? 'son' : etat.son ? 'son ouvert' : 'son bloqué : clique une fois sur l’écran du live');
     $('son').classList.toggle('ok', vivant && !!etat.son);
     ecrire('compte', vivant ? `${etat.visas} visa${etat.visas > 1 ? 's' : ''} aujourd’hui${etat.likes === null ? '' : ` · ${etat.likes} j’aime, palier à ${etat.palier}`}` : '');
+    const k = etat.cadence; // (le rythme du jeu dans LIVE Studio : à 72, sa fenêtre est sur un écran à 144 Hz, et la capture saute un peu)
+    $('rythme').hidden = !vivant || !k;
+    if (k) {
+      const rond = k.ecran % 30 < 2 || k.ecran % 30 > 28;
+      ecrire('rythme', `${k.jeu} images/s${rond ? '' : ` (écran à ${k.ecran}) : mets la fenêtre de LIVE Studio sur l’autre écran`}`);
+      $('rythme').classList.toggle('ok', rond && k.jeu >= 55);
+    }
     ecrire('pause', etat.pause ? 'Reprendre' : 'Pause');
     $('pause').classList.toggle('rouge', !!etat.pause);
     const c = etat.courant;

@@ -446,6 +446,7 @@ Une seule fois, dans **TikTok LIVE Studio** :
    - la case « **À propos de moi** » (240 caractères au plus) : la phrase qui explique le jeu, puis les crédits de la carte et des musiques. Il n'y a pas d'autre « description » dans LIVE Studio.
    - Le sujet reste « **Gaming** », et si LIVE Studio demande quel jeu, « **Autres jeux** ». La couverture reste sur « **Auto** » : elle montre le jeu. Les paramètres vidéo proposés (1080 × 1920, 60 FPS, 6400, AMD H265) conviennent. **Laisse 60 FPS** : LIVE Studio filme le jeu à 30 images par seconde au plus, et en passant tout à 30 on verrait deux fois plus d'à-coups.
    - Quand le jeu a changé, pas besoin de refaire la scène : sélectionne la source « Lien », puis « **Actualiser** » (le rideau se ferme quelques secondes).
+   - **Pour l'image la plus fluide, garde la fenêtre de LIVE Studio sur ton écran principal (180 Hz)**, pas sur le deuxième (144 Hz) : LIVE Studio règle le rythme du jeu sur l'écran où il est. La régie l'affiche en haut : « 60 images/s » avec un point vert, tout va bien.
 
 À chaque live, dans cet ordre :
 1. « Lancer le live » (la fenêtre noire et la régie s'ouvrent), puis LIVE Studio, puis TikFinity.
