@@ -12,6 +12,7 @@ import { AogaCarnet, DUREE_AOGA_CARNET } from "./AogaCarnet";
 import { AogaCarte, DUREE_AOGA_CARTE } from "./AogaCarte";
 import { AogaDoc, DUREE_AOGA_DOC } from "./AogaDoc";
 import { DUREE_JOURS, Jours } from "./Jours";
+import { DUREE_HIMEJI, DUREE_KINKAKUJI, DUREE_MIYAJIMA, DUREE_NAGORO, Himeji, Kinkakuji, Miyajima, Nagoro } from "./Boucles";
 import { DUREE_TRADITIONS, Traditions } from "./Traditions";
 import { DUREE_GRUE, Grue, MiniatureGrue } from "./Grue";
 import { FPS, H, W } from "./theme";
@@ -22,6 +23,8 @@ const MiniatureJours = premiere(Jours), MiniatureTraditions = premiere(Tradition
 const MiniatureHiver = premiere(Hiver), MiniatureAogashima = premiere(Aogashima);
 const MiniatureAogaTexte = premiere(AogaTexte), MiniatureAogaCarnet = premiere(AogaCarnet);
 const MiniatureAogaCarte = premiere(AogaCarte), MiniatureAogaDoc = premiere(AogaDoc);
+const MiniatureMiyajima = premiere(Miyajima), MiniatureHimeji = premiere(Himeji);
+const MiniatureKinkakuji = premiere(Kinkakuji), MiniatureNagoro = premiere(Nagoro);
 
 export const RemotionRoot: React.FC = () => (
   <>
@@ -50,5 +53,14 @@ export const RemotionRoot: React.FC = () => (
     <Composition id="MiniatureAogaCarte" component={MiniatureAogaCarte} durationInFrames={1} fps={FPS} width={W} height={H} />
     <Composition id="AogaDoc" component={AogaDoc} durationInFrames={DUREE_AOGA_DOC} fps={FPS} width={W} height={H} defaultProps={{ bgm: true }} />
     <Composition id="MiniatureAogaDoc" component={MiniatureAogaDoc} durationInFrames={1} fps={FPS} width={W} height={H} />
+    {/* les « boucles ouvertes » des autres lieux (plan-boucles-lieux.md, 2026-12-15) */}
+    <Composition id="Miyajima" component={Miyajima} durationInFrames={DUREE_MIYAJIMA} fps={FPS} width={W} height={H} defaultProps={{ bgm: true }} />
+    <Composition id="MiniatureMiyajima" component={MiniatureMiyajima} durationInFrames={1} fps={FPS} width={W} height={H} />
+    <Composition id="Himeji" component={Himeji} durationInFrames={DUREE_HIMEJI} fps={FPS} width={W} height={H} defaultProps={{ bgm: true }} />
+    <Composition id="MiniatureHimeji" component={MiniatureHimeji} durationInFrames={1} fps={FPS} width={W} height={H} />
+    <Composition id="Kinkakuji" component={Kinkakuji} durationInFrames={DUREE_KINKAKUJI} fps={FPS} width={W} height={H} defaultProps={{ bgm: true }} />
+    <Composition id="MiniatureKinkakuji" component={MiniatureKinkakuji} durationInFrames={1} fps={FPS} width={W} height={H} />
+    <Composition id="Nagoro" component={Nagoro} durationInFrames={DUREE_NAGORO} fps={FPS} width={W} height={H} defaultProps={{ bgm: true }} />
+    <Composition id="MiniatureNagoro" component={MiniatureNagoro} durationInFrames={1} fps={FPS} width={W} height={H} />
   </>
 );

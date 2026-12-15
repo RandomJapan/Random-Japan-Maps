@@ -18,11 +18,21 @@
   // l'épingle d'Aogashima est à 32.456994, 139.765208 (le Sheet) ; la caméra regarde un peu au nord, vers le nord-ouest, pour
   // que le petit volcan et la paroi du grand cratère se voient derrière l'épingle
   // (le centre au nord de l'épingle : l'île un peu sous le milieu de l'écran, la place du cartouche au-dessus)
-  const DEPART = [139.7652, 32.4585, 12.9, 52, -18];
+  const AOGASHIMA = [139.7652, 32.4585, 12.9, 52, -18];
   const LARGE = [137.7, 37.1, 4.45, 0, 0];
   const s = (z) => 2 ** -z;
 
-  const carte = () => {
+  // les autres lieux (2026-12-15, plan-boucles-lieux.md) : chacun de près, vu du côté où son relief se lit le mieux
+  //  Miyajima : depuis la mer, au nord, l'épingle du sanctuaire au bord de l'eau et le mont Misen derrière ; Himeji : le château devant
+  //  ses collines ; le Pavillon d'or : au pied des montagnes de Kyoto ; Nagoro : au fond de la vallée d'Iya, entre ses montagnes
+  const DEPARTS = {
+    'bc-miyajima': [132.3195, 34.2935, 12.7, 55, 155],
+    'bc-himeji': [134.6939, 34.8425, 12.7, 55, -10],
+    'bc-kinkakuji': [135.7285, 35.0425, 12.5, 56, -25],
+    'bc-nagoro': [134.0215, 33.8575, 12.3, 55, 10],
+  };
+
+  const carte = (DEPART = AOGASHIMA) => {
     const film = window.__creerFilm({ duree: 4.2, css: CSS });
     const { map, chaqueImage, tuilesPretes, attendre } = film;
     chaqueImage((t) => {
@@ -48,7 +58,7 @@
         // les tuiles du grand recul d'abord (dans le cache), puis le départ
         map.jumpTo(camera(LARGE));
         await tuilesPretes(10);
-        map.jumpTo(camera([138.9, 34.8, 7.5, 30, -10]));
+        map.jumpTo(camera([(DEPART[0] + LARGE[0]) / 2, (DEPART[1] + LARGE[1]) / 2, 7.5, 30, DEPART[4] / 2]));
         await tuilesPretes(10);
         map.jumpTo(camera(DEPART));
         await tuilesPretes(10);
@@ -114,7 +124,7 @@
         console.log('LIEUX', document.querySelector('#compteur')?.textContent);
         map.jumpTo(camera(LARGE));
         await tuilesPretes(10);
-        map.jumpTo(camera(DEPART));
+        map.jumpTo(camera(AOGASHIMA));
         await tuilesPretes(10);
         for (const b of [50, 20, -18]) {
           map.jumpTo({ center: ILE, zoom: 13.1, pitch: 54, bearing: b, padding: { top: PAD, bottom: 0, left: 0, right: 0 } });
@@ -128,5 +138,38 @@
     return film;
   };
 
-  window.__plansSupp = { ...(window.__plansSupp || {}), 'bo-carte': carte, 'bo-orbite': orbite };
+  // bc-nagoro-fiche (« And this village is one of them. ») : un doigt appuie sur l'épingle de Nagoro, sa fiche s'ouvre ; un autre sur
+  // la vignette : la vidéo du propriétaire (le faux lecteur TikTok de tourner.py joue public/extraits/nagoro.mp4).
+  const fiche = () => {
+    const film = window.__creerFilm({ duree: 4.6, css: CSS });
+    const { map, quand, toucher, tuilesPretes, attendre } = film;
+    const $ = (q) => document.querySelector(q);
+    const milieu = (el) => { const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; };
+    const epingle = (ll) => {
+      const p = map.project(ll);
+      let meilleure = null, d = Infinity;
+      for (const el of document.querySelectorAll('.repere')) {
+        const r = el.getBoundingClientRect(), dd = Math.hypot(r.left + r.width / 2 - p.x, r.bottom - p.y);
+        if (dd < d) { d = dd; meilleure = el; }
+      }
+      return meilleure;
+    };
+    let pin = null;
+    toucher(0.45, () => { pin = epingle([134.02147, 33.85495]); const r = pin.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height * 0.4 }; }, 'telephone');
+    quand(0.45, () => (pin || epingle([134.02147, 33.85495])).click());
+    const vignette = () => $('.fiche .vignette, .vignette');
+    toucher(1.9, () => milieu(vignette()), 'telephone');
+    quand(1.9, () => vignette().click());
+    film.exposer({
+      async preparer() {
+        map.jumpTo(camera([134.02, 33.87, 9.6, 48, 0]));
+        await tuilesPretes(10);
+        await attendre(1.5);
+      },
+    });
+    return film;
+  };
+
+  window.__plansSupp = { ...(window.__plansSupp || {}), 'bo-carte': () => carte(), 'bo-orbite': orbite, 'bc-nagoro-fiche': fiche,
+    ...Object.fromEntries(Object.entries(DEPARTS).map(([nom, d]) => [nom, () => carte(d)])) };
 })();

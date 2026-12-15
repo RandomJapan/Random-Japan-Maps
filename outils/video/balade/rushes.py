@@ -61,6 +61,12 @@ PRISES = {
     'ao-belv': {'lieu': 'aogashima', 'ui': 'rien'},
     # la vidéo « boucles ouvertes » de la carte (2026-12-10) : marcher dans le cratère d'Aogashima
     'ao-dedans': {'lieu': 'aogashima', 'ui': 'rien'},
+    # les autres vidéos « boucles ouvertes » (calendrier/plan-boucles-lieux.md, 2026-12-15) ; la fin du Pavillon d'or : kk-reflet
+    'it-dedans': {'lieu': 'itsukushima', 'ui': 'rien'},
+    'it-fin': {'lieu': 'itsukushima', 'ui': 'rien'},
+    'hm-dedans': {'lieu': 'himeji', 'ui': 'rien'},
+    'hm-fin': {'lieu': 'himeji', 'ui': 'rien'},
+    'kk-dedans': {'lieu': 'kinkakuji', 'ui': 'rien'},
     'gk-village': {'lieu': 'gokayama', 'ui': 'rien'},
     'hm-pont': {'lieu': 'himeji', 'ui': 'rien'},
     'tk-barque': {'lieu': 'takachiho', 'ui': 'rien'},

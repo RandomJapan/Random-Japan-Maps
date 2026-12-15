@@ -120,6 +120,32 @@
   let dernierA = -1;
   O.taper = (t, periode = 0.3) => { if (t - dernierA >= periode) { dernierA = t; O.appuyer(); } };
 
+  /**
+   * La caméra descend du ciel derrière le voyageur qui marche, et se pose derrière lui (le plan ao-dedans, pour d'autres lieux).
+   * depart : où il part ; route : les points où il marche, l'un après l'autre ; regard : ce que la caméra vise ; haut, recul : d'où elle
+   * descend (m au-dessus de lui, m derrière) ; leve : de combien de mètres le regard est relevé au départ (un donjon haut) ; ecarter :
+   * les passants qu'on enlève du chemin.
+   */
+  const descente = ({ depart, route, regard, haut = 20, recul = 20, pres = 7.4, duree = 4.6, leve = 0, ecarter = [] }) => ({
+    duree,
+    preparer(o) {
+      o.placer(depart[0], depart[1], ...route[0], { compagnon: true });
+      const dx = regard[0] - e.x, dz = regard[1] - e.z, d = Math.hypot(dx, dz);
+      o.u = [dx / d, dz / d];
+      o.etape = 0;
+      o.haut = [e.x - o.u[0] * recul, e.y + haut, e.z - o.u[1] * recul];
+    },
+    debut(o) { o.tenir('KeyW'); },
+    chaque(t, dt, o) {
+      for (const id of ecarter) { const p = o.passant(id); if (p) { p.etat.x = 400; p.etat.z = 400; } }
+      if (o.etape < route.length - 1 && Math.hypot(e.x - route[o.etape][0], e.z - route[o.etape][1]) < 1.6) o.etape++;
+      o.viser(...route[o.etape], 0.06);
+      const [ux, uz] = o.u, k = t / duree, a = k < 0.5 ? 4 * k ** 3 : 1 - (-2 * k + 2) ** 3 / 2;
+      const bas = [e.x - ux * pres, e.y + 3.3, e.z - uz * pres];
+      o.cadre(o.haut.map((v, i) => v + (bas[i] - v) * a), [e.x + ux * 18, e.y + 0.5 + leve + (1.8 - leve * 0.85) * a, e.z + uz * 18], 54 - 4 * a);
+    },
+  });
+
   const PRISES = {
     // ================================================================ Vidéo 1 : la balade, les cinq lieux
     // Itsukushima : le voyageur marche sur la plage vers le grand torii (le plan qui répond à la vidéo du propriétaire)
@@ -159,6 +185,29 @@
         const de = o.haut.map((v, i) => v + (bas[i] - v) * a);
         // le regard sur le pré, 18 m devant le voyageur : lui dans le bas de l'image, le petit volcan et la paroi au-dessus
         o.cadre(de, [e.x + ux * 18, e.y + 0.5 + 1.3 * a, e.z + uz * 18], 52 - 4 * a);
+      },
+    },
+    // Les autres vidéos « boucles ouvertes » (2026-12-15, outils/video/calendrier/plan-boucles-lieux.md) : le même plan qu'ao-dedans, au
+    // sanctuaire d'Itsukushima (la plage, vers le grand torii), à Himeji (le pont, vers la grande porte et le donjon) et au Pavillon d'or
+    // (l'allée de la rive est, vers le pavillon), puis un plan posé pour l'écran de fin (le cartouche en haut).
+    'it-dedans': descente({ depart: [33.5, -5.5], route: [[0, -70]], regard: [0, -70], haut: 20, recul: 20 }),
+    'hm-dedans': descente({ depart: [0, 47], route: [[0, -56]], regard: [0, -56], haut: 17, recul: 26, leve: 5, ecarter: ['touriste'] }),
+    'kk-dedans': descente({ depart: [45.2, 21], route: [[44.4, 17], [41.4, 12.2], [34.4, 5.6], [25.6, 0.6]], regard: [0, 0], haut: 19, recul: 11, ecarter: ['kimono', 'touriste'] }),
+    'it-fin': {
+      duree: 4.2,
+      preparer(o) { o.placer(22, -24, 0, -70, { compagnon: false }); o.compagnon(23.2, -23.4, Math.atan2(-22, -46)); },
+      chaque(t, dt, o) {
+        const y = o.e.y;
+        o.cadre(...o.chemin([[0, [27.4, y + 3.2, -13.5], [8, y + 5.2, -60], 46], [4.2, [26.2, y + 3.0, -16], [7, y + 5.4, -60], 44]], t));
+      },
+    },
+    'hm-fin': {
+      duree: 4.2,
+      preparer(o) { o.placer(0, 30, 0, -56, { compagnon: true }); },
+      chaque(t, dt, o) {
+        const p = o.passant('touriste'); if (p) { p.etat.x = 400; p.etat.z = 400; }
+        const y = o.e.y;
+        o.cadre(...o.chemin([[0, [1.4, y + 3.2, 44], [0, y + 13, -20], 54], [4.2, [1.0, y + 3.6, 41.5], [0, y + 14, -20], 52]], t));
       },
     },
     // Gokayama : le village du haut du belvédère, la caméra glisse ; le voyageur à la balustrade

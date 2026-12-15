@@ -49,8 +49,17 @@ PLANS['bo-orbite'] = {'scripts': ['calendrier/plans.js', 'calendrier/boucles.js'
                       'heure': '10:30', 'stockage': {'calendrierOuvert': json.dumps(list(range(1, 11))), 'langue': 'en', 'appliInstallee': '1'}}
 PLANS['bo-carte'] = {'scripts': ['calendrier/plans.js', 'calendrier/boucles.js'], 'jour': '2026-12-10T10:30:00', 'date': '2026-12-10',
                      'heure': '10:30', 'stockage': {'calendrierOuvert': json.dumps(list(range(1, 11))), 'langue': 'en', 'appliInstallee': '1'}}
+# Les autres vidéos « boucles ouvertes » (plan-boucles-lieux.md) : le 15 décembre, de jour, les cases 1 à 15 ouvertes ; la même prise que
+# bo-carte, depuis chaque lieu ; et la fiche de Nagoro, dont le faux lecteur joue un extrait de la vidéo du propriétaire.
+for _nom in ['bc-miyajima', 'bc-himeji', 'bc-kinkakuji', 'bc-nagoro', 'bc-nagoro-fiche']:
+    PLANS[_nom] = {'scripts': ['calendrier/plans.js', 'calendrier/boucles.js'], 'jour': '2026-12-15T10:30:00', 'date': '2026-12-15',
+                   'heure': '10:30', 'stockage': {'calendrierOuvert': json.dumps(list(range(1, 16))), 'langue': 'en', 'appliInstallee': '1'}}
+# le Pavillon d'or, la veille du 14 : ce jour-là et après, le kanji de l'année, tracé en géant sur Kyoto, recouvre le temple
+PLANS['bc-kinkakuji'].update(jour='2026-12-13T10:30:00', date='2026-12-13')
+PLANS['bc-kinkakuji']['stockage'] = {**PLANS['bc-kinkakuji']['stockage'], 'calendrierOuvert': json.dumps(list(range(1, 14)))}
 KUSSHARO = '7702565933654592790'  # la vidéo TikTok du lac Kussharo
-EXTRAITS = {KUSSHARO: PUBLIC / 'extraits' / 'kussharo.mp4'}
+NAGORO = '7671004930932477206'  # la vidéo TikTok de Nagoro
+EXTRAITS = {KUSSHARO: PUBLIC / 'extraits' / 'kussharo.mp4', NAGORO: PUBLIC / 'extraits' / 'nagoro.mp4'}
 # jeu.js changé pendant les prises (comme outils/video/jeu/rushes.py) : les lieux de la partie posés par le film
 # (window.__LIEUX_JEU) ; sans eux, le tirage au sort habituel.
 CHANGES_JEU = [('function choisirLieux(credits, noel = etat?.noel) {',
