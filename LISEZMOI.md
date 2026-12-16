@@ -477,6 +477,32 @@ Bon à savoir :
 - À 500 « j'aime », un feu d'artifice part sur le Japon (pour un autre nombre, ajoute &likes=300 à l'adresse).
 - En français : http://localhost:8130/index.html?live=fr
 
+### Le live « Climb Mount Fuji » (décembre 2026)
+
+Le troisième jeu pour tes lives TikTok : un **quiz sur le Japon où tout le monde grimpe le mont Fuji**. Les spectateurs écrivent **A, B, C ou D** dans le chat. Bonne réponse : leur petit grimpeur, avec leur photo et leur pseudo, monte de 75 mètres. Deux équipes, la rouge et la blanche, font la course jusqu'au sommet. Une montée dure environ 5 minutes et compte 10 questions, puis tout le monde redescend et ça recommence avec d'autres questions. Ce jeu tourne **seulement sur ton PC**, comme « Visa for Japan ».
+
+1. **Double-clique sur « Lancer le live Fuji »** dans le dossier D:\Business\Claude Code\Maps Japon\outils\live\fuji. Une fenêtre noire s'ouvre : laisse-la ouverte pendant tout le live. La **régie** s'ouvre dans ton navigateur.
+2. **Pour essayer tout de suite, sans être en live :** dans la régie, « Essayer ici, avec de faux spectateurs ». Ferme cet essai avant le vrai live.
+3. **Dans LIVE Studio :** crée une **nouvelle scène** en Portrait pour ce jeu (ne mets jamais deux jeux dans la même scène), puis fais comme pour « Visa for Japan » (« Le mettre sur TikTok, pas à pas », plus haut), avec **cette adresse : http://localhost:8131/index.html?live**. Mêmes réglages : 1080 × 1920, « Activer le son », 60 FPS.
+4. **Le titre et « À propos de moi »** sont tout prêts en bas de la régie, avec leurs boutons « Copier ».
+5. **À chaque live** : « Lancer le live Fuji », LIVE Studio, TikFinity, puis passe en LIVE et clique sur « Connect to TikTok LIVE » dans TikFinity. Depuis un autre téléphone, écris « B » : ton grimpeur doit arriver sur la montagne.
+
+Bon à savoir :
+- **Les questions** : culture japonaise, « que veut dire ce kanji ? », tes lieux en photo (« dans quelle préfecture ? », « comment s'appelle ce lieu ? »), la préfecture en rouge sur la carte. Il y en a environ 390, et les dernières posées ne reviennent pas tout de suite. Seule la **première réponse** de chacun compte.
+- **La question 5 compte triple** : les lettres d'un mot japonais dans le désordre, il faut écrire le mot. **La dernière compte six fois** : même une équipe en retard peut gagner.
+- **La régie te donne la bonne réponse avant tout le monde** : ne la dis pas trop tôt ! Elle montre aussi les grimpeurs (changer d'équipe, cacher une photo, enlever, bannir) et des phrases toutes prêtes en anglais.
+- **On peut arriver en pleine montée** : le nouveau part à la hauteur de son équipe. Pour choisir son équipe, on écrit *red* ou *white*.
+- **Quand il y a peu de monde**, quatre animaux de la balade grimpent aussi, pour que la montagne ne soit jamais vide. Ils ne peuvent pas gagner à la place des joueurs.
+- **Les cadeaux TikTok** (la liste est en bas à gauche ; les pièces s'additionnent dans la journée) :
+  - **1 pièce** : une boule de riz, +30 mètres ;
+  - **10 pièces** : les ailes du tengu pour toute la journée, et +60 mètres ;
+  - **99 pièces** : un fanion à son nom, planté au sommet toute la journée.
+- **S'abonner** : +30 mètres (une fois par jour et par personne).
+- **Les « j'aime »** : à 500, puis 800, puis 1 200…, la question suivante compte double.
+- **Les mots magiques** : *yahoo* (le cri des randonneurs japonais, la montagne répond), et *banzai* au sommet.
+- **Les voix** sont les mêmes que dans « Visa for Japan ». Bunbuku lit la question puis se tait jusqu'à la réponse : c'est le moment de parler, toi.
+- En français : http://localhost:8131/index.html?live=fr
+
 ### Le live YouTube (tout seul)
 
 Le même jeu, avec la même image verticale : sur téléphone, il peut apparaître dans le fil des Shorts. Les textes disent « lien en description » au lieu de « lien en bio », et « merci pour l'abonnement ». Un **Super Chat** ou un nouveau **membre** reçoit un merci et donne l'indice tout de suite.

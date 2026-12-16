@@ -22,6 +22,13 @@
       "autoPort": false
     },
     {
+      "name": "live-fuji",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["-X", "utf8", "outils/live/fuji/serveur.py", "--port", "8131"],
+      "port": 8131,
+      "autoPort": false
+    },
+    {
       "name": "balade-essais",
       "runtimeExecutable": "python",
       "runtimeArgs": ["-X", "utf8", "outils/balade/serveur.py", "--port", "8127"],
