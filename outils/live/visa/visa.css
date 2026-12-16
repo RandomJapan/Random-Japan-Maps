@@ -17,11 +17,10 @@ body.mode-live .maplibregl-ctrl-bottom-left { display: none !important; }
 .visa :is(p, h2) { margin: 0; }
 .live-boite { position: absolute; left: var(--x); top: var(--y); width: 108rem; height: 192rem; overflow: hidden; }
 
-/* Le voile (15/12/2026) : il change toute la page à chaque passage de l'écran, sans que l'œil voie rien (un gris à 1/255 qui glisse
+/* Le voile (15/12/2026) : cadence.js le bouge à chaque image du jeu, donc toute la page change, sans que l'œil voie rien (un gris à 1/255 qui glisse
    de 4 pixels). La capture de LIVE Studio se cale sur la zone qui bouge : toujours la page entière, elle ne s'arrête plus quand
    une bulle s'ouvre (cadence.js explique) */
-.visa-voile { position: absolute; inset: -4px; z-index: 10; background: rgba(128, 128, 128, .004); will-change: transform; animation: visa-voile 1.5s linear infinite alternate; }
-@keyframes visa-voile { from { transform: translateX(-2px); } to { transform: translateX(2px); } }
+.visa-voile { position: absolute; inset: -4px; z-index: 10; background: rgba(128, 128, 128, .004); will-change: transform; }
 
 /* Le rideau : tant que la page se prépare (visa.js, repeter), on ne voit que le titre */
 .visa-rideau {
