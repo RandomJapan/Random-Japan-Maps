@@ -48,8 +48,9 @@ export function creerChutes(THREE, abri) {
         float t = sorte > 2.5 ? 0.07 : 0.11;
         gl_PointSize = force > 0.001 ? clamp(t * prm.z * focale / max(-mv.z, 0.5), 1.0, 40.0) : 0.0;
         // ils s'effacent au bord de la boîte (on ne les voit pas apparaître) et tout près de l'œil
+        // (l'abri, regardé 40 cm plus bas : sa marge, de 20 à 60 cm, en laissait flotter sous le plafond ; gymnase de Nagoro, 2026-12-16)
         vec3 q = abs(p - oeil) / (boite * 0.5);
-        vAlpha = force * (1.0 - smoothstep(0.75, 1.0, max(q.x, max(q.y, q.z)))) * smoothstep(0.6, 1.6, -mv.z) * (1.0 - abrite(p));
+        vAlpha = force * (1.0 - smoothstep(0.75, 1.0, max(q.x, max(q.y, q.z)))) * smoothstep(0.6, 1.6, -mv.z) * (1.0 - abrite(p - vec3(0.0, 0.4, 0.0)));
       }`,
     fragmentShader: `
       uniform float sorte, temps, nuit;

@@ -287,6 +287,41 @@ export function hotteNoel(THREE, atelier) {
   paquet('#8a4fb0', '#f2c443', 0.085, 0.06, 0, V(-0.075, 0.2, -0.045), -0.25, 0.3, 0.35, true);
   return { sac: a, paquets: b };
 }
+/**
+ * Le petit épouvantail porté sur le dos (おんぶかかし : Nagoro, 2026-12-16 : la récompense de ses cinq tampons ; mon premier choix, pas encore
+ * celui du propriétaire), à la place du sac à dos : il regarde derrière (la caméra du jeu voit son visage へのへのもへじ), les bras ouverts sur leur
+ * bâton, un brin de paille au bout des manches ; un chapeau de paille au ruban rouge, une veste bleue rapiécée. Dans le repère du corps ; les
+ * bretelles, selon le buste : sanglesHotte. Tout reste sous 0,92 m, comme le sac de cadeaux.
+ */
+export function kakashiDos(THREE, atelier) {
+  const a = atelier(), PI = Math.PI, BAMBOU = '#c8a860', PAILLE = '#e2c684', PAILLE2 = '#cfae64', BLEU = '#4a6a9a', BLEU2 = '#3f5c88', TOILE = '#f4e6cc', NOIR = '#2a2420', ROUGE = '#c8402c', Z = -0.275;
+  // la croix : le piquet qui dépasse en bas, le bâton des bras
+  a.baton([0, 0.33, Z], [0, 0.72, Z], 0.012, BAMBOU, 6).baton([-0.25, 0.648, Z], [0.25, 0.648, Z], 0.0105, BAMBOU, 6);
+  // la veste : le corps, les manches larges ; ses pans croisés, sa ceinture de corde, deux pièces cousues
+  a.piece(new THREE.CylinderGeometry(0.073, 0.1, 0.235, 14, 4), BLEU, { y: 0.565, z: Z, sz: 0.74, teinte: (x, y) => (Math.floor((x + 1) * 46) % 3 === 0 ? BLEU2 : BLEU) });
+  for (const s of [-1, 1]) {
+    a.cylindre(0.046, 0.034, 0.135, 10, BLEU, { x: s * 0.125, y: 0.64, z: Z, rz: s * PI / 2 });
+    for (let k = 0; k < 6; k++) { const t = (k / 6) * 2 * PI; a.baton([s * 0.185, 0.645 + 0.012 * Math.sin(t), Z + 0.012 * Math.cos(t)], [s * (0.226 + 0.012 * (k % 2)), 0.64 + 0.032 * Math.sin(t), Z + 0.032 * Math.cos(t)], 0.0045, k % 2 ? PAILLE : PAILLE2, 4, { trait: false }); }
+    a.baton([s * 0.046, 0.675, Z - 0.046], [-s * 0.012, 0.585, Z - 0.07], 0.0085, '#f4efe2', 5, { trait: false });
+  }
+  a.piece(new THREE.TorusGeometry(0.088, 0.0095, 6, 22).rotateX(PI / 2), PAILLE2, { y: 0.532, z: Z, sz: 0.78 });
+  a.boite(0.05, 0.046, 0.006, '#e8a040', { x: 0.034, y: 0.49, z: Z - 0.072, ry: -0.3, rx: 0.1, trait: false }).boite(0.036, 0.034, 0.006, '#c86a5a', { x: -0.05, y: 0.6, z: Z - 0.052, ry: 0.55, trait: false });
+  // la paille qui sort sous la veste
+  for (let k = 0; k < 12; k++) { const t = (k / 12) * 2 * PI; a.baton([0.07 * Math.sin(t), 0.46, Z + 0.05 * Math.cos(t)], [0.09 * Math.sin(t), 0.405 - 0.012 * (k % 3), Z + 0.066 * Math.cos(t)], 0.006, k % 2 ? PAILLE : PAILLE2, 4, { trait: false }); }
+  // la tête de toile, son cou noué ; le visage, tourné vers l'arrière : へ へ の の も へ じ
+  const YT = 0.765, RT = 0.076, devant = (x, y, e = 0.002) => [-x, YT + y, Z - 0.94 * Math.sqrt(Math.max(0, RT * RT - x * x - y * y)) - e];
+  a.ovale(RT, TOILE, { y: YT, z: Z, sz: 0.94 }, 14).piece(new THREE.TorusGeometry(0.036, 0.011, 6, 14).rotateX(PI / 2), ROUGE, { y: 0.693, z: Z });
+  const trait = (pts, g = 0.0034) => a.tube(pts.map(([x, y]) => devant(x, y)), g, NOIR, { cotes: 4, pas: pts.length * 4, trait: false });
+  for (const s of [-1, 1]) { trait([[s * 0.048, 0.019], [s * 0.031, 0.029], [s * 0.012, 0.018]]); trait([[s * 0.03, 0.012], [s * 0.037, 0.0], [s * 0.028, -0.005], [s * 0.023, 0.004], [s * 0.032, 0.01]], 0.003); }
+  trait([[-0.002, 0.008], [-0.003, -0.014], [0.006, -0.019], [0.01, -0.011]], 0.003); trait([[-0.01, -0.003], [0.01, -0.003]], 0.0026); trait([[-0.021, -0.037], [-0.004, -0.029], [0.024, -0.038]]);
+  // le chapeau de paille : le bord, la calotte, le ruban
+  const chapeau = (r, y) => [r, y];
+  a.piece(new THREE.LatheGeometry([chapeau(0, 0.083), chapeau(0.03, 0.079), chapeau(0.056, 0.056), chapeau(0.066, 0.026), chapeau(0.128, 0.0), chapeau(0.126, -0.006), chapeau(0.062, 0.016)].reverse().map(([r, y]) => new THREE.Vector2(r, y)), 20), PAILLE, { y: YT + 0.045, z: Z, rx: -0.1, teinte: (x, y, z) => (Math.floor(Math.hypot(x, z - Z) * 120) % 3 === 0 ? PAILLE2 : PAILLE) })
+    .piece(new THREE.CylinderGeometry(0.0635, 0.0685, 0.016, 20, 1, true), ROUGE, { y: YT + 0.078, z: Z - 0.003, rx: -0.1 });
+  // les deux cordes qui le tiennent aux bretelles
+  for (const s of [-1, 1]) a.baton([s * 0.09, 0.79, -0.2], [s * 0.1, 0.652, Z + 0.01], 0.009, '#8a5a3a', 5);
+  return a;
+}
 /** Les bretelles du sac de cadeaux : deux cordes du haut du sac, par-dessus les épaules, qui descendent sur la poitrine (sur le buste de la tenue). */
 export function sanglesHotte(THREE, a, { avant = 0.014, rayon = (y) => 0.15 + 0.022 * Math.min(1, Math.max(0, (0.8 - y) / 0.25)), aplati = 0.9 } = {}) {
   const devant = (x, y) => { const r = rayon(y); return aplati * r * Math.sqrt(Math.max(0, 1 - (x / r) ** 2)) + avant + 0.012; };
@@ -1773,7 +1808,7 @@ export function creerHeros(ctx, sorte = 'garcon') {
   const animerQueue = (dt, vitesse) => {
     if (!queue || teteId !== 'renard') return;
     // (assis, elle passerait à travers le dossier : comme celle du loup ; et à travers le sac de cadeaux du calendrier de l'Avent, sur le dos)
-    queue.visible = !assis && !(pieces.hotte && dosPorte === pieces.hotte);
+    queue.visible = !assis && !dosEncombre();
     const allure = Math.min(1, vitesse / 4);
     phaseQueue += dt * (1.5 + 2.5 * allure);
     queue.rotation.set(-0.15 * allure, Math.sin(phaseQueue) * (0.12 + 0.22 * allure), Math.sin(phaseQueue * 0.5) * 0.05, 'YXZ');
@@ -2015,6 +2050,8 @@ export function creerHeros(ctx, sorte = 'garcon') {
   // le sac à dos : la tenue le garde ou non (garde : 'sac'), et le mino le cache (sur le dos, à sa place) ; et le dos de
   // l'étole avec lui (majCollier)
   let sacGarde = true, dosPorte = null;
+  /** A-t-on sur le dos une chose épaisse, tenue par des bretelles (le sac de cadeaux, le petit épouvantail de Nagoro) ? */
+  const dosEncombre = () => !!dosPorte && (dosPorte === pieces.hotte || dosPorte === pieces.kakashi);
   // la capuche de la cape du loup : levée sans chapeau (tête nue), couchée dans le dos sinon, ou avec le masque de renard, posé sur le côté de la tête (il sortait à moitié de la fourrure) ;
   // levée, elle cache les épis du garçon et rentre les couettes de la fille
   let teteId = 'defaut', yeuxId = 'aucune';
@@ -2024,18 +2061,18 @@ export function creerHeros(ctx, sorte = 'garcon') {
     if (dessus) dessus.visible = teteId !== 'defaut' && teteId !== 'kabuto' && teteId !== 'heron' && teteId !== 'bonnetNoel' && !levee;
     if (couettes) couettes.visible = !levee;
   };
-  // (les bretelles du sac de cadeaux : sur le buste de ce qu'on porte, comme le collier ; une par buste, faite la première fois)
+  // (les bretelles du sac de cadeaux et du petit épouvantail : sur le buste de ce qu'on porte, comme le collier ; une par buste, faite la première fois)
   const sangles = {};
   const majSangles = () => {
     for (const m of Object.values(sangles)) m.visible = false;
-    if (!pieces.hotte || dosPorte !== pieces.hotte) return;
+    if (!dosEncombre()) return;
     const k = BUSTES[habitCourant] ? habitCourant : 'habit-defaut';
     if (!sangles[k]) { sangles[k] = maillage(sanglesHotte(THREE, atelier(), BUSTES[k]).fin(0, false)); corps.add(sangles[k]); }
     sangles[k].visible = true;
   };
   const majSac = () => { mSac.visible = sacGarde && !dosPorte; majSangles(); majCollier(); };
   // les épaulières de l'armure : sous le mino ou une cape, elles ressortaient à travers (2026-11-02) ; les ailes, elles, ne les couvrent pas
-  const majEpaulieres = () => { for (const m of habitPorte?.epaulieres ?? []) m.visible = !dosPorte || dosPorte === ailes?.objet || dosPorte === pieces.hotte; };
+  const majEpaulieres = () => { for (const m of habitPorte?.epaulieres ?? []) m.visible = !dosPorte || dosPorte === ailes?.objet || dosEncombre(); };
   /** Mettre la tenue id (HABITS ; 'habit-defaut' ou inconnue : les habits de tous les jours). */
   function habiller(id) {
     if (habitPorte) for (const m of [...habitPorte.meshes, ...habitPorte.retrousses]) m.visible = false;
@@ -2340,6 +2377,12 @@ export function creerHeros(ctx, sorte = 'garcon') {
           pieces.hotte.visible = true;
           dosPorte = pieces.hotte;
         }
+        // le petit épouvantail (Nagoro) ; ses bretelles : majSangles
+        if (id === 'kakashi') {
+          if (!pieces.kakashi) { pieces.kakashi = maillage(kakashiDos(THREE, atelier).fin(0, false)); corps.add(pieces.kakashi); }
+          pieces.kakashi.visible = true;
+          dosPorte = pieces.kakashi;
+        }
         // les ailes du phénix (le Pavillon d'or) : deux pivots entre les omoplates
         if (id === 'ailes') {
           if (!ailes) {
@@ -2399,7 +2442,7 @@ export function creerHeros(ctx, sorte = 'garcon') {
         teteId = id;
         majCapuche();
         if (id === 'renard' && !queue) { queue = queueRenard(); corps.add(queue); }
-        if (queue) queue.visible = id === 'renard' && !(pieces.hotte && dosPorte === pieces.hotte);
+        if (queue) queue.visible = id === 'renard' && !dosEncombre();
       } else {
         yeuxId = id;
         majCapuche();

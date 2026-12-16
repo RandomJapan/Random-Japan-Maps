@@ -69,6 +69,7 @@ import * as tsubosaka from './tsubosaka.js';
 import * as iiyama from './iiyama.js';
 import * as dogo from './dogo.js';
 import * as isaniwa from './isaniwa.js';
+import * as nagoro from './nagoro.js';
 
 // chaque lieu : { infos (noms, tampons, textes : sans rien construire), construire(ctx) }
 // (EN_ESSAI : les lieux en cours, qu'on ne voit qu'en mode développeur, localStorage.modeDev = 'oui', celui de la carte ; le
@@ -85,7 +86,8 @@ import * as isaniwa from './isaniwa.js';
 // (Tsubosaka-dera, en essai depuis le 2026-11-05, sorti le 2026-11-12 : « Tu peux mettre en ligne pour tout le monde »)
 // (la fête de la neige d'Iiyama, en essai depuis le 2026-11-20 : « Ok maintenant tu peux commencer à faire Iiyama Snow Festival en Balade » ;
 // sortie le 2026-11-21 : « Tu peux mettre en ligne pour tout le monde »)
-const EN_ESSAI = ['dogo', 'isaniwa'];
+// (Nagoro, le village des épouvantails, en essai depuis le 2026-12-16 : « Tu peux faire une nouvelle balade qui sera Village des épouvantails de Nagoro »)
+const EN_ESSAI = ['dogo', 'isaniwa', 'nagoro'];
 // Sumi, le peintre d'Inkami, et ses tableaux (inkami.js) : en essai le 2026-11-19, en mode développeur seulement, comme le lien de la boutique posé
 // le même jour sur la carte (la boutique inkami.art était encore fermée par son mot de passe) ; sorti le soir même pour tout le monde, la boutique
 // ouverte et le peintre refait à l'image du propriétaire : « Ok, et dès que tu mettras en ligne, du coup, tu pourras mettre en ligne pour tout le
@@ -98,7 +100,7 @@ const ILES = { yakushima: 'baladeYakushima' };
 const ileOuverte = (id) => { try { return !ILES[id] || localStorage.getItem(ILES[id]) === 'oui'; } catch { return false; } };
 /** Peut-on aller à ce lieu (en bateau) ? Pas s'il est en essai et qu'on n'est pas en mode développeur. */
 const peutPartir = (id) => !EN_ESSAI.includes(id) || modeDev();
-const LIEUX = Object.fromEntries(Object.entries({ itsukushima, aogashima, gokayama, himeji, takachiho, kinkakuji, beppu, motonosumi, sanjubutsu, udo, yakushima, tottori, tsubosaka, iiyama, dogo, isaniwa }).filter(([id]) => (!EN_ESSAI.includes(id) || modeDev()) && ileOuverte(id)));
+const LIEUX = Object.fromEntries(Object.entries({ itsukushima, aogashima, gokayama, himeji, takachiho, kinkakuji, beppu, motonosumi, sanjubutsu, udo, yakushima, tottori, tsubosaka, iiyama, dogo, isaniwa, nagoro }).filter(([id]) => (!EN_ESSAI.includes(id) || modeDev()) && ileOuverte(id)));
 const params = new URLSearchParams(location.search);
 const PHOTO = params.get('photo');
 const DEMO = params.has('demo');
@@ -283,6 +285,8 @@ function construire() {
   if (etiquettes) groupe.add(etiquettes);
   // (l'enseigne du peintre d'Inkami : son sceau est une image, qui peut arriver après ce premier dessin)
   if (etiquettes && inkami) quandSceau(etiquettes.userData.redessiner);
+  // (un lieu dont une étiquette change en chemin, le tableau de la classe de Nagoro : il change son texte, puis il redessine)
+  if (etiquettes) lieu.redessiner = etiquettes.userData.redessiner;
   // (les images des tableaux, sur leurs toiles)
   const toiles = inkami && poserToiles(THREE, inkami.toiles, { anisotropie: Math.min(8, rendu.capabilities.getMaxAnisotropy()), nom: tableauDe, pret: (t) => rendu.initTexture(t) });
   if (toiles) groupe.add(toiles.groupe);
@@ -472,6 +476,9 @@ function construire() {
   // à 50–150 m)
   if (lieu.flou) M.finale.reglerFlou(...lieu.flou);
   M.toiles = toiles;
+  // (un téléphone tenu couché : la boîte de texte tout en bas, entre la manette et le bouton A ; à l'essai à Nagoro, 2026-12-16 : au-dessus des
+  // boutons, elle cachait le milieu de l'écran, donc ce qu'on regardait)
+  document.body.classList.toggle('boite-basse', !!lieu.boiteBasse);
   choisirVoyageur(sorte || 'garcon');
   choisirCompagnon(espece || 'kon');
   for (const s of ['garcon', 'fille']) habiller(s);

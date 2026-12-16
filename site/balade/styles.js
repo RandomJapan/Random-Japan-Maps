@@ -628,8 +628,16 @@ const PEINDRE_GLSL = `
  * lues là où le feuillage est au repos (vRepos : le vent le penche, les feuilles peintes ne glissent pas dessus). Les aiguilles des
  * conifères : les mêmes rosettes, deux fois plus petites. Et le volume : ce qui regarde le ciel plus clair et plus jaune, le dessous plus
  * sombre et plus bleu (les captures : l'herbe au soleil #92c156, à l'ombre #447056). Le reste se peint comme avant (peindre).
+ * enFleur (2026-12-16, Nagoro, au printemps pour toujours) : un arbre en fleurs garde sa couleur ; le vert des feuilles peintes et l'ombre
+ * verte des feuillages, posés sur du rose, le grisaient. Là, la couche ne donne que son dessin (les pétales), adouci, et l'ombre est mauve.
  */
 const FEUILLES_GLSL = `
+  float enFleur() {
+    float s = floor(vSaison.x + 0.5);
+    if (s > 20.5) s -= 20.0;
+    bool fleur = abs(s - 3.0) < 0.5 || (abs(s - 1.0) < 0.5 && vSaison.y < 0.5) || (abs(s - 12.0) < 0.5 && vSaison.y < 0.2);
+    return fleur ? saisons.x : 0.0;
+  }
   vec3 feuilles(vec3 base, float couche, vec3 nf) {
     float s = floor(vSaison.x + 0.5);
     if (s > 20.5) s -= 20.0;
@@ -645,7 +653,10 @@ const FEUILLES_GLSL = `
       if (w.y > 0.0) t += w.y * texture(details, vec3(vRepos.xz / e, ${MATIERES.feuilles}.0));
       if (w.x > 0.0) t += w.x * texture(details, vec3(vRepos.zy / e, ${MATIERES.feuilles}.0));
       if (w.z > 0.0) t += w.z * texture(details, vec3(vRepos.xy / e, ${MATIERES.feuilles}.0));
-      c = base * t.rgb * (2.0 / (w.x + w.y + w.z)) * mix(vec3(0.7, 0.84, 0.94), vec3(1.1, 1.08, 0.92), smoothstep(-0.7, 0.85, n.y));
+      t.rgb /= w.x + w.y + w.z;
+      c = base * t.rgb * 2.0 * mix(vec3(0.7, 0.84, 0.94), vec3(1.1, 1.08, 0.92), smoothstep(-0.7, 0.85, n.y));
+      float fl = enFleur();
+      if (fl > 0.0) c = mix(c, base * mix(1.0, 2.0 * dot(t.rgb, vec3(0.33)), 0.55) * mix(vec3(0.86, 0.72, 0.84), vec3(1.08, 1.02, 1.03), smoothstep(-0.8, 0.7, n.y)), fl);
     } else c = peindre(base, couche, vCoupe, nf, vPan);
     return c;
   }`;
@@ -941,7 +952,7 @@ export function matieresStyle(THREE, style, { anisotropie = 4 } = {}) {
         {
           float sv = floor(vSaison.x + 0.5);
           if (sv > 20.5) sv -= 20.0;
-          if ((sv > 0.5 && sv < 5.5) || abs(sv - 11.0) < 0.5 || abs(sv - 12.0) < 0.5) reflectedLight.indirectDiffuse *= ${VERDURE(style)};
+          if ((sv > 0.5 && sv < 5.5) || abs(sv - 11.0) < 0.5 || abs(sv - 12.0) < 0.5) reflectedLight.indirectDiffuse *= ${doux ? `mix(${VERDURE(style)}, vec3(1.06, 1.0, 1.03), enFleur())` : VERDURE(style)};
         }` : ''))
       .replace('#include <color_fragment>', `#include <color_fragment>
         {

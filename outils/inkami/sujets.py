@@ -52,6 +52,8 @@ S = [
     # (le sanctuaire Isaniwa, 2026-12-07 : le tireur du pousse-pousse (車夫), au pied des 135 marches ; son bandeau est rouge : blanc, il se perdait
     # dans le fond blanc de la capture)
     P("shafu", "isaniwa", "shafu", avant=pres("shafu"), attente=2200),
+    # (Nagoro, 2026-12-16 : la factrice (配達, la tournée du courrier), sa casquette bleue et sa sacoche : une passante du jeu, pas un épouvantail)
+    P("haitatsu", "nagoro", "factrice", avant=pres("factrice"), attente=2200),
 ]
 json.dump(S, io.open(pathlib.Path(__file__).resolve().parent / 'sujets.json', 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
 print(len(S), 'sujets')

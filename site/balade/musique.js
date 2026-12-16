@@ -596,6 +596,42 @@ const AIRS = {
     jour: { tempo: 88, lead: 'fue', arpege: 'koto', basse: 'pizzDoux', nappe: true, batterie: 'kagura' },
     nuit: { tempo: 62, lead: 'boite', arpege: 'kotoDoux', basse: 'pizzDoux', nappe: true, batterie: null },
   },
+  // Mi mineur, la gamme à cinq notes (mi sol la si ré) : Nagoro, le village des épouvantails (2026-12-16) ; un air d'école et de chemin de
+  // montagne, un peu nostalgique, un peu espiègle : la flûte sur le marimba (des pas de bois), une petite batterie, à 102 battements ; la nuit, la
+  // boîte à musique, à 68
+  nagoro: {
+    gamme: [4, 6, 7, 9, 11, 0, 2], // mi mineur (pour la seconde voix)
+    intro: ['Em', 'D'],
+    A: {
+      accords: ['Em', 'D', 'C', 'G', 'Am', 'Em', 'C D', 'Em'],
+      melodie: [
+        [71, 2], [76, 2], [76, 4], [74, 2], [76, 2], [79, 4],
+        [74, 6], [71, 2], [69, 8],
+        [67, 2], [71, 2], [76, 4], [74, 2], [71, 2], [67, 4],
+        [74, 12], [null, 4],
+        [76, 2], [79, 2], [81, 4], [79, 2], [76, 2], [74, 4],
+        [71, 4], [74, 2], [71, 2], [67, 8],
+        [67, 2], [69, 2], [71, 4], [69, 2], [71, 2], [74, 4],
+        [76, 12], [null, 4],
+      ],
+      fin2: [[76, 8], [79, 4], [81, 4]],
+    },
+    B: {
+      accords: ['C', 'G', 'D', 'Em', 'C', 'G', 'Am D', 'D'],
+      melodie: [
+        [83, 6], [81, 2], [79, 4], [76, 4],
+        [79, 4], [74, 4], [71, 8],
+        [69, 4], [74, 4], [81, 6], [79, 2],
+        [76, 12], [null, 4],
+        [79, 2], [81, 2], [83, 4], [86, 4], [83, 4],
+        [83, 6], [79, 2], [74, 8],
+        [76, 4], [81, 2], [79, 2], [74, 4], [69, 4],
+        [69, 8], [71, 4], [74, 4],
+      ],
+    },
+    jour: { tempo: 102, lead: 'flute', arpege: 'marimba', basse: 'rebond', nappe: true, batterie: 'legere' },
+    nuit: { tempo: 68, lead: 'boite', arpege: 'kotoDoux', basse: 'pizzDoux', nappe: true, batterie: null },
+  },
   // Ré majeur, la gamme yo (ré mi sol la si) : l'air de la danse des fêtes d'été, sautillant (112 battements : la
   // danse du voyageur est réglée dessus, personnages.js)
   odori: {

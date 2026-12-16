@@ -54,6 +54,8 @@ export const PIECES = [
   { id: 'cormoran', place: 'dos', lieu: 'udo' },
   // (avec : la capuche ne se lève que sans chapeau ni masque : la mettre enlève le chapeau, qu'on peut remettre ; la capuche retombe alors dans le dos)
   { id: 'loup', place: 'dos', lieu: 'yakushima', avec: ['nue'] },
+  // (le petit épouvantail porté sur le dos : les cinq tampons de Nagoro, 2026-12-16)
+  { id: 'kakashi', place: 'dos', lieu: 'nagoro' },
   { id: 'hotte', place: 'dos', noel: 'sac' },
   { id: 'main-rien', place: 'main' },
   { id: 'ombrelle', place: 'main', lieu: 'tottori' },
@@ -178,6 +180,14 @@ const DESSINS = {
     <path d="M24.5 24.5 L31.5 23.5 L34.5 42 L27 43 Z" fill="#d33a2c" stroke="${ENCRE}" stroke-width="2.1" stroke-linejoin="round"/>
     <path d="M15.3 31 L22.6 32 M14.8 34.4 L22.1 35.4 M26 34 L33.2 33 M26.6 37.6 L33.8 36.6" stroke="#fbf6ea" stroke-width="2" stroke-linecap="butt"/>
     <path d="M15 38.5 l-0.6 3.4 M17.8 38.9 l-0.3 3.4 M20.6 39.3 l0 3.4 M28 43.2 l0.2 3.4 M30.8 42.8 l0.5 3.4 M33.6 42.4 l0.8 3.3" stroke="#d33a2c" stroke-width="1.6" stroke-linecap="round"/>`,
+  // le petit épouvantail (Nagoro) : son chapeau de paille, son visage へのへのもへじ, les bras ouverts sur leur bâton, sa veste bleue rapiécée
+  kakashi: `<path d="M4 25.500 H44" stroke="${ENCRE}" stroke-width="5.400" stroke-linecap="round"/><path d="M4 25.500 H44" stroke="#c8a860" stroke-width="2.800" stroke-linecap="round"/>
+    <path d="M24 40 V46" stroke="${ENCRE}" stroke-width="5" stroke-linecap="round"/><path d="M24 40 V45.600" stroke="#c8a860" stroke-width="2.400" stroke-linecap="round"/>
+    <path d="M8.500 21.500 H39.500 V30 H31.500 L32.500 41 H15.500 L16.500 30 H8.500 Z" fill="#4a6a9a" stroke="${ENCRE}" stroke-width="2.200" stroke-linejoin="round"/>
+    <path d="M18 24 L24 31 L30 24" fill="none" stroke="#f4efe2" stroke-width="2.200" stroke-linejoin="round"/><rect x="25" y="33" width="6" height="5.600" fill="#e8a040" stroke="${ENCRE}" stroke-width="1.200" stroke-dasharray="1.600 1.200"/>
+    <circle cx="24" cy="16" r="8.600" fill="#f4e6cc" stroke="${ENCRE}" stroke-width="2"/><path d="M18.600 14.600 q1.800 -1.600 3.600 0 M25.800 14.600 q1.800 -1.600 3.600 0 M22 21 q2 -1.500 4 0" fill="none" stroke="${ENCRE}" stroke-width="1.300" stroke-linecap="round"/>
+    <circle cx="20.400" cy="17" r="1" fill="${ENCRE}"/><circle cx="27.600" cy="17" r="1" fill="${ENCRE}"/>
+    <path d="M9.500 11.500 Q24 8.500 38.500 11.500 Q32 9 24 1.500 Q16 9 9.500 11.500 Z" fill="#e8c878" stroke="${ENCRE}" stroke-width="2.100" stroke-linejoin="round"/><path d="M15.500 8.700 Q24 6.800 32.500 8.700" fill="none" stroke="#c8402c" stroke-width="2"/>`,
   // le sac de cadeaux du Père Noël : un sac de toile, son col serré d'une cordelette rouge et blanche, des paquets qui dépassent
   hotte: `<rect x="11" y="6.5" width="11" height="10" rx="1" transform="rotate(-14 16.5 11.5)" fill="#3f9a64" stroke="${ENCRE}" stroke-width="1.9"/>
     <path d="M16.5 6.4 L16.5 16.6 M11 11.5 H22" transform="rotate(-14 16.5 11.5)" stroke="#d8302c" stroke-width="2"/>

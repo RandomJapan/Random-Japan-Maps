@@ -422,6 +422,25 @@ const MOTIFS = {
     <path d="M72 12 L84 9" fill="none" stroke-width="2.6" stroke-linecap="round"/><path d="M52 32 Q40 14 26 18 Q40 24 48 38 Z"/>
     <path d="M56 40 V48 M62 40 V48" fill="none" stroke-width="2.4" stroke-linecap="round"/>
     <path d="M100 30 v10 M95 35 h10 M14 44 v8 M10 48 h8" fill="none" stroke-width="2.2" stroke-linecap="round"/>`,
+  // Nagoro (2026-12-16) : l'abribus et ses trois voyageurs, dont un qui vous regarde ; l'épouvantail au chapeau de paille et la bulle du dormeur ;
+  // l'aiguille, le fil et le bouton de l'atelier ; le visage へのへのもへじ ; le panier perché et ses balles
+  abribus: `<path d="M8 40 L22 22 H98 L112 40 Z"/><rect x="16" y="42" width="6" height="66"/><rect x="98" y="42" width="6" height="66"/><rect x="26" y="46" width="68" height="34" opacity="0.3"/>
+    <circle cx="38" cy="62" r="8.5"/><path d="M26 92 Q26 73 38 73 Q50 73 50 92 Z"/><circle cx="61" cy="62" r="8.5"/><path d="M49 92 Q49 73 61 73 Q73 73 73 92 Z"/><circle cx="84" cy="62" r="8.5"/><path d="M72 92 Q72 73 84 73 Q96 73 96 92 Z"/>
+    <circle cx="58" cy="61" r="1.7" class="vide"/><circle cx="64" cy="61" r="1.7" class="vide"/><path d="M57.4 65.4 q3.6 3 7.2 0" class="vide" fill="none" stroke-width="1.8" stroke-linecap="round"/>
+    <rect x="24" y="92" width="72" height="6"/><path d="M6 111 H114" fill="none" stroke-width="4" stroke-linecap="round"/>`,
+  engawa: `<path d="M18 46 Q44 38 70 46 L60 44 Q56 22 44 22 Q32 22 28 44 Z"/><circle cx="44" cy="56" r="16"/><path d="M34 55 q4 3.6 8 0 M47 55 q4 3.6 8 0" class="vide" fill="none" stroke-width="2.6" stroke-linecap="round"/><path d="M39 63 q5 3.4 10 0" class="vide" fill="none" stroke-width="2.2" stroke-linecap="round"/>
+    <circle cx="74" cy="60" r="11" opacity="0.5"/><circle cx="71" cy="56" r="2.6" class="vide"/><path d="M24 96 Q24 73 44 73 Q64 73 64 96 Z"/>
+    <path d="M82 40 h9 l-9 10 h9 M95 24 h8 l-8 9 h8" fill="none" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/><rect x="8" y="96" width="104" height="8"/><rect x="18" y="104" width="6" height="10"/><rect x="96" y="104" width="6" height="10"/>`,
+  kobo: `<circle cx="42" cy="66" r="29"/><circle cx="42" cy="66" r="22" class="vide" fill="none" stroke-width="2.6"/><circle cx="34" cy="58" r="4.4" class="vide"/><circle cx="50" cy="58" r="4.4" class="vide"/><circle cx="34" cy="74" r="4.4" class="vide"/><circle cx="50" cy="74" r="4.4" class="vide"/>
+    <path d="M60 108 L104 18" fill="none" stroke-width="6" stroke-linecap="round"/><path d="M99.6 27 L102.6 21" class="vide" fill="none" stroke-width="2.6" stroke-linecap="round"/>
+    <path d="M101 24 Q116 40 96 52 Q74 64 88 80 Q100 94 78 100" fill="none" stroke-width="3" stroke-linecap="round" opacity="0.6"/>`,
+  henohe: `<path d="M20 34 Q33 22 50 36 M70 36 Q87 22 100 34" fill="none" stroke-width="6" stroke-linecap="round"/>
+    <path d="M38 46 Q36 60 28 58 Q22 54 30 47 Q42 42 44 52 Q44 59 37 61 M84 46 Q82 60 74 58 Q68 54 76 47 Q88 42 90 52 Q90 59 83 61" fill="none" stroke-width="4.4" stroke-linecap="round"/>
+    <path d="M59 48 Q56 66 60 74 Q68 78 70 68 M51 57 H68 M51 65 H68" fill="none" stroke-width="4.4" stroke-linecap="round"/><path d="M42 92 Q56 82 78 93" fill="none" stroke-width="5.4" stroke-linecap="round"/>
+    <path d="M8 18 Q2 60 14 88 Q32 114 62 112 Q100 110 112 66" fill="none" stroke-width="6" stroke-linecap="round"/><path d="M104 14 l5 7 M112 8 l5 7" fill="none" stroke-width="4" stroke-linecap="round"/>`,
+  tamaire: `<path d="M34 32 H86 L76 64 H44 Z"/><path d="M41 40 H79 M43 49 H77 M45.500 57 H74.500 M50 34 L55 63 M70 34 L65 63" class="vide" fill="none" stroke-width="2.2"/><ellipse cx="60" cy="32" rx="28" ry="5.500" class="vide" fill="none" stroke-width="2.4"/>
+    <rect x="57" y="64" width="6" height="46"/><path d="M36 112 H84" fill="none" stroke-width="5" stroke-linecap="round"/><circle cx="52" cy="22" r="7"/><circle cx="68" cy="20" r="7" opacity="0.55"/>
+    <circle cx="22" cy="60" r="7" opacity="0.55"/><circle cx="100" cy="50" r="7"/><circle cx="96" cy="84" r="7" opacity="0.55"/><circle cx="26" cy="92" r="7"/><path d="M18 46 q2 -8 8 -13 M104 37 q-3 -7 -9 -10" fill="none" stroke-width="2.6" stroke-linecap="round" opacity="0.6"/>`,
   // Le sanctuaire Isaniwa (2026-12-07) : les 135 marches qui montent à la porte, entre deux rangs de lanternes ; la louche de bambou du bassin et
   // son filet d'eau ; la porte à étage ; les deux toits accolés du pavillon (八幡造) sous le blason aux trois virgules ; une tablette de maths
   ishidan: `<path d="M14 112 H106 L100 102 H20 Z"/><path d="M24 98 H96 L91 89 H29 Z"/><path d="M33 85 H87 L83 77 H37 Z"/><path d="M40 73 H80 L77 66 H43 Z"/><path d="M46 62 H74 L72 56 H48 Z"/>
