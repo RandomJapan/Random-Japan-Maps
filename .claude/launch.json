@@ -29,6 +29,13 @@
       "autoPort": false
     },
     {
+      "name": "live-village",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["-X", "utf8", "outils/live/village/serveur.py", "--port", "8132"],
+      "port": 8132,
+      "autoPort": false
+    },
+    {
       "name": "balade-essais",
       "runtimeExecutable": "python",
       "runtimeArgs": ["-X", "utf8", "outils/balade/serveur.py", "--port", "8127"],

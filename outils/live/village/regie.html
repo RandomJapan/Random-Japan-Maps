@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="fr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Régie · Your Japanese Village</title>
+<!-- La télécommande de l'animateur pendant le live « Your Japanese Village » (village.js). Elle ne va jamais à l'écran des spectateurs :
+     à ouvrir dans un autre onglet ou sur un deuxième écran. Comme celle du live « Visa for Japan », elle lit /visa/api/etat
+     et envoie des ordres à /visa/api/ordre (serveur.py). -->
+<style>
+  :root { --papier: #efe4c8; --clair: #f6eedb; --trait: #8a6b45; --encre: #35251a; --encre2: #5b432d; --rouge: #a8321f; --vert: #1d5652; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #d9ccab; color: var(--encre); font: 16px/1.45 "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 1120px; margin: 0 auto; padding: 18px; display: grid; grid-template-columns: 1.35fr 1fr; gap: 16px; align-items: start; }
+  header { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 22px; }
+  h1 { margin: 0; font-size: 24px; color: var(--rouge); }
+  h2 { margin: 0 0 10px; font-size: 16px; color: var(--encre2); }
+  section { background: var(--papier); border: 1px solid var(--trait); border-radius: 6px; padding: 14px 16px; }
+  .point::before { content: "● "; color: #c0392b; }
+  .point.ok::before { color: #2f9e5a; }
+  button { font: inherit; font-weight: 600; padding: 8px 14px; border: 1px solid var(--trait); border-radius: 5px; background: var(--clair); color: var(--encre); cursor: pointer; }
+  button:hover { background: #fffaf0; }
+  button:focus-visible, input:focus-visible { outline: 3px solid var(--vert); outline-offset: 1px; }
+  button.rouge { background: var(--rouge); border-color: #7d2315; color: var(--clair); }
+  button.vert { background: var(--vert); border-color: #123b38; color: var(--clair); }
+  button.petit { padding: 3px 9px; font-size: 14px; font-weight: 500; }
+  .boutons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .nom { font-size: 22px; font-weight: 700; overflow-wrap: anywhere; }
+  .lire { margin: 12px 0 0; padding: 12px 14px; background: var(--clair); border-left: 5px solid var(--rouge); font-size: 22px; line-height: 1.35; min-height: 58px; }
+  .discret { color: var(--encre2); }
+  ol, ul { margin: 0; padding: 0; list-style: none; }
+  li { display: flex; align-items: center; gap: 8px; padding: 7px 0; border-top: 1px solid rgba(138, 107, 69, .35); }
+  li:first-child { border-top: 0; }
+  li > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  li b { margin-right: 6px; }
+  form { display: grid; grid-template-columns: 130px 1fr auto; gap: 8px; }
+  input { font: inherit; min-width: 0; padding: 8px 10px; border: 1px solid var(--trait); border-radius: 5px; background: #fffaf0; color: var(--encre); }
+  dl { margin: 0; } dt { font-weight: 600; } dd { margin: 0 0 8px; color: var(--encre2); }
+  .visage { flex: none; width: 34px; height: 34px; border-radius: 50%; object-fit: cover; border: 1px solid var(--trait); }
+  .rouge-e { color: var(--rouge); } .score { display: flex; gap: 26px; font-size: 22px; font-weight: 700; }
+  .vert-e { font-size: 19px; font-weight: 700; color: var(--vert); } .score small { font-size: 15px; font-weight: 500; }
+  #gens, #file { max-height: 420px; overflow: auto; } .actions { display: flex; gap: 6px; } li > .actions { flex: none; } li > div > span { display: block; font-size: 14px; }
+  .alerte { color: var(--rouge); font-weight: 700; }
+  #coupe { grid-column: 1 / -1; padding: 12px 16px; background: var(--rouge); color: var(--clair); border-radius: 6px; font-weight: 600; }
+  [hidden] { display: none !important; }
+  label.ligne { display: grid; grid-template-columns: 170px 1fr 52px; align-items: center; gap: 10px; margin-top: 8px; }
+  input[type="range"], input[type="checkbox"] { accent-color: var(--rouge); padding: 0; } input[type="checkbox"] { width: 20px; height: 20px; }
+  @media (max-width: 820px) { main { grid-template-columns: 1fr; } form { grid-template-columns: 1fr; } }
+</style>
+<main>
+  <header>
+    <h1>Régie · Your Japanese Village</h1>
+    <span class="point" id="chat">chat</span>
+    <span class="point" id="son">son</span>
+    <span class="point" id="rythme" hidden></span>
+    <span id="compte"></span>
+    <button id="pause">Pause</button>
+  </header>
+  <div id="coupe">L’écran du live n’est pas ouvert. Dans TikTok LIVE Studio, ajoute une source « Lien » avec cette adresse, en 1080 × 1920, et active le son :
+    <div class="boutons" style="align-items:center"><code id="adresse" style="font-size:18px">http://localhost:8132/index.html?live</code><button id="copier-adresse">Copier l’adresse</button><a style="color:inherit;font-weight:400" href="/index.html?live&amp;essai" target="_blank">Essayer ici, avec de faux spectateurs</a></div></div>
+
+  <section>
+    <h2 id="numero">Devant le chef</h2>
+    <div style="display:flex;gap:12px;align-items:center"><span id="visage"></span><div class="nom" id="personne">Personne pour l’instant</div></div>
+    <p id="message" style="margin:6px 0 0;font-size:19px"></p>
+    <p id="metier" class="vert-e" style="margin:4px 0 0"></p>
+    <p class="lire" id="lire" lang="en"></p>
+    <div class="boutons">
+      <button class="vert" id="passer">Passer à la suite</button>
+      <button class="petit" id="bannir-courant" hidden>Bannir cette personne</button>
+    </div>
+    <h2 style="margin-top:18px">La file <span id="nfile"></span></h2>
+    <ol id="file"></ol>
+  </section>
+
+  <section>
+    <h2>Le village</h2>
+    <div class="score"><span><span id="nhabitants">0</span> <small>habitants</small></span><span><span id="nouverts">0</span><small>/20 métiers</small></span></div>
+    <p class="discret" id="saison-dite" style="margin:4px 0 10px"></p>
+    <h2>Métiers à annoncer (le mot à faire écrire)</h2>
+    <p id="manquent" style="margin:0 0 14px;max-height:150px;overflow:auto"></p>
+    <h2>Les habitants</h2>
+    <ol id="gens"></ol>
+  </section>
+
+  <section>
+    <h2>Les voix</h2>
+    <label class="ligne"><span>Bunbuku et le haut-parleur</span><input type="checkbox" id="voix"><span></span></label>
+    <label class="ligne"><span>Volume des voix</span><input type="range" id="volume" min="0" max="1.4" step="0.05"><span id="nvolume"></span></label>
+    <label class="ligne"><span>Volume de la musique</span><input type="range" id="musique" min="0" max="0.6" step="0.02"><span id="nmusique"></span></label>
+    <p class="discret" style="margin:10px 0 0">Sans les voix, tout reste écrit à l’écran. Baisse-les quand tu parles : TikTok veut surtout t’entendre, toi. <span id="panne" class="alerte"></span></p>
+    <div class="boutons"><button id="silence" class="vert">Je parle (20 s sans voix)</button><button id="expliquer">Bunbuku explique le jeu</button></div>
+  </section>
+
+  <section>
+    <h2>Donner un bonus</h2>
+    <form id="bonus" style="grid-template-columns: 1fr">
+      <input id="bnom" placeholder="Pseudo (comme à l’écran)" aria-label="Pseudo" maxlength="30" list="noms"><datalist id="noms"></datalist>
+    </form>
+    <div class="boutons" id="bonus-boutons">
+      <button data-ordre="arrivee">Bienvenue</button>
+      <button data-ordre="abonne">Lanterne (abonné)</button>
+      <button data-ordre="cadeau" data-pieces="1">Passer devant, ou monter en grade</button>
+      <button data-ordre="cadeau" data-pieces="10">Tenue</button>
+      <button data-ordre="cadeau" data-pieces="99">Maison à son nom</button>
+    </div>
+    <p class="discret" style="margin:10px 0 0">Ils partent tout seuls quand TikTok envoie un abonnement ou un cadeau : dès 1 pièce, la personne passe devant (ou monte en grade si elle habite déjà ici), dès 10 pièces elle reçoit une tenue, dès 99 une maison à son nom (additionnées dans la journée). Ces boutons servent à essayer, ou à offrir toi-même un bonus.</p>
+  </section>
+
+  <section style="grid-column: 1 / -1">
+    <h2>L’ambiance</h2>
+    <div class="boutons" style="margin-top:0">
+      <button id="saison">Saison suivante</button>
+      <button id="fete">Fête du village</button>
+      <button id="effet">Confettis</button>
+      <button id="recommencer">Vider le village</button>
+      <button id="photos">Cacher toutes les photos de profil</button>
+    </div>
+  </section>
+
+  <section>
+    <h2>Écrire à la place d’un spectateur</h2>
+    <form id="essai">
+      <input id="enom" placeholder="Nom" aria-label="Nom" maxlength="24" value="Test">
+      <input id="etexte" placeholder="I love cats" aria-label="Message" maxlength="90">
+      <button>Envoyer</button>
+    </form>
+    <p class="discret" style="margin:10px 0 0">Pour essayer avant le live, ou pour recopier un message que TikFinity aurait raté.</p>
+  </section>
+
+  <section>
+    <h2>Messages gardés hors de l’écran</h2>
+    <ul id="alertes"></ul>
+  </section>
+
+  <section style="grid-column: 1 / -1">
+    <h2>À coller dans TikTok LIVE Studio, avant de passer en LIVE</h2>
+    <p class="discret" style="margin:0 0 8px">Le titre du live (32 caractères au plus) :</p>
+    <p id="titre-live" style="margin:0"></p>
+    <div class="boutons"><button id="copier-titre">Copier le titre</button></div>
+    <p class="discret" style="margin:16px 0 8px">La case « À propos de moi » (240 caractères au plus). La fin dit d’où viennent les musiques : leurs licences le demandent, garde-la.</p>
+    <p id="credits" style="margin:0"></p>
+    <div class="boutons"><button id="copier">Copier « À propos de moi »</button></div>
+  </section>
+
+  <section style="grid-column: 1 / -1">
+    <h2>Quelques phrases à dire (TikTok veut t’entendre)</h2>
+    <dl>
+      <dt lang="en">Welcome! What do you love? Write it in the chat.</dt><dd>Bienvenue ! Tu aimes quoi ? Écris-le dans le chat.</dd>
+      <dt lang="en">One word is enough. The chief gives you a job.</dt><dd>Un seul mot suffit. Le chef te donne un métier.</dd>
+      <dt lang="en">This village was empty. Now look at it!</dt><dd>Ce village était vide. Regarde-le maintenant !</dd>
+      <dt lang="en">We need a fisher. Does somebody love fishing?</dt><dd>Il nous faut quelqu’un pour l’étang. Qui aime la pêche ?</dd>
+      <dt lang="en">You live here now. You can see yourself at work.</dt><dd>Tu habites ici maintenant. Tu te vois au travail.</dd>
+      <dt lang="en">You already live here? Write “dance”, and look.</dt><dd>Tu habites déjà ici ? Écris « dance », et regarde.</dd>
+      <dt lang="en">Follow me, and your lantern stays on the path all day.</dt><dd>Abonne-toi, et ta lanterne reste au bord du chemin toute la journée.</dd>
+      <dt lang="en">Four more villagers, and the season changes.</dt><dd>Encore quatre habitants, et la saison change.</dd>
+      <dt lang="en">Tap the screen: at the next goal, we have a festival.</dt><dd>Tapote l’écran : au prochain palier, c’est la fête.</dd>
+      <dt lang="en">The village looks like Gokayama. It is on my map, the link is in my bio.</dt><dd>Le village ressemble à Gokayama. C’est sur ma carte, le lien est dans ma bio.</dd>
+      <dt lang="en">Thank you so much for the gift! You don’t have to, the village is free.</dt><dd>Merci beaucoup pour le cadeau ! Tu n’es pas obligé, le village est gratuit.</dd>
+    </dl>
+  </section>
+</main>
+<script type="module">
+  const $ = (id) => document.getElementById(id);
+  let etat = {};
+  // Le titre (32 caractères au plus) et « À propos de moi » (240 avec les crédits) dans LIVE Studio.
+  const PRESENTE = {
+    en: { titre: 'Join my Japanese village', apropos: 'Write what you love: the village chief gives you a job, and you live in my village.' },
+    fr: { titre: 'Entre dans mon village japonais', apropos: 'Écris ce que tu aimes : le chef te donne un métier, et tu habites mon village.' },
+  };
+  const ordre = (o) => fetch('/visa/api/ordre', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(o) }).catch(() => {});
+  const ecrire = (id, texte) => { if ($(id).textContent !== String(texte)) $(id).textContent = texte; };
+  const element = (balise, texte, classe) => { const e = document.createElement(balise); e.textContent = texte; if (classe) e.className = classe; return e; };
+  const bouton = (texte, o, sur = () => true) => { const b = element('button', texte, 'petit'); b.onclick = () => sur() && ordre(o); return b; };
+
+  let muet = 0, alertesVues = '', nomsVus = '', fileVue = '', gensVus = '', courantVu = '';
+  const pourcent = (x) => `${Math.round(x * 100)} %`, GRADES = ['', '', ' (grand maître)', ' (légende)'];
+  const visage = (adresse) => { const i = document.createElement('img'); i.className = 'visage'; i.alt = ''; i.referrerPolicy = 'no-referrer'; i.src = adresse; return i; };
+  const ligne = (v, texte, plus = []) => {
+    const li = element('li', ''), d = document.createElement('div'), actions = element('div', '', 'actions');
+    d.append(element('b', v.nom), element('span', texte));
+    actions.append(...plus);
+    if (!v.bete) actions.append(...(v.photo ? [bouton(v.cachee ? 'Photo' : 'Sans photo', { ordre: 'photo', cle: v.cle })] : []), bouton('Enlever', { ordre: 'passer', cle: v.cle }), bouton('Bannir', { ordre: 'bannir', cle: v.cle }, () => confirm(`Bannir ${v.nom} de ce jeu ?`)));
+    li.append(...(v.photo ? [visage(v.photo)] : []), d, actions);
+    return li;
+  };
+  function peindre() {
+    const vivant = etat.vu && Date.now() - etat.vu < 4000 && etat.jeu === 'village';
+    $('coupe').hidden = !!vivant;
+    const chat = { ok: 'chat branché (TikFinity)', essai: 'mode essai : faux spectateurs', attente: 'chat pas branché : lance TikFinity' }[etat.chat] || 'chat';
+    ecrire('chat', etat.youtube ? chat.replaceAll('TikFinity', 'Streamer.bot') : chat);
+    $('chat').classList.toggle('ok', vivant && etat.chat !== 'attente');
+    ecrire('son', !vivant ? 'son' : etat.son ? 'son ouvert' : 'son bloqué : clique une fois sur l’écran du live');
+    $('son').classList.toggle('ok', vivant && !!etat.son);
+    ecrire('compte', vivant ? `${etat.venus} personne${etat.venus > 1 ? 's' : ''} venue${etat.venus > 1 ? 's' : ''}${etat.likes === null ? '' : ` · ${etat.likes} j’aime, fête à ${etat.palier}`}` : '');
+    const k = etat.cadence; // (le rythme du jeu dans LIVE Studio : à 72, sa fenêtre est sur un écran à 144 Hz, et la capture saute un peu)
+    $('rythme').hidden = !vivant || !k;
+    if (k) {
+      const rond = k.ecran % 30 < 2 || k.ecran % 30 > 28;
+      ecrire('rythme', `${k.jeu} images/s${rond ? '' : ` (écran à ${k.ecran}) : mets la fenêtre de LIVE Studio sur l’autre écran`}`);
+      $('rythme').classList.toggle('ok', rond && k.jeu >= 55);
+    }
+    ecrire('pause', etat.pause ? 'Reprendre' : 'Pause');
+    $('pause').classList.toggle('rouge', !!etat.pause);
+    const c = etat.courant;
+    ecrire('personne', c ? c.nom + (c.autres ? `, et ${c.autres} autres` : '') : 'Personne pour l’instant');
+    ecrire('message', c ? (c.texte ? `« ${c.texte} »` : 'Pas un mot.') : '');
+    ecrire('metier', c?.metier ? `Son métier : ${c.metier}` : '');
+    if ((c?.photo || '') !== courantVu) { courantVu = c?.photo || ''; $('visage').replaceChildren(...(courantVu ? [visage(courantVu)] : [])); }
+    $('bannir-courant').hidden = !c || c.bete;
+    ecrire('lire', etat.aLire || '');
+    const file = etat.file || [], f = JSON.stringify(file);
+    if (f !== fileVue && !$('file').matches(':hover')) { // (la liste ne bouge pas sous la souris)
+      fileVue = f; ecrire('nfile', file.length ? `(${file.length})` : '');
+      $('file').replaceChildren(...(file.length ? file.map((v) => ligne(v, v.texte ? `« ${v.texte} »` : 'n’a encore rien écrit', [bouton('En premier', { ordre: 'appeler', cle: v.cle })])) : [element('li', 'Personne n’attend.', 'discret')]));
+    }
+    ecrire('nhabitants', etat.habitants ?? 0); ecrire('nouverts', etat.ouverts ?? 0);
+    ecrire('saison-dite', etat.saison ? `${etat.saison[0].toUpperCase()}${etat.saison.slice(1)}, an ${etat.annee}. La saison change dans ${etat.dans} habitant${etat.dans > 1 ? 's' : ''}.` : '');
+    ecrire('manquent', (etat.manquent || []).map((m) => `${m.nom} (${m.mot})`).join(', ') || 'Aucun : les vingt métiers sont pris.');
+    const presente = PRESENTE[etat.langue] || PRESENTE.en;
+    ecrire('titre-live', presente.titre);
+    if (etat.credits) ecrire('credits', `${presente.apropos} ${etat.credits}`);
+    ecrire('photos', etat.photos === false ? 'Remettre les photos de profil' : 'Cacher toutes les photos de profil');
+    const r = etat.reglages;
+    if (r) {
+      $('voix').checked = r.voix;
+      muet = r.muet; ecrire('silence', muet ? `Tu parles (${muet} s), rendre la voix` : 'Je parle (20 s sans voix)');
+      for (const id of ['volume', 'musique']) { if (document.activeElement !== $(id)) $(id).value = r[id]; ecrire(`n${id}`, pourcent(r[id])); }
+      ecrire('panne', r.panne ? 'Les voix ne marchent pas sur ce PC : Bunbuku garde ses petits sons.' : '');
+    }
+    const l = etat.gens || [], noms = [...new Set([...file, ...l].map((j) => j.nom))];
+    if (noms.join() !== nomsVus) { nomsVus = noms.join(); $('noms').replaceChildren(...noms.map((x) => { const e = document.createElement('option'); e.value = x; return e; })); }
+    const h = JSON.stringify(l);
+    if (h !== gensVus && !$('gens').matches(':hover')) {
+      gensVus = h;
+      $('gens').replaceChildren(...(l.length ? l.map((v) => ligne(v, `n° ${v.n} · ${v.metier}${GRADES[v.niveau] || ''}`)) : [element('li', 'Le village est vide : les compagnons de la balade y entrent en attendant.', 'discret')]));
+    }
+    const a = JSON.stringify(etat.alertes || []);
+    if (a !== alertesVues) {
+      alertesVues = a;
+      $('alertes').replaceChildren(...(etat.alertes?.length ? etat.alertes.map((x) => {
+        const li = document.createElement('li'), d = document.createElement('div');
+        d.append(element('b', x.nom), element('span', x.texte));
+        if (x.sorte === 'sensible') d.append(document.createElement('br'), element('span', 'Cette personne va peut-être mal. Réponds-lui avec gentillesse. En France, le 3114 écoute jour et nuit, gratuitement.', 'alerte'));
+        li.append(d);
+        return li;
+      }) : [element('li', 'Rien à signaler.', 'discret')]));
+    }
+  }
+  for (const id of ['pause', 'passer', 'saison', 'fete', 'effet', 'photos', 'expliquer']) $(id).onclick = () => ordre({ ordre: id });
+  $('recommencer').onclick = () => confirm('Vider le village ? Les habitants, les métiers et les lanternes du jour repartent à zéro.') && ordre({ ordre: 'recommencer' });
+  $('bannir-courant').onclick = () => { const c = etat.courant; if (c && confirm(`Bannir ${c.nom} de ce jeu ?`)) ordre({ ordre: 'bannir', cle: c.cle }); };
+  $('voix').onchange = () => ordre({ ordre: 'reglage', voix: $('voix').checked });
+  for (const id of ['volume', 'musique']) $(id).oninput = () => ordre({ ordre: 'reglage', [id]: Number($(id).value) });
+  $('silence').onclick = () => ordre({ ordre: 'reglage', silence: muet ? 0 : 20 });
+  $('bonus').onsubmit = (e) => e.preventDefault();
+  for (const b of $('bonus-boutons').children) b.onclick = () => ordre({ ordre: b.dataset.ordre, nom: $('bnom').value.trim() || 'Test', ...(b.dataset.pieces ? { pieces: Number(b.dataset.pieces) } : {}) });
+  $('adresse').textContent = `${location.origin}/index.html?live`;
+  for (const [id, texte] of [['copier', 'credits'], ['copier-titre', 'titre-live'], ['copier-adresse', 'adresse']]) {
+    const avant = $(id).textContent;
+    $(id).onclick = async () => { try { await navigator.clipboard.writeText($(texte).textContent); $(id).textContent = 'Copié'; setTimeout(() => { $(id).textContent = avant; }, 1600); } catch { getSelection().selectAllChildren($(texte)); } };
+  }
+  $('essai').onsubmit = (e) => {
+    e.preventDefault();
+    if (!$('etexte').value.trim()) return;
+    ordre({ ordre: 'essai', nom: $('enom').value.trim() || 'Test', texte: $('etexte').value.trim() });
+    $('etexte').value = '';
+  };
+  (async function suivre() {
+    for (;;) {
+      try { etat = await (await fetch('/visa/api/etat')).json(); } catch { etat = {}; }
+      peindre();
+      await new Promise((ok) => setTimeout(ok, 350));
+    }
+  })();
+</script>
+</html>

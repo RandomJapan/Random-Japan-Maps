@@ -503,6 +503,33 @@ Bon à savoir :
 - **Les voix** sont les mêmes que dans « Visa for Japan ». Bunbuku lit la question puis se tait jusqu'à la réponse : c'est le moment de parler, toi.
 - En français : http://localhost:8131/index.html?live=fr
 
+### Le live « Your Japanese Village » (décembre 2026)
+
+Le quatrième jeu pour tes lives TikTok : **un village japonais vide que ton chat remplit**. Chacun écrit ce qu'il aime (*cats*, *ramen*, *sleeping*…). Bunbuku, le chef du village, lui répond par une blague et lui donne un **métier** : garde-chats, cuisinier de soba, épouvantail, ninja… Son personnage, avec sa photo et son pseudo, passe la porte et se met au travail. Le village grandit, les saisons changent. Ce jeu tourne **seulement sur ton PC**, comme les deux autres.
+
+1. **Double-clique sur « Lancer le live Village »** dans le dossier D:\Business\Claude Code\Maps Japon\outils\live\village. Une fenêtre noire s'ouvre : laisse-la ouverte pendant tout le live. La **régie** s'ouvre dans ton navigateur.
+2. **Pour essayer tout de suite, sans être en live :** dans la régie, « Essayer ici, avec de faux spectateurs ». Ferme cet essai avant le vrai live.
+3. **Dans LIVE Studio :** crée une **nouvelle scène** en Portrait pour ce jeu (ne mets jamais deux jeux dans la même scène), puis fais comme pour « Visa for Japan » (« Le mettre sur TikTok, pas à pas », plus haut), avec **cette adresse : http://localhost:8132/index.html?live**. Mêmes réglages : 1080 × 1920, « Activer le son », 60 FPS.
+4. **Le titre et « À propos de moi »** sont tout prêts en bas de la régie, avec leurs boutons « Copier ».
+5. **À chaque live** : « Lancer le live Village », LIVE Studio, TikFinity, puis passe en LIVE et clique sur « Connect to TikTok LIVE » dans TikFinity. Depuis un autre téléphone, écris « cats » : ton personnage doit arriver devant la porte.
+
+Bon à savoir :
+- **Vingt métiers.** Le premier à en prendre un fait apparaître son lieu de travail : le bain chaud, l'échoppe de soba, le tambour… Le compteur « jobs » en haut dit combien sont ouverts. La régie te donne les métiers qui manquent, avec le mot à faire écrire.
+- **Les réponses de Bunbuku sont écrites à l'avance** (aucune IA). Il reconnaît une cinquantaine de sujets en anglais et en français ; pour le reste, il a une blague toute faite.
+- **Quand la file est longue** (7 personnes ou plus), Bunbuku les fait entrer **trois par trois**.
+- **Tous les 12 habitants, la saison change** : hiver, printemps, été, automne. Le jour et la nuit passent aussi, en 5 minutes.
+- **Une fois dans le village**, ce qu'on écrit s'affiche au-dessus de sa tête. Quelques mots font bouger : *dance*, *jump*, *banzai*, *bell*.
+- **Les cadeaux TikTok** (la liste est en bas à gauche ; les pièces s'additionnent dans la journée) :
+  - **1 pièce** : il passe devant tout le monde ; s'il habite déjà le village, il devient maître de son métier ;
+  - **10 pièces** : un costume de ninja, de samouraï, un kimono… pour toute la journée ;
+  - **99 pièces** : une maison à son nom.
+- **S'abonner** : une lanterne avec sa photo le long du chemin, et une place de gagnée dans la file.
+- **Les « j'aime »** : à 500, puis 800, puis 1 200…, la nuit tombe et c'est la fête du village, avec des feux d'artifice.
+- **Quand personne n'écrit**, Bunbuku explique le jeu, et les animaux de la balade viennent demander du travail. Ils laissent leur place dès que quelqu'un arrive.
+- **Le village est gardé jusqu'à minuit** : si tu fermes et rouvres le jeu, tout le monde est encore là. Le lendemain, il repart de zéro. Pour recommencer avant : « Vider le village » dans la régie.
+- **Les insultes, les liens et les messages tristes n'arrivent jamais à l'écran.** La régie te prévient.
+- En français : http://localhost:8132/index.html?live=fr
+
 ### Le live YouTube (tout seul)
 
 Le même jeu, avec la même image verticale : sur téléphone, il peut apparaître dans le fil des Shorts. Les textes disent « lien en description » au lieu de « lien en bio », et « merci pour l'abonnement ». Un **Super Chat** ou un nouveau **membre** reçoit un merci et donne l'indice tout de suite.

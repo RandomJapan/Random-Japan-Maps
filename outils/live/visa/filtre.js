@@ -23,6 +23,8 @@ const plat = (s) => String(s || '').normalize('NFKC').normalize('NFD').replace(/
 export function verifier(texte) {
   const brut = plat(texte);
   if (SENSIBLE.test(brut)) return 'sensible';
+  // (un ordre de se faire du mal, lancé à quelqu'un d'autre ; « kms » n'y est pas : ce sont aussi des kilomètres)
+  if (/\b(k ?y ?s|go die|hang yourself|tue[ -]toi|va mourir|va crever|pends[ -]toi|stfu)\b/.test(brut)) return 'bloque';
   // un lien, une adresse, un numéro de téléphone, une mention
   if (/https?:|www\.|\b[\w-]+\.(com|fr|net|org|gg|io|me|tv|xyz|ru|shop|link)\b|\S@\S|(^|\s)@\w/.test(brut)) return 'bloque';
   if ((brut.match(/\d/g) || []).length >= 8) return 'bloque';
