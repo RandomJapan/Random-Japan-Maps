@@ -193,6 +193,41 @@
     'it-dedans': descente({ depart: [33.5, -5.5], route: [[0, -70]], regard: [0, -70], haut: 20, recul: 20 }),
     'hm-dedans': descente({ depart: [0, 47], route: [[0, -56]], regard: [0, -56], haut: 17, recul: 26, leve: 5, ecarter: ['touriste'] }),
     'kk-dedans': descente({ depart: [45.2, 21], route: [[44.4, 17], [41.4, 12.2], [34.4, 5.6], [25.6, 0.6]], regard: [0, 0], haut: 19, recul: 11, ecarter: ['kimono', 'touriste'] }),
+    // Les cinq vidéos suivantes (2026-12-21, outils/video/calendrier/plan-boucles-lieux-2.md) : Gokayama (le chemin du parking, vers
+    // le milieu du village), les Enfers de Beppu (du portail de l'enfer de la mer, vers le grand bassin bleu) et Takachiho (la caméra
+    // descend derrière la barque qui file vers la cascade de Manai : « you can row through it ») ; Tottori : la descente en luge
+    // (tt-planche), Nikkō : la fiche de la carte (pas de balade)
+    'gk-dedans': descente({ depart: [17, -40], route: [[10, -32], [3, -14], [0, 6]], regard: [0, 6], haut: 20, recul: 18 }),
+    'bp-dedans': (() => {
+      const d = descente({ depart: [-18.6, -10.5], route: [[-20, -15], [-23.5, -18.5], [-30, -19.4], [-36, -19]], regard: [-40, -24], haut: 16, recul: 14, pres: 6, ecarter: ['touriste', 'tamago'] });
+      const preparer = d.preparer;
+      d.preparer = function (o) {
+        preparer.call(this, o);
+        // (les fumées du grand bassin à 15 %, les autres à 30 % : de haut, elles faisaient un grand voile blanc, comme dans bp-umi)
+        const a = o.M().vapeurs.geometry.attributes, p = a.position.array;
+        for (let i = 0; i < a.opa.count; i++) a.opa.array[i] *= ((p[3 * i] + 34) / 11) ** 2 + ((p[3 * i + 2] + 29.5) / 8) ** 2 < 1 ? 0.15 : 0.3;
+        a.opa.needsUpdate = true;
+      };
+      return d;
+    })(),
+    'tk-dedans': {
+      duree: 4.6,
+      preparer(o) {
+        o.jeu.embarquer();
+        const b = o.M().barque;
+        Object.assign(b, { x: 2.5, z: 27, cap: Math.atan2(-6 - 2.5, 11 - 27), v: 0, w: 0 });
+        o.B.cam.lacet = b.cap + PI;
+        o.B.camera.userData.place = false;
+      },
+      debut(o) { o.tenir('KeyW'); },
+      chaque(t, dt, o) {
+        const b = o.M().barque, k = t / this.duree, a = k < 0.5 ? 4 * k ** 3 : 1 - (-2 * k + 2) ** 3 / 2;
+        // d'en haut dans la gorge (sous les arbres du bord), derrière la barque, jusqu'à la caméra basse de tk-barque, sur l'eau
+        // (en partant de derrière, la caméra traversait la paroi : elle part d'au-dessus de la barque, qu'on voit de haut)
+        const haut = [b.x + 1.2, -2, b.z + 3], bas = [b.x + 3.2, -14.2, b.z + 7.5], v0 = [b.x - 0.5, -15, b.z - 2.5], v1 = [b.x - 6, -11, b.z - 14];
+        o.cadre(haut.map((v, i) => v + (bas[i] - v) * a), v0.map((v, i) => v + (v1[i] - v) * a ** 1.8), 56 + 2 * a); // (le regard suit plus tard : la barque reste dans l'image)
+      },
+    },
     'it-fin': {
       duree: 4.2,
       preparer(o) { o.placer(22, -24, 0, -70, { compagnon: false }); o.compagnon(23.2, -23.4, Math.atan2(-22, -46)); },
@@ -678,6 +713,20 @@
       chaque(t, dt, o) {
         // (de haut, du nord-est : l'eau en bas, et au-dessus, les torii rouges du sanctuaire Inari qui montent dans les arbres,
         // juste sous la légende ; plus bas, ses fumées cachaient la moitié de l'image)
+        o.cadre(...o.chemin([[0, [-16, 17, -16], [-39, 3, -36], 46], [7, [-17.4, 16.2, -17.4], [-39, 3, -36], 44]], t));
+      },
+    },
+    // bp-umi plus clair, pour la fin de la vidéo « boucles ouvertes » de Beppu (2026-12-21) : à 30 %, les fumées du bassin faisaient
+    // encore un voile blanc sur le haut de l'image, sous l'écran de fin ; ici 10 %, et les autres fumées à 30 %
+    'bp-umi-clair': {
+      duree: 7,
+      preparer(o) {
+        o.placer(-29.4, -20.6, -34, -29.5, { compagnon: false }); o.compagnon(-28.4, -20.2, PI + 0.4);
+        const a = o.M().vapeurs.geometry.attributes, p = a.position.array;
+        for (let i = 0; i < a.opa.count; i++) a.opa.array[i] *= ((p[3 * i] + 34) / 11) ** 2 + ((p[3 * i + 2] + 29.5) / 8) ** 2 < 1 ? 0.1 : 0.3;
+        a.opa.needsUpdate = true;
+      },
+      chaque(t, dt, o) {
         o.cadre(...o.chemin([[0, [-16, 17, -16], [-39, 3, -36], 46], [7, [-17.4, 16.2, -17.4], [-39, 3, -36], 44]], t));
       },
     },

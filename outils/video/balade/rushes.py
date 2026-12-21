@@ -67,6 +67,9 @@ PRISES = {
     'hm-dedans': {'lieu': 'himeji', 'ui': 'rien'},
     'hm-fin': {'lieu': 'himeji', 'ui': 'rien'},
     'kk-dedans': {'lieu': 'kinkakuji', 'ui': 'rien'},
+    # les cinq vidéos « boucles ouvertes » suivantes (calendrier/plan-boucles-lieux-2.md, 2026-12-21) ; bp-dedans plus bas (IPPEN_FINI)
+    'gk-dedans': {'lieu': 'gokayama', 'ui': 'rien'},
+    'tk-dedans': {'lieu': 'takachiho', 'ui': 'rien'},
     'gk-village': {'lieu': 'gokayama', 'ui': 'rien'},
     'hm-pont': {'lieu': 'himeji', 'ui': 'rien'},
     'tk-barque': {'lieu': 'takachiho', 'ui': 'rien'},
@@ -111,6 +114,7 @@ PRISES = {
     # Vidéo 5 : les Enfers de Beppu (les textes du jeu cachés, comme pour le Pavillon d'or ; le secret d'Ippen noté trouvé, sauf
     # dans les deux plans qui le montrent : les lueurs des trois pierres, vues de loin, auraient dit où elles sont)
     'bp-umi': {'lieu': 'beppu', 'ui': 'rien', 'stockage': IPPEN_FINI},
+    'bp-umi-clair': {'lieu': 'beppu', 'ui': 'rien', 'stockage': IPPEN_FINI},
     'bp-rue': {'lieu': 'beppu', 'ui': 'rien', 'stockage': IPPEN_FINI},
     'bp-oeufs': {'lieu': 'beppu', 'ui': 'rien', 'stockage': IPPEN_FINI},
     'bp-bulle': {'lieu': 'beppu', 'ui': 'rien', 'stockage': IPPEN_FINI},
@@ -125,6 +129,7 @@ PRISES = {
     'bp-pierre': {'lieu': 'beppu', 'ui': 'rien'},
     'bp-lancer': {'lieu': 'beppu', 'ui': 'rien', 'garder': [[1.5, 7.5]], 'stockage': {'baladeSecrets': {'trouves': [], 'indices': ['ippen', 'ippen-p1']}}},
     'bp-nuit': {'lieu': 'beppu', 'ui': 'rien', 'stockage': IPPEN_FINI},
+    'bp-dedans': {'lieu': 'beppu', 'ui': 'rien', 'stockage': IPPEN_FINI},
     # Vidéo 6 : le sanctuaire Motonosumi (les textes du jeu cachés ; le secret pas trouvé : la nuit, le 124e torii est là)
     'mt-vue': {'lieu': 'motonosumi', 'ui': 'rien'},
     'mt-tunnel': {'lieu': 'motonosumi', 'ui': 'rien'},

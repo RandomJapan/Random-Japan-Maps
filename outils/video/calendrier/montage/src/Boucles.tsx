@@ -1,5 +1,6 @@
 // Les vidéos « boucles ouvertes » des autres lieux (plan-boucles-lieux.md, 2026-12-15), dans le style de celle d'Aogashima
 // (Aogashima.tsx, plan-aogashima.md) que le propriétaire a redemandé pour d'autres lieux : Miyajima, Himeji, le Pavillon d'or, Nagoro.
+// Puis Takachiho, Tottori, Gokayama, Beppu et Nikkō (2026-12-21, plan-boucles-lieux-2.md).
 // Environ 31 s, 9:16, 60 images/s, en anglais. Chaque phrase répond à la question laissée par la précédente et en ouvre une autre ; une
 // phrase par plan, la phrase entière d'un coup dans le cartouche de la carte. Une seule composition, décrite par des données : les temps
 // de la musique, les plans, les phrases.
@@ -16,8 +17,9 @@ import { Cartouche, Texte } from "./Aogashima";
 import { Effet, Plan, Plans, Son } from "./Commun";
 import { C } from "./theme";
 
-// le nombre de lieux de la carte le jour des vidéos (lu par les prises bc-* : « LIEUX 186 », le 15/12/2026)
-const LIEUX = 186;
+// le nombre de lieux de la carte le jour des vidéos (lu par les prises bc-* : « LIEUX 186 » le 15/12/2026, 190 le 21/12/2026 pour les
+// cinq suivantes : leur phrase de la carte refaite avec 190, voix-boucles/carte190/)
+const LIEUX = 186, LIEUX_21 = 190;
 const AVENTURE = { fichier: "musique/grande-aventure.wav", bpm: 132, sommet: 88 };
 const ANCIEN = { fichier: "musique/ancien-japon.wav", bpm: 84, sommet: 72 };
 
@@ -26,7 +28,8 @@ const ANCIEN = { fichier: "musique/ancien-japon.wav", bpm: 84, sommet: 72 };
 type Scene = { temps: number; src: string; t0?: number; v?: number; avance?: [number, number, number]; texte: string; y?: number; voix?: number };
 type Video = { cle: string; musique: typeof AVENTURE; carte: number; scenes: Scene[] };
 
-const CARTE = `I gathered *${LIEUX} places*\nin Japan on my map.`;
+const carte = (n: number) => `I gathered *${n} places*\nin Japan on my map.`;
+const CARTE = carte(LIEUX), CARTE_21 = carte(LIEUX_21);
 const FIN = "It's free · link in bio";
 
 const MIYAJIMA: Video = {
@@ -96,8 +99,97 @@ const NAGORO: Video = {
   ],
 };
 
+// Les cinq suivantes (2026-12-21, plan-boucles-lieux-2.md), choisies parmi les lieux qui ont une balade 3D, sauf Nikkō (sa fiche) :
+// Takachiho, Tottori et Beppu sur « Grande aventure », Gokayama et Nikkō sur « ancien Japon ».
+const TAKACHIHO: Video = {
+  cle: "takachiho", musique: AVENTURE, carte: 7,
+  scenes: [
+    { temps: 7, src: "clips/takachiho/ge.mp4", texte: "Legend says the sun\nonce *vanished*…\nnear here.", y: 230, voix: 3.06 },
+    { temps: 5, src: "clips/takachiho/grotte.mp4", texte: "The sun goddess was\nhiding in a *cave*.", voix: 2.07 },
+    { temps: 4, src: "clips/takachiho/sombre.mp4", texte: "And the whole world\nwent *dark*.", voix: 1.56 },
+    { temps: 6, src: "clips/takachiho/fete.mp4", texte: "So the gods threw\na *party* outside.", voix: 2.31 },
+    { temps: 8, src: "clips/takachiho/canards.mp4", texte: "One goddess danced\nso wildly,\nthey all *laughed*.", voix: 3.44 },
+    { temps: 7, src: "clips/takachiho/lumiere.mp4", texte: "Curious, she *peeked* out…\nand the light came back.", voix: 2.73 },
+    { temps: 7, src: "clips/takachiho/kagura.mp4", texte: "That dance is\nstill performed here,\n*every night*.", voix: 3.03 },
+    { temps: 7, src: "rushes/bc-takachiho.mp4", t0: 0.02, texte: CARTE_21, y: 230, voix: 3.02 },
+    // la barque vue d'en haut, puis la caméra descend derrière elle, vers la cascade de Manai
+    { temps: 6, src: "rushes/tk-dedans.mp4", t0: 1.0, v: 1.3, texte: "And this gorge…\nyou can *row through it*.", voix: 2.86 },
+    { temps: 6, src: "rushes/tk-eau.mp4", t0: 0.3, texte: FIN, y: 230 },
+  ],
+};
+
+const TOTTORI: Video = {
+  cle: "tottori", musique: AVENTURE, carte: 7,
+  scenes: [
+    { temps: 9, src: "clips/tottori/ge.mp4", texte: "Until 2015, this was\nthe only part of Japan\nwith no *Starbucks*.", y: 230, voix: 3.73 },
+    { temps: 6, src: "clips/tottori/mur.mp4", t0: 0.6, texte: "The governor joked:\n“We have no Starbucks…”", voix: 2.4 },
+    { temps: 5, src: "clips/tottori/crete.mp4", t0: 0.4, texte: "“…but we have Japan's\nbest *Sunaba*.”", voix: 2.12 },
+    { temps: 4, src: "clips/tottori/pente.mp4", t0: 0.2, texte: "*Sunaba* means sandbox.", voix: 1.45 },
+    { temps: 7, src: "clips/tottori/oasis.mp4", texte: "So someone opened\na café: *Sunaba Coffee*.", voix: 2.81 },
+    { temps: 6, src: "clips/tottori/sable.mp4", texte: "These sculptures?\nOnly *sand and water*.", voix: 2.42 },
+    { temps: 6, src: "clips/tottori/carte.mp4", texte: "Every year,\nthey're *destroyed*…\nand made again.", voix: 2.56 },
+    { temps: 7, src: "rushes/bc-tottori.mp4", t0: 0.02, texte: CARTE_21, y: 230, voix: 3.02 },
+    // la descente en luge de la balade, entre les drapeaux (le 2e morceau de tt-planche) ; la phrase juste sous le chrono, au-dessus de la luge :
+    // en haut, elle s'empilait sur le chrono du jeu, et plus bas que 1200 la légende de TikTok la cacherait
+    { temps: 6, src: "rushes/tt-planche-2.mp4", t0: 1.5, texte: "And these dunes…\nyou can *sandboard* on them.", y: 720, voix: 2.65 },
+    { temps: 6, src: "rushes/tt-fin.mp4", t0: 0.3, texte: FIN, y: 230 },
+  ],
+};
+
+const GOKAYAMA: Video = {
+  cle: "gokayama", musique: ANCIEN, carte: 7,
+  scenes: [
+    { temps: 4, src: "clips/gokayama/ge.mp4", texte: "This village secretly\nmade *gunpowder*.", y: 230, voix: 2.16 },
+    { temps: 3, src: "clips/gokayama/maison.mp4", t0: 0.1, texte: "In pits dug under\nthe *fireplace*.", voix: 1.85 },
+    { temps: 5, src: "clips/gokayama/iris.mp4", texte: "From grass, soil…\nand *silkworm poop*.", voix: 2.91 },
+    { temps: 4, src: "clips/gokayama/loin.mp4", texte: "For the Kaga lords,\nfor over *300 years*.", voix: 2.59 },
+    { temps: 4, src: "clips/gokayama/neige.mp4", texte: "It was so cut off,\nthey sent *exiles* here.", voix: 2.77 },
+    { temps: 3, src: "clips/gokayama/toit.mp4", texte: "Its roofs are called\n“*praying hands*”.", voix: 2.24 },
+    { temps: 4, src: "clips/gokayama/chaume.mp4", texte: "And they're still\nrethatched *by hand*.", voix: 2.05 },
+    { temps: 5, src: "rushes/bc-gokayama.mp4", t0: 0.02, texte: CARTE_21, y: 230, voix: 3.02 },
+    { temps: 4, src: "rushes/gk-dedans.mp4", t0: 0.7, v: 1.3, texte: "And this village…\nyou can *walk through it*.", voix: 2.63 },
+    { temps: 4, src: "rushes/gk-village.mp4", t0: 0.3, texte: FIN, y: 230 },
+  ],
+};
+
+const BEPPU: Video = {
+  cle: "beppu", musique: AVENTURE, carte: 7,
+  scenes: [
+    { temps: 5, src: "clips/beppu/ge.mp4", texte: "This city has *hells*\nyou can visit.", y: 230, voix: 1.91 },
+    { temps: 6, src: "clips/beppu/blanc.mp4", texte: "Boiling ponds, named after\n*Buddhist hell*.", voix: 2.38 },
+    // la phrase sur l'eau bleue : en haut, elle cachait le panneau thermomètre du bassin
+    { temps: 5, src: "clips/beppu/bleu.mp4", t0: 0.05, texte: "This blue one? *98°C*.", y: 960, voix: 2.06 },
+    { temps: 6, src: "clips/beppu/boue.mp4", t0: 0.15, texte: "This one bubbles like\n*shaved monks' heads*.", voix: 2.43 },
+    { temps: 5, src: "clips/beppu/rouge.mp4", t0: 0.05, texte: "This one is *blood red*.", voix: 1.81 },
+    { temps: 5, src: "clips/beppu/cuisine.mp4", texte: "And here, they *cook*\nwith the steam.", voix: 1.96 },
+    { temps: 8, src: "clips/beppu/torii.mp4", texte: "Over *2,000* hot springs:\nthe most water in Japan.", voix: 3.44 },
+    { temps: 7, src: "rushes/bc-beppu.mp4", t0: 0.02, texte: CARTE_21, y: 230, voix: 3.02 },
+    { temps: 7, src: "rushes/bp-dedans.mp4", t0: 0.7, v: 1.2, texte: "And these hells…\nyou can *walk through them*.", voix: 3.09 },
+    // la même vue que bp-umi, ses fumées plus basses (bp-umi-clair : à 30 %, un voile blanc sous l'écran de fin)
+    { temps: 6, src: "rushes/bp-umi-clair.mp4", t0: 0.3, texte: FIN, y: 230 },
+  ],
+};
+
+const NIKKO: Video = {
+  cle: "nikko", musique: ANCIEN, carte: 7,
+  scenes: [
+    { temps: 4, src: "clips/nikko/ge.mp4", texte: "The world's most famous\n*monkeys* live here.", y: 230, voix: 2.33 },
+    { temps: 4, src: "clips/nikko/singes.mp4", texte: "See no evil, hear no evil,\nspeak *no evil*.", voix: 2.75 },
+    { temps: 4, src: "clips/nikko/pagode.mp4", texte: "They were carved to protect\nthe sacred *horses*.", voix: 2.35 },
+    { temps: 4, src: "clips/nikko/lions.mp4", texte: "This shrine has over\n*5,000* carvings.", voix: 2.71 },
+    { temps: 6, src: "clips/nikko/portail.mp4", t0: 0.1, texte: "One pillar is even carved\n*upside down*… on purpose.", voix: 3.5 },
+    { temps: 4, src: "clips/nikko/barriere.mp4", texte: "Anything *perfect* was\nthought to start decaying.", voix: 2.4 },
+    { temps: 5, src: "clips/nikko/foule.mp4", texte: "All this for one man:\nthe shogun *Ieyasu*.", voix: 3.0 },
+    { temps: 5, src: "rushes/bc-nikko.mp4", t0: 0.02, texte: CARTE_21, y: 230, voix: 3.02 },
+    // pas de balade à Nikkō : sa fiche dans la carte, comme Nagoro (4 temps au lieu de 3, pour voir la vidéo se lancer)
+    { temps: 4, src: "rushes/bc-nikko-fiche.mp4", t0: 0.15, v: 1.4, texte: "And this shrine…\nis *one of them*.", y: 468, voix: 2.08 },
+    { temps: 4, src: "clips/nikko/fin.mp4", t0: 0.03, texte: FIN, y: 230 },
+  ],
+};
+
 // les pistes de bruitages déjà faites par /real-sfx (sons_boucles.py → public/sfx/boucles-<lieu>-sfx.wav)
-const SFX: Record<string, boolean> = { miyajima: true, himeji: true, kinkakuji: true, nagoro: true };
+const SFX: Record<string, boolean> = { miyajima: true, himeji: true, kinkakuji: true, nagoro: true,
+  takachiho: true, tottori: true, gokayama: true, beppu: true, nikko: true };
 
 /** Les images des coupes d'une vidéo : le début de chaque plan, puis la fin. */
 const coupes = (v: Video) => {
@@ -140,3 +232,8 @@ export const Miyajima = creer(MIYAJIMA), DUREE_MIYAJIMA = dureeDe(MIYAJIMA);
 export const Himeji = creer(HIMEJI), DUREE_HIMEJI = dureeDe(HIMEJI);
 export const Kinkakuji = creer(KINKAKUJI), DUREE_KINKAKUJI = dureeDe(KINKAKUJI);
 export const Nagoro = creer(NAGORO), DUREE_NAGORO = dureeDe(NAGORO);
+export const Takachiho = creer(TAKACHIHO), DUREE_TAKACHIHO = dureeDe(TAKACHIHO);
+export const Tottori = creer(TOTTORI), DUREE_TOTTORI = dureeDe(TOTTORI);
+export const Gokayama = creer(GOKAYAMA), DUREE_GOKAYAMA = dureeDe(GOKAYAMA);
+export const Beppu = creer(BEPPU), DUREE_BEPPU = dureeDe(BEPPU);
+export const Nikko = creer(NIKKO), DUREE_NIKKO = dureeDe(NIKKO);

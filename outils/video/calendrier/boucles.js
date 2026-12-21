@@ -30,6 +30,14 @@
     'bc-himeji': [134.6939, 34.8425, 12.7, 55, -10],
     'bc-kinkakuji': [135.7285, 35.0425, 12.5, 56, -25],
     'bc-nagoro': [134.0215, 33.8575, 12.3, 55, 10],
+    // les cinq suivants (2026-12-21, plan-boucles-lieux-2.md) : Takachiho dans ses plateaux, du sud ; les dunes de Tottori depuis la
+    // mer (la côte devant, les montagnes derrière) ; Gokayama au fond de la vallée de la Shō ; Beppu depuis la baie, la ville qui
+    // monte vers le mont Tsurumi ; Nikkō de l'est, les montagnes de Nikkō derrière (le centre décalé vers le haut de l'écran)
+    'bc-takachiho': [131.3007, 32.7037, 12.4, 55, -20],
+    'bc-tottori': [134.2277, 35.5388, 12.5, 55, 180],
+    'bc-gokayama': [136.9356, 36.4286, 12.3, 55, 20],
+    'bc-beppu': [131.4669, 33.3159, 12.5, 55, -90],
+    'bc-nikko': [139.5957, 36.7585, 12.4, 55, -80],
   };
 
   const carte = (DEPART = AOGASHIMA) => {
@@ -139,8 +147,9 @@
   };
 
   // bc-nagoro-fiche (« And this village is one of them. ») : un doigt appuie sur l'épingle de Nagoro, sa fiche s'ouvre ; un autre sur
-  // la vignette : la vidéo du propriétaire (le faux lecteur TikTok de tourner.py joue public/extraits/nagoro.mp4).
-  const fiche = () => {
+  // la vignette : la vidéo du propriétaire (le faux lecteur TikTok de tourner.py joue public/extraits/nagoro.mp4). La même pour
+  // Nikkō (bc-nikko-fiche, public/extraits/nikko.mp4), qui n'a pas de balade.
+  const fiche = (EPINGLE = [134.02147, 33.85495]) => {
     const film = window.__creerFilm({ duree: 4.6, css: CSS });
     const { map, quand, toucher, tuilesPretes, attendre } = film;
     const $ = (q) => document.querySelector(q);
@@ -155,14 +164,14 @@
       return meilleure;
     };
     let pin = null;
-    toucher(0.45, () => { pin = epingle([134.02147, 33.85495]); const r = pin.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height * 0.4 }; }, 'telephone');
-    quand(0.45, () => (pin || epingle([134.02147, 33.85495])).click());
+    toucher(0.45, () => { pin = epingle(EPINGLE); const r = pin.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height * 0.4 }; }, 'telephone');
+    quand(0.45, () => (pin || epingle(EPINGLE)).click());
     const vignette = () => $('.fiche .vignette, .vignette');
     toucher(1.9, () => milieu(vignette()), 'telephone');
     quand(1.9, () => vignette().click());
     film.exposer({
       async preparer() {
-        map.jumpTo(camera([134.02, 33.87, 9.6, 48, 0]));
+        map.jumpTo(camera([EPINGLE[0], EPINGLE[1] + 0.015, 9.6, 48, 0]));
         await tuilesPretes(10);
         await attendre(1.5);
       },
@@ -170,6 +179,7 @@
     return film;
   };
 
-  window.__plansSupp = { ...(window.__plansSupp || {}), 'bo-carte': () => carte(), 'bo-orbite': orbite, 'bc-nagoro-fiche': fiche,
+  window.__plansSupp = { ...(window.__plansSupp || {}), 'bo-carte': () => carte(), 'bo-orbite': orbite, 'bc-nagoro-fiche': () => fiche(),
+    'bc-nikko-fiche': () => fiche([139.598747, 36.758088]),
     ...Object.fromEntries(Object.entries(DEPARTS).map(([nom, d]) => [nom, () => carte(d)])) };
 })();

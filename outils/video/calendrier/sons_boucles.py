@@ -18,10 +18,16 @@ import sons_aoga_styles as base
 MONTAGE, CAL, lancer = base.MONTAGE, base.CAL, base.lancer
 # les temps de chaque plan, comme dans Boucles.tsx : (battements par minute, [temps de chaque phrase, fin comprise])
 GRILLES = {'miyajima': (132, [7, 4, 6, 10, 6, 6, 9, 7, 7, 6]), 'himeji': (132, [7, 6, 5, 5, 7, 9, 9, 8, 7, 6]),
-           'kinkakuji': (84, [5, 4, 3, 3, 4, 5, 4, 5, 5, 4]), 'nagoro': (84, [5, 4, 4, 4, 4, 5, 6, 5, 5, 4])}
+           'kinkakuji': (84, [5, 4, 3, 3, 4, 5, 4, 5, 5, 4]), 'nagoro': (84, [5, 4, 4, 4, 4, 5, 6, 5, 5, 4]),
+           # les cinq suivantes (2026-12-21, plan-boucles-lieux-2.md)
+           'takachiho': (132, [7, 5, 4, 6, 8, 7, 7, 7, 6, 6]), 'tottori': (132, [9, 6, 5, 4, 7, 6, 6, 7, 6, 6]),
+           'gokayama': (84, [4, 3, 5, 4, 4, 3, 4, 5, 4, 4]), 'beppu': (132, [5, 6, 5, 6, 5, 5, 8, 7, 7, 6]),
+           'nikko': (84, [4, 4, 4, 4, 6, 4, 5, 5, 4, 4])}
 PAPIERS = [80, 85, 81, 84, 82]  # le cartouche de papier qui arrive : une feuille différente à chaque phrase
 # un coup sourd sur la phrase la plus forte (numéro de la phrase)
-COUPS = {'miyajima': 4, 'himeji': 5, 'kinkakuji': 2, 'nagoro': 6}
+COUPS = {'miyajima': 4, 'himeji': 5, 'kinkakuji': 2, 'nagoro': 6, 'takachiho': 3, 'tottori': 4, 'gokayama': 3, 'beppu': 5, 'nikko': 5}
+# les lieux sans balade : leur fiche dans la carte, et la vitesse de sa prise dans Boucles.tsx (pour les deux appuis du doigt)
+FICHES = {'nagoro': 1.1, 'nikko': 1.4}
 
 
 def coupes(lieu):
@@ -42,10 +48,11 @@ def evenements(lieu):
     for k in range(1, len(c) - 1):
         ev.append((round(c[k] - .03, 3), 'paper', .55, PAPIERS[k % 5]))
     n = COUPS[lieu] - 1
-    ev.append((c[n], 'hit', .8 if lieu in ('miyajima', 'himeji') else .6, 53 if lieu in ('miyajima', 'himeji') else 54))
+    aventure = GRILLES[lieu][0] == 132  # « Grande aventure » : le coup plus fort, d'un autre son qu'« ancien Japon »
+    ev.append((c[n], 'hit', .8 if aventure else .6, 53 if aventure else 54))
     ev.append((round(c[7] + .35, 3), 'whoosh', .6, 105, 2.4))  # le recul de la carte
-    if lieu == 'nagoro':  # les deux appuis sur la fiche
-        ev += [(round(c[8] + (a - .15) / 1.1, 3), 'click', .5, None) for a in (.45, 1.9)]
+    if lieu in FICHES:  # les deux appuis sur la fiche
+        ev += [(round(c[8] + (a - .15) / FICHES[lieu], 3), 'click', .5, None) for a in (.45, 1.9)]
     else:
         ev.append((round(c[8] + .05, 3), 'whoosh', .4, 124, 2.6))  # le vent pendant la descente dans la balade
     return sorted(ev, key=lambda e: e[0])

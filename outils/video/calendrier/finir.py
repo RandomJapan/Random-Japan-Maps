@@ -40,7 +40,11 @@ VIDEOS = {'Cadeaux': ('carte-japon-calendrier-avent', 'MiniatureCadeaux'),
           'Miyajima': ('carte-japon-miyajima', 'MiniatureMiyajima'),
           'Himeji': ('carte-japon-himeji', 'MiniatureHimeji'),
           'Kinkakuji': ('carte-japon-kinkakuji', 'MiniatureKinkakuji'),
-          'Nagoro': ('carte-japon-nagoro', 'MiniatureNagoro')}
+          'Nagoro': ('carte-japon-nagoro', 'MiniatureNagoro'),
+          # les cinq suivantes « boucles ouvertes » (2026-12-21, plan-boucles-lieux-2.md)
+          'Takachiho': ('carte-japon-takachiho', 'MiniatureTakachiho'), 'Tottori': ('carte-japon-tottori', 'MiniatureTottori'),
+          'Gokayama': ('carte-japon-gokayama', 'MiniatureGokayama'), 'Beppu': ('carte-japon-beppu', 'MiniatureBeppu'),
+          'Nikko': ('carte-japon-nikko', 'MiniatureNikko')}
 CIBLE = -20  # LUFS
 OPTIONS = ['--concurrency=4', '--timeout=120000', '--offthreadvideo-cache-size-in-bytes=2000000000', '--log=error']
 

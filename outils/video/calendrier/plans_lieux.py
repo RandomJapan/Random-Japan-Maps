@@ -28,6 +28,22 @@ LIEUX = {
         'ge': (0, 3.27, 'tenue'), 'trois': (13.07, 14.80, 3.0), 'rang': (22.52, 24.28, 3.0), 'route': (17.25, 19.38, 3.0),
         'abri': (24.40, 26.50, 3.0), 'champ': (15.20, 17.15, 3.0), 'neige': (49.12, 51.25, 3.7), 'classe': (35.2, 39.7, None),
         'fin': (44.50, 46.75, 3.0)}),
+    # les cinq suivants (2026-12-21, plan-boucles-lieux-2.md) ; 'tenue 1.1' : + 1.1 s de la dernière image
+    'takachiho': ('Takachiho gorge.mp4', {
+        'ge': (0, 3.10, 'tenue'), 'grotte': (27.35, 28.45, 2.3), 'sombre': (24.85, 25.98, 1.85), 'fete': (9.25, 11.50, 2.75),
+        'canards': (14.20, 16.45, 3.65), 'lumiere': (17.05, 18.75, 3.2), 'kagura': (11.95, 13.95, 3.2)}),
+    'tottori': ('Tottori Sand Dunes.mp4', {
+        'ge': (0, 3.10, 'tenue 1.1'), 'mur': (7.25, 11.25, None), 'crete': (11.40, 14.55, None), 'pente': (17.60, 19.80, None),
+        'oasis': (19.92, 21.45, 3.2), 'sable': (23.43, 24.18, 2.75), 'carte': (27.22, 28.38, 2.75)}),
+    'gokayama': ('Gokayama.mp4', {
+        'ge': (0, 3.10, None), 'maison': (41.05, 43.40, None), 'iris': (32.05, 34.90, 3.6), 'loin': (26.05, 28.90, 2.9),
+        'neige': (13.10, 15.40, 2.9), 'toit': (24.05, 25.90, 2.2), 'chaume': (21.55, 23.90, 2.9)}),
+    'beppu': ('Hells of Beppu.mp4', {
+        'ge': (0, 2.25, 'tenue'), 'blanc': (30.85, 32.45, 2.75), 'bleu': (42.20, 44.60, None), 'boue': (8.30, 11.30, None),
+        'rouge': (17.85, 20.20, None), 'cuisine': (28.10, 29.45, 2.3), 'torii': (45.70, 47.55, 3.65)}),
+    'nikko': ('Nikkō Tōshō-gū.mp4', {
+        'ge': (0, 3.18, None), 'singes': (10.60, 12.45, 2.9), 'pagode': (8.25, 10.45, 2.9), 'lions': (12.60, 14.90, 2.9),
+        'portail': (27.65, 32.20, None), 'barriere': (37.45, 40.20, 2.9), 'foule': (47.40, 51.00, None), 'fin': (42.40, 44.90, 2.9)}),
 }
 
 
@@ -35,8 +51,8 @@ def couper(lieu, video, plan, a, b, duree):
     f = SORTIE / lieu / f'{plan}.mp4'
     f.parent.mkdir(parents=True, exist_ok=True)
     filtre = []
-    if duree == 'tenue':
-        filtre = ['tpad=stop_mode=clone:stop_duration=1']
+    if isinstance(duree, str):
+        filtre = [f'tpad=stop_mode=clone:stop_duration={(duree.split() + ["1"])[1]}']
     elif duree:
         v = (b - a) / duree
         # fps=30 d'abord : la vidéo du Pavillon d'or est en 60 images/s, mais chaque image y est doublée

@@ -57,9 +57,15 @@ for _nom in ['bc-miyajima', 'bc-himeji', 'bc-kinkakuji', 'bc-nagoro', 'bc-nagoro
 # le Pavillon d'or, la veille du 14 : ce jour-là et après, le kanji de l'année, tracé en géant sur Kyoto, recouvre le temple
 PLANS['bc-kinkakuji'].update(jour='2026-12-13T10:30:00', date='2026-12-13')
 PLANS['bc-kinkakuji']['stockage'] = {**PLANS['bc-kinkakuji']['stockage'], 'calendrierOuvert': json.dumps(list(range(1, 14)))}
+# les cinq suivantes (plan-boucles-lieux-2.md), le 21 décembre, les cases 1 à 21 ouvertes
+for _nom in ['bc-takachiho', 'bc-tottori', 'bc-gokayama', 'bc-beppu', 'bc-nikko', 'bc-nikko-fiche']:
+    PLANS[_nom] = {'scripts': ['calendrier/plans.js', 'calendrier/boucles.js'], 'jour': '2026-12-21T10:30:00', 'date': '2026-12-21',
+                   'heure': '10:30', 'stockage': {'calendrierOuvert': json.dumps(list(range(1, 22))), 'langue': 'en', 'appliInstallee': '1'}}
 KUSSHARO = '7702565933654592790'  # la vidéo TikTok du lac Kussharo
 NAGORO = '7671004930932477206'  # la vidéo TikTok de Nagoro
-EXTRAITS = {KUSSHARO: PUBLIC / 'extraits' / 'kussharo.mp4', NAGORO: PUBLIC / 'extraits' / 'nagoro.mp4'}
+NIKKO = '7660618241433193750'  # la vidéo TikTok de Nikkō Tōshō-gū
+EXTRAITS = {KUSSHARO: PUBLIC / 'extraits' / 'kussharo.mp4', NAGORO: PUBLIC / 'extraits' / 'nagoro.mp4',
+            NIKKO: PUBLIC / 'extraits' / 'nikko.mp4'}
 # jeu.js changé pendant les prises (comme outils/video/jeu/rushes.py) : les lieux de la partie posés par le film
 # (window.__LIEUX_JEU) ; sans eux, le tirage au sort habituel.
 CHANGES_JEU = [('function choisirLieux(credits, noel = etat?.noel) {',
