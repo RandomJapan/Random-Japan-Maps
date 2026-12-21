@@ -46,4 +46,20 @@ EPISODES = {
         'enigme': 8.9, 'beau': (12.7, 3.0)},
     10: {'version': 2, 'lieu': 'Tsuru no Maihashi Bridge', 'affiche': 'Tsuru no Maihashi\nBridge', 'fichier': 'Tsuru no Maihashi Bridge.mp4',
          'enigme': 26.65, 'beau': (10.95, 2.35), 'y_devine': 1330},
+    # La 3e série (2026-12-21, le propriétaire : « Refais 5 Japan Daily ») : la même version 2. Hors des défis du jour du 21/12
+    # au 12/01 (Kuguri Rock, Kokura Castle, Sanjūsangen-dō, Meiji Utsunoya Tunnel, Himeji Castle, Yakushima, Oyama Shrine Peak
+    # Sanctuary, Tatsusawa Fudo Waterfall, Uradome Coast, Harajiri Falls, Hirayu Waterfall, Mount Daisen, Choraku-ji, Izanagi
+    # Shrine, Tsubosaka-dera, Einoo Tsurugi Shrine, Irabu Bridge, Shimonada Station, Inariyama Shrine, Lake Kinrin, Saijo Inari,
+    # Kamioka Castle, The Great Wisteria of Nakayama). Écartés : les vidéos au titre incrusté sur tous les plans (Jogasaki,
+    # Kawachi Fujien), le temple Sazae (images trop compressées), Kabushima (Aomori, comme le jour 10).
+    11: {'version': 2, 'lieu': 'Onaruto Bridge', 'affiche': 'Onaruto Bridge', 'fichier': 'Onaruto Bridge.mov',
+         'enigme': 27.65, 'beau': (25.25, 2.25)},
+    12: {'version': 2, 'lieu': 'Mount Omuro', 'affiche': 'Mount Omuro', 'fichier': 'Mount Omuro.mov',
+         'enigme': 29.0, 'beau': (25.8, 2.05)},
+    13: {'version': 2, 'lieu': 'Shirahige Shrine', 'affiche': 'Shirahige\nShrine', 'fichier': 'Shirahige Shrine.mp4',
+         'enigme': 9.6, 'beau': (24.6, 3.0), 'y_devine': 1330},
+    14: {'version': 2, 'lieu': 'Shirogane Blue Pond', 'affiche': 'Shirogane\nBlue Pond', 'fichier': 'Shirogane Blue Pond.mp4',
+         'enigme': 18.35, 'enigme_duree': 2.75, 'beau': (40.55, 2.4), 'y_devine': 1330},
+    15: {'version': 2, 'lieu': 'Sendai Daikannon', 'affiche': 'Sendai\nDaikannon', 'fichier': 'Sendai Daikannon.mp4',
+         'enigme': 13.25, 'enigme_duree': 2.0, 'beau': (11.22, 1.93), 'y_devine': 1330},
 }

@@ -76,3 +76,21 @@ Les épisodes (aucun n'est le lieu du défi du jour du 11 au 26/12 ; une région
 | 8 | Ine Fishing Village (Kyoto) | la rangée des funaya (2,7 s, ralentie) | les maisons-hangars sur l'eau verte |
 | 9 | Irabu Bridge (Okinawa) | le pont vu d'en haut sur l'eau turquoise | le pont qui file vers l'île, vu d'en haut |
 | 10 | Tsuru no Maihashi Bridge (Aomori) | le pont de bois sur le lac à l'aube | le pont en silhouette au coucher |
+
+## Les jours 11 à 15 (2026-12-21)
+
+Le propriétaire : « Refais 5 Japan Daily ». La même version 2. Les défis du jour du 21/12 au 12/01, recalculés avec lieuDuJour :
+Kuguri Rock, Kokura Castle, Sanjūsangen-dō, Meiji Utsunoya Tunnel, Himeji Castle, Yakushima, Oyama Shrine Peak Sanctuary,
+Tatsusawa Fudo Waterfall, Uradome Coast, Harajiri Falls, Hirayu Waterfall, Mount Daisen, Choraku-ji, Izanagi Shrine,
+Tsubosaka-dera, Einoo Tsurugi Shrine, Irabu Bridge, Shimonada Station, Inariyama Shrine, Lake Kinrin, Saijo Inari, Kamioka Castle,
+The Great Wisteria of Nakayama : aucun n'est un épisode de cette série. Écartés au tri : les vidéos dont le titre est incrusté
+sur tous les plans (Jogasaki Coast, Kawachi Fujien), le temple Sazae (images trop compressées), Kabushima (Aomori comme le jour
+10), deux torii dans l'eau la même semaine (Sakurai Futamigaura laissé pour une autre série).
+
+| Jour | Lieu | Énigme | Plus beau plan |
+|---|---|---|---|
+| 11 | Onaruto Bridge (Tokushima · Shikoku) | le grand tourbillon vu du pont | le bateau dans les remous, vu d'en haut (2,25 s, ralenti) |
+| 12 | Mount Omuro (Shizuoka · Chubu) | le cône vert et son cratère, en drone | le cratère vu d'au-dessus (2,05 s, ralenti) |
+| 13 | Shirahige Shrine (Shiga · Kansai) | le torii dans le lac au lever du soleil | le soleil qui passe derrière le torii |
+| 14 | Shirogane Blue Pond (Hokkaido) | l'eau turquoise et les arbres morts (2,75 s) | l'étang gelé éclairé en bleu, la nuit (2,4 s) |
+| 15 | Sendai Daikannon (Miyagi · Tohoku) | la statue géante au bout d'une rue (2 s) | la statue sur sa base (1,93 s) |
