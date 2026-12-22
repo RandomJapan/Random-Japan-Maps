@@ -1824,7 +1824,8 @@ export function construire(ctx) {
       lobe(s * 0.5, x - s * 0.55, y + s * 0.4, z + s * 0.1);
     }
     // (sans trait d'encre : à 800 m, il ferait un pixel, flouté par la distance ; deux fois moins de triangles)
-    poser(a.fin(0, false), 0, 0, { y: 0, ombre: false, trait: false });
+    // (le style doux a les siens, peints dans le ciel : nuages.js)
+    if (!ctx.perso?.doux) poser(a.fin(0, false), 0, 0, { y: 0, ombre: false, trait: false });
   }
 
   // ---------------------------------------------------------------- Le salon de thé, à droite du grand donjon

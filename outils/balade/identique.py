@@ -23,7 +23,9 @@ def drapeau(n):
 NUIT, TEMOIN, PORT = drapeau('--nuit'), drapeau('--temoin'), opt('--port', '8123')
 DEPOT = Path(__file__).resolve().parents[2]
 # (par défaut : tous les .js du site changés depuis le dernier commit)
-CHANGES = [f for f in subprocess.run(['git', '-C', str(DEPOT), 'diff', '--name-only', 'HEAD', '--', 'site'], capture_output=True, text=True).stdout.split() if f.endswith('.js')]
+import os
+REF = os.environ.get('REF', 'HEAD')  # (la version « avant » : le dernier commit, ou celui que donne la variable REF)
+CHANGES = [f for f in subprocess.run(['git', '-C', str(DEPOT), 'diff', '--name-only', REF, '--', 'site'], capture_output=True, text=True).stdout.split() if f.endswith('.js')]
 FICHIERS = (opt('--fichiers') or ','.join(CHANGES) or 'site/balade/balade.js').split(',')
 # (2026-12-22 : le même tirage au sort des deux côtés, dans l'ordre où le jeu le demande : les oiseaux, les passants sont aux mêmes places)
 GRAINE = """(() => { const tirage = (s) => () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -31,7 +33,7 @@ GRAINE = """(() => { const tirage = (s) => () => { s = (s + 0x6D2B79F5) | 0; let
 # (three.js tire au sort le nom de chaque objet : à part, sinon un objet de plus déplacerait tous les oiseaux)
 def noms_a_part(route):
     r = route.fetch(); t = r.text(); k = t.index('function generateUUID('); route.fulfill(response=r, body=t[:k] + t[k:k + 900].replace('Math.random()', '__noms()') + t[k + 900:])
-AVANT = {f: subprocess.run(['git', '-C', str(DEPOT), 'show', f'HEAD:{f}'], capture_output=True).stdout for f in FICHIERS}
+AVANT = {f: subprocess.run(['git', '-C', str(DEPOT), 'show', f'{REF}:{f}'], capture_output=True).stdout for f in FICHIERS}
 TOUS = re.findall(r'\w+', re.search(r'const LIEUX = Object\.fromEntries\(Object\.entries\(\{([^}]*)\}', (DEPOT / 'site/balade/balade.js').read_text(encoding='utf-8')).group(1))
 choisis = (opt('--lieux') or ','.join(TOUS)).split(',')
 if not ARGS: sys.exit(__doc__)

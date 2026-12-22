@@ -28,6 +28,9 @@
 // ================================================================
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.module.min.js';
 import { ateliers } from '../modeles3d.js';
+import { creerNuages } from './nuages.js';
+import { creerMiniCarte } from './mini-carte.js';
+import { creerQualite, TEXTES as TEXTES_QUALITE } from './qualite.js';
 import { MATIERES } from './textures.js';
 import { creerStyle, matieresStyle, eclairerParLampes, LAMPES_GLSL, EAU_GLSL, passeFinale, rafale, VENT_GLSL, VITESSE_RAFALE, PENTE_NEIGE, QUART_ABRI, DIRECTIONS_NEIGE, VERDURE } from './styles.js';
 import { creerHeros, creerPersonnage, creerCompagnon, COMPAGNONS, COMPAGNONS_SECRETS, creerDaim, creerMarchand } from './personnages.js';
@@ -138,7 +141,7 @@ const CHAMP = new THREE.Frustum(), MAT_CHAMP = new THREE.Matrix4(), BOULE_CHAMP 
 // triangles de l'image)
 const TRAIT_DECOR = 75;
 // le décor à deux niveaux de détail (atelier.niveau) : fin à moins de tant de mètres de la caméra (le bord de son morceau), léger au-delà
-const DETAIL_DECOR = 11;
+const DETAIL_DECOR = [11, 26]; // (le style doux : selon la qualité de l'image, qualite.js)
 // au-delà, un passant ne porte plus d'ombre (Takachiho, 2026-10-25)
 const OMBRE_PASSANT = 28;
 const $ = (s) => document.querySelector(s);
@@ -222,8 +225,10 @@ function construire() {
   // le décor s'efface en pointillés quand il cache le joueur (styles.js) ; les personnages, jamais
   // (trait : false, pas de trait d'encre : la forêt lointaine de Gokayama, où il ne faisait plus qu'un pixel)
   // (facesExactes : les tuiles et le chaume gardent la normale de leur face, la matière du décor les lisse elle-même, lisser)
-  const maillageDe = (corpsM, traitM, profondeur = null, facesExactes = false) => ({ geometrie }, ombre = true, trait = true) => {
+  // (compact : le décor du style doux, rangé avec des sommets communs, compacter)
+  const maillageDe = (corpsM, traitM, profondeur = null, facesExactes = false, compact = false) => ({ geometrie }, ombre = true, trait = true) => {
     lisser(geometrie, facesExactes, style.doux);
+    if (compact) compacter(geometrie); else delete geometrie.userData.reunis;
     const g = new THREE.Group();
     const corps = new THREE.Mesh(geometrie, corpsM);
     corps.castShadow = ombre;
@@ -239,6 +244,7 @@ function construire() {
   const ombrePlie = style.doux ? new THREE.MeshDepthMaterial() : undefined;
   const maillagePliantDe = (corpsM) => ({ geometrie }, membre, ombre = true) => {
     lisser(geometrie, false, style.doux);
+    delete geometrie.userData.reunis;
     membre.habiller(geometrie);
     const g = new THREE.Group(), corps = new THREE.SkinnedMesh(geometrie, corpsM);
     corps.bind(membre.squelette, new THREE.Matrix4());
@@ -252,7 +258,7 @@ function construire() {
   };
   /** Tous les morceaux d'un habitant (style doux) en un seul maillage qui suit ses os (allures.js, fondre) ; gele : sur racine.userData, il ne bouge pas à cette image. */
   const maillageUniDe = (materiel) => (morceaux, os, inverses, racine) => {
-    for (const m of morceaux) lisser(m.geo, false, style.doux);
+    for (const m of morceaux) { lisser(m.geo, false, style.doux); delete m.geo.userData.reunis; }
     const geo = fondre(THREE, morceaux), corps = new THREE.SkinnedMesh(geo, materiel), S = new THREE.Skeleton(os, inverses), maj = S.update;
     S.update = function () { if (!racine.userData.gele || !this.vu) { this.vu = true; maj.call(this); } };
     corps.bind(S, new THREE.Matrix4());
@@ -264,7 +270,7 @@ function construire() {
     return corps;
   };
   const maillageUni = maillageUniDe(mats.corpsPersoPlie);
-  const maillage = maillageDe(mats.corps, mats.trait, mats.profondeur, true);
+  const maillage = maillageDe(mats.corps, mats.trait, mats.profondeur, true, style.doux);
   // (sortesNuit : les couleurs du lieu qui s'allument ou s'illuminent la nuit, styles.js)
   const ctx = { THREE, atelier: ateliers(THREE, style.repeindre, style.matieres, LIEUX[LIEU].sortesNuit?.(P), { doux: style.doux }), P, peinture: style.peinture, maillage };
   const ctxPerso = { ...ctx, doux: style.doux, maillage: maillageDe(mats.corpsPerso, mats.traitPerso), maillagePliant: maillagePliantDe(mats.corpsPersoPlie), maillageUni };
@@ -312,7 +318,14 @@ function construire() {
     groupe.add(m);
     decor.push(m.children[0]);
     const paliers = m.children[0].geometry.userData.paliers;
-    if (paliers) { m.updateWorldMatrix(true, true); m.children[0].geometry.setDrawRange(...paliers.pres); paliersDecor.push({ geo: m.children[0].geometry, paliers, boite: new THREE.Box3().setFromObject(m.children[0]), pres: true }); }
+    if (paliers) { m.updateWorldMatrix(true, true); m.children[0].geometry.setDrawRange(...paliers.pres); paliersDecor.push({ geo: m.children[0].geometry, paliers, boite: new THREE.Box3().setFromObject(m.children[0]), palier: 0 }); }
+    // (dans la carte des ombres, toujours sa version légère : une ombre n'a pas besoin des détails, et l'image des arbres y passait une deuxième fois en entier ;
+    // 2026-12-22, un tiers des triangles d'un téléphone en moins)
+    if (paliers && style.doux) {
+      const c = m.children[0], g = c.geometry; let d0 = 0, n0 = 0;
+      c.onBeforeShadow = () => { d0 = g.drawRange.start; n0 = g.drawRange.count; g.setDrawRange(...paliers.loin); };
+      c.onAfterShadow = () => { g.setDrawRange(d0, n0); };
+    }
     // (et sa boîte : la caméra dedans, au milieu de ce décor, on le dessine en premier, voir dessiner ; o.avant : un objet
     // toujours dessiné, lui aussi en premier la caméra dans sa boîte, les murs d'un étage où l'on entre)
     if (o.dedans || o.avant) { m.updateWorldMatrix(true, true); decorsDedans.push([m, o.dedans, new THREE.Box3().setFromObject(m)]); }
@@ -344,6 +357,7 @@ function construire() {
   mats.ombreSol.zoneOmbre.value.set(ombreSol.x0, ombreSol.z0, ombreSol.pas, 1);
   mats.ombreSol.tailleOmbre.value.set(ombreSol.nx, ombreSol.nz);
   // (les reflets du soleil au fond de l'eau : jusqu'au niveau de la mer ou de la rivière)
+  mats.versSoleil.value.set(...lieu.soleil).normalize();
   mats.eauSol.value.set(lieu.eau?.niveau || 0, lieu.eau ? 1 : 0, 0, 0);
   // (le sable d'une dune : ses rides, styles.js, sableDunes ; le sens du vent qui les dessine)
   if (lieu.dunes) mats.dunes.value.set(1, ...lieu.dunes.vent, 0);
@@ -372,12 +386,16 @@ function construire() {
   const brume = lieu.brume || [70, 1500];
   // (lieu.jour : la lumière et les couleurs du ciel d'un lieu à lui, le jour ; 2026-10-29, les Trente Bouddhas : une forêt
   // de cèdres dans la brume, plus sombre et plus fraîche que le soleil des autres lieux ; la nuit part d'elles)
-  const jour = { lumiere: { ...style.lumiere, ...lieu.jour?.lumiere }, cielHaut: lieu.jour?.cielHaut ?? P.cielHaut, horizon: lieu.jour?.horizon ?? P.horizon };
+  const jour = { lumiere: { ...style.lumiere, ...lieu.jour?.lumiere }, cielHaut: lieu.jour?.cielHaut ?? style.ciel?.haut ?? P.cielHaut, horizon: lieu.jour?.horizon ?? style.ciel?.horizon ?? P.horizon };
   scene.fog = new THREE.Fog(jour.horizon, ...brume);
   mats.brume.couleur.value.set(jour.horizon);
   [mats.brume.debut.value, mats.brume.fin.value] = brume;
   ciel.material.uniforms.haut.value.set(jour.cielHaut);
   ciel.material.uniforms.horizon.value.set(jour.horizon);
+  // (le style doux : de gros nuages blancs, nuages.js ; aucun dans un ciel gris ou brumeux : on le voit à sa couleur)
+  const bleu = style.doux ? new THREE.Color(jour.cielHaut) : null, clarte = bleu ? Math.min(1, Math.max(0, ((bleu.b - bleu.r) - 0.22) / 0.2)) : 0;
+  const nuages = clarte > 0.05 ? creerNuages(THREE, clarte * (lieu.nuages ?? 1)) : null;
+  if (nuages) ciel.add(nuages);
 
   // la lumière : le ciel (bleuté) et le sol éclairent les ombres ; le soleil porte les ombres autour du joueur
   const L = jour.lumiere;
@@ -508,9 +526,9 @@ function construire() {
   // ce qui est à l'abri sous un toit : ni neige, ni feuilles mortes, ni flocons (styles.js, abrite)
   carteAbri(decor, lieu, mats.abri);
   M = {
-    carte, effets, lueurs, betes, mouilleJoueur, mouilleKon, feuillage: densiteFeuillage(lieu), bruitage: creerBruitage({ oiseaux: lieu.oiseaux || [], ambiances: lieu.ambiances || [], betes: [...(lieu.betes?.chats?.length ? ['miaou', 'ronron'] : []), ...(lieu.betes?.chiens?.length ? ['ouaf'] : [])], extras: lieu.sons || [] }), musique: creerMusique(lieu.id), focale: 800,
+    carte, effets, lueurs, betes, mouilleJoueur, mouilleKon, feuillage: densiteFeuillage(lieu, style.doux), bruitage: creerBruitage({ oiseaux: lieu.oiseaux || [], ambiances: lieu.ambiances || [], betes: [...(lieu.betes?.chats?.length ? ['miaou', 'ronron'] : []), ...(lieu.betes?.chiens?.length ? ['ouaf'] : [])], extras: lieu.sons || [] }), musique: creerMusique(lieu.id), focale: 800,
     marchand, feux, chutes, barque, miroir, role, sac: new Set(), trace: null, saison: 'ete', flash: { v: 0, c: new THREE.Color() }, hemiBase: { intensite: 0, couleur: new THREE.Color() },
-    style, jour, ctx, mats, lieu, groupe, decor, decorsDedans, traitsDecor, paliersDecor, voyageurs, compagnons, kon: null, cadre: null, passants, daims, mouettes, eau, courants, ciel, soleil, hemi, etoiles, vapeurs, rais, touffes, finale: passeFinale(THREE, style, { zInverse: rendu.capabilities.reversedDepthBuffer, echantillons: params.get('aa') === '0' ? 0 : 4, flou: params.get('flou') !== '0', creux: params.get('creux') === 'voir' ? 'voir' : params.get('creux') !== '0' }), cible: null, sauvage: null, nuit: { v: 0, cible: 0, fin: null } };
+    style, jour, ctx, mats, lieu, groupe, decor, decorsDedans, traitsDecor, paliersDecor, voyageurs, compagnons, kon: null, cadre: null, passants, daims, mouettes, eau, courants, ciel, nuages, soleil, hemi, etoiles, vapeurs, rais, touffes, finale: passeFinale(THREE, style, { zInverse: rendu.capabilities.reversedDepthBuffer, echantillons: params.get('aa') === '0' ? 0 : 4, flou: params.get('flou') !== '0', creux: params.get('creux') === 'voir' ? 'voir' : params.get('creux') !== '0' }), cible: null, sauvage: null, nuit: { v: 0, cible: 0, fin: null } };
   // (lieu.flou : [début, fin] du lointain flou, en mètres ; 2026-10-29, Motonosumi : « le fond est un peu flou », ses falaises
   // à 50–150 m)
   if (lieu.flou) M.finale.reglerFlou(...lieu.flou);
@@ -549,8 +567,12 @@ function lisser(geo, facesExactes = false, doux = false) {
   if (!n || !c) return;
   // (doux, le style doux : un feuillage — l'attribut saison : feuillus, érables, cerisiers, conifères, buissons, forêt, houppiers — s'éclaire
   // toujours d'après sa forme lissée, quel que soit l'écart : une touffe de vingt faces, un étage de cèdre n'ont plus de facettes)
-  const s = doux ? geo.attributes.saison?.array : null;
+  const s = doux ? geo.attributes.saison?.array : null, ronds = geo.userData.ronds || [];
+  let rond = 0;
   for (let i = 0; i < n.length; i += 3) {
+    // (les touffes en petites boules : leur normale est déjà la bonne, modeles3d.js, rond)
+    while (rond < ronds.length && i >= ronds[rond][1]) rond++;
+    if (rond < ronds.length && i >= ronds[rond][0]) continue;
     if (m && (m[i / 3] === MATIERES.tuiles || m[i / 3] === MATIERES.chaume)) continue;
     const l = Math.hypot(c[i], c[i + 1], c[i + 2]);
     if (l < 0.5) continue;
@@ -559,6 +581,97 @@ function lisser(geo, facesExactes = false, doux = false) {
     if (feuillage || (n[i] * c[i] + n[i + 1] * c[i + 1] + n[i + 2] * c[i + 2]) / l > 0.74) { n[i] = c[i] / l; n[i + 1] = c[i + 1] / l; n[i + 2] = c[i + 2] / l; }
   }
   geo.attributes.normal.needsUpdate = true;
+}
+
+/**
+ * Les bords à adoucir (styles.js, ARETES_GLSL) : pour chaque sommet, sa place dans sa face selon les deux côtés de celle-ci, −1 ou 1 sur une arête vive, 0 sinon (deux
+ * nombres par sommet, × 127). Seulement les triangles à angle droit (la moitié d'une face rectangulaire) dont les coins sont ceux d'une boîte : la normale du coin
+ * (contour) s'y écarte de celle de la face vers l'extérieur. Ni les feuilles, ni la terre, ni les murs d'enduit (faits de plusieurs pans, leurs joints se verraient).
+ * Les deux côtés sont toujours pris dans le même ordre et le même sens : les deux triangles d'une face s'accordent.
+ */
+const ADOUCIES = new Set([0, MATIERES.bois, MATIERES.tuiles, MATIERES.pierre, MATIERES.laque, MATIERES.tole]);
+function aretesDe(P, N, K, Q) {
+  const n = Q.length, R = new Int8Array(n * 2), e = [0, 0, 0, 0, 0, 0], v = [0, 0, 0, 0, 0, 0];
+  for (let t = 0; t < n; t += 3) {
+    if (!ADOUCIES.has(Q[t])) continue;
+    for (let s = 0; s < 3; s++) {
+      const o = (t + s) * 3, p = (t + (s + 1) % 3) * 3, q = (t + (s + 2) % 3) * 3;
+      let ax = P[p] - P[o], ay = P[p + 1] - P[o + 1], az = P[p + 2] - P[o + 2], bx = P[q] - P[o], by = P[q + 1] - P[o + 1], bz = P[q + 2] - P[o + 2];
+      const la = Math.sqrt(ax * ax + ay * ay + az * az), lb = Math.sqrt(bx * bx + by * by + bz * bz);
+      if (Math.abs(ax * bx + ay * by + az * bz) > 0.004 * la * lb || la * lb < 1e-8) continue;
+      // (un grand mur peint : le pignon posé dessus le continue, la ligne se verrait)
+      if (Q[t] === 0 && Math.min(la, lb) > 1.2) break;
+      // (un angle droit en o : ses deux côtés, rangés et orientés toujours pareil)
+      ax /= la; ay /= la; az /= la; bx /= lb; by /= lb; bz /= lb;
+      const nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx, dy = Math.abs(ay) - Math.abs(by), dx = Math.abs(ax) - Math.abs(bx);
+      const avant = Math.abs(dy) > 1e-3 ? dy > 0 : Math.abs(dx) > 1e-3 ? dx > 0 : ax * az > 0, sens = (x, y, z) => ((Math.abs(y) > 1e-3 ? y : Math.abs(x) > 1e-3 ? x : z) < 0 ? -1 : 1), sa = sens(ax, ay, az), sb = sens(bx, by, bz);
+      if (avant) { e[0] = ax * sa; e[1] = ay * sa; e[2] = az * sa; e[3] = bx * sb; e[4] = by * sb; e[5] = bz * sb; } else { e[0] = bx * sb; e[1] = by * sb; e[2] = bz * sb; e[3] = ax * sa; e[4] = ay * sa; e[5] = az * sa; }
+      let bon = true;
+      for (let c = 0; c < 3 && bon; c++) {
+        const k = (t + c) * 3, droit = K[k] * nx + K[k + 1] * ny + K[k + 2] * nz;
+        // (une face plate, éclairée comme telle ; sinon, une rondeur : pas d'arête)
+        if (droit < 0.3 || N[k] * nx + N[k + 1] * ny + N[k + 2] * nz < 0.995) { bon = false; break; }
+        for (let j = 0; j < 2; j++) {
+          const w = (K[k] * e[j * 3] + K[k + 1] * e[j * 3 + 1] + K[k + 2] * e[j * 3 + 2]) / droit, aw = Math.abs(w);
+          if (aw > 0.15 && aw < 0.4) { bon = false; break; }
+          v[c * 2 + j] = aw < 0.4 ? 0 : w > 0 ? 127 : -127;
+        }
+      }
+      if (bon) for (let c = 0; c < 6; c++) R[t * 2 + c] = v[c];
+      break;
+    }
+  }
+  return R;
+}
+
+/**
+ * Le décor du style doux avec des sommets communs (2026-12-22, la refonte) : les arbres en bouquets avaient triplé la mémoire du décor (700 Mo à Tsubosaka-dera,
+ * trop pour un téléphone) et doublé le travail de la carte graphique. Un sommet partagé par les triangles qui l'entourent n'est plus calculé et gardé qu'une
+ * fois, sauf là où sa normale, sa couleur, sa sorte ou sa matière changent (une arête, un bord). Les nombres sont aussi rangés plus serré : 36 octets par sommet
+ * au lieu de 64. L'ordre des triangles ne change pas : les tranches de niveau (userData.paliers) restent justes. (Il faut userData.reunis, modeles3d.js, fin.)
+ */
+function compacter(geo) {
+  const reunis = geo.userData.reunis, A = geo.attributes;
+  delete geo.userData.reunis;
+  if (geo.index || !reunis || !A.normal || !A.contour || !A.saison || !A.matiere || A.position.count !== reunis.ids.length) return;
+  const P = A.position.array, N = A.normal.array, K = A.contour.array, C = A.color.array, S = A.saison.array, Q = A.matiere.array, ids = reunis.ids, n = ids.length, R = aretesDe(P, N, K, Q);
+  const premier = new Int32Array(reunis.n).fill(-1), suivant = new Int32Array(n), source = new Int32Array(n), indice = new Uint32Array(n);
+  let m = 0;
+  for (let i = 0, k = 0; i < n; i++, k += 3) {
+    let u = premier[ids[i]];
+    for (; u >= 0; u = suivant[u]) {
+      const j = source[u] * 3;
+      if (Math.abs(N[k] - N[j]) + Math.abs(N[k + 1] - N[j + 1]) + Math.abs(N[k + 2] - N[j + 2]) < 0.02 && S[k] === S[j] && S[k + 1] === S[j + 1] && S[k + 2] === S[j + 2] && Q[i] === Q[source[u]] && R[i * 2] === R[source[u] * 2] && R[i * 2 + 1] === R[source[u] * 2 + 1]
+        && Math.abs(C[k] - C[j]) + Math.abs(C[k + 1] - C[j + 1]) + Math.abs(C[k + 2] - C[j + 2]) < 0.002 + 0.01 * C[k + 1]) break;
+    }
+    if (u < 0) { u = m++; source[u] = i; suivant[u] = premier[ids[i]]; premier[ids[i]] = u; }
+    indice[i] = u;
+  }
+  const pos = new Float32Array(m * 3), nor = new Int8Array(m * 4), con = new Int8Array(m * 4), teinte = new Uint16Array(m * 4), sai = new Uint16Array(m * 4), demi = THREE.DataUtils.toHalfFloat;
+  for (let u = 0, a = 0, b = 0; u < m; u++, a += 3, b += 4) {
+    const i = source[u], k = i * 3;
+    for (let c = 0; c < 3; c++) {
+      pos[a + c] = P[k + c];
+      nor[b + c] = Math.round(N[k + c] * 127);
+      con[b + c] = Math.round(K[k + c] * 127);
+      teinte[b + c] = Math.min(65535, Math.round(C[k + c] * 65535));
+      sai[b + c] = demi(S[k + c]);
+    }
+    teinte[b + 3] = Q[i];
+    nor[b + 3] = R[i * 2];
+    con[b + 3] = R[i * 2 + 1];
+  }
+  const couleurs = new THREE.InterleavedBuffer(teinte, 4), normales = new THREE.InterleavedBuffer(nor, 4), contours = new THREE.InterleavedBuffer(con, 4);
+  geo.setIndex(new THREE.BufferAttribute(m < 65536 ? new Uint16Array(indice) : indice, 1));
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute('normal', new THREE.InterleavedBufferAttribute(normales, 3, 0, true));
+  geo.setAttribute('contour', new THREE.InterleavedBufferAttribute(contours, 3, 0, true));
+  // (la quatrième place de chacun, qui restait libre : les bords à adoucir)
+  geo.setAttribute('areteA', new THREE.InterleavedBufferAttribute(normales, 1, 3, true));
+  geo.setAttribute('areteB', new THREE.InterleavedBufferAttribute(contours, 1, 3, true));
+  geo.setAttribute('color', new THREE.InterleavedBufferAttribute(couleurs, 3, 0, true));
+  geo.setAttribute('matiere', new THREE.InterleavedBufferAttribute(couleurs, 1, 3));
+  geo.setAttribute('saison', new THREE.Float16BufferAttribute(sai, 4));
 }
 
 /**
@@ -611,12 +724,14 @@ function carteCanopee(decor, f, pas = 1) {
     const pos = m.geometry.attributes.position, sa = m.geometry.attributes.saison;
     if (!sa) continue;
     m.updateWorldMatrix(true, false);
-    for (let i = 0, fin = Math.min(pos.count, m.geometry.drawRange.count); i + 2 < fin; i += 3) {
+    const idx = m.geometry.index?.array;
+    for (let t = 0, fin = Math.min(idx ? idx.length : pos.count, m.geometry.drawRange.count); t + 2 < fin; t += 3) {
+      const i = idx ? idx[t] : t, i1 = idx ? idx[t + 1] : t + 1, i2 = idx ? idx[t + 2] : t + 2;
       let k = Math.round(sa.getX(i));
       if (k > 20) k -= 20;
       if (k < 1 || k > 3) continue;
-      v.set(pos.getX(i), pos.getY(i), pos.getZ(i)).add(w.set(pos.getX(i + 1), pos.getY(i + 1), pos.getZ(i + 1)))
-        .add(w.set(pos.getX(i + 2), pos.getY(i + 2), pos.getZ(i + 2))).multiplyScalar(1 / 3).applyMatrix4(m.matrixWorld);
+      v.set(pos.getX(i), pos.getY(i), pos.getZ(i)).add(w.set(pos.getX(i1), pos.getY(i1), pos.getZ(i1)))
+        .add(w.set(pos.getX(i2), pos.getY(i2), pos.getZ(i2))).multiplyScalar(1 / 3).applyMatrix4(m.matrixWorld);
       const ci = Math.round((v.x - f.x0) / pas), cj = Math.round((v.z - f.z0) / pas);
       if (ci < 0 || cj < 0 || ci >= nx || cj >= nz) continue;
       const g = sa.getY(i), c = cj * nx + ci;
@@ -694,10 +809,22 @@ function creerTouffes(lieu, carte, mats, style) {
   };
   mat.customProgramCacheKey = () => (style.verdure ? 'touffes-doux' : 'touffes');
   // où elles poussent : un texel de la carte sur cinq environ, d'herbe ou de sous-bois, loin des obstacles
+  // (les murs et les ronds, rangés par carrés de 4 m : un point ne regarde que ceux de son carré)
+  const presDe = new Map(), clef = (i, j) => i * 100003 + j;
+  const ranger = (sorte, o, gauche, droite, haut, bas) => {
+    for (let j = Math.floor(haut / 4); j <= Math.floor(bas / 4); j++) for (let i = Math.floor(gauche / 4); i <= Math.floor(droite / 4); i++) {
+      const c = clef(i, j);
+      if (!presDe.has(c)) presDe.set(c, { ronds: [], murs: [] });
+      presDe.get(c)[sorte].push(o);
+    }
+  };
+  for (const o of monde.cercles) { const [cx, cz, r] = o, m = r + 0.21; ranger('ronds', o, cx - m, cx + m, cz - m, cz + m); }
+  for (const o of monde.murs) { const [x0, z0, x1, z1, r] = o, m = r + 0.21; ranger('murs', o, Math.min(x0, x1) - m, Math.max(x0, x1) + m, Math.min(z0, z1) - m, Math.max(z0, z1) + m); }
+  const RIEN = { ronds: [], murs: [] };
   const libre = (x, z) => {
-    const y = lieu.terrain(x, z);
-    for (const [cx, cz, r] of monde.cercles) if ((x - cx) ** 2 + (z - cz) ** 2 < (r + 0.2) ** 2) return false;
-    for (const [x0, z0, x1, z1, r] of monde.murs) {
+    const y = lieu.terrain(x, z), pres = presDe.get(clef(Math.floor(x / 4), Math.floor(z / 4))) || RIEN;
+    for (const [cx, cz, r] of pres.ronds) if ((x - cx) ** 2 + (z - cz) ** 2 < (r + 0.2) ** 2) return false;
+    for (const [x0, z0, x1, z1, r] of pres.murs) {
       const dx = x1 - x0, dz = z1 - z0, l = dx * dx + dz * dz || 1, f = Math.min(1, Math.max(0, ((x - x0) * dx + (z - z0) * dz) / l));
       if (Math.hypot(x - x0 - f * dx, z - z0 - f * dz) < r + 0.2) return false;
     }
@@ -735,6 +862,8 @@ function creerTouffes(lieu, carte, mats, style) {
   const o = new THREE.Object3D();
   let n = 0;
   for (const liste of cases.values()) {
+    // (le style doux : dans le désordre ; la qualité de l'image, qualite.js, peut n'en dessiner qu'une part : l'herbe s'éclaircit partout, sans trou)
+    if (style.doux) liste.sort((a, b) => hasard(a[0], a[2], 9) - hasard(b[0], b[2], 9));
     // (le style doux : chaque carré a sa copie de la forme, pour l'attribut sol de ses touffes)
     const forme = style.doux ? geo.clone() : geo;
     if (style.doux) forme.setAttribute('sol', new THREE.InstancedBufferAttribute(new Float32Array(liste.flatMap((q) => q.slice(8, 11))), 3));
@@ -754,6 +883,8 @@ function creerTouffes(lieu, carte, mats, style) {
   }
   return {
     groupe, n,
+    /** La part des touffes qu'on dessine (0 à 1). */
+    densite(k) { for (const im of groupe.children) { im.userData.plein ??= im.count; im.count = Math.round(im.userData.plein * k); } },
     /** Chaque image : le vent, et les carrés loin de l'œil cachés. */
     majTouffes(t, cam) {
       temps.value = t;
@@ -769,19 +900,22 @@ function creerTouffes(lieu, carte, mats, style) {
  * l'étendue fine, pesés jusqu'à une quinzaine de mètres ; calculé une fois. Un arbre tout près : environ 0,35 ;
  * la forêt : 1.
  */
-function densiteFeuillage(lieu) {
+function densiteFeuillage(lieu, doux = false) {
   const e = lieu.etendue.fin, pas = 4, nx = Math.ceil((e.x1 - e.x0) / pas) + 1, nz = Math.ceil((e.z1 - e.z0) / pas) + 1;
   const n = new Float32Array(nx * nz), d = new Float32Array(nx * nz);
   for (const o of lieu.objets) {
-    const p = o.fin.geometrie.attributes.position.array, sa = o.fin.geometrie.attributes.saison?.array;
+    const g = o.fin.geometrie, p = g.attributes.position.array, sa = g.attributes.saison, idx = g.index?.array, nb = idx ? idx.length : p.length / 3;
     if (!sa) continue;
     const c = Math.cos(o.ry), si = Math.sin(o.ry);
-    for (let k = 0; k < p.length; k += 9) {
+    // (le style doux : ses arbres ont trois niveaux de détail, et des bouquets de petites boules ; on n'en compte que le plus léger, pesé pour que la forêt s'entende comme avant)
+    const [t0, nt] = (doux && g.userData.paliers?.loin) || [0, nb], poids = doux ? 0.5 : 1;
+    for (let t = t0; t < t0 + nt; t += 3) {
+      const i0 = idx ? idx[t] : t, k = i0 * 3;
       // (les feuillus, érables, cerisiers, conifères ; les buissons, la forêt persistante ; les houppiers qui tombent l'hiver)
-      const sorte = Math.round(sa[k]);
+      const sorte = Math.round(sa.getX(i0));
       if (!((sorte >= 1 && sorte <= 4) || sorte === 11 || sorte === 12 || (sorte >= 21 && sorte <= 23))) continue;
       const i = Math.floor((o.x + p[k] * c + p[k + 2] * si - e.x0) / pas), j = Math.floor((o.z - p[k] * si + p[k + 2] * c - e.z0) / pas);
-      if (i >= 0 && j >= 0 && i < nx && j < nz) n[j * nx + i]++;
+      if (i >= 0 && j >= 0 && i < nx && j < nz) n[j * nx + i] += poids;
     }
   }
   const R = 4;
@@ -1027,7 +1161,7 @@ function creerEau(lieu, P, lampes, ciel, contact) {
       varying vec3 vMonde;
       #include <fog_pars_fragment>
       ${LAMPES_GLSL}
-      ${EAU_GLSL}
+      ${DOUX ? '#define EAU_ETOILES\n' : ''}${EAU_GLSL}
       // la distance (m) à ce qui sort de l'eau, jusqu'à 2 m (au-delà, ou sans carte : 2)
       float distContact(vec2 xz) {
         if (zoneContact.w < 0.5) return 2.0;
@@ -1382,7 +1516,7 @@ function creerEauCourante(geo, P, lampes, lieu, ciel) {
       // (geo.userData.couleur : une eau à elle, la rivière Iwato de Takachiho, claire et verte)
       boue: { value: new THREE.Color(geo.userData?.couleur || '#5f6a45') }, ecume: { value: new THREE.Color(P.ecume) }, temps: { value: 0 }, nuit: { value: 0 },
       // (la largeur du ruban, en mètres : le reflet des bords ; vif : un filet d'eau vive, des traînées blanches qui filent)
-      largeur: { value: geo.userData?.largeur || 1.24 }, vif: { value: geo.userData?.vif ? 1 : 0 },
+      largeur: { value: geo.userData?.largeur || 1.24 }, vif: { value: geo.userData?.vif ? 1 : 0 }, dessin: { value: geo.userData?.dessin ? 1 : 0 },
     }]),
     vertexShader: `
       attribute float ecume;
@@ -1403,13 +1537,13 @@ function creerEauCourante(geo, P, lampes, lieu, ciel) {
       }`,
     fragmentShader: `
       uniform vec3 boue, ecume;
-      uniform float temps, nuit, largeur, vif;
+      uniform float temps, nuit, largeur, vif, dessin;
       varying vec2 vUv, vSens;
       varying float vEcume;
       varying vec3 vMonde;
       #include <fog_pars_fragment>
       ${LAMPES_GLSL}
-      ${EAU_GLSL}
+      ${DOUX ? '#define EAU_ETOILES\n' : ''}${EAU_GLSL}
       void main() {
         // (dans le repère du lit : s le long, vers l'aval, w en travers, en mètres ; bord : la distance au muret)
         float s = vUv.x, w = (vUv.y - 0.5) * largeur, bord = 0.5 * largeur - abs(w);
@@ -1428,7 +1562,16 @@ function creerEauCourante(geo, P, lampes, lieu, ciel) {
         float murets = (1.0 - smoothstep(0.3 * mb, mb + 0.1 * bruitE(vec2(s * 2.1, w * 2.1)).x, bord)) * step(0.3, largeur);
         c = mix(c, vec3(0.28, 0.29, 0.25) * mix(1.0, 0.3, nuit), murets * 0.6);
         // un filet d'eau vive (la gouttière des nouilles, la bouche du dragon) : claire, des traînées blanches qui filent
-        if (vif > 0.5) {
+        // (le style doux, la refonte du 2026-12-22, geo.userData.dessin : une eau turquoise, un réseau de rubans clairs étirés par le courant, des plaques d'écume)
+        if (dessin > 0.5) {
+          vec2 q = vec2(s * 0.42 - temps * 0.55, w * 0.95);
+          q += 0.55 * vec2(bruitE(q * 1.7 + 4.0).x - 0.5, bruitE(q * 1.9 + 9.0).x - 0.5);
+          float a = 1.0 - abs(2.0 * bruitE(q).x - 1.0), b = 1.0 - abs(2.0 * bruitE(q * 1.6 + 17.0).x - 1.0), l = fwidth(q.y) * 1.2;
+          float clair = mix(1.0, 0.35, nuit);
+          c = mix(c, vec3(0.05, 0.62, 0.86) * clair, 0.45 * (1.0 - murets));
+          c = mix(c, vec3(0.3, 0.83, 0.96) * clair, smoothstep(0.62, 0.7 + l, a) * 0.7);
+          c = mix(c, ecume * clair, max(smoothstep(0.9, 0.94 + l, a), smoothstep(0.93, 0.96 + l, b)) * 0.85);
+        } else if (vif > 0.5) {
           float f = bruitE(vec2(s * 6.0 - temps * 5.0, w * 30.0)).x * 0.6 + bruitE(vec2(s * 13.0 - temps * 7.5, w * 60.0 + 3.0)).x * 0.4;
           c = mix(c, ecume * mix(1.0, 0.45, nuit), smoothstep(0.42, 0.82, f) * 0.75);
         }
@@ -1635,7 +1778,7 @@ function creerEauxCalmes(lieu, lampes, ciel, miroir = null) {
       varying float vProf, vGarde;
       #include <fog_pars_fragment>
       ${LAMPES_GLSL}
-      ${EAU_GLSL}
+      ${DOUX ? '#define EAU_ETOILES\n' : ''}${EAU_GLSL}
       void main() {
         if (vGarde < 0.0) discard;
         #ifdef COULEURS
@@ -2156,7 +2299,7 @@ function creerVapeurs(lieu) {
         if (r > 0.5) discard;
         vec3 v = mix(couleur, ombre, smoothstep(-0.1, 0.4, c.y));
         // (la nuit, un gris bleuté pâle : plus sombre, la vapeur des enfers de Beppu passait pour de la fumée, 2026-10-27)
-        gl_FragColor = vec4(v * mix(vec3(1.0), vec3(0.5, 0.54, 0.62), nuit), vAlpha * 0.75 * (1.0 - smoothstep(0.15, 0.5, r)));
+        gl_FragColor = vec4(v * mix(vec3(1.0), vec3(0.5, 0.54, 0.62), nuit), vAlpha * ${DOUX ? '0.4 /* (le style doux : on voit ce qu\'elle voile, l\'eau, les panneaux) */' : '0.75'} * (1.0 - smoothstep(0.15, 0.5, r)));
         #include <colorspace_fragment>
       }`,
   });
@@ -2192,6 +2335,7 @@ function appliquerNuit(v) {
   if (M.vapeurs) M.vapeurs.material.uniforms.nuit.value = v;
   if (M.rais) M.rais.material.uniforms.nuit.value = v;
   M.etoiles.material.uniforms.nuit.value = v;
+  if (M.nuages) { M.nuages.material.uniforms.nuit.value = v; M.nuages.material.uniforms.horizon.value.copy(u.horizon.value); }
   M.mats.lueur.value = v; // les lanternes s'allument
   M.mats.eauSol.value.w = v;
   M.finale.nuit(v); // la lueur des lanternes
@@ -2294,9 +2438,11 @@ addEventListener('keydown', (e) => {
   if (appuis) { if (!e.repeat && ACTION.includes(e.code)) appuis(); e.preventDefault(); return; }
   if (etat.mode === 'danse') { e.preventDefault(); arreterDanse(); return; }
   if (e.code === 'Escape') { fermerTout(); return; }
+  if (etat.mode === 'plan') { if (!e.repeat && (e.key === 'm' || e.key === 'M')) fermerTout(); return; }
   if (etat.mode !== 'jeu') return;
   if (ACTION.includes(e.code)) { e.preventDefault(); if (!e.repeat) agir(); return; }
   if (e.key === 'c' || e.key === 'C') { ouvrirCarnet(); return; }
+  if ((e.key === 'm' || e.key === 'M') && !e.repeat) { miniCarte.ouvrir(); return; }
   touches.add(e.code);
   if (e.code.startsWith('Arrow')) e.preventDefault();
 });
@@ -2422,6 +2568,7 @@ function ouvrirCarnet() {
 }
 function fermerTout() {
   if (carnet.ouvert()) carnet.fermer();
+  miniCarte.fermer();
   $('.fond-menu').hidden = true;
   if (etat.mode === 'tenue') fermerGarderobe();
   if (etat.mode === 'boutique') fermerBoutique();
@@ -2429,6 +2576,26 @@ function fermerTout() {
   if (etat.mode === 'danse') arreterDanse();
   if (etat.mode === 'carnet' || etat.mode === 'menu') etat.mode = 'jeu';
 }
+
+// ---------------------------------------------------------------- La mini-carte (mini-carte.js, 2026-12-22) : avec le style doux
+/** Les repères du plan, selon la progression : Bunbuku, Sumi, et les tampons déjà trouvés (là où on les a trouvés). */
+function reperesDuLieu() {
+  const L = M.lieu, liste = [];
+  for (const tp of L.tampons) {
+    if (!aLeTampon(L.id, tp.id)) continue;
+    const i = L.interactions.find((q) => q.tampon === tp.id || q.id === tp.id), q = i && (i.passant ? L.passants.find((r) => r.id === i.passant) : i), p = q && (q.x === undefined && q.pres ? q.pres(etat.x, etat.z) : q);
+    if (p?.x !== undefined) liste.push({ sorte: 'tampon', x: p.x, z: p.z, nom: texteTampon(L, tp).nom, tampon: tp, lieuJa: L.nomJa });
+  }
+  if (L.marchand) liste.push({ sorte: 'boutique', x: L.marchand.x, z: L.marchand.z });
+  if (L.peintre) liste.push({ sorte: 'peintre', x: L.peintre.x, z: L.peintre.z });
+  return liste;
+}
+const miniCarte = creerMiniCarte(THREE, rendu, {
+  petite: $('.mini-carte'), grande: $('.fond-plan'), langue, tactile, reperes: reperesDuLieu,
+  restants: () => M.lieu.tampons.filter((tp) => !aLeTampon(M.lieu.id, tp.id)).length,
+  peut: () => etat.mode === 'jeu',
+  auChangement: (ouverte) => { if (ouverte) { etat.mode = 'plan'; touches.clear(); } else if (etat.mode === 'plan') etat.mode = 'jeu'; },
+});
 
 // ---------------------------------------------------------------- La garde-robe
 /**
@@ -2620,6 +2787,7 @@ function ouvrirMenu() {
     ${aAchete('calendrier') && !M.lieu.saison ? `<div class="menu-ligne"><span>${T.menuSaison}</span><div>${SAISONS.map((k) => `<button type="button" data-menusaison="${k}" class="${k === M.saison ? 'actif' : ''}">${T.saisons[k]}</button>`).join('')}</div></div>` : ''}
     ${choix('menuVoyageur', [['garcon', t('garcon')], ['fille', t('fille')]], sorte)}
     ${choix('menuCompagnon', compagnonsDispo().map((e) => [e, tcDe(e, 'nom')]), espece)}
+    ${paliers ? `<div class="menu-ligne"><span>${(TEXTES_QUALITE[langue] || TEXTES_QUALITE.en).titre}</span><div>${['auto', 'eco', 'equilibre', 'eleve'].map((k) => `<button type="button" data-menuqualite="${k}" class="${k === paliers.choix ? 'actif' : ''}">${(TEXTES_QUALITE[langue] || TEXTES_QUALITE.en)[k]}</button>`).join('')}</div></div>` : ''}
     ${choix('menuSon', [['oui', t('sonOui')], ['non', t('sonNon')]], son.actif() ? 'oui' : 'non')}
     ${choix('menuMusique', [['oui', t('sonOui')], ['non', t('sonNon')]], M.musique.actif() ? 'oui' : 'non')}
     ${choix('menuLangue', [['en', 'EN'], ['fr', 'FR'], ['ja', '日本語']], langue)}
@@ -2651,6 +2819,7 @@ $('.menu').addEventListener('click', (e) => {
     }
     return;
   }
+  if (d.menuqualite) { paliers.choisir(d.menuqualite); ouvrirMenu(); return; }
   if (d.menuvoyageur) {
     sorte = d.menuvoyageur;
     memoire.ecrire('baladePerso', sorte);
@@ -2934,6 +3103,7 @@ async function tampon(id, puis) {
   const L = M.lieu;
   const tp = L.tampons.find((x) => x.id === id);
   if (!ajouterTampon(L.id, id)) { await dialogue.dire([t('dejaTampon')]); return; }
+  miniCarte.changer();
   remettreRappel();
   const el = $('.tampon-obtenu');
   el.innerHTML = `<div class="tampon-papier"><div class="tampon-presse">${dessinTampon(tp, L.nomJa, 200)}</div></div>`;
@@ -4517,6 +4687,7 @@ function dessiner(dt, temps) {
   if (M.vapeurs) M.vapeurs.material.uniforms.temps.value = temps;
   if (M.rais) M.rais.material.uniforms.temps.value = temps;
   M.etoiles.material.uniforms.temps.value = temps;
+  if (M.nuages) M.nuages.material.uniforms.temps.value = temps;
   M.touffes.majTouffes(temps, camera);
   M.mats.vent.ventTemps.value = temps;
   if (!PHOTO && etat.mode !== 'depart') vivre(dt, temps, pasJoueur, pasKon);
@@ -4611,8 +4782,8 @@ function dessiner(dt, temps) {
   for (const [t, boite] of M.traitsDecor) t.visible = boite.distanceToPoint(camera.position) < TRAIT_DECOR;
   // (à deux mètres près, pour ne pas changer sans arrêt au bord)
   for (const p of M.paliersDecor) {
-    const pres = p.boite.distanceToPoint(camera.position) < (p.pres ? DETAIL_DECOR + 2 : DETAIL_DECOR);
-    if (pres !== p.pres) { p.pres = pres; p.geo.setDrawRange(...(pres ? p.paliers.pres : p.paliers.loin)); }
+    const d = p.boite.distanceToPoint(camera.position), n = d < DETAIL_DECOR[0] + (p.palier === 0 ? 2 : 0) ? 0 : d < DETAIL_DECOR[1] + (p.palier < 2 ? 2 : 0) ? 1 : 2;
+    if (n !== p.palier) { p.palier = n; p.geo.setDrawRange(...[p.paliers.pres, p.paliers.moyen, p.paliers.loin][n]); }
   }
   for (const [m, d, boite] of M.decorsDedans) {
     const q = camera.position;
@@ -4647,6 +4818,7 @@ function dessiner(dt, temps) {
   } else bulle.hidden = true;
   $('.bouton-a').classList.toggle('pret', !!cible);
   document.body.classList.toggle('occupe', etat.mode !== 'jeu');
+  if (etat.mode === 'jeu' && !PHOTO) miniCarte.maj(etat.x, etat.z, etat.cap);
 
   // l'image : la scène lissée, puis la passe finale à l'écran (le lointain flou) ; ce qui est caché (les compagnons
   // qu'on n'a pas choisis, l'autre voyageur, les bêtes au loin…) ne recalcule pas ses matrices
@@ -4654,7 +4826,8 @@ function dessiner(dt, temps) {
   // le reflet de l'eau calme d'abord (creerMiroir), sans l'effacement en pointillés autour du joueur : la carte des ombres et
   // les matrices s'y calculent, l'image les reprend telles quelles
   let reflet = false;
-  if (M.miroir) {
+  if (M.miroir && M.sansReflet) M.miroir.uniformes.miroirActif.value = 0;
+  else if (M.miroir) {
     const q = M.mats.coupe;
     oeilCoupe.copy(q.oeil.value); cibleCoupe.copy(q.cible.value);
     q.oeil.value.set(0, -1e4, 0); q.cible.value.set(0, -1e4, 0);
@@ -4662,6 +4835,8 @@ function dessiner(dt, temps) {
     q.oeil.value.copy(oeilCoupe); q.cible.value.copy(cibleCoupe);
   }
   if (reflet) { rendu.shadowMap.autoUpdate = false; scene.matrixWorldAutoUpdate = false; }
+  // (qualite.js : les ombres une image sur deux ; la carte et sa matrice restent celles de l'image d'avant)
+  else if (M.ombresAlternees && (M.tourOmbres = !M.tourOmbres) && M.soleil.shadow.map) rendu.shadowMap.autoUpdate = false;
   M.finale.rendre(rendu, scene, camera);
   rendu.shadowMap.autoUpdate = true;
   scene.matrixWorldAutoUpdate = true;
@@ -4765,8 +4940,10 @@ construire();
 majInterface();
 ecranEtroit.addEventListener('change', majInterface); // (le téléphone qu'on tourne)
 if (PHOTO === 'perso' || (!sorte && !PHOTO && !DEMO)) cadrerLesDeux(); else placer();
+// (la mini-carte : son fond se dessine maintenant, pendant que le chargement est encore à l'écran)
+if (!PHOTO && M.style.doux) { miniCarte.installer(M, nomDe(M.lieu)); miniCarte.maj(etat.x, etat.z, etat.cap); }
 $('.chargement').hidden = true;
-window.balade = { scene, rendu, camera, monde: () => M, etat, cam, renard, jeu, rappel, ouvrirBoutique, commencerDanse, lancerFeux, ouvrirPhoto, changerSaison, photo }; // (pour les essais)
+window.balade = { miniCarte, scene, rendu, camera, monde: () => M, etat, cam, renard, jeu, rappel, ouvrirBoutique, commencerDanse, lancerFeux, ouvrirPhoto, changerSaison, photo }; // (pour les essais)
 
 /**
  * La qualité qui s'adapte : si l'image peine (la moitié des images de 2 s en plus de 22 ms, moins de 45 par
@@ -4775,7 +4952,29 @@ window.balade = { scene, rendu, camera, monde: () => M, etat, cam, renard, jeu, 
  * peu moins fine.
  */
 const qualite = { base: rendu.getPixelRatio(), niveau: 0, ecarts: [], debut: performance.now() };
+/** Le style doux : la qualité par paliers (qualite.js), au menu ou automatique. ?qualite=auto|eco|equilibre|eleve : pour les essais. */
+function appliquerQualite(q) {
+  rendu.setPixelRatio(qualite.base * q.pixels);
+  const o = M.soleil.shadow, taille = Math.round((tactile ? 1024 : 2048) * q.carte / 64) * 64;
+  Object.assign(o.camera, { left: -q.portee, right: q.portee, top: q.portee, bottom: -q.portee });
+  o.camera.updateProjectionMatrix();
+  if (o.mapSize.x !== taille) { o.mapSize.setScalar(taille); o.map?.dispose(); o.map = null; }
+  M.ombresAlternees = q.alterne;
+  M.touffes.densite(q.herbe);
+  M.chutes.densite(q.particules);
+  M.sansReflet = !q.reflet;
+  [DETAIL_DECOR[0], DETAIL_DECOR[1]] = q.detail;
+  M.mats.aretes.value = q.aretes; // (jusqu'où les arêtes du bois, de la pierre, du métal sont adoucies)
+  M.finale.trait(q.trait);
+  dimensionner();
+}
+const paliers = M.style.doux ? creerQualite({ memoire, tactile, appliquer: appliquerQualite, force: params.get('qualite') }) : null;
+if (paliers) {
+  paliers.commencer();
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) paliers.reprendre(); });
+}
 function adapter(ecart) {
+  if (paliers) { if (!PHOTO && etat.mode === 'jeu') paliers.mesurer(ecart); return; }
   if (PHOTO || document.hidden || performance.now() - qualite.debut < 4000 || qualite.niveau >= 3) return;
   qualite.ecarts.push(ecart);
   if (qualite.ecarts.length < 120) return;

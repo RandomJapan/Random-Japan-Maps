@@ -95,6 +95,8 @@ export function creerChutes(THREE, abri) {
   let voulue = 0, sorteVoulue = 0;
   return {
     groupe,
+    /** La part de ce qui tombe qu'on dessine (0 à 1 ; qualite.js) : leurs places sont au hasard, il en reste partout. */
+    densite(k) { geo.setDrawRange(0, Math.round(N * k)); },
     /** La saison (SAISONS) : ce qui tombe change en fondu. */
     regler(saison) { sorteVoulue = Math.max(0, SAISONS.indexOf(saison)); voulue = sorteVoulue ? 1 : 0; },
     maj(dt, temps, oeil, focale, nuit) {

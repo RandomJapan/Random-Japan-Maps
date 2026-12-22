@@ -66,15 +66,15 @@ async ({ PAS, DEPARTS, CORPS }) => {
   let nTri = 0;
   for (const o of L.objets) {
     const g = o.fin.geometrie || o.fin.geometry || o.fin;
-    const pos = g.attributes?.position?.array;
+    const pos = g.attributes?.position?.array, idx = g.index?.array; // (le style doux : des sommets communs, donc une liste d'indices)
     if (!pos) continue;
     const c = Math.cos(o.ry || 0), s = Math.sin(o.ry || 0);
-    for (let t = 0; t + 8 < pos.length; t += 9) {
+    for (let t = 0, nt = idx ? idx.length : pos.length / 3; t + 2 < nt; t += 3) {
       nTri++;
       let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9, y0 = 1e9, y1 = -1e9;
       const P = [];
       for (let k = 0; k < 3; k++) {
-        const lx = pos[t + k * 3], ly = pos[t + k * 3 + 1], lz = pos[t + k * 3 + 2];
+        const v = (idx ? idx[t + k] : t + k) * 3, lx = pos[v], ly = pos[v + 1], lz = pos[v + 2];
         const x = o.x + lx * c + lz * s, y = o.y + ly, z = o.z - lx * s + lz * c;
         P.push([x, y, z]);
         x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); y0 = Math.min(y0, y); y1 = Math.max(y1, y);

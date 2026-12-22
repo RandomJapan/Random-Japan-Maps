@@ -163,11 +163,19 @@ const DOUX = {
   // plus de bleu. Au soleil l'herbe reste jaune-vert ; à l'ombre elle passe à un vert plus froid, comme sur les captures (#94c343 → #4f9f34),
   // au lieu d'un vert olive
   verdure: [0.6, 1.0, 1.15],
+  // le bitume tire vers le gris violet, la terre battue vers le beige rosé
+  solTeinte: { route: [0.92, 0.86, 1.05], terre: [1.12, 0.94, 0.9], neige: [1.12, 1.11, 1.12] },
+  // le ciel d'un lieu qui n'a pas le sien : bien bleu, clair à l'horizon
+  ciel: { haut: '#3a97f0', horizon: '#d8effc' },
+  // l'ombre du soleil, bleu-violet (OMBRE_BLEUE) : franche au sol, plus légère sur les murs, les toits et les choses (les pièces, sans soleil, restent chaudes)
+  ombre: { sol: [0.6, 0.72, 1.3], decor: [0.8, 0.86, 1.16] },
   // la rampe d'éclairage (rampe : l'ombre, la lumière, où le passage commence et finit, de 0 dos au soleil à 1 face à lui)
   rampe: { decor: [0.5, 1, 0.3, 0.72], perso: [0.62, 1, 0.36, 0.6] },
   // creux : l'ombre au creux des choses (passeFinale) ; halo : ce qui est clair au soleil déborde un peu (le seuil et la force, jour puis nuit)
   rendu: {
-    flou: { debut: 90, fin: 260, force: 0.85 }, saturation: 1.12, vignette: 0.1,
+    flou: { debut: 90, fin: 260, force: 0.85 }, saturation: 1.3, vignette: 0.08,
+    // un contour fin autour des personnages et des animaux (la teinte dont il assombrit, sa force ; plus rien au-delà de fin mètres)
+    contour: { teinte: [0.3, 0.2, 0.34], force: 0.85, debut: 14, fin: 34 },
     creux: { rayon: 0.85, force: 4, teinte: [0.42, 0.48, 0.62] }, halo: { seuil: [0.78, 0.55], force: [0.42, 0.82] },
   },
 };
@@ -510,6 +518,21 @@ export const EAU_GLSL = `
   }
   // la force des rides selon la distance à l'œil
   float ridesEau(vec3 p) { return 1.0 - smoothstep(18.0, 120.0, distance(p, cameraPosition)); }
+  #ifdef EAU_ETOILES
+  // (le style doux) de rares étoiles à quatre branches qui s'allument et s'éteignent sur l'eau : une par case de 7 m, une case sur quatre ; droites à l'écran
+  // (la place du point dans la case, ramenée en pixels par les dérivées)
+  float etoilesEau(vec2 p) {
+    vec2 i = floor(p / 7.0);
+    float h = hasardE(i + 3.1);
+    mat2 J = mat2(dFdx(p), dFdy(p));
+    float vie = smoothstep(0.8, 1.0, sin(temps * (0.7 + 0.5 * h) + h * 90.0)) * step(0.74, h), dt = J[0][0] * J[1][1] - J[1][0] * J[0][1];
+    if (vie < 0.01 || abs(dt) < 1e-9) return 0.0;
+    vec2 o = (i + 0.3 + 0.4 * vec2(hasardE(i + 7.7), hasardE(i + 19.3))) * 7.0 - p;
+    vec2 e = abs(vec2(J[1][1] * o.x - J[1][0] * o.y, J[0][0] * o.y - J[0][1] * o.x) / dt);
+    float grand = clamp(0.42 / max(length(J[0]), 1e-5), 4.0, 34.0) * (0.55 + 0.45 * vie);
+    return vie * (1.0 - smoothstep(0.72, 1.0, (sqrt(e.x) + sqrt(e.y)) / sqrt(grand)));
+  }
+  #endif
   // l'eau de couleur c en p, de normale n : le ciel reflété (fres : sa part, renvoyée), les éclats du soleil
   vec3 eclairerEau(vec3 c, vec3 p, vec3 n, float nuit, float reflet, out float fres) {
     vec3 V = normalize(cameraPosition - p);
@@ -521,6 +544,9 @@ export const EAU_GLSL = `
     float eclat = smoothstep(0.5, 0.72, pow(s, 260.0));
     float traine = pow(s, 16.0) * 0.16;
     vec3 lum = mix(vec3(1.0, 0.97, 0.9), vec3(0.62, 0.7, 0.98) * 0.75, nuit);
+    #ifdef EAU_ETOILES
+    if (reflet > 0.1) eclat += 1.3 * etoilesEau(p.xz) * (1.0 - 0.5 * nuit) * (1.0 - smoothstep(45.0, 70.0, distance(p, cameraPosition)));
+    #endif
     return c + lum * (eclat * 0.85 + traine * (1.0 - 0.55 * nuit));
   }`;
 
@@ -638,25 +664,47 @@ const FEUILLES_GLSL = `
     bool fleur = abs(s - 3.0) < 0.5 || (abs(s - 1.0) < 0.5 && vSaison.y < 0.5) || (abs(s - 12.0) < 0.5 && vSaison.y < 0.2);
     return fleur ? saisons.x : 0.0;
   }
+  // les trois tons (2026-12-22, la refonte) : la lumière douce (le dessus, le côté du soleil), décalée par le dessin de la couche, puis coupée net : le bord entre
+  // deux tons suit les feuilles ou les pétales. À l'ombre, un vert bleu ; au milieu, le vert de l'arbre ; en haut, un vert jaune. En fleurs : rose vif, rose, blanc.
+  // Et leur silhouette est festonnée (partVue : ce que le pixel garde ; la matière en fait une couverture des quatre points du pixel, sans escalier) : au ras du bord,
+  // là où la touffe fuit le regard, des creux ronds la découpent ; juste avant, un liseré plus sombre la détache de la suivante. Aucun triangle de plus.
+  uniform vec3 versSoleil;
+  varying vec3 vTouffe;
+  float partVue = 1.0, ombreVue = 1.0;
   vec3 feuilles(vec3 base, float couche, vec3 nf) {
     float s = floor(vSaison.x + 0.5);
     if (s > 20.5) s -= 20.0;
     bool feuillage = (s > 0.5 && s < 4.5) || abs(s - 11.0) < 0.5 || abs(s - 12.0) < 0.5;
     vec3 c;
     if (feuillage && dot(vLisse, vLisse) > 0.01) {
-      vec3 n = normalize(vLisse);
-      vec3 w = pow(abs(n), vec3(6.0));
+      ombreVue = 0.3;
+      vec3 n = normalize(vLisse), nt = normalize(vTouffe);
+      vec3 w = pow(abs(nt), vec3(6.0));
       w /= w.x + w.y + w.z;
-      float e = echelles[${MATIERES.feuilles}] * (abs(s - 4.0) < 0.5 ? 0.5 : 1.0);
+      float fl = enFleur(), sapin = abs(s - 4.0) < 0.5 ? 1.0 : 0.0;
+      float L = fl > 0.5 ? ${MATIERES.fleurs}.0 : ${MATIERES.feuilles}.0;
+      float e = echelles[int(L)] * (sapin > 0.5 ? 0.6 : 1.0);
       w *= step(vec3(0.03), w);
       vec4 t = vec4(0.0);
-      if (w.y > 0.0) t += w.y * texture(details, vec3(vRepos.xz / e, ${MATIERES.feuilles}.0));
-      if (w.x > 0.0) t += w.x * texture(details, vec3(vRepos.zy / e, ${MATIERES.feuilles}.0));
-      if (w.z > 0.0) t += w.z * texture(details, vec3(vRepos.xy / e, ${MATIERES.feuilles}.0));
-      t.rgb /= w.x + w.y + w.z;
-      c = base * t.rgb * 2.0 * mix(vec3(0.7, 0.84, 0.94), vec3(1.1, 1.08, 0.92), smoothstep(-0.7, 0.85, n.y));
-      float fl = enFleur();
-      if (fl > 0.0) c = mix(c, base * mix(1.0, 2.0 * dot(t.rgb, vec3(0.33)), 0.55) * mix(vec3(0.86, 0.72, 0.84), vec3(1.08, 1.02, 1.03), smoothstep(-0.8, 0.7, n.y)), fl);
+      if (w.y > 0.0) t += w.y * texture(details, vec3(vRepos.xz / e, L));
+      if (w.x > 0.0) t += w.x * texture(details, vec3(vRepos.zy / e, L));
+      if (w.z > 0.0) t += w.z * texture(details, vec3(vRepos.xy / e, L));
+      t /= w.x + w.y + w.z;
+      float dessin = dot(t.rgb, vec3(0.6667)) - 1.0;
+      float q = 0.5 * nt.y + 0.5 * dot(nt, versSoleil) + dessin * (fl > 0.5 ? 0.95 : 0.6);
+      float a = clamp(fwidth(q) * 0.8, 0.03, 0.4);
+      float haut = smoothstep(0.42 - a, 0.42 + a, q), bas = 1.0 - smoothstep(-0.12 - a, -0.12 + a, q);
+      // (le dessin des feuilles, adouci dans chaque ton)
+      vec3 grain = mix(vec3(1.0), t.rgb * 2.0, 0.4);
+      vec3 vert = base * mix(mix(vec3(1.0), vec3(0.5, 0.72, 0.86), bas), vec3(1.5, 1.24, 0.72), haut) * grain;
+      vec3 fleur = base * mix(mix(vec3(1.1, 0.5, 0.86), vec3(0.92, 0.27, 0.62), bas), vec3(1.22, 1.12, 1.2), haut) * mix(vec3(1.0), t.rgb * 2.0, 0.3);
+      c = mix(vert, mix(t.rgb, fleur, t.a), fl);
+      if (sapin < 0.5) {
+        // (les creux du dessin, entre deux grappes de pétales ou deux rosettes de feuilles, s'ouvrent les premiers : il reste des bords ronds)
+        float face = dot(n, normalize(cameraPosition - vCoupe)), seuil = 0.2 + 0.46 * clamp(0.45 - dessin * (fl > 0.5 ? 1.5 : 1.2), 0.0, 1.0), pas = fwidth(face) * 0.7 + 1e-4;
+        partVue = smoothstep(seuil - pas, seuil + pas, face);
+        c *= mix(vec3(1.0), mix(vec3(0.6, 0.74, 0.8), vec3(0.88, 0.62, 0.78), fl), 0.75 * (1.0 - smoothstep(seuil + 0.02, seuil + 0.17, face)));
+      }
     } else c = peindre(base, couche, vCoupe, nf, vPan);
     return c;
   }`;
@@ -756,6 +804,19 @@ const DUNES_GLSL = `
     vec2 d = dunes.yz;
     float le = dot(p.xz, d), tr = dot(p.xz, vec2(-d.y, d.x));
     float plat = smoothstep(0.84, 0.94, n.y);
+    #ifdef STYLE_DOUX
+    // (le style doux, la planche des décors : un sable plus doré, de larges vagues qui ondulent, un liseré clair sur leur crête, un creux ambré derrière elle)
+    c *= vec3(1.1, 1.0, 1.0);
+    {
+      float g = bruitLisse(vec2(le * 0.05 + 4.0, tr * 0.07)), g2 = bruitLisse(vec2(le * 0.12, tr * 0.16) + 8.3);
+      float ph = le * 0.78 + g * 7.0 + g2 * 2.2, lg = fwidth(ph), w = fract(ph);
+      float net = (1.0 - smoothstep(0.16, 0.5, lg)) * smoothstep(0.78, 0.92, n.y) * (0.45 + 0.55 * smoothstep(0.3, 0.6, bruitLisse(vec2(le * 0.03, tr * 0.024) + 2.0)));
+      float creux = smoothstep(0.0, 0.05 + lg, w) * (1.0 - smoothstep(0.05, 0.62, w)), crete = smoothstep(0.76, 0.93, w) * (1.0 - smoothstep(0.965 - lg, 1.0, w));
+      c *= mix(vec3(1.0), vec3(0.84, 0.76, 0.7), creux * net);
+      c *= 1.0 + vec3(0.14, 0.15, 0.17) * crete * net;
+      plat *= 0.5;
+    }
+    #endif
     if (plat > 0.01) {
       // la ride ondule le long de sa crête ; le creux à l'abri du vent, juste derrière elle, plus sombre
       float o = bruitLisse(vec2(le * 0.06, tr * 0.045)), o2 = bruitLisse(vec2(le * 0.31, tr * 0.2) + 3.7);
@@ -813,6 +874,9 @@ const SOL_SAISON_GLSL = `
     float w = fwidth(e) * 0.8 + 1e-4;
     return 1.0 - smoothstep(-w, w, e);
   }
+  #ifdef STYLE_DOUX
+    float petaleVu = 0.0;
+  #endif
   vec3 solSaison(vec3 c, float couche, vec3 p, vec3 n) {
     // (la neige d'Iiyama est déjà de la neige : ses teintes — la fraîche, la tassée des chemins — restent telles que le lieu les a peintes)
     if (saisons.x + saisons.y + saisons.z < 0.001 || couche == ${MATIERES.neige}.0) return c;
@@ -838,7 +902,15 @@ const SOL_SAISON_GLSL = `
         // plus grandes, plus serrées, et sous les arbres le sol prend un peu leur teinte, qu'on voit de loin)
         if (saisons.x > 0.001 && k.g > 0.02) {
           float v = max(max(feuilleSol(p.xz, 0.13, k.r * k.g, 2.0, h), feuilleSol(p.xz + 0.031, 0.095, k.r * k.g * 0.8, 2.0, h2)), feuilleSol(p.xz + 0.071, 0.07, k.r * k.g * 0.6, 2.0, h3));
-          pr = mix(pr, pr * vec3(1.06, 0.94, 0.98) + vec3(0.07, 0.02, 0.05), k.r * k.g * 0.45);
+          float teint = 0.45;
+          // (STYLE_DOUX : au loin, les pétales trop petits pour l'écran deviennent un voile rose ; un à un, ils grésillaient en points blancs)
+          #ifdef STYLE_DOUX
+            float auLoin = smoothstep(14.0, 38.0, distance(p, cameraPosition));
+            v *= 1.0 - auLoin;
+            teint = mix(0.45, 1.0, auLoin);
+            petaleVu = max(v, k.r * k.g * 0.5 * auLoin) * saisons.x;
+          #endif
+          pr = mix(pr, pr * vec3(1.06, 0.94, 0.98) + vec3(0.07, 0.02, 0.05), k.r * k.g * teint);
           pr = mix(pr, mix(vec3(0.98, 0.62, 0.74), vec3(1.0, 0.84, 0.89), h), v);
         }
         if (saisons.y > 0.001) {
@@ -846,6 +918,10 @@ const SOL_SAISON_GLSL = `
           float v1 = feuilleSol(p.xz, 0.21, k.r * 0.85, erable, h);
           float v2 = feuilleSol(p.xz + 0.057, 0.15, k.r * 0.7, erable, h2);
           float v3 = feuilleSol(p.xz + 0.113, 0.11, k.r * 0.5, erable, h3);
+          #ifdef STYLE_DOUX
+            float loinA = 1.0 - smoothstep(20.0, 50.0, distance(p, cameraPosition));
+            v1 *= loinA; v2 *= loinA; v3 *= loinA;
+          #endif
           float hh = v1 > v2 ? (v1 > v3 ? h : h3) : (v2 > v3 ? h2 : h3);
           float t = clamp(k.b + (hh - 0.5) * 0.55, 0.0, 1.0);
           vec3 f = t < 0.5 ? mix(vec3(0.95, 0.74, 0.2), vec3(0.92, 0.46, 0.15), t * 2.0) : mix(vec3(0.92, 0.46, 0.15), vec3(0.78, 0.17, 0.12), t * 2.0 - 1.0);
@@ -867,6 +943,48 @@ const SOL_SAISON_GLSL = `
 
 /** La teinte de la verdure à l'ombre (style.verdure), écrite pour un shader. */
 export const VERDURE = (style) => `vec3(${style.verdure.map((v) => v.toFixed(3)).join(', ')})`;
+
+/**
+ * Les arêtes adoucies du style doux (2026-12-22, la refonte : « adoucis les arêtes exposées des toitures, poteaux, ponts et bancs »), sans un triangle de plus : sur quelques
+ * centimètres au bord d'une pièce, la normale tourne vers celle du coin, et la couleur s'éclaire en haut, comme une maquette poncée.
+ * vArete : la place dans la face, en deux nombres, de −1 à 1 d'un bord à l'autre (0 : pas une arête de ce côté) ; préparée au chargement (balade.js, aretesDe), pour les
+ * faces rectangulaires du bois, de la pierre, du métal, des tuiles et des choses peintes. Ses dérivées à l'écran donnent la direction du bord et sa distance en mètres.
+ * areteVue : ce qui s'ajoute à la normale ; adoucir() : ce qui multiplie la couleur.
+ */
+const ARETES_GLSL = `
+  uniform float aretes;
+  varying vec2 vArete;
+  vec3 areteVue = vec3(0.0);
+  float adoucir(vec3 nf) {
+    vec3 a = dFdx(vCoupe), b = dFdy(vCoupe);
+    vec2 tx = dFdx(vArete), ty = dFdy(vArete);
+    float loin = distance(vCoupe, cameraPosition), aa = dot(a, a), ab = dot(a, b), bb = dot(b, b), det = aa * bb - ab * ab;
+    if (loin > aretes || dot(abs(tx) + abs(ty), vec2(1.0)) < 1e-6 || det < 1e-16) return 1.0;
+    // (la pente de chaque nombre dans la face : un vecteur du monde, vers le bord, en « par mètre »)
+    vec3 g1 = ((bb * tx.x - ab * ty.x) * a + (aa * ty.x - ab * tx.x) * b) / det, g2 = ((bb * tx.y - ab * ty.y) * a + (aa * ty.y - ab * tx.y) * b) / det;
+    vec2 pente = max(vec2(length(g1), length(g2)), 1e-4);
+    // (le bord : 4 cm au plus, un quart de la pièce au plus ; il s'efface quand il devient plus fin que l'écran)
+    vec2 large = min(vec2(0.04), 0.26 / pente), dist = max(1.0 - abs(vArete), 0.0) / pente;
+    float pas = sqrt(max(aa, bb));
+    vec2 k = (1.0 - smoothstep(large * 0.25, large + pas * 0.5, dist)) * clamp(large / pas - 0.35, 0.0, 1.0) * (1.0 - smoothstep(aretes * 0.7, aretes, loin));
+    areteVue = 0.75 * (k.x * sign(vArete.x) / pente.x * g1 + k.y * sign(vArete.y) / pente.y * g2);
+    return 1.0 + max(k.x, k.y) * mix(-0.12, 0.27, smoothstep(-0.25, 0.7, normalize(nf + areteVue).y));
+  }
+`;
+
+/**
+ * L'ombre bleu-violet du style doux (2026-12-22, la refonte) : là où le soleil n'arrive pas (son dos, l'ombre portée), la lumière du ciel perd du rouge et gagne du
+ * bleu ; au soleil, rien ne change. auSoleil : la part du soleil reçue, retrouvée d'après la lumière directe déjà calculée. Rien la nuit (lueur). t : la teinte.
+ */
+const OMBRE_BLEUE = (t) => `
+        #if NUM_DIR_LIGHTS > 0
+        {
+          float auSoleil = clamp(dot(reflectedLight.directDiffuse, vec3(PI)) / max(dot(diffuseColor.rgb, directionalLights[0].color), 1e-4), 0.0, 1.0);
+          // (ce qui est presque blanc, la neige, les murs de chaux : une ombre claire, bleu lavande, et plus de lumière du ciel ; la planche des décors)
+          float pale = smoothstep(0.44, 0.74, min(diffuseColor.r, min(diffuseColor.g, diffuseColor.b))) * (1.0 - lueur);
+          reflectedLight.indirectDiffuse *= mix(mix(vec3(${t.map((v) => v.toFixed(3)).join(', ')}), vec3(1.12, 1.26, 1.6), pale), vec3(1.0 + 0.1 * pale), max(auSoleil, lueur));
+        }
+        #endif`;
 
 /** Une rampe d'éclairage (gradientMap de MeshToonMaterial) : de l'ombre (bas) à la lumière (haut). */
 function rampe(THREE, bas, haut, debut, fin) {
@@ -892,6 +1010,18 @@ export function matieresStyle(THREE, style, { anisotropie = 4 } = {}) {
   const communs = { details: { value: details }, echelles: { value: ECHELLES } };
   // l'œil et la poitrine du joueur (balade.js les met à jour à chaque image), communs à toutes les matières du décor
   const coupe = { oeil: { value: new THREE.Vector3(0, -1e4, 0) }, cible: { value: new THREE.Vector3(0, -1e4, 0) } };
+  // (le style doux : jusqu'à combien de mètres les arêtes sont adoucies, balade.js, qualite.js)
+  const aretes = { value: 24 };
+  // (le style doux, la refonte du 2026-12-22 : versSoleil, dans le monde, balade.js ; ombreSol3, ombreDecor : ce que garde la lumière du ciel à l'ombre du soleil)
+  const versSoleil = { value: new THREE.Vector3(0.5, 0.7, 0.5) };
+  // (le bord des ombres : three.js tourne ses cinq lectures d'un pixel à l'autre, au hasard ; ce semis de points se voyait sur les arbres et les murs à contre-jour.
+  // Le style doux les garde toutes dans le même sens : un bord doux et net)
+  const ombreNette = (s) => { if (doux) s.fragmentShader = s.fragmentShader.replace('#include <shadowmap_pars_fragment>', THREE.ShaderChunk.shadowmap_pars_fragment.replace(/interleavedGradientNoise\(\s*gl_FragCoord\.xy\s*\)/g, '0.1')); };
+  // (et sur les feuillages, l'ombre portée s'allège, ombreVue : leurs trois tons disent déjà l'ombre et la lumière ; celle des boules voisines y traçait des taches dures)
+  const ombreLegere = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin
+    .replace('directionalLightShadow.shadowIntensity', 'directionalLightShadow.shadowIntensity * ombreVue')
+    // (ailleurs, une face que le soleil rase passe à l'ombre d'un coup, avant que la carte d'ombres n'y trace des dents de scie : deux tons nets)
+    .replace(/(vDirectionalShadowCoord\[ i \] \) : 1\.0;)/, '$1\n\t\tdirectLight.color *= mix( 1.0, smoothstep( 0.0, 0.18, dot( geometryNormal, directLight.direction ) ), step( 0.9, ombreVue ) );')); };
   const uniformesCoupe = (sphere, marge) => ({ coupeOeil: coupe.oeil, coupeCible: coupe.cible, coupeSphere: { value: sphere }, coupeMarge: { value: marge } });
   const douce = rampe(THREE, ...style.rampe.decor);
   // le vent (balade.js règle le temps, la direction et la force du lieu), commun au décor, à son trait, à ses ombres et à l'herbe
@@ -913,16 +1043,19 @@ export function matieresStyle(THREE, style, { anisotropie = 4 } = {}) {
   };
 
   // le décor : la position et la normale dans le monde (la coupe, les matières), et la matière de chaque sommet
-  const corps = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: douce });
+  const corps = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: douce, alphaToCoverage: doux });
   corps.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, uniformesCoupe(0.6, 0), communs, vent, abri, { lueur, saisons });
+    ombreNette(s);
+    if (doux) ombreLegere(s);
+    Object.assign(s.uniforms, uniformesCoupe(0.6, 0), communs, vent, abri, { lueur, saisons, versSoleil, aretes });
     s.vertexShader = s.vertexShader
-      .replace('#include <common>', `#include <common>\nattribute float matiere;\nattribute vec3 saison;\nattribute vec3 contour;\nuniform vec3 saisons;\nvarying float vMatiere;\nvarying float vLueur;\nvarying vec3 vCoupe;\nvarying vec3 vCoupeN;\nvarying vec3 vLisse;\nvarying vec3 vSaison;\nvarying vec2 vPan;${doux ? '\nvarying vec3 vRepos;' : ''}${VENT_GLSL}${CHUTE_GLSL}`)
+      .replace('#include <common>', `#include <common>\nattribute float matiere;\nattribute vec3 saison;\nattribute vec3 contour;\nuniform vec3 saisons;\nvarying float vMatiere;\nvarying float vLueur;\nvarying vec3 vCoupe;\nvarying vec3 vCoupeN;\nvarying vec3 vLisse;\nvarying vec3 vSaison;\nvarying vec2 vPan;${doux ? '\nattribute float areteA;\nattribute float areteB;\nvarying vec2 vArete;\nvarying vec3 vRepos;\nvarying vec3 vTouffe;' : ''}${VENT_GLSL}${CHUTE_GLSL}`)
       // (les tuiles et le chaume : leur normale arrive telle qu'est leur face (balade.js, lisser ne la lisse pas) ; vCoupeN la
       // garde, et la lumière la lisse ici, comme lisser le fait pour le reste : même règle, même rendu. Les autres arrivent déjà
       // lissées : vCoupeN, comme avant. vPan : la direction de son pan pour peindre leurs rangs (modeles3d.js, pansDeRangs)
       .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
         vCoupeN = normalize(mat3(modelMatrix) * objectNormal);
+        ${doux ? 'vTouffe = vCoupeN;' : ''}
         vPan = vec2(0.0);
         if (abs(matiere - ${MATIERES.tuiles}.0) < 0.5 || abs(matiere - ${MATIERES.chaume}.0) < 0.5) {
           // (la sorte 0 et le chaume, les seules à qui l'atelier donne un pan : voir pansDeRangs ; une autre sorte y a sa graine)
@@ -934,11 +1067,12 @@ export function matieresStyle(THREE, style, { anisotropie = 4 } = {}) {
           }
         }`)
       // (doux : vRepos, la place du sommet dans le monde sans le vent ; les feuilles peintes y tiennent, elles ne glissent pas sur l'arbre qui bouge)
-      .replace('#include <begin_vertex>', `#include <begin_vertex>${doux ? '\nvRepos = (modelMatrix * vec4(transformed, 1.0)).xyz;' : ''}\ntransformed += souffleObjet(transformed, saison);\nif (tombee(saison)) transformed = vec3(0.0);`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>${doux ? '\nvRepos = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvArete = vec2(areteA, areteB);' : ''}\ntransformed += souffleObjet(transformed, saison);\nif (tombee(saison)) transformed = vec3(0.0);`)
       .replace('#include <project_vertex>', '#include <project_vertex>\nvLisse = mat3(modelMatrix) * contour;\nvSaison = saison;\nvMatiere = matiere;\nvLueur = abs(saison.x - 8.0) < 0.5 ? 1.0 : abs(saison.x - 9.0) < 0.5 ? 2.0 : abs(saison.x - 10.0) < 0.5 ? 3.0 : abs(saison.x - 14.0) < 0.5 ? 4.0 : 0.0;\nvCoupe = (modelMatrix * vec4(transformed, 1.0)).xyz;');
     eclairerParLampes(s, lampes);
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying float vMatiere;\nvarying float vLueur;\nvarying vec3 vLisse;\nvarying vec3 vSaison;\nvarying vec2 vPan;\nuniform float lueur;${COUPE_GLSL}${PEINDRE_GLSL}${SAISONS_GLSL}${ABRI_GLSL}${doux ? `\nvarying vec3 vRepos;${FEUILLES_GLSL}` : ''}`)
+      .replace('#include <common>', `#include <common>\nvarying float vMatiere;\nvarying float vLueur;\nvarying vec3 vLisse;\nvarying vec3 vSaison;\nvarying vec2 vPan;\nuniform float lueur;${COUPE_GLSL}${PEINDRE_GLSL}${SAISONS_GLSL}${ABRI_GLSL}${doux ? `\nvarying vec3 vRepos;${FEUILLES_GLSL}${ARETES_GLSL}` : ''}`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>${doux ? '\nif (dot(areteVue, areteVue) > 0.0) normal = normalize(normal + (viewMatrix * vec4(areteVue, 0.0)).xyz);' : ''}`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         // (les croisillons des shōji, la nuit : de loin, ils prennent un peu de la lumière du papier, la fenêtre devient
         // une vitre de papier allumée ; de près, ils restent sombres)
@@ -948,7 +1082,7 @@ export function matieresStyle(THREE, style, { anisotropie = 4 } = {}) {
         else if (vLueur > 0.5) totalEmissiveRadiance += mix(diffuseColor.rgb, vec3(1.0, 0.78, 0.45), 0.55 * (1.0 - clamp(diffuseColor.r - diffuseColor.b, 0.0, 1.0))) * 1.1 * lueur;`)
       .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\ncoupe();')
       // (le style doux : les feuillages et l'herbe des modèles à l'ombre, d'un vert plus froid, style.verdure)
-      .replace('#include <aomap_fragment>', REFLETS_DECOR + (style.verdure ? `
+      .replace('#include <aomap_fragment>', REFLETS_DECOR + (style.ombre ? OMBRE_BLEUE(style.ombre.decor) : '') + (style.verdure ? `
         {
           float sv = floor(vSaison.x + 0.5);
           if (sv > 20.5) sv -= 20.0;
@@ -959,8 +1093,12 @@ export function matieresStyle(THREE, style, { anisotropie = 4 } = {}) {
           vec3 nf = normalize(cross(dFdx(vCoupe), dFdy(vCoupe)));
           float couche = floor(vMatiere + 0.5);
           diffuseColor.rgb = feuillageSaison(diffuseColor.rgb, vSaison.x, vSaison.z, vSaison.y, vCoupe, true);
-          ${doux ? 'vec3 peint = feuilles(diffuseColor.rgb, couche, nf);' : 'vec3 peint = peindre(diffuseColor.rgb, couche, vCoupe, nf, vPan);'}
+          ${doux ? `vec3 peint = feuilles(diffuseColor.rgb, couche, nf);
+          // (la roche : le dessus clair, un peu chaud, les flancs plus froids ; le relief se lit de loin)
+          if (couche == ${MATIERES.roche}.0) peint *= mix(vec3(0.84, 0.85, 0.94), vec3(1.2, 1.16, 1.1), smoothstep(-0.15, 0.9, nf.y));
+          peint *= adoucir(nf);` : 'vec3 peint = peindre(diffuseColor.rgb, couche, vCoupe, nf, vPan);'}
           diffuseColor.rgb = neigeFeuillage(peint, vSaison.x, nf, vLisse, vCoupe, saisons.z > 0.001 ? abrite(vCoupe) : 0.0);
+          ${doux ? 'if (partVue < 0.12) discard;\n          diffuseColor.a = partVue;' : ''}
         }`);
   };
   corps.customProgramCacheKey = () => (doux ? 'corps-decor-doux' : 'corps-decor');
@@ -973,6 +1111,37 @@ export function matieresStyle(THREE, style, { anisotropie = 4 } = {}) {
       .replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed += souffleObjet(transformed, saison);\nif (tombee(saison)) transformed = vec3(0.0);');
   };
   profondeur.customProgramCacheKey = () => 'profondeur-vent';
+  // (le style doux : l'ombre des feuillages est ajourée, 2026-12-22 : des trouées en forme de fleur, où passe le soleil. Leur place se compte en travers de la
+  // lumière, la même pour tout ce que traverse un rayon : la trouée va jusqu'au sol, aux murs, aux toits ; elle remue un peu avec le vent)
+  if (doux) {
+    const sansTrou = profondeur.onBeforeCompile;
+    profondeur.onBeforeCompile = (s) => {
+      sansTrou(s);
+      s.vertexShader = s.vertexShader
+        .replace('#include <common>', '#include <common>\nvarying vec3 vTrou;')
+        .replace('#include <project_vertex>', `#include <project_vertex>
+          {
+            float so = floor(saison.x + 0.5);
+            if (so > 20.5) so -= 20.0;
+            vec3 pm = (modelMatrix * vec4(transformed, 1.0)).xyz;
+            vTrou = vec3((mat3(viewMatrix) * pm).xy + 0.05 * sin(ventTemps * vec2(1.1, 0.8) + pm.xz * 0.15) * ventForce, (so > 0.5 && so < 4.5) || so == 12.0 ? 1.0 : 0.0);
+          }`);
+      s.fragmentShader = s.fragmentShader
+        .replace('#include <common>', `#include <common>
+          varying vec3 vTrou;
+          float hasardT(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+          bool trouee(vec2 p) {
+            p /= 0.62;
+            vec2 i = floor(p);
+            float h = hasardT(i);
+            if (h > 0.46) return false;
+            vec2 d = fract(p) - 0.5 - (vec2(hasardT(i + 3.1), hasardT(i + 7.7)) - 0.5) * 0.3;
+            return length(d) < (0.2 + 0.28 * h) * (0.82 + 0.18 * cos(5.0 * atan(d.y, d.x) + h * 40.0));
+          }`)
+        .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif (vTrou.z > 0.5 && trouee(vTrou.xy)) discard;');
+    };
+    profondeur.customProgramCacheKey = () => 'profondeur-vent-ajouree';
+  }
   // les personnages : deux tons nets (la rampe par défaut de three.js, adoucie sur un pixel), jamais effacés ;
   // les lampes les éclairent aussi
   // (le style doux : une rampe à eux, un passage un peu adouci, style.rampe.perso ; sans trait pour les cerner, deux tons trop nets
@@ -999,6 +1168,7 @@ export function matieresStyle(THREE, style, { anisotropie = 4 } = {}) {
   // (le sable d'une dune, lieu.dunes : DUNES_GLSL)
   const dunes = { value: new THREE.Vector4(0, 0.7, 0.7, 0) };
   sol.onBeforeCompile = (s) => {
+    ombreNette(s);
     Object.assign(s.uniforms, communs, carte, { saisons });
     eclairerParLampes(s, lampes);
     Object.assign(s.uniforms, canopee, ombreSol, abri, { eauSol, dunes });
@@ -1006,7 +1176,7 @@ export function matieresStyle(THREE, style, { anisotropie = 4 } = {}) {
       .replace('#include <common>', '#include <common>\nattribute float motif;\nvarying float vMotif;\nvarying vec3 vMonde;\nvarying vec3 vMondeN;')
       .replace('#include <project_vertex>', '#include <project_vertex>\nvMotif = motif;\nvMonde = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvMondeN = mat3(modelMatrix) * objectNormal;');
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', `#include <common>\n${doux ? '#define STYLE_DOUX\n' : ''}varying float vMotif;\nvarying vec3 vMonde;\nvarying vec3 vMondeN;${style.verdure ? '\nfloat coucheSol = 0.0;' : ''}${BRUIT_GLSL}${PEINDRE_GLSL}${PEINDRE_SOL_GLSL}${CARTE_SOL_GLSL}${ABRI_GLSL}${SOL_SAISON_GLSL}${CAUSTIQUES_GLSL}${OMBRE_SOL_GLSL}${DUNES_GLSL}`)
+      .replace('#include <common>', `#include <common>\n${doux ? '#define STYLE_DOUX\n' : ''}varying float vMotif;\nvarying vec3 vMonde;\nvarying vec3 vMondeN;${style.ombre ? '\nuniform float lueur;' : ''}${style.verdure ? '\nfloat coucheSol = 0.0;' : ''}${BRUIT_GLSL}${PEINDRE_GLSL}${PEINDRE_SOL_GLSL}${CARTE_SOL_GLSL}${ABRI_GLSL}${SOL_SAISON_GLSL}${CAUSTIQUES_GLSL}${OMBRE_SOL_GLSL}${DUNES_GLSL}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
         {
           float couche = floor(vMotif + 0.5);
@@ -1014,6 +1184,9 @@ export function matieresStyle(THREE, style, { anisotropie = 4 } = {}) {
           if (lireCarteSol(vMonde.xz, couleur, couche)) diffuseColor.rgb = couleur;
           ${style.herbe ? `// (le style doux : l'herbe plus claire et plus jaune, style.herbe)
           if (couche == ${MATIERES.herbe}.0) diffuseColor.rgb *= vec3(${style.herbe.map((v) => v.toFixed(3)).join(', ')});` : ''}
+          ${style.solTeinte ? Object.entries(style.solTeinte).map(([m, t]) => `if (couche == ${MATIERES[m]}.0) diffuseColor.rgb *= vec3(${t.map((v) => v.toFixed(3)).join(', ')});`).join('\n          ') : ''}
+          ${doux ? `// (la neige fraîche garde son relief : jamais tout à fait blanche)
+          if (couche == ${MATIERES.neige}.0) diffuseColor.rgb = min(diffuseColor.rgb, vec3(0.8, 0.84, 0.93));` : ''}
           ${style.verdure ? 'coucheSol = couche;' : ''}
           // de grandes taches plus ou moins claires : la texture ne se voit pas se répéter
           diffuseColor.rgb *= 0.94 + 0.12 * bruitLisse(vMonde.xz * 0.13);
@@ -1022,11 +1195,13 @@ export function matieresStyle(THREE, style, { anisotropie = 4 } = {}) {
           vec3 peint = peindreSol(diffuseColor.rgb, couche, vMonde, nl);
           if (dunes.x > 0.5 && couche > 0.5 && couche < 1.5) peint = sableDunes(peint, vMonde, nl);
           diffuseColor.rgb = solSaison(peint, couche, vMonde, nl);
+          ${doux ? 'if (saisons.z > 0.001) diffuseColor.rgb = min(diffuseColor.rgb, vec3(0.8, 0.84, 0.93));' : ''}
           diffuseColor.rgb *= lireOmbreSol(vMonde.xz);
         }`)
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += caustiques(vMonde);');
     // (le style doux : l'herbe à l'ombre, d'un vert plus froid, style.verdure)
-    if (style.verdure) s.fragmentShader = s.fragmentShader.replace('#include <aomap_fragment>', `#include <aomap_fragment>\nif (coucheSol == ${MATIERES.herbe}.0) reflectedLight.indirectDiffuse *= ${VERDURE(style)};`);
+    if (style.ombre) s.uniforms.lueur = lueur;
+    if (style.verdure) s.fragmentShader = s.fragmentShader.replace('#include <aomap_fragment>', `#include <aomap_fragment>${style.ombre ? OMBRE_BLEUE(style.ombre.sol) : ''}${doux ? `\nreflectedLight.indirectDiffuse *= mix(coucheSol == ${MATIERES.herbe}.0 ? ${VERDURE(style)} : vec3(1.0), vec3(1.45, 1.0, 0.86), petaleVu);` : `\nif (coucheSol == ${MATIERES.herbe}.0) reflectedLight.indirectDiffuse *= ${VERDURE(style)};`}`);
   };
   sol.customProgramCacheKey = () => (doux ? 'sol-carte-doux' : 'sol-carte');
 
@@ -1109,6 +1284,8 @@ export function matieresStyle(THREE, style, { anisotropie = 4 } = {}) {
       .replace('#include <common>', '#include <common>\nvarying float vLumP;\nuniform float lueur;')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vLumP * (0.35 + 0.9 * lueur);')
       .replace('#include <aomap_fragment>', LISERE_PERSO);
+    // (le style doux : 0 dans l'alpha de l'image, la passe finale y pose un contour fin)
+    if (style.rendu.contour) s.fragmentShader = s.fragmentShader.replace('#include <dithering_fragment>', '#include <dithering_fragment>\ngl_FragColor.a = 0.0;');
   }
   /**
    * Un personnage qui se mouille (le joueur, Kon) : sous la ligne d'eau (ligne : en mètres au-dessus des pieds,
@@ -1141,6 +1318,8 @@ export function matieresStyle(THREE, style, { anisotropie = 4 } = {}) {
     return { materiel: faire(), materielPlie: faire(), ...u };
   };
   return {
+    versSoleil,
+    aretes,
     corps, corpsPerso, corpsPersoPlie, sol, trait: creerTrait(true, epaisseurs.decor), traitPerso: creerTrait(false, epaisseurs.perso),
     brume, coupe, ecran, epaisseurs, carte, canopee, ombreSol, abri, eauSol, dunes, details, vent, profondeur, persoMouille, lueur, lampes, saisons,
   };
@@ -1348,6 +1527,7 @@ export function passeFinale(THREE, style, { echantillons = 4, flou = true, zInve
     ${K ? 'uniform sampler2D creux;\n    uniform vec3 teinteCreux;' : ''}
     uniform vec2 texel, texelReduit, ecran;
     uniform float force, saturation, vignette, forceLueur;
+    ${R.contour ? 'uniform float traitPerso, epaisseur;' : ''}
     uniform mat4 inverse;
     uniform vec3 oeil, valleeCouleur;
     uniform float valleeBas, valleeHaut, valleeForce, valleeDebut;
@@ -1355,8 +1535,24 @@ export function passeFinale(THREE, style, { echantillons = 4, flou = true, zInve
     in vec2 vUv;
     out vec4 sortie;
     void main() {
-      vec3 c = texture(image, vUv).rgb;
+      ${R.contour ? 'vec4 c4 = texture(image, vUv);\n      vec3 c = c4.rgb;' : 'vec3 c = texture(image, vUv).rgb;'}
       float dp = texture(profondeur, vUv).r;
+      ${R.contour ? `
+      // le contour des personnages : ce pixel n'en est pas un (alpha 1), un voisin en est un (alpha 0), et il est devant lui ; ou bien c'en est un, et le voisin,
+      // lui aussi un personnage, est nettement plus loin (un bras devant le corps, une tête devant l'autre)
+      if (traitPerso > 0.0) {
+        vec2 px = texel * epaisseur;
+        vec4 A = vec4(texture(image, vUv + vec2(px.x, 0.0)).a, texture(image, vUv - vec2(px.x, 0.0)).a, texture(image, vUv + vec2(0.0, px.y)).a, texture(image, vUv - vec2(0.0, px.y)).a);
+        float moins = min(min(A.x, A.y), min(A.z, A.w));
+        if (moins < 0.6) {
+          vec4 D = vec4(metres(texture(profondeur, vUv + vec2(px.x, 0.0)).r), metres(texture(profondeur, vUv - vec2(px.x, 0.0)).r), metres(texture(profondeur, vUv + vec2(0.0, px.y)).r), metres(texture(profondeur, vUv - vec2(0.0, px.y)).r));
+          float ici = metres(dp), t = 0.0, proche = min(min(D.x, D.y), min(D.z, D.w));
+          if (c4.a > 0.5) t = (1.0 - moins) * step(proche, ici - 0.02);
+          else t = 0.8 * smoothstep(0.05, 0.12, ici - proche);
+          t *= traitPerso * (1.0 - smoothstep(${R.contour.debut.toFixed(1)}, ${R.contour.fin.toFixed(1)}, min(ici, proche)));
+          c *= mix(vec3(1.0), vec3(${R.contour.teinte.map((v) => v.toFixed(3)).join(', ')}), t);
+        }
+      }` : ''}
       // (au bord d'une chose proche, devant le lointain, le pixel mêle leurs deux couleurs mais n'a qu'une profondeur, souvent
       // celle du lointain : flouté ou embrumé comme lui, il se couvrait d'un trait clair, qui scintillait le long des troncs
       // fins, 2026-10-30, les Trente Bouddhas. Là où le flou ou la brume de la vallée commencent, on prend la plus proche des
@@ -1381,7 +1577,7 @@ export function passeFinale(THREE, style, { echantillons = 4, flou = true, zInve
       ${K ? '// (l\'ombre au creux des choses ; lue un demi-pixel de la demi-image plus loin : son flou de 4 × 4 penche d\'autant)\n      c *= mix(teinteCreux, vec3(1.0), texture(creux, vUv + texel).r);' : ''}
       if (forceLueur > 0.0) c += texture(lueur, vUv).rgb * forceLueur;
       float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
-      c = max(mix(vec3(l), c, saturation), 0.0);
+      ${style.doux ? '// (les couleurs déjà vives, l\'herbe au soleil, le sont à peine plus)\n      float vif = max(c.r, max(c.g, c.b));\n      vif = (vif - min(c.r, min(c.g, c.b))) / max(vif, 1e-4);\n      c = max(mix(vec3(l), c, 1.0 + (saturation - 1.0) * (1.25 - vif)), 0.0);' : 'c = max(mix(vec3(l), c, saturation), 0.0);'}
       vec2 v = vUv - 0.5;
       c *= 1.0 - vignette * smoothstep(0.45, 0.95, length(v * vec2(ecran.x / ecran.y, 1.0)) / 1.1);
       ${K && voirCreux ? 'c = vec3(texture(creux, vUv + texel).r); c *= c;' : ''}
@@ -1392,7 +1588,7 @@ export function passeFinale(THREE, style, { echantillons = 4, flou = true, zInve
     image: { value: image.texture }, profondeur: { value: profondeur }, reduite: { value: reduite.texture },
     texel, texelReduit, ecran: { value: new THREE.Vector2(1, 1) }, force: { value: flou ? R.flou.force : 0 },
     saturation: { value: R.saturation }, vignette: { value: R.vignette }, pres, loin, debut, fin,
-    lueur: { value: lumA.texture }, forceLueur, ...vallee,
+    lueur: { value: lumA.texture }, forceLueur, ...vallee, ...(R.contour ? { traitPerso: { value: R.contour.force }, epaisseur: { value: 1 } } : {}),
     ...(K ? { creux: { value: creuxDoux.texture }, teinteCreux: { value: new THREE.Vector3(...K.teinte) } } : {}),
   });
   const texelLueur = new THREE.Vector2(1, 1);
@@ -1401,6 +1597,8 @@ export function passeFinale(THREE, style, { echantillons = 4, flou = true, zInve
   return {
     /** Le lointain flou commence à d mètres et l'est tout à fait à f (un lieu aux grandes vues dégagées : plus loin que le style). */
     reglerFlou(d, f) { debut.value = d; fin.value = f; },
+    /** Le trait des personnages (qualite.js) : posé ou non. */
+    trait(oui) { if (R.contour) finale.materiel.uniforms.traitPerso.value = oui ? R.contour.force : 0; },
     /** La taille de l'écran, en pixels réels. */
     dimensionner(l, h) {
       image.setSize(l, h);
@@ -1413,6 +1611,7 @@ export function passeFinale(THREE, style, { echantillons = 4, flou = true, zInve
       // (le flou de la lueur : un pas d'un texel et demi du quart, la même largeur à l'écran quelle que soit sa taille)
       texelLueur.set(1.5 / lq, 1.5 / hq).multiplyScalar(Math.max(0.6, Math.min(1.6, h / 900)));
       finale.materiel.uniforms.ecran.value.set(l, h);
+      if (R.contour) finale.materiel.uniforms.epaisseur.value = Math.max(0.75, h / 900);
       if (K) {
         const ld = Math.max(1, Math.round(l / 2)), hd = Math.max(1, Math.round(h / 2));
         zReduit.setSize(ld, hd);

@@ -3,6 +3,7 @@ ouvrir un lieu dans Edge sans fenêtre (avec la vraie carte graphique), finir le
 Le site doit être servi sur le port 8123 (le serveur « carte-japon »). Options communes : --port, --tel (un téléphone ; --tel --couche : tenu couché ; avec --petit : un petit téléphone couché, 667 × 375), --visiteur (sans le
 mode développeur), --fermee (Yakushima pas encore ouverte), --ancien fichier.js (le fichier du lieu remplacé par celui-là, pour comparer),
 --ancien-moteur fichier.js (balade.js), --ancien-monde fichier.js (monde.js)."""
+import os
 import sys, io
 from pathlib import Path
 from playwright.sync_api import sync_playwright
@@ -29,8 +30,8 @@ class Balade:
         if '--commit' in ARGS:
             import subprocess
             depot = str(Path(__file__).resolve().parents[2]); git = lambda *q: subprocess.run(['git', '-C', depot, *q], capture_output=True).stdout
-            for nom in git('diff', '--name-only', 'HEAD', '--', 'site').decode().split():
-                if nom.endswith('.js'): ctx.route('**/' + nom[len('site/'):] + '*', (lambda c: lambda r: r.fulfill(body=c, content_type='application/javascript'))(git('show', f'HEAD:{nom}')))
+            for nom in git('diff', '--name-only', os.environ.get('REF', 'HEAD'), '--', 'site').decode().split():
+                if nom.endswith('.js'): ctx.route('**/' + nom[len('site/'):] + '*', (lambda c: lambda r: r.fulfill(body=c, content_type='application/javascript'))(git('show', f"{os.environ.get('REF', 'HEAD')}:{nom}")))
         self.tel = tel
         self.erreurs = []
         p.on('crash', lambda *_: print('!!! la page a planté (le navigateur, pas une erreur du jeu)'))

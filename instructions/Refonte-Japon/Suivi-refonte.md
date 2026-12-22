@@ -3,7 +3,7 @@
 Cahier des charges : `Prompt-Opus-Japon.md` (même dossier), les six planches de `Planches/`, les quatre captures de `Originaux/`. Demande du propriétaire du 2026-12-22.
 Cette fiche se met à jour à chaque lot : ✅ fini et vérifié · 🟡 fait, à vérifier ou à finir · ⬜ à faire.
 
-**Où l'on est :** étape 1 (personnages et animaux) finie : les héros, leurs tenues, les habitants, les six compagnons, Bunbuku, les animaux du décor et les épouvantails de Nagoro. L'étape 2 (lieux et lumière) commence par le village de Nagoro. Tout est dans le style « doux », en mode développeur : les visiteurs voient toujours le style d'avant, jusqu'au feu vert du propriétaire (`GRAPHISMES_EN_ESSAI = false`).
+**Où l'on est :** les trois étapes sont faites, dans les 17 lieux : personnages et animaux, lumière et décors, mini-carte et réglages d'image. Tout est dans le style « doux », en mode développeur : les visiteurs voient toujours le style d'avant, jusqu'au feu vert du propriétaire (`GRAPHISMES_EN_ESSAI = false`). Reste à faire : l'essai sur de vrais téléphones (§ 5), puis les retouches que le propriétaire demandera.
 
 ## 1. Audit de l'existant (2026-12-22)
 
@@ -51,16 +51,47 @@ Cette fiche se met à jour à chaque lot : ✅ fini et vérifié · 🟡 fait, �
 - ✅ Assis, à dos de chameau, en barque, sur la planche de sable, dans la bouée de neige, au shamisen : vus ; changer de lieu au milieu d'un geste : l'autre lieu s'ouvre normalement
 
 **Étape 2. Lieux et lumière**
-- ⬜ Lumière commune : ombres bleu-violet, soleil chaud, contours fins sur les silhouettes importantes
-- ⬜ Village (pilote, Nagoro) : cerisiers en bouquets, taches de lumière sous les arbres, rivière turquoise, pont repérable, pétales
-- ⬜ Neige (Iiyama) · ⬜ Dunes (Tottori) · ⬜ Sources (Beppu) · ⬜ les treize autres, chacun sa palette et un ou deux effets
-- ⬜ Nagoro, surfaces confondues qui existaient déjà : porte bleue de l'école et gradins (17,5 ; 19,4), bois des deux abribus (−20,7 ; −68,4) et (−20 ; −74,6), petits points (−2 ; −44,3), (−0,8 ; −43,8), (77,5 ; 64,1)
-- ⬜ Chevauchements, objets flottants, surfaces qui clignotent, collisions (diagonales, murs fins, escaliers, ponts, pentes, à 30 images par seconde)
+- ✅ Lumière commune : ombres bleu-violet, soleil chaud, trois tons sur les feuillages, contour fin autour des personnages et des animaux seulement
+- ✅ Arêtes adoucies des poteaux, marches, bancs, ponts, pierres et avant-toits (`ARETES_GLSL`), sans un triangle de plus
+- ✅ Végétation : touffes en grappes, fleurs en bouquets, troncs évasés, ombre ajourée (taches de lumière au sol), trois niveaux de détail
+- ✅ Village (pilote, Nagoro) : cerisiers en bouquets, rivière turquoise et son écume, étoiles rares sur l'eau, pétales
+- ✅ Neige (Iiyama) : ombres lavande, neige jamais tout à fait blanche ; traces de pas et flocons, déjà là
+- ✅ Dunes (Tottori) : vagues de sable à crête claire, dans le sens du vent du lieu, effacées au loin
+- ✅ Sources (Beppu, sauna d'Aogashima) : vapeur moitié moins épaisse, les panneaux restent lisibles ; roches au dessus clair
+- ✅ Les autres lieux : la même lumière et les mêmes matières, chacun sa palette d'avant (tableau § 2 bis)
+- ✅ Ciel : une bande de cumulus peinte une seule fois au chargement
+- ✅ Nagoro, surfaces confondues : corrigées à la source (planches, pierres des murets, porte bleue) ; il reste des points de quelques cm², dont un sur le barrage au loin (1,5 dm²)
+- ✅ Collisions : des courses au hasard à 30 images par seconde dans les 17 lieux (§ 4)
 
 **Étape 3. Mini-carte et téléphone**
-- ⬜ Mini-carte en bas à droite, tout le lieu, nord en haut, flèche ; agrandissement, légende, fermeture ; portrait et paysage
-- ⬜ Réglages Économie, Équilibré, Élevé et mode automatique sans oscillation
-- ⬜ Mémoire après plusieurs lieux, retour d'arrière-plan
+- ✅ Mini-carte en bas à droite, toute la partie du lieu où l'on est, nord en haut, flèche ; agrandissement, légende, fermeture ; portrait, paysage, ordinateur
+- ✅ Réglages Économie, Équilibré, Élevé et mode automatique (il ne fait que descendre pendant une visite : pas d'oscillation)
+- ✅ Mémoire stable après des changements de saison, de nuit, d'orientation ; retour après une absence
+- ⬜ Essai sur un vrai téléphone Android, un iPhone, une tablette, un ordinateur à puce intégrée (§ 5)
+
+## 2 bis. Lieux traités
+
+« Vu » : ouvert dans le nouveau style et regardé en photo, sans erreur dans la console. « Réglé » : quelque chose a été fait pour ce lieu en plus du style commun.
+
+| Lieu | Vu | Réglé pour lui | Mini-carte alignée | Courses au hasard à 30 images/s |
+| --- | --- | --- | --- | --- |
+| itsukushima | ✅ | étoiles sur la mer | ✅ | ✅ |
+| aogashima | ✅ | vapeur du sauna, nuages | ✅ | ✅ |
+| gokayama | ✅ | nuages | ✅ | ✅ |
+| himeji | ✅ | nuages | ✅ | ✅ |
+| takachiho | ✅ | — | ✅ | ✅ |
+| kinkakuji | ✅ | — | ✅ | ✅ |
+| beppu | ✅ | vapeur | ✅ | ✅ |
+| motonosumi | ✅ | — | ✅ | ✅ |
+| sanjubutsu | ✅ | — | ✅ | ✅ |
+| udo | ✅ | — | ✅ | ✅ |
+| yakushima | ✅ | — | ✅ | ✅ |
+| tottori | ✅ | vagues de sable | ✅ | ✅ |
+| tsubosaka | ✅ | — | ✅ | ✅ |
+| iiyama | ✅ | neige | ✅ | ✅ |
+| dogo | ✅ | — | ✅ | ✅ |
+| isaniwa | ✅ | — | ✅ | ✅ |
+| nagoro | ✅ | lieu pilote : rivière, cerisiers, murets | ✅ | ✅ |
 
 ## 3. Action → geste
 
@@ -101,13 +132,39 @@ L'effet a lieu une seule fois, au moment indiqué ; appuyer plusieurs fois n'y c
 | Attitudes | l'héroïne dans 20 attitudes, en yukata, en barque, à dos de chameau, sur la planche, dans la bouée, au shamisen | vues en photo, corrigées |
 | Objet ramassé | les quatre prises vues en photo | un défaut trouvé et corrigé : l'héroïne marchait vers un mauvais point avant de se baisser |
 | Parler à son compagnon | l'aborder de face, de côté, en courant, dans les deux styles | un vieux défaut corrigé : il traversait les jambes de l'héroïne ; il reste maintenant à sa place, tourné vers elle, à 50 cm au moins |
+| Ouverture des 17 lieux, étapes 2 et 3 | `tous.py --dev` | tous s'ouvrent, aucune erreur, les tableaux de Sumi tous trouvés |
+| Style des visiteurs, étapes 2 et 3 | `identique.py`, 51 vues de jour et 9 de nuit | 47 vues de jour et les 9 de nuit : 0 pixel ; 4 vues : 4 à 7 pixels, écart de 1 ou 2 sur 255, invisible |
+| Traverser les murs à 30 images/s | 120 courses au hasard par lieu, en diagonale, contre murs, rampes, escaliers (200 à Nagoro et Himeji) | 0 mur traversé ; deux vraies « sorties » à Yakushima, au bout d'une rambarde de pont, d'où l'on revient à pied (déjà là avant) ; deux images sur 9 000 sous le sol à Itsukushima et autant à Udo, un instant |
+| Caméra et bâtiments | `camera.py`, 100 courses au hasard dans dix lieux | 0 à 1,4 % des images dans un mur, seulement dos collé contre lui : le mur se perce, le voyageur reste visible (comme avant ; la faire monter au-dessus a été essayé et retiré : on ne voyait plus que le chapeau) |
+| Mini-carte | décaler la carte sur les chemins du jeu, 17 lieux ; portrait, paysage, ordinateur | aucun décalage ne tombe mieux que zéro ; ouvrir le plan arrête le monde, rien n'y répond |
+| Mémoire | ouvrir et fermer le plan 12 fois, 12 changements de saison, une nuit, tourner le téléphone 20 fois ; Nagoro et Tsubosaka | stable (+2 Mo de mémoire JavaScript au plus) ; changer de lieu recharge la page : rien ne s'accumule |
+| Retour après une absence | onglet caché 1,5 s puis revenu, en marchant | les touches sont lâchées, il s'arrête, puis remarche ; une longue pause ne le fait jamais sauter (un pas de jeu : 50 ms au plus) |
+| Surfaces confondues, Nagoro | `coplanaires.py --visible` | les six endroits connus corrigés ; restent des points de moins de 45 cm², et 1,5 dm² sur le barrage, au loin |
+| Mémoire du décor (Mo) | avant la refonte / maintenant | Nagoro 262 / 131 ; Tsubosaka 259 / 192 |
+| Chargement (processeur ÷ 4) | avant la refonte / maintenant | Nagoro 15,5 / 12,9 à 16 s ; Tsubosaka 19,4 / 18,1 à 20 s ; Gokayama 14,4 / 15,0 s : à peu près inchangé |
+| Travail de la carte graphique par image, écran de téléphone, profil Élevé puis Économie (avant = étape 1) | `cout_image.py` | Nagoro × 1,02 puis × 0,62 ; Tsubosaka × 0,97 puis × 0,59 ; Takachiho × 0,98 puis × 0,68 ; Gokayama × 0,93 puis × 0,75 ; Kinkaku-ji × 1,19 puis × 0,70 ; Aogashima × 1,28 puis × 0,89 ; la neige × 0,74 puis × 0,60 |
 | Triangles par image, Nagoro | l'écran d'un téléphone, au départ | 0,88 million avant, 0,95 après ; appels de dessin : 237 avant, 181 après |
 
 ## 5. Mesures
 
 Le même trajet à chaque fois (`parcours.py` : 60 s, environ 297 m, course, caméra qui tourne), trois passages, après échauffement.
 
-<!-- MESURES -->(mesures d'après en cours)<!-- /MESURES -->
+<!-- MESURES -->
+« Avant / après » se compare dans une même ligne seulement : les deux séries n'ont pas été faites le même jour ni avec le même navigateur ouvert. Trois passages, donc trois valeurs.
+
+| Appareil et navigateur | Lieu et trajet | Profil et résolution | FPS médians avant / après | Temps par image p95 avant / après | Chutes et anomalies | Verdict |
+| --- | --- | --- | --- | --- | --- | --- |
+| PC du propriétaire (i5-14600KF, RX 7900 GRE), Edge sans fenêtre, écran de téléphone, processeur ÷ 4 | Nagoro, 295 m · étapes 2 et 3 | Automatique, 390 × 844 × 1,6 | 179, 179, 179 / 179, 179, 179 | 11,1, 5,7, 5,7 ms / 11,2, 5,8, 11,1 ms | pire image 33 ms / 39 ms ; processeur 5,1 ms par image / 6,0 ms (+ 18 %) | tenu sur ce PC |
+| le même | Tsubosaka-dera, 297 m · étapes 2 et 3 | Automatique, 390 × 844 × 1,6 | 152, 152, 152 / 152, 149, 152 | 13,2, 7,2, 7,3 ms / 12,9, 13,0, 7,6 ms | pire image 337 ms / 40 ms ; processeur 6,7 ms / 6,8 ms | tenu sur ce PC |
+| le même | Nagoro, 296 m · étape 1 | 390 × 844 × 1,6 | 92, 90, 91 / 90, 90, 179 | 16,7, 16,7, 16,7 ms / 16,7, 16,7, 16,6 ms | pire image 28 ms / 28 ms | tenu sur ce PC |
+| le même | Tsubosaka-dera, 296 m · étape 1 | 390 × 844 × 1,6 | 90, 179, 91 / 91, 91, 179 | 16,7, 11,2, 11,2 ms / 11,2, 11,2, 11,2 ms | pire image 61 ms / 28 ms | tenu sur ce PC |
+| Téléphone Android modeste, Chrome | — | — | non testée | non testée | — | à faire |
+| iPhone, Safari | — | — | non testée | non testée | — | à faire |
+| Tablette | — | — | non testée | non testée | — | à faire |
+| Ordinateur à puce graphique intégrée | — | — | non testée | non testée | — | à faire |
+
+Ces mesures disent que la refonte n'alourdit presque pas le travail du processeur. Elles ne prouvent pas les 30 images par seconde sur un téléphone modeste : la carte graphique de ce PC est des dizaines de fois plus puissante que la sienne. C'est pour ce doute-là que le mode automatique et le profil Économie existent. La session continue de dix minutes sur un téléphone (chauffe) est aussi à faire.
+<!-- /MESURES -->
 
 **Comment tester un vrai téléphone** : ouvrir la balade en mode développeur, aller à Nagoro puis à Tsubosaka-dera, courir une minute en tournant la caméra ; noter le modèle, le navigateur, et si l'image saccade ou si le téléphone chauffe au bout de dix minutes.
 
@@ -115,3 +172,4 @@ Le même trajet à chaque fois (`parcours.py` : 60 s, environ 297 m, course, cam
 
 - 2026-12-22 · audit, inventaire et mesures de départ ; héros, habitants, gestes et Kon refaits dans le style doux. Prochaine étape : les cinq autres compagnons, Bunbuku et les animaux du décor, puis la lumière du village pilote.
 - 2026-12-22 (soir) · étape 1 finie : les six compagnons, Bunbuku, les animaux, les épouvantails, les tenues, les poses ; deux défauts anciens corrigés (le point où l'on se baisse, le compagnon qui traversait les jambes). Prochaine étape : la lumière et les arbres de Nagoro.
+- 2026-12-22 (nuit) · étapes 2 et 3 finies dans les 17 lieux, en mode développeur : lumière, arbres, eau, neige, sable, vapeur, ciel, arêtes adoucies, mini-carte, réglages d'image ; mémoire du décor divisée par deux au village. Prochaine étape : l'essai du propriétaire sur son téléphone (§ 5), ses retouches, puis son feu vert pour les visiteurs.

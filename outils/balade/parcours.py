@@ -45,8 +45,10 @@ ROULER = """([pts, duree]) => new Promise((fin) => {
   };
   requestAnimationFrame(f); })"""
 DEPOT = Path(__file__).resolve().parents[2]
-CHANGES = [f for f in subprocess.run(['git', '-C', str(DEPOT), 'diff', '--name-only', 'HEAD', '--', 'site'], capture_output=True, text=True).stdout.split() if f.endswith('.js')] if '--avant' in ARGS else []
-AVANT = {f: subprocess.run(['git', '-C', str(DEPOT), 'show', f'HEAD:{f}'], capture_output=True).stdout for f in CHANGES}
+import os
+REF = os.environ.get('REF', 'HEAD')  # (la version « avant » : le dernier commit, ou celui que donne la variable REF)
+CHANGES = [f for f in subprocess.run(['git', '-C', str(DEPOT), 'diff', '--name-only', REF, '--', 'site'], capture_output=True, text=True).stdout.split() if f.endswith('.js')] if '--avant' in ARGS else []
+AVANT = {f: subprocess.run(['git', '-C', str(DEPOT), 'show', f'{REF}:{f}'], capture_output=True).stdout for f in CHANGES}
 def servir(corps): return lambda route: route.fulfill(body=corps, content_type='application/javascript')
 # le témoin : un calcul toujours pareil, avant et après la passe ; plus long que d'habitude, un autre programme occupait le PC : la passe ne compte pas
 TEMOIN = "() => { const m = []; for (let k = 0; k < 9; k++) { const t = performance.now(); let x = 0; for (let i = 0; i < 4e6; i++) x += Math.sqrt(i) * 1e-9; m.push(performance.now() - t + x * 0); } return m.sort((a, b) => a - b)[4]; }"

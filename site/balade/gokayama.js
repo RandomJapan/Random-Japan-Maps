@@ -2523,7 +2523,8 @@ export function construire(ctx) {
         a.boule(r * s, P.nuage, { x: x + dx * s, y: y + dy * s, z: z + dz * s, sy: 0.7 }, 1);
       }
     }
-    poser(a.fin(0, false), 0, 0, { y: 0, ombre: false });
+    // (le style doux a les siens, peints dans le ciel : nuages.js)
+    if (!ctx.perso?.doux) poser(a.fin(0, false), 0, 0, { y: 0, ombre: false });
   }
 
   // ---------------------------------------------------------------- Le secret : les lucioles des Heike

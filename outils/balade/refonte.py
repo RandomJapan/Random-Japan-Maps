@@ -13,7 +13,7 @@
 Options : --style doux|encre (doux), --port 8127 (le serveur « balade-essais » : plusieurs onglets à la fois), --lieux village,neige (seulement celles-là), --tenue 'fille={"tete":"…"}',
 --essai DOSSIER2 (les .js de DOSSIER2, rangés comme dans site/, remplacent ceux du site pour cette page seulement : essayer sans rien changer à ce qui est servi).
 Chaque commande écrit ses images et une planche dans DOSSIER. Plusieurs onglets travaillent ensemble."""
-import sys, json, asyncio, math
+import sys, json, asyncio, math, re
 from pathlib import Path
 from playwright.async_api import async_playwright
 from PIL import Image, ImageDraw, ImageFont
@@ -54,12 +54,20 @@ async def charger(p, url, stockage):
             print('   (chargement raté, on recommence :', str(e)[:80].replace(chr(10), ' '), ')')
 
 def servir(f):
-    async def rep(r): await r.fulfill(body=f.read_text(encoding='utf-8'), content_type='application/javascript')
+    genre = {'.css': 'text/css', '.html': 'text/html'}.get(f.suffix, 'application/javascript')
+    async def rep(r): await r.fulfill(body=f.read_text(encoding='utf-8'), content_type=genre)
     return rep
+
+async def remplacer(ctx):
+    """--essai : les fichiers .js, .css et index.html du dossier d'essai prennent la place de ceux du site, pour cette page seulement."""
+    for f in (Path(ESSAI).rglob('*.*') if ESSAI else []):
+        chemin = f.relative_to(ESSAI).as_posix()
+        if f.name == 'index.html': await ctx.route(re.compile(r'^https?://[^/]+/' + re.escape(chemin[:-10]) + r'(\?.*)?$'), servir(f))
+        elif f.suffix in ('.js', '.css'): await ctx.route('**/' + chemin + '*', servir(f))
 
 async def ouvrir(nav, lieu, compagnon='kon', perso='fille', taille=(1600, 786), stockage=None):
     ctx = await nav.new_context(viewport={'width': taille[0], 'height': taille[1]}); p = await ctx.new_page()
-    for f in (Path(ESSAI).rglob('*.js') if ESSAI else []): await ctx.route('**/' + f.relative_to(ESSAI).as_posix() + '*', servir(f))
+    await remplacer(ctx)
     p.on('pageerror', lambda e: print('ERREUR page :', e))
     p.on('console', lambda m: print('console :', m.text[:300]) if m.type in ('error', 'warning') and 'supported source' not in m.text and 'GPU stall' not in m.text else None)
     url = f'http://localhost:{PORT}/balade/?lieu={lieu}&perso={perso}&langue=fr&compagnon={compagnon}&style={STYLE}'

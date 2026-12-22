@@ -182,6 +182,8 @@ const solDetaille = (x0, z0, x1, z1) => {
 
 // ---------------------------------------------------------------- Le sol, sa couleur
 const ARBRES_SOL = [];
+/** Les graviers du style doux : la teinte d'origine → la sienne, rosée. */
+const ROSE = { '#cfc8b8': '#d9c3b6', '#c3bcab': '#ceb6aa', '#c9c1ae': '#d6bfb0', '#bcb49f': '#cab2a3', '#d8cfba': '#e0cbbb', '#cdc3ab': '#d5beae', '#bfb7a2': '#c9b3a4', '#b0a78f': '#bca596' };
 /** Le sol (sa couleur et sa matière, textures.js) en x, z, à la hauteur h. */
 function aspectSol(P, x, z, h) {
   const b = bruitDoux(x, z, 5), b2 = bruitDoux(x + 9, z + 4, 1.6);
@@ -327,6 +329,7 @@ export function construire(ctx) {
     monde.chemin(ROUTE.filter((p) => p[2] > S_NORD - 8 && p[2] < S_SUD + 8).map((p) => [p[0], p[1], 0]), DEMI_ROUTE, { sol: 'pierre' });
   }
   /** Une glissière de tubes blancs (ガードパイプ) le long des points [x, z] : ses poteaux, ses trois tubes, et ce qui arrête devant. */
+  const DX = !!ctx.perso?.doux;
   const glissiere = (pts, o = {}) => {
     const h = o.h ?? 0.86, yy = (q) => o.y ?? terrain(q[0], q[1]);
     for (let i = 0; i + 1 < pts.length; i++) {
@@ -335,9 +338,11 @@ export function construire(ctx) {
       for (let j = 0; j <= n; j++) {
         if (j === n && i + 2 < pts.length) continue;
         const f = j / n, x = A[0] + (B[0] - A[0]) * f, z = A[1] + (B[1] - A[1]) * f, y = yA + (yB - yA) * f;
-        a.cylindre(0.05, 0.05, h + 0.25, 7, GARDE, { x, y: y + (h - 0.25) / 2 + 0.02, z }).boule(0.056, GARDE, { x, y: y + h + 0.02, z, sy: 0.6 }, 1);
+        // (le style doux : des poteaux ronds plus épais, coiffés d'un bouton, et des tubes plus gros : la rambarde se lit de loin)
+        if (DX) a.cylindre(0.078, 0.082, h + 0.27, 10, GARDE, { x, y: y + (h - 0.25) / 2 + 0.03, z }).boule(0.108, GARDE, { x, y: y + h + 0.05, z, sy: 0.55 }, 2);
+        else a.cylindre(0.05, 0.05, h + 0.25, 7, GARDE, { x, y: y + (h - 0.25) / 2 + 0.02, z }).boule(0.056, GARDE, { x, y: y + h + 0.02, z, sy: 0.6 }, 1);
       }
-      for (const k of [0.97, 0.66, 0.35]) a.baton([A[0], yA + h * k, A[1]], [B[0], yB + h * k, B[1]], 0.028, GARDE, 6);
+      for (const k of DX ? [0.93, 0.6, 0.27] : [0.97, 0.66, 0.35]) a.baton([A[0], yA + h * k, A[1]], [B[0], yB + h * k, B[1]], DX ? 0.043 : 0.028, GARDE, DX ? 8 : 6);
       monde.mur(A[0], A[1], B[0], B[1], 0.34, o.bas, o.haut);
     }
   };
@@ -361,7 +366,8 @@ export function construire(ctx) {
       for (let v = 0; v < nh; v++) for (let u = 0; u < nl; u++) {
         const q = hasard(i * 31 + u * 7.3, v * 5.1 + A[0]), dec = v % 2 ? 0.5 : 0, lu = (l / nl) * (0.94 + 0.1 * q);
         const uu = Math.min(l - lu / 2 + 0.05, Math.max(lu / 2 - 0.05, ((u + 0.5 + dec * 0.6) * l) / nl)) - l / 2;
-        a.boite(lu, h / nh + 0.02, e * (0.9 + 0.16 * q), q > 0.82 ? MOUSSE : q > 0.45 ? PIERRE : PIERRE_F, { ordre: 'YXZ', x: cx + Math.cos(ry) * uu, y: y + ((v + 0.5) * h) / nh + (u % 2) * 0.014 + (i % 2) * 0.007 + q * 0.005, z: cz - Math.sin(ry) * uu, ry: ry + (q - 0.5) * 0.07, nuance: 0.07 });
+        // (son épaisseur, par crans : deux pierres voisines n'ont jamais le même nu)
+        a.boite(lu, h / nh + 0.02, e * (0.9 + 0.02 * (Math.floor(q * 7) + (u % 2) * 0.5 + (v % 2) * 0.25)), q > 0.82 ? MOUSSE : q > 0.45 ? PIERRE : PIERRE_F, { ordre: 'YXZ', x: cx + Math.cos(ry) * uu, y: y + ((v + 0.5) * h) / nh + (u % 2) * 0.014 + (i % 2) * 0.007 + q * 0.005, z: cz - Math.sin(ry) * uu, ry: ry + (q - 0.5) * 0.07, nuance: 0.07 });
       }
       if (o.arrete !== false) monde.mur(A[0], A[1], B[0], B[1], e / 2 + 0.31, o.bas, o.haut);
     }
@@ -444,7 +450,7 @@ export function construire(ctx) {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
     g.setAttribute('ecume', new THREE.Float32BufferAttribute(ec, 1)); g.setAttribute('sens', new THREE.Float32BufferAttribute(sens, 2)); g.setIndex(idx);
-    g.userData = { couleur: '#4f9a92', largeur: 2 * DEMI_EAU, vif: true };
+    g.userData = { couleur: ctx.perso?.doux ? '#1f8fb8' : '#4f9a92', largeur: 2 * DEMI_EAU, vif: true, dessin: !!ctx.perso?.doux };
     courants.push(g);
     // les rochers : dans l'eau et sur les berges
     for (let i = 0; i < 150; i++) {
@@ -1115,7 +1121,7 @@ export function construire(ctx) {
     for (const F of [O, N, S, E]) { for (let u = -F.l / 2 + 0.2; u < F.l / 2; u += 0.4) a.boite(0.2, H - 0.42, 0.03, TOLE_B2, F(u, H / 2 + 0.19, 0.01, { trait: false, nuance: 0.05 })); for (const s of [-1, 1]) a.boite(0.2, H - 0.3, 0.1, BLANC, F(s * (F.l / 2 - 0.06), H / 2 + 0.1, 0.02)); }
     for (const [u, y, l, h] of [[-2.6, 1.5, 2.0, 1.2], [2.9, 1.5, 1.6, 1.0], [-2.6, 3.65, 1.8, 0.9], [2.4, 3.65, 1.8, 0.9]]) fenetre({ P }, a, O, u, y, l, h, { c: '#8a8f94', vitre: P.vitreVille, e: 0.04, n: 2, traverse: false });
     fenetre({ P }, a, N, 0, 2.0, 2.4, 1.1, { c: '#8a8f94', e: 0.04, n: 2 }); fenetre({ P }, a, S, 0, 2.0, 2.4, 1.1, { c: '#8a8f94', e: 0.04, n: 2 });
-    a.boite(1.6, 2.1, 0.08, '#c9b48c', O(0.35, 1.3, 0.05)).boite(0.7, 1.5, 0.04, '#e8e4d4', O(-0.05, 1.45, 0.1, { trait: false })).boite(0.7, 1.5, 0.04, '#e8e4d4', O(0.75, 1.45, 0.1, { trait: false })).boite(2.2, 0.1, 1.0, ROUILLE, O(0.35, 2.62, 0.5, { rx: 0.14 })).boite(1.8, 0.2, 0.7, PIERRE, O(0.35, 0.1, 0.4));
+    a.boite(1.62, 2.1, 0.08, '#c9b48c', O(0.35, 1.3, 0.05)).boite(0.7, 1.5, 0.04, '#e8e4d4', O(-0.05, 1.45, 0.1, { trait: false })).boite(0.7, 1.5, 0.04, '#e8e4d4', O(0.75, 1.45, 0.1, { trait: false })).boite(2.2, 0.1, 1.0, ROUILLE, O(0.35, 2.62, 0.5, { rx: 0.14 })).boite(1.8, 0.2, 0.7, PIERRE, O(0.35, 0.1, 0.4));
     { const q = O(1.5, 1.9, 0.08); a.boite(0.2, 0.34, 0.12, '#c8302c', q); }
     toitPans({ a, THREE }, MAISON2, H, 2.2, { axe: 'z', deb: 0.7, debP: 0.6, c: ROUILLE, c2: ROUILLE2, bord: ROUILLE_B, pignon: TOLE_B });
     murRect(cx, cz, (x1 - x0) / 2 + 0.06, (z1 - z0) / 2 + 0.06); monde.mur(x0 - 0.35, cz + 0.35 - 0.8, x0 - 0.35, cz + 0.35 + 0.8, 0.5); monde.bloc(x0, x1, z0, z1, 0, H + 2.2);
@@ -1154,7 +1160,7 @@ export function construire(ctx) {
   const DAM_VUE = surLigne(ROUTE, BAIE.s1 - 4.6, -(BAIE.large - 1.5));
 
   // ================================================================ LES CERISIERS : le long de la rivière, dans la cour, autour des maisons (la saison du lieu : le printemps)
-  const ROSES = ['#6f9a4c', '#7aa654', '#668f46'], TRONC_C = '#5a4334';
+  const ROSES = ['#6f9a4c', '#7aa654', '#668f46'], TRONC_C = ctx.perso?.doux ? '#7a5140' : '#5a4334';
   const cerisier = (x, z, h, o = {}) => {
     const y = o.y ?? terrain(x, z);
     morceau(x, z).arbreTouffu(x, z, h, ROSES, { y, bas: y - 0.4, sorte: 'houppierCerisier', caduc: true, graine: hasard(x, z), tronc: TRONC_C, large: 1.28 });
@@ -1638,7 +1644,8 @@ export function construire(ctx) {
       milans: [{ x: -10, z: -20, r: 44, h: 62, sens: 1 }, { x: -40, z: 40, r: 30, h: 52, sens: -1 }],
       herons: [[[-27.2, -44], [-15.2, 16]]],
     },
-    aspectSol: (x, z, h) => aspectSol(P, x, z, h),
+    // (le style doux : le gravier et la terre battue du village, beige rosé, comme sur les planches de la refonte)
+    aspectSol: ctx.perso?.doux ? (x, z, h) => { const [c, m] = aspectSol(P, x, z, h); return [m === M.sable ? ROSE[c] ?? c : c, m]; } : (x, z, h) => aspectSol(P, x, z, h),
     solDetaille,
     etendue: ETENDUE,
     vent: { dir: [0.5, 0.75], force: 0.5 }, oiseaux: ['uguisu', 'milan'], ambiances: ['riviere'],
@@ -1646,7 +1653,7 @@ export function construire(ctx) {
     flou: [130, 520],
     // (une matinée d'avril à 900 m : une lumière claire, un ciel pâle au-dessus des crêtes)
     soleil: [-0.42, 0.7, -0.5],
-    jour: { lumiere: { ciel: '#cfe2f6', sol: '#d8dcae', ambiance: 1.5, soleil: '#fff2d8', force: 2.7 }, cielHaut: '#6fa8dc', horizon: '#e2eef2' },
+    jour: { lumiere: { ciel: '#cfe2f6', sol: '#d8dcae', ambiance: 1.5, soleil: '#fff2d8', force: 2.7 }, ...(ctx.perso?.doux ? { cielHaut: '#3a97f0', horizon: '#d8effc' } : { cielHaut: '#6fa8dc', horizon: '#e2eef2' }) },
     depart,
     photos: {
       heros: { x: 0.6, z: -1.5, cap: 0.35, lacet: PI + 0.9, tangage: 0.14, distance: 5.6 },
@@ -1852,7 +1859,7 @@ function poupee(k, a, x, y, z, cap, T = {}) {
       const G1 = C0.gonfle ? 1 : 0, P1 = G1 ? [[0.0, 0.335], [0.15, 0.325], [0.27, 0.28], [0.345, 0.205], [0.362, 0.135], [0.335, 0.08], [0.292, 0.055]] : [[0.0, 0.312], [0.12, 0.302], [0.215, 0.262], [0.278, 0.19], [0.303, 0.105], [0.304, 0.05], [0.298, 0.02]];
       mettre(tete, new THREE.LatheGeometry(P1.slice().reverse().map(([r, py]) => new THREE.Vector2(r, py)), N(22)), c, { y: CT + (G1 ? 0.035 : 0.045), z: -0.015, rx: G1 ? -0.2 : -0.2, nuance: 0.02 });
       if (G1) cyl(tete, 0.294, 0.296, 0.075, 22, c2, { y: CT + 0.085, z: -0.014, rx: -0.16 });
-      ovale(tete, 0.215, c2, { y: CT + (G1 ? 0.1 : 0.125), z: G1 ? 0.19 : 0.165, rx: G1 ? 0.1 : 0.06, sx: 1.06, sy: 0.13, sz: 0.88 }, 14);
+      ovale(tete, G1 ? 0.2 : 0.215, c2, { y: CT + (G1 ? 0.128 : 0.125), z: G1 ? 0.172 : 0.165, rx: G1 ? -0.04 : 0.06, sx: 1.06, sy: 0.13, sz: 0.84 }, 14);
       if (!G1) ovale(tete, 0.024, c2, { y: CT + 0.335, z: -0.055, sy: 0.7 }, 6);
       if (G1) ovale(tete, 0.032, '#e2b84a', { y: CT + 0.175, z: 0.322, sz: 0.4, trait: false }, 8);
     } else if (cou === 'casquette') {
@@ -1948,8 +1955,9 @@ function pan(a, F, u0, u1, y0, y1, e0, e1, c, c2 = c, o = {}) {
   if (c2 !== c) for (let i = 0; i < n; i++) {
     // (une lame sur deux, un centimètre devant : leur ombre dessine les planches)
     if (i % 2) continue;
+    // (un peu moins haute que sa place : en haut et en bas du pan, son bord ne se confond pas avec celui du fond)
     if (o.debout) a.boite(l / n, h - 0.02, 0.02, c2, F(u0 + ((i + 0.5) * l) / n, (y0 + y1) / 2, e1 + 0.004, { trait: false, nuance: 0.05 }));
-    else a.boite(l - 0.02, h / n, 0.02, c2, F((u0 + u1) / 2, y0 + ((i + 0.5) * h) / n, e1 + 0.004, { trait: false, nuance: 0.05 }));
+    else a.boite(l - 0.02, h / n - 0.008, 0.02, c2, F((u0 + u1) / 2, y0 + ((i + 0.5) * h) / n, e1 + 0.004, { trait: false, nuance: 0.05 }));
   }
 }
 /** Une fenêtre sur la face F : son cadre, ses vitres, ses croisillons (nu travées), l'appui. (y : son milieu ; e : le nu du mur.) */

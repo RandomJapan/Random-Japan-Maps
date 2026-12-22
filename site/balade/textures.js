@@ -13,9 +13,9 @@
 // (la fête de la neige d'Iiyama, 2026-11-20 : la neige, neige — le sol du lieu, ses congères, ses sculptures et ses kamakura)
 // (le style doux, 2026-12-01 : les feuilles, feuilles — les rosettes de feuilles des arbres et des buissons, que la matière du décor pose
 // elle-même sur les feuillages, styles.js ; aucune couleur ne la demande, et le style « encre » ne la dessine pas)
-export const MATIERES = { sable: 1, herbe: 2, estran: 3, dalles: 4, terre: 5, roche: 6, route: 7, sousBois: 8, bois: 9, tuiles: 10, pierre: 11, enduit: 12, feuillage: 13, laque: 14, tole: 15, chaume: 16, or: 17, mousse: 18, neige: 19, feuilles: 20 };
+export const MATIERES = { sable: 1, herbe: 2, estran: 3, dalles: 4, terre: 5, roche: 6, route: 7, sousBois: 8, bois: 9, tuiles: 10, pierre: 11, enduit: 12, feuillage: 13, laque: 14, tole: 15, chaume: 16, or: 17, mousse: 18, neige: 19, feuilles: 20, fleurs: 21 };
 /** La taille d'une répétition de chaque couche, en mètres (la couche 0 ne change rien). */
-export const ECHELLES = [1, 1.3, 1.7, 2.6, 3, 2, 3.2, 2.2, 1.8, 1.3, 1, 1.6, 2.2, 1.1, 2, 1, 2.4, 1.09, 1.5, 2.7, 2.1];
+export const ECHELLES = [1, 1.3, 1.7, 2.6, 3, 2, 3.2, 2.2, 1.8, 1.3, 1, 1.6, 2.2, 1.1, 2, 1, 2.4, 1.09, 1.5, 2.7, 2.1, 1.7];
 
 const N = 256; // texels par côté
 
@@ -455,6 +455,31 @@ const COUCHES_DOUX = {
     const h = f.hasard, g = f.grille(8);
     for (let i = 0; i < 14; i++) f.disque(h() * N, h() * N, 7 + h() * 12, (px, py, couv) => f.mul(px, py, 0.93, couv * (0.3 + g(px, py) * 0.5)));
     for (let i = 0; i < 16; i++) caillou(f, h() * N, h() * N, 1.3 + h() * 1.9, 0.96 + h() * 0.14);
+  },
+  // les fleurs d'un cerisier (2026-12-22) : de petites grappes rondes de pétales, serrées, claires dessus, sombres entre elles (la matière en tire les bords
+  // festonnés de ses trois tons, styles.js, feuilles) ; et, çà et là, une fleur entière à cinq pétales blancs, le cœur jaune (sa couleur à elle : alpha 0)
+  fleurs(f) {
+    const h = f.hasard;
+    f.partout(() => [0.62, 0.6, 0.63]);
+    for (const [q, R, clair] of [[8, 19, 0.84], [8, 16, 1.02], [7, 14, 1.2]]) {
+      for (let j = 0; j < q; j++) for (let i = 0; i < q; i++) {
+        const cx = (i + 0.5 + (h() - 0.5) * 0.9) * N / q, cy = (j + 0.5 + (h() - 0.5) * 0.9) * N / q, r = R * (0.8 + h() * 0.35), t0 = h() * 6.283, ton = clair * (0.95 + h() * 0.1);
+        for (const [d, v] of [[2.2, 0.8], [0, 1]]) {
+          for (let k = 0; k < 5; k++) {
+            const u = t0 + (k / 5) * 6.283;
+            f.disque(cx + Math.cos(u) * r * 0.5 + d * 0.6, cy + Math.sin(u) * r * 0.5 + d, r * 0.52, (x, y, couv) => (d ? f.mul(x, y, v, couv * 0.7) : f.fixer(x, y, [ton, ton, ton], couv)));
+          }
+        }
+      }
+    }
+    const blanc = lineaire('#fff4f8'), rose = lineaire('#ffc4dc'), coeur = lineaire('#ffd447');
+    for (const [fx, fy, r] of [[58, 70, 13], [186, 176, 11.5]]) {
+      const t0 = h() * 6.283;
+      for (let k = 0; k < 5; k++) f.disque(fx + Math.cos(t0 + k * 1.2566) * r + 1, fy + Math.sin(t0 + k * 1.2566) * r + 1.6, r * 0.7 + 1.4, (x, y, couv) => f.mul(x, y, 0.72, couv * 0.7));
+      for (let k = 0; k < 5; k++) f.disque(fx + Math.cos(t0 + k * 1.2566) * r, fy + Math.sin(t0 + k * 1.2566) * r, r * 0.7, (x, y, couv) => f.poser(x, y, blanc, couv));
+      f.disque(fx, fy, r * 0.55, (x, y, couv) => f.poser(x, y, rose, couv * 0.8));
+      f.disque(fx, fy, r * 0.32, (x, y, couv) => f.poser(x, y, coeur, couv));
+    }
   },
   // les feuilles des arbres et des buissons : trois épaisseurs de rosettes (celles du dessous dans l'ombre, celles du dessus au soleil),
   // sur un fond sombre et bleuté ; chaque feuille porte une ombre sur celles du dessous, a sa nervure et son bord
