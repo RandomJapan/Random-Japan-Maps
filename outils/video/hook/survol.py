@@ -7,7 +7,8 @@ Prépa TikTok le fasse tout seul. Google n'ouvre pas ses vues satellite et 3D au
   - la région : Landsat 8, publié par le GSI (国土地理院, l'institut géographique du Japon) ;
   - de près : les photos aériennes du GSI (zoom 18, environ 50 cm par pixel), agrandies autour du lieu par Real-ESRGAN ;
   - le relief : Mapterhorn (le même que la carte).
-Le GSI demande qu'on le cite et qu'on dise que l'image est retouchée : c'est la petite ligne en bas de l'image (CREDIT).
+Le GSI demande qu'on le cite et qu'on dise que l'image est retouchée. Rien n'est écrit dans la vidéo (le propriétaire, 22/12/2026 :
+« Enlève la ») : le crédit va dans la description du post, l'outil de préparation le met dans infos.txt. --credit l'écrit à l'image.
 Sentinel-2 cloudless (EOX) est écarté : payant pour un usage commercial.
 
     python outils/video/hook/survol.py --lieux demandes.json          (l'Outil Prépa : [{nom, lat, lng, sortie}])
@@ -363,7 +364,7 @@ def filmer(nav, lieu, o, travail):
         raise RuntimeError(f"pas de photo aérienne à {lieu['lat']}, {lieu['lng']} : les coordonnées sont-elles au Japon ?")
     net = images.agrandir(o.realesrgan, travail) if o.realesrgan and Path(o.realesrgan).exists() else None
     zoom = o.zoom if net else min(o.zoom, 17.6)
-    reglages = {'lat': lieu['lat'], 'lng': lieu['lng'], 'zoom': zoom, 'incline': o.incline, 'cap': o.cap, 'relief': True, 'net': net, 'credit': CREDIT}
+    reglages = {'lat': lieu['lat'], 'lng': lieu['lng'], 'zoom': zoom, 'incline': o.incline, 'cap': o.cap, 'relief': True, 'net': net, 'credit': CREDIT if o.credit else ''}
     n = o.images or round(o.duree * IPS)
     vues = travail / 'images'
     vues.mkdir()
@@ -422,6 +423,7 @@ def main():
     p.add_argument('--zoom', type=float, default=19.7)
     p.add_argument('--incline', type=float, default=46)
     p.add_argument('--cap', type=float, default=0)
+    p.add_argument('--credit', action='store_true', help="écrire le crédit des images dans la vidéo")
     p.add_argument('--realesrgan')
     p.add_argument('--ffmpeg')
     p.add_argument('--cache', help='un dossier où garder les tuiles (sinon elles sont effacées à la fin)')
