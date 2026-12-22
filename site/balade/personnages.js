@@ -8,11 +8,17 @@
 //  ctx : { THREE, atelier (un atelier vide à chaque appel), P (la palette du style), maillage(fin) → Object3D }.
 // ================================================================
 
+import { formesDaim, formesMarchand } from './animaux.js';
+import { amenerMain, amorti, BRAS, creerJupe, creerMarcheur, creerMembre, creerRessort, JAMBE } from './allures.js';
+import * as FD from './formes.js';
+import { creerFondu, creerPosture, GESTES } from './postures.js';
+import { creerCorpsDoux, FORMES_DOUCES } from './compagnons.js';
+
 /** Un pivot (articulation) placé en x, y, z, avec ses morceaux. */
 function pivot(ctx, x, y, z, ...morceaux) {
   const g = new ctx.THREE.Group();
   g.position.set(x, y, z);
-  for (const m of morceaux) g.add(m);
+  for (const m of morceaux) if (m) g.add(m);
   return g;
 }
 
@@ -32,6 +38,14 @@ function fuseau(THREE, [p0, p1, p2], R, profil, cotes = 12, anneaux = 14) {
     p.setXYZ(i, c[0] + x * r, c[1] - z * r * (dz / l), c[2] + z * r * (dy / l));
   }
   return g;
+}
+
+/** Un atelier dont les cylindres et les boîtes ont des rangs tous les 2,5 cm : un membre fait d'eux plie au coude ou au genou sans se casser. */
+function plusDeRangs(THREE, a) {
+  const n = (h) => Math.max(1, Math.ceil(Math.abs(h) / 0.025));
+  a.cylindre = (rh, rb, h, cotes, c, o) => a.piece(new THREE.CylinderGeometry(rh, rb, h, cotes, n(h)), c, o);
+  a.boite = (l, h, p, c, o) => a.piece(new THREE.BoxGeometry(l, h, p, 1, n(h), 1), c, o);
+  return a;
 }
 
 /** Les yeux qui clignent : toutes les 2,5 à 5,5 s, fermés 0,13 s (yeux : des groupes, écrasés en hauteur). */
@@ -1204,10 +1218,24 @@ export function creerHeros(ctx, sorte = 'garcon') {
   const racine = new THREE.Group(), danseur = new THREE.Group(), corps = new THREE.Group();
   racine.add(danseur);
   danseur.add(corps);
+  // (le style doux, la refonte graphique du 2026-12-22 : D, ses formes (formes.js) ; des membres qui plient (allures.js, creerMembre) ;
+  // surMembre : le maillage d'un morceau de bras ou de jambe, sur son pivot ; prise(i) : où s'accroche ce que tient la main i)
+  const D = ctx.doux ? FD.formesVoyageur(ctx, fille) : null, membres = { jambes: [], bras: [] };
+  const surMembre = (haut, fin) => { const mb = haut.userData.membre, m = mb ? ctx.maillagePliant(fin, mb) : maillage(fin); haut.add(m); return m; };
+  const atelierMembre = D ? () => plusDeRangs(THREE, atelier()) : atelier;
+  const prise = (i) => bras[i].userData.membre?.prise ?? bras[i];
 
   // les jambes (pivot à la hanche)
   const jambesBase = [];
   const jambes = [-1, 1].map((s) => {
+    if (D) {
+      const j = pivot(ctx, s * 0.085, JAMBE.hanche, 0), mb = creerMembre(THREE, j, JAMBE.cuisse, JAMBE.tibia, { seuilBout: 0.03 });
+      j.userData.membre = mb;
+      membres.jambes.push(mb);
+      jambesBase.push(surMembre(j, D.jambe(s).fin(0, false)));
+      danseur.add(j);
+      return j;
+    }
     const a = atelier();
     if (fille) {
       a.cylindre(0.05, 0.045, 0.22, 10, PEAU, { y: -0.13 })
@@ -1234,8 +1262,10 @@ export function creerHeros(ctx, sorte = 'garcon') {
 
   // le buste : le bas (jupe, short), le haut (chemisier, tee-shirt et veste), le cou, le sac (chacun à part : une
   // tenue en cache certains)
-  const bas = atelier(), haut = atelier(), cou = atelier(), b = atelier(), foulard = atelier();
-  if (fille) {
+  const bas = D ? D.bas() : atelier(), haut = D ? D.haut() : atelier(), cou = D ? D.cou() : atelier(), b = D ? D.sac() : atelier(), foulard = D && fille ? D.foulard() : atelier();
+  if (D) {
+    // (déjà faits)
+  } else if (fille) {
     // la jupe plissée (des plis qui s'ouvrent vers le bas, d'un bleu et d'un bleu plus sombre), sa ceinture
     const plis = (x, y, z) => { const t = Math.atan2(x, z), f = (0.11 - y) / 0.22, k = 1 + 0.06 * f * (0.5 + 0.5 * Math.cos(12 * t)); return [x * k, y, z * k]; };
     bas.piece(new THREE.CylinderGeometry(0.168, 0.285, 0.22, 48, 2), P.jupe, { y: 0.445, deformer: plis, teinte: (x, y, z) => (Math.floor(((Math.atan2(x, z) + PI) * 24) / (2 * PI)) % 2 ? P.jupe : P.jupeFonce) })
@@ -1270,6 +1300,7 @@ export function creerHeros(ctx, sorte = 'garcon') {
   }
   // le sac à dos : le corps arrondi en haut, le rabat, la poche de devant et ses boucles, les bretelles
   const SAC = fille ? P.sacFille : P.sac, SACF = fille ? P.sacFilleFonce : P.sacFonce;
+  if (!D) {
   b.boite(0.27, 0.27, 0.12, SAC, { y: 0.655, z: -0.225 })
     .ovale(0.135, SAC, { y: 0.79, z: -0.225, sy: 0.42, sz: 0.46 }, 12)
     .boite(0.278, 0.14, 0.128, SACF, { y: 0.755, z: -0.226 })
@@ -1289,7 +1320,12 @@ export function creerHeros(ctx, sorte = 'garcon') {
     b.cylindre(0.05, 0.05, 0.33, 12, P.tapis, { y: 0.865, z: -0.235, rz: PI / 2 });
     for (const s of [-1, 1]) b.cylindre(0.053, 0.053, 0.02, 12, P.sangle, { x: s * 0.09, y: 0.865, z: -0.235, rz: PI / 2 });
   }
-  const mBas = maillage(bas.fin(0, false)), mHaut = maillage(haut.fin(0, false)), mSac = maillage(b.fin(0, false));
+  }
+  // (le style doux : la jupe a ses quatre pans, que les genoux poussent ; faite autour de la taille, à 0,55 m)
+  const jupe = D && fille ? { avant: creerRessort(60, 8), cote: creerRessort(60, 8), pans: creerJupe(THREE, pivot(ctx, 0, 0.55, 0)) } : null;
+  if (jupe) jupe.pans.haut.add(ctx.maillagePliant(bas.fin(0, false), jupe.pans).children[0]);
+  jupe?.pans.haut.children.unshift(jupe.pans.haut.children.pop());
+  const mBas = jupe ? jupe.pans.haut : maillage(bas.fin(0, false)), mHaut = maillage(haut.fin(0, false)), mSac = maillage(b.fin(0, false));
   corps.add(mBas, mHaut, maillage(cou.fin(0, false)), mSac);
   // (le foulard de la fille : on ne le voit qu'avec son chemisier, et sans rien au cou : le collier le remplace, sinon
   // il se perdait entre le nœud rouge et le col blanc, 2026-10-25)
@@ -1299,9 +1335,19 @@ export function creerHeros(ctx, sorte = 'garcon') {
   const majFoulard = () => { if (mFoulard) mFoulard.visible = mHaut.visible && !auCou; };
 
   // les bras (pivot à l'épaule) : la manche, l'avant-bras, la main et son pouce
-  const main = (a, s, c = PEAU) => a.ovale(0.048, c, { y: -0.31, sx: 0.78, sy: 1.08 }, 10).ovale(0.02, c, { x: -s * 0.022, y: -0.288, z: 0.03, sy: 1.4, rx: 0.3 }, 6);
+  const main = (a, s, c = PEAU) => (D ? a.ovale(0.053, c, { y: -0.306, sx: 0.95, sy: 1.08 }, 12).ovale(0.022, c, { x: -s * 0.03, y: -0.292, z: 0.034, sy: 1.45, rx: 0.35 }, 8)
+    : a.ovale(0.048, c, { y: -0.31, sx: 0.78, sy: 1.08 }, 10).ovale(0.02, c, { x: -s * 0.022, y: -0.288, z: 0.03, sy: 1.4, rx: 0.3 }, 6));
   const brasBase = [];
   const bras = [-1, 1].map((s) => {
+    if (D) {
+      const br = pivot(ctx, s * 0.205, 0.75, 0), mb = creerMembre(THREE, br, BRAS.haut, BRAS.bas);
+      br.userData.membre = mb;
+      membres.bras.push(mb);
+      br.rotation.z = s * 0.12;
+      brasBase.push(surMembre(br, D.bras(s).fin(0, false)));
+      corps.add(br);
+      return br;
+    }
     const a = atelier();
     if (fille) {
       a.ovale(0.072, P.chemisier, { y: -0.045, sy: 0.95 }, 12)
@@ -1329,8 +1375,9 @@ export function creerHeros(ctx, sorte = 'garcon') {
     const ry = Math.asin(lx / R), rx = -Math.asin(ly / (R * Math.cos(ry))), z = Math.sqrt(R * R - lx * lx - ly * ly) + ecart;
     return { x: lx, y: CY + ly, z, rx, ry };
   };
-  const t = atelier()
+  const t = D ? D.tete() : atelier()
     .ovale(R, PEAU, { y: CY, sx: 1.04, deformer: (x, y, z) => (y < 0 ? [x * (1 + 0.16 * (y / R)), y * 1.04, z * (1 + 0.05 * (y / R))] : [x, y, z]) }, 22);
+  if (!D) {
   for (const s of [-1, 1]) {
     t.ovale(0.052, PEAU, { x: s * 0.302, y: CY - 0.03, sx: 0.5, sz: 0.8 }, 8)
       // les sourcils, les joues
@@ -1355,12 +1402,22 @@ export function creerHeros(ctx, sorte = 'garcon') {
     for (const s of [-1, 1]) t.cone(0.05, 0.13, 4, H, { x: s * 0.27, y: CY + 0.04, z: 0.07, rx: PI - 0.15, rz: s * 0.22, sz: 0.5 });
     for (const x of [-0.11, 0, 0.11]) t.cone(0.06, 0.13, 4, H, { x, y: CY - 0.09, z: -0.255, rx: PI + 0.55, sz: 0.6 });
   }
+  }
   const tete = pivot(ctx, 0, 0.82, 0, maillage(t.fin(0, false)));
   corps.add(tete);
 
   // la fille : les cheveux qui tombent dans le dos, les couettes nouées de rubans rouges, qui frisent au bout (à part : la capuche du loup les rentre, majCapuche)
-  let couettes = null;
-  if (fille) {
+  let couettes = null, brins = null;
+  if (D && fille) {
+    // (le style doux : chaque couette sur son attache, un ressort la balance)
+    couettes = new THREE.Group();
+    brins = [-1, 1].map((s) => {
+      const g = pivot(ctx, s * 0.292, CY - 0.165, -0.055, maillage(D.couette(s).fin(0, false)));
+      couettes.add(g);
+      return { g, s, avant: creerRessort(75, 7.5), cote: creerRessort(75, 7.5) };
+    });
+    tete.add(couettes);
+  } else if (fille) {
     const a = atelier().ovale(0.27, H, { y: CY - 0.11, z: -0.1, sx: 1.08, sy: 1.12, sz: 0.62 }, 16);
     for (const s of [-1, 1]) {
       a.ovale(0.064, H, { x: s * 0.31, y: CY - 0.25, z: -0.1, sx: 0.85, sy: 2.0, rz: s * 0.18 }, 10)
@@ -1374,7 +1431,14 @@ export function creerHeros(ctx, sorte = 'garcon') {
   }
 
   // les yeux (à part : ils clignent) : des disques plats posés sur le visage
+  let yeuxContents = null, bouche = null, humeur = 'normal';
   const yeux = [-1, 1].map((s) => {
+    if (D) {
+      const q = surVisage(s * FD.YEUX.x, FD.YEUX.y, 0.004), g = pivot(ctx, q.x, q.y, q.z, maillage(FD.oeil(atelier(), s).fin(0, false), false));
+      g.rotation.set(q.rx, q.ry, 0);
+      tete.add(g);
+      return g;
+    }
     const a = atelier(), q = surVisage(s * 0.104, -0.022, 0.001), cercle = (r, c, o) => a.piece(new THREE.CircleGeometry(r, 18), c, { trait: false, ...o });
     cercle(0.05, fille ? P.irisFille : P.iris, { sx: 0.84, sy: 1.22 });
     cercle(0.034, fille ? P.irisFilleClair : P.irisClair, { y: -0.03, z: 0.001, sx: 0.95, sy: 0.5 });
@@ -1389,12 +1453,35 @@ export function creerHeros(ctx, sorte = 'garcon') {
     return g;
   });
   const cligner = cligneur(yeux);
+  if (D) {
+    yeuxContents = [-1, 1].map((s) => {
+      const q = surVisage(s * FD.YEUX.x, FD.YEUX.y, 0.006), g = pivot(ctx, q.x, q.y, q.z, maillage(FD.oeilContent(THREE, atelier()).fin(0, false), false));
+      g.rotation.set(q.rx, q.ry, 0);
+      g.visible = false;
+      tete.add(g);
+      return g;
+    });
+    const q = surVisage(0, -0.148, 0.005);
+    bouche = pivot(ctx, q.x, q.y, q.z, maillage(FD.bouche(THREE, atelier()).fin(0, false), false));
+    bouche.rotation.set(q.rx, 0, 0);
+    tete.add(bouche);
+  }
+  /** Son visage : 'normal', ou 'content' (les yeux fermés en arc, la bouche grande ouverte). */
+  const visage = (nom) => {
+    if (!D || nom === humeur) return;
+    humeur = nom;
+    for (const g of yeux) g.visible = nom !== 'content';
+    for (const g of yeuxContents) g.visible = nom === 'content';
+    bouche.scale.setScalar(nom === 'content' ? 1.25 : 1);
+  };
 
   // le couvre-chef, à part (incliné d'un bloc, en arrière) : la casquette (son devant blanc, le Fuji rouge, la
   // visière qui s'arrondit, le bouton) ; le chapeau de paille (bord et calotte tournés, en rangs de paille ; le
   // ruban, son nœud et ses pans, une fleur)
-  const c = atelier();
-  if (fille) {
+  const c = D ? D.coiffe() : atelier();
+  if (D) {
+    // (déjà faite)
+  } else if (fille) {
     const profil = [[0.001, 0.182], [0.15, 0.178], [0.205, 0.162], [0.232, 0.125], [0.243, 0.07], [0.25, 0.015], [0.3, 0.008], [0.35, -0.004], [0.4, -0.02], [0.44, -0.038], [0.468, -0.052], [0.47, -0.064], [0.44, -0.052], [0.4, -0.034], [0.35, -0.018], [0.3, -0.006], [0.25, 0.0], [0.24, -0.02]].map(([r, y]) => new THREE.Vector2(r, y)).reverse(); // (de bas en haut : les faces vers le dehors)
     c.piece(new THREE.LatheGeometry(profil, 36), P.chapeau, { teinte: (x, y, z) => (Math.floor(Math.hypot(x, z) / 0.05 + (y > 0.02 ? y / 0.04 : 0)) % 2 ? P.chapeau : P.chapeauFonce) })
       .cylindre(0.253, 0.257, 0.05, 28, P.ruban, { y: 0.04 });
@@ -1838,15 +1925,19 @@ export function creerHeros(ctx, sorte = 'garcon') {
     return null;
   };
   /** Une robe (yukata, kimono) : le buste, la jupe jusqu'à mi-mollet, les épaules, le col croisé, la ceinture. */
+  // (le style doux : le bas de la robe suit les jambes, sur quatre pans, comme une jupe : jupeRobe ; il pend de la taille, à 0,55 m. Un genou le traversait en courant, 2026-12-22)
+  const jupeRobe = ({ tissu, motif, col }) => () => atelier()
+    .piece(new THREE.CylinderGeometry(0.203, 0.27, 0.43, 72, 24), tissu, { y: -0.225, sz: 0.94, teinte: (x, y, z) => motif(x, y + 0.55, z) ?? tissu })
+    .baton([-0.092, -0.03, 0.189], [-0.1, -0.42, 0.25], 0.008, col, 4, { trait: false });
   const robe = (a, { tissu, motif, col, eri = null, obi, obiCordon, noeud }) => {
     const t = (x, y, z) => motif(x, y, z) ?? tissu;
-    a.piece(new THREE.CylinderGeometry(0.168, 0.205, 0.31, 72, 18), tissu, { y: 0.655, sz: 0.92, teinte: t })
-      .piece(new THREE.CylinderGeometry(0.205, 0.27, 0.39, 72, 22), tissu, { y: 0.305, sz: 0.94, teinte: t })
-      .ovale(0.168, tissu, { y: 0.795, sy: 0.42, sz: 0.92, teinte: t }, 24);
+    a.piece(new THREE.CylinderGeometry(0.168, 0.205, 0.31, 72, 18), tissu, { y: 0.655, sz: 0.92, teinte: t });
+    if (!D) a.piece(new THREE.CylinderGeometry(0.205, 0.27, 0.39, 72, 22), tissu, { y: 0.305, sz: 0.94, teinte: t });
+    a.ovale(0.168, tissu, { y: 0.795, sy: 0.42, sz: 0.92, teinte: t }, 24);
     // le col : le bord croisé, gauche sur droite (et le col blanc dessous, sur un kimono) ; la ligne du croisé jusqu'en bas
     if (eri) for (const s of [-1, 1]) a.boite(0.034, 0.2, 0.014, eri, { x: s * 0.05, y: 0.735, z: 0.146 + (s > 0 ? 0.003 : 0), rz: s * 0.55, rx: -0.2 });
     for (const s of [-1, 1]) a.boite(0.04, 0.24, 0.016, col, { x: s * 0.064 - 0.006, y: 0.71, z: 0.152 + (s > 0 ? 0.004 : 0), rz: s * 0.5, rx: -0.18 });
-    a.baton([-0.09, 0.62, 0.17], [-0.1, 0.13, 0.25], 0.008, col, 4, { trait: false })
+    a.baton([-0.09, 0.62, 0.17], D ? [-0.092, 0.52, 0.187] : [-0.1, 0.13, 0.25], 0.008, col, 4, { trait: false })
       .cylindre(0.207, 0.207, 0.105, 24, obi, { y: 0.575, sz: 0.94 })
       .piece(new THREE.TorusGeometry(0.205, 0.008, 4, 28), obiCordon, { y: 0.575, rx: PI / 2, sy: 0.94, trait: false });
     noeud(a);
@@ -1854,7 +1945,7 @@ export function creerHeros(ctx, sorte = 'garcon') {
   };
   /** Les manches d'un kimono : le haut du bras, la grande poche de la manche qui pend, l'avant-bras, la main. */
   const manchesKimono = (s, tissu, doublure) => {
-    const a = atelier();
+    const a = atelierMembre();
     a.cylindre(0.07, 0.076, 0.2, 12, tissu, { y: -0.09 })
       .boite(0.064, 0.29, 0.2, tissu, { x: s * 0.008, y: -0.185, z: -0.045 })
       .boite(0.07, 0.03, 0.205, doublure, { x: s * 0.008, y: -0.32, z: -0.045, trait: false })
@@ -1866,7 +1957,7 @@ export function creerHeros(ctx, sorte = 'garcon') {
    * l'instrument, 2026-11-08) : le haut du bras, la manche roulée au-dessus du coude, sa doublure, l'avant-bras nu, la main.
    */
   const manchesRetroussees = (s, tissu, doublure) => {
-    const a = atelier();
+    const a = atelierMembre();
     // (roulée haut, au-dessus du coude : plus bas, son bourrelet touchait le collier de crocs du loup sur un yukata)
     a.cylindre(0.07, 0.075, 0.11, 12, tissu, { y: -0.045 })
       .cylindre(0.079, 0.079, 0.03, 12, doublure, { y: -0.108 })
@@ -1875,7 +1966,7 @@ export function creerHeros(ctx, sorte = 'garcon') {
   };
   /** Des pieds nus (sous une robe) dans des sandales : geta (de bois, deux dents) ou zōri (plates). */
   const piedsSandales = (s, { chaussette, sandale, laniere, geta = false }) => {
-    const a = atelier();
+    const a = atelierMembre();
     a.cylindre(0.046, 0.042, 0.2, 10, PEAU, { y: -0.2 })
       .ovale(0.05, chaussette, { y: -0.355, z: 0.03, sx: 0.9, sy: 0.55, sz: 1.4 }, 10);
     if (chaussette !== PEAU) a.cylindre(0.044, 0.044, 0.06, 10, chaussette, { y: -0.32 });
@@ -1900,9 +1991,9 @@ export function creerHeros(ctx, sorte = 'garcon') {
       for (const s of [-1, 1]) a.boite(0.042, 0.42, 0.014, BL, { x: s * 0.05, y: 0.62, z: 0.168 + (s > 0 ? 0.004 : 0), rz: s * 0.16, rx: -0.07 });
       return {
         haut: a, garde: ['bas', 'sac'],
-        bras: (s) => { const b = atelier(); manche(b, 0.074, 0.086, 0.16, IND).cylindre(0.088, 0.088, 0.03, 12, BL, { y: -0.155 }).cylindre(0.043, 0.039, 0.15, 8, PEAU, { y: -0.222 }); return main(b, s); },
+        bras: (s) => { const b = atelierMembre(); manche(b, 0.074, 0.086, 0.16, IND).cylindre(0.088, 0.088, 0.03, 12, BL, { y: -0.155 }).cylindre(0.043, 0.039, 0.15, 8, PEAU, { y: -0.222 }); return main(b, s); },
         // (retroussées pour le shamisen : évasées, elles frôlaient les pattes de la cape du loup, sur la poitrine)
-        brasRetrousses: (s) => { const b = atelier(); manche(b, 0.072, 0.077, 0.11, IND).cylindre(0.079, 0.079, 0.026, 12, BL, { y: -0.103 }).cylindre(0.043, 0.039, 0.2, 8, PEAU, { y: -0.205 }); return main(b, s); },
+        brasRetrousses: (s) => { const b = atelierMembre(); manche(b, 0.072, 0.077, 0.11, IND).cylindre(0.079, 0.079, 0.026, 12, BL, { y: -0.103 }).cylindre(0.043, 0.039, 0.2, 8, PEAU, { y: -0.205 }); return main(b, s); },
       };
     },
     // le yukata d'été : bleu nuit à fleurs roses et blanches (la fille), indigo à fines rayures (le garçon) ; la ceinture
@@ -1913,8 +2004,8 @@ export function creerHeros(ctx, sorte = 'garcon') {
       const motif = fille ? seme(0.085, 0.026, ['#f7b4c6', '#f7b4c6', '#fbf6ea', '#9fc4e8'], 0.6)
         : (x, y, z) => (Math.floor(((Math.atan2(x, z) + PI) / (2 * PI)) * 72) % 4 === 0 ? '#dfe5ee' : null);
       const OBI = fille ? '#f2c443' : '#c9b48a';
-      const a = robe(atelier(), {
-        tissu: fond, motif, col: fille ? '#26335f' : '#28385a', obi: OBI, obiCordon: fille ? '#e0453a' : '#3a3236',
+      const col = fille ? '#26335f' : '#28385a', a = robe(atelier(), {
+        tissu: fond, motif, col, obi: OBI, obiCordon: fille ? '#e0453a' : '#3a3236',
         noeud: (n) => {
           if (fille) {
             n.ovale(0.075, OBI, { x: -0.1, y: 0.6, z: -0.235, sx: 1.3, sy: 0.75, sz: 0.45, rz: 0.2 }, 10)
@@ -1926,7 +2017,7 @@ export function creerHeros(ctx, sorte = 'garcon') {
         },
       });
       return {
-        haut: a, long: true,
+        haut: a, long: true, jupe: jupeRobe({ tissu: fond, motif, col }),
         bras: (s) => manchesKimono(s, fond, fille ? '#f7b4c6' : '#28385a'),
         brasRetrousses: (s) => manchesRetroussees(s, fond, fille ? '#f7b4c6' : '#28385a'),
         jambes: (s) => piedsSandales(s, { chaussette: PEAU, sandale: '#c9a06a', laniere: '#c8302c', geta: true }),
@@ -1950,7 +2041,7 @@ export function creerHeros(ctx, sorte = 'garcon') {
           .boite(0.13, 0.13, 0.04, '#b8322a', { y: 0.5, z: -0.225 }),
       });
       return {
-        haut: a, long: true,
+        haut: a, long: true, jupe: jupeRobe({ tissu: OR, motif, col: ROUGE }),
         bras: (s) => manchesKimono(s, OR, ROUGE),
         brasRetrousses: (s) => manchesRetroussees(s, OR, ROUGE),
         jambes: (s) => piedsSandales(s, { chaussette: '#fbf8f2', sandale: '#b8322a', laniere: '#f4d26a' }),
@@ -1978,7 +2069,7 @@ export function creerHeros(ctx, sorte = 'garcon') {
       return {
         haut: a,
         bras: (s) => {
-          const b = atelier();
+          const b = atelierMembre();
           b.cylindre(0.064, 0.06, 0.15, 12, NUIT, { y: -0.06 })
             .cylindre(0.047, 0.044, 0.15, 10, NUIT, { y: -0.215 })
             .cylindre(0.05, 0.047, 0.09, 10, FER, { y: -0.23, teinte: (px, py) => (Math.floor(py * 70) % 2 ? FER : OR) });
@@ -1987,7 +2078,7 @@ export function creerHeros(ctx, sorte = 'garcon') {
         // l'épaulière (sode) : une grande plaque lacée, un peu écartée du bras ; à part : sous une cape, on l'enlève (majEpaulieres)
         epaulieres: (s) => atelier().piece(new THREE.BoxGeometry(0.026, 0.28, 0.23, 1, 7, 1), ROUGE, { x: s * 0.09, y: -0.12, rz: s * 0.34, teinte: (px, py) => (Math.floor((py + 0.26) / 0.04) % 2 ? BLEU : ROUGE) }),
         jambes: (s) => {
-          const j = atelier();
+          const j = atelierMembre();
           j.cylindre(0.086, 0.078, 0.24, 12, NUIT, { y: -0.12 })
             .cylindre(0.06, 0.056, 0.13, 10, '#2a2a30', { y: -0.285, teinte: (px, py, pz) => (Math.abs(Math.atan2(px, pz)) < 0.18 ? OR : '#2a2a30') })
             .ovale(0.052, '#2a2a30', { y: -0.36, z: 0.03, sx: 0.92, sy: 0.55, sz: 1.42 }, 10)
@@ -2092,12 +2183,18 @@ export function creerHeros(ctx, sorte = 'garcon') {
     if (!habits[id]) {
       const d = f(), meshes = [maillage(d.haut.fin(0, false))];
       corps.add(meshes[0]);
-      if (d.bras) bras.forEach((br, i) => { const m = maillage(d.bras(i ? 1 : -1).fin(0, false)); br.add(m); meshes.push(m); });
-      if (d.jambes) jambes.forEach((j, i) => { const m = maillage(d.jambes(i ? 1 : -1).fin(0, false)); j.add(m); meshes.push(m); });
+      if (d.bras) bras.forEach((br, i) => meshes.push(surMembre(br, d.bras(i ? 1 : -1).fin(0, false))));
+      if (d.jambes) jambes.forEach((j, i) => meshes.push(surMembre(j, d.jambes(i ? 1 : -1).fin(0, false))));
       const epaulieres = d.epaulieres ? bras.map((br, i) => { const m = maillage(d.epaulieres(i ? 1 : -1).fin(0, false)); br.add(m); meshes.push(m); return m; }) : [];
       // (les manches retroussées, pour jouer du shamisen : à la place des manches, le temps qu'on le tient ; animer)
-      const retrousses = d.brasRetrousses ? bras.map((br, i) => { const m = maillage(d.brasRetrousses(i ? 1 : -1).fin(0, false)); m.visible = false; br.add(m); return m; }) : [];
-      habits[id] = { meshes, epaulieres, retrousses, manches: d.bras ? meshes.slice(1, 3) : [], garde: d.garde || [], bras: !!d.bras, jambes: !!d.jambes, long: !!d.long };
+      const retrousses = d.brasRetrousses ? bras.map((br, i) => { const m = surMembre(br, d.brasRetrousses(i ? 1 : -1).fin(0, false)); m.visible = false; return m; }) : [];
+      let pans = null;
+      if (D && d.jupe) {
+        pans = creerJupe(THREE, pivot(ctx, 0, 0.55, 0), { z0: 0.19, pente: 0.146, bas: 0.44, r: 0.062, pli: 0.24 });
+        const m = ctx.maillagePliant(d.jupe().fin(0, false), pans).children[0];
+        pans.haut.add(m); corps.add(pans.haut); meshes.push(m);
+      }
+      habits[id] = { meshes, pans, epaulieres, retrousses, manches: d.bras ? meshes.slice(1, 3) : [], garde: d.garde || [], bras: !!d.bras, jambes: !!d.jambes, long: !!d.long };
     }
     const h = habits[id];
     for (const m of h.meshes) m.visible = true;
@@ -2243,7 +2340,169 @@ export function creerHeros(ctx, sorte = 'garcon') {
     }
   }
 
-  let phase = 0, salut = 0, foulee = 0, assis = false, danse = false, tDanse = 0, geste = null, tGeste = 0, rame = null, enMain = null, enMainLeve = false;
+  let phase = 0, salut = 0, foulee = 0, assis = false, danse = false, tDanse = 0, geste = null, tGeste = 0, rame = null, poignees = null, enMain = null, enMainLeve = false;
+  // ---- Le style doux : les mêmes états (marcher, tenir, jouer, s'asseoir, ramer, danser, faire un geste), avec des genoux et des coudes,
+  // des pieds qui ne glissent pas (creerMarcheur) et un fondu d'une pose à la suivante
+  let objetPris = null, optionsGeste = {}, finGeste = null;
+  const marcheur = D ? creerMarcheur() : null, K = D ? creerPosture(THREE, { danseur, corps, jambes, bras, tete, membres }) : null;
+  const fondu = D ? creerFondu(THREE, [danseur, corps, tete, ...jambes, ...bras, ...membres.jambes.flatMap((m) => [m.bas, m.bout]), ...membres.bras.flatMap((m) => [m.bas, m.bout])]) : null;
+  // (où il regarde, au repos : il tourne la tête de temps en temps, jamais au même rythme)
+  const regard = { x: 0, y: 0, vx: 0, vy: 0, attente: 2 };
+  function animerDoux(dt, vitesse, temps, o) {
+    const fete = danse || geste === 'saut' || geste === 'victoire', B = bras[0], G = bras[1];
+    fondu.avant(assis ? `assis${rame !== null ? ':rame' : ''}${aCheval ? ':cheval' : ''}${geste ? ':' + geste : ''}` : danse ? 'danse' : geste ? `geste:${geste}` : 'debout', assis || danse ? 0.28 : 0.2);
+    cligner(dt);
+    animerAiles(dt, vitesse, fete);
+    animerCape(dt, vitesse, fete);
+    animerQueue(dt, vitesse);
+    K.remise();
+    const m = marcheur.avancer(dt, assis || danse || geste ? 0 : vitesse, { cap: o.cap, long, sol: assis || danse || geste ? null : o.sol, lourd: o.lourd });
+    const elan = m.elan, calme = 1 - elan, deux = Math.sin(4 * PI * m.phase), pose = m.pose < 0 ? 0 : m.pose ? 1 : -1;
+    K.marcher(m);
+    // au repos : il respire, passe son poids d'un pied sur l'autre
+    const respire = Math.sin(temps * 2.1), poids = Math.sin(temps * 0.43) * calme;
+    if (calme > 0) {
+      K.buste(m.penche + 0.012 * respire * calme, m.roulis + 0.022 * poids, m.torsion, m.bassin + (0.004 * respire - 0.004) * calme);
+      B.rotation.z -= 0.025 * respire * calme; G.rotation.z += 0.025 * respire * calme;
+      B.rotation.x += 0.04 * poids; G.rotation.x += 0.05 * poids;
+      if (elan < 0.02) K.planter([0.012 + 0.006 * poids], [-0.006]);
+    }
+    if ((regard.attente -= dt) <= 0) {
+      const loin = Math.random() < 0.6;
+      regard.vy = loin ? (Math.random() - 0.5) * 0.9 : 0;
+      regard.vx = loin ? (Math.random() - 0.55) * 0.22 : 0;
+      regard.attente = loin ? 0.9 + Math.random() * 1.8 : 1.6 + Math.random() * 3.6;
+    }
+    regard.y = amorti(regard.y, regard.vy * calme, 6, dt);
+    regard.x = amorti(regard.x, regard.vx * calme, 6, dt);
+    salut = Math.max(0, salut - dt * 0.9);
+    const courbe = Math.sin(Math.min(1, salut) * PI) * 0.5;
+    if (courbe) { K.buste(corps.rotation.x + courbe, corps.rotation.z, corps.rotation.y); }
+    // la tête : elle reste droite quand le buste se penche, elle suit le virage, elle rebondit d'un rien
+    tete.rotation.set(-m.penche * 0.72 + 0.03 * deux * elan * (0.5 + 0.5 * m.course) + regard.x + courbe * 0.3, regard.y - m.torsion * 0.8 + Math.max(-0.35, Math.min(0.35, m.virage * 0.07)), -m.roulis * 0.6 + 0.02 * poids);
+
+    // ce qu'il tient à la main droite : le bras tendu (l'objet est réglé pour lui), le coude droit
+    const libre = !danse && !geste && rame === null, ombrelleEnMain = ombrellePortee && !ombrelleRangee && libre, tendre = (x, z) => { B.rotation.x = x; B.rotation.z = z; K.coude(0, 0); };
+    if (ombrelle) ombrelle.objet.visible = ombrelleEnMain;
+    const leverOmbrelle = () => tendre(BRAS_OMBRELLE - corps.rotation.x * 0.8 + deux * 0.025 * elan, 0.04);
+    if (ombrelleEnMain) {
+      leverOmbrelle();
+      ombrelle.tourne.rotation.y += dt * (0.25 + 0.5 * elan);
+      ombrelle.gr.rotation.x = deux * 0.02 * elan;
+      ombrelle.gr.rotation.z = Math.cos(4 * PI * m.phase - 0.6) * 0.02 * elan;
+    }
+    if (enMain && enMainLeve && libre && !ombrelleEnMain) tendre(-1.25 - corps.rotation.x * 0.6 + deux * 0.03 * elan, 0.04);
+    const shamisenEnMain = shamisenPorte && libre && !assis;
+    if (habitPorte?.retrousses.length) {
+      for (const q of habitPorte.retrousses) q.visible = shamisenEnMain;
+      for (const q of habitPorte.manches) q.visible = !shamisenEnMain;
+    }
+    if (shamisen) {
+      shamisen.objet.visible = shamisen.plectre.visible = shamisenEnMain;
+      immobile = elan < 0.04 && shamisenPermis ? immobile + dt : 0;
+      jeuShamisen = Math.max(0, Math.min(1, jeuShamisen + (shamisenEnMain && immobile > 2.2 ? dt * 2.5 : -dt * 4)));
+      if (shamisenEnMain) {
+        let leve = 0.035;
+        if (jeuShamisen > 0.5) {
+          if (!shamisen.enJeu) { shamisen.enJeu = true; tempsNote = 0.1; }
+          tempsNote += dt;
+          if (tempsNote >= AIR_SHAMISEN[iNote % AIR_SHAMISEN.length][1] * 0.3) { tempsNote = 0; iNote++; noteIdx = AIR_SHAMISEN[iNote % AIR_SHAMISEN.length][0]; noteCompte++; coupPlectre = 1; }
+          const reste = AIR_SHAMISEN[iNote % AIR_SHAMISEN.length][1] * 0.3 - tempsNote, f = Math.max(0, Math.min(1, tempsNote / 0.09, reste / 0.08));
+          leve *= f * f * (3 - 2 * f);
+        } else shamisen.enJeu = false;
+        coupPlectre = Math.max(0, coupPlectre - dt * 6);
+        // (les épaules un peu en avant ; la main va à son point, le coude plie)
+        for (const br of bras) { br.position.z = JEU_SHAMISEN.epaules; br.position.x += Math.sign(br.position.x) * JEU_SHAMISEN.ecart; }
+        amenerMain(membres.bras[1], shamisen.prise);
+        shamisen.plectre.position.copy(shamisen.main).addScaledVector(shamisen.leve, leve);
+        amenerMain(membres.bras[0], shamisen.plectre.position);
+        if (jeuShamisen > 0) {
+          tete.rotation.x += jeuShamisen * (0.04 + 0.03 * coupPlectre);
+          tete.rotation.y = tete.rotation.y * (1 - jeuShamisen) - 0.08 * jeuShamisen;
+        }
+      }
+    }
+    const lanterneEnMain = lanternePortee && !ombrelleRangee && libre && !enMain;
+    if (lanterne) lanterne.objet.visible = lanterneEnMain;
+    const tenirLanterne = () => {
+      tendre(BRAS_LANTERNE - corps.rotation.x * 0.8 + deux * 0.025 * elan, -0.1);
+      lanterne.pivot.rotation.set(-(B.rotation.x + corps.rotation.x) + Math.sin(2 * PI * m.phase) * 0.14 * elan + Math.sin(temps * 1.3) * 0.03 * calme, 0, -B.rotation.z + Math.cos(2 * PI * m.phase) * 0.05 * elan, 'ZXY');
+    };
+    if (lanterneEnMain) tenirLanterne();
+    const hamayaEnMain = hamayaPortee && !ombrelleRangee && libre && !enMain;
+    if (hamaya) hamaya.objet.visible = hamayaEnMain;
+    const tenirHamaya = () => tendre(BRAS_HAMAYA - corps.rotation.x * 0.8 + deux * 0.03 * elan, -0.12);
+    if (hamayaEnMain) tenirHamaya();
+
+    if (finGeste !== null && (tGeste >= finGeste || vitesse > 0.35)) { geste = null; finGeste = null; if (objetPris) { danseur.remove(objetPris); objetPris = null; } }
+    let rendu = pose;
+    if (assis) {
+      rendu = 0;
+      K.asseoir(0.07 * Math.sin(temps * 1.7) * Math.max(0, Math.sin(temps * 0.31)));
+      if (courbe) K.buste(courbe, 0, 0, 0.02);
+      if (aCheval) {
+        for (let i = 0; i < 2; i++) { const s = i ? 1 : -1; jambes[i].rotation.x = -0.62; jambes[i].rotation.z = s * 0.92; K.genou(i, 0.55); bras[i].rotation.x = -0.82; bras[i].rotation.z = -s * 0.2; K.coude(i, -0.3); }
+      }
+      if (ombrelleEnMain) leverOmbrelle();
+      if (lanterneEnMain) tenirLanterne();
+      if (hamayaEnMain) tenirHamaya();
+      if (rame !== null) {
+        // (o = −1 : l'attaque, les bras tendus, les genoux pliés ; o = 1 : la fin du coup, les coudes tirés en arrière, les jambes qui poussent)
+        const c = Math.sin(rame), tire = 0.5 + 0.5 * c;
+        if (poignees) K.ramer(c, poignees);
+        else K.buste(0.06 - 0.24 * c, 0, 0, 0.02);
+        for (let i = 0; i < 2 && !poignees; i++) { const s = i ? 1 : -1; bras[i].rotation.x = -1.35 + 0.65 * tire; bras[i].rotation.z = -s * 0.42; K.coude(i, -0.12 - 0.3 * tire); jambes[i].rotation.x = -1.32 + 0.12 * c; K.genou(i, 0.75 - 0.35 * c); }
+        tete.rotation.set(0.1 * Math.sin(rame - 0.5), 0, 0);
+      } else if (geste) {
+        tGeste += dt;
+        const j = [0, 1].map((i) => [jambes[i].rotation.x, membres.jambes[i].bas.rotation.x]);
+        for (let i = 0; i < 2; i++) K.coude(i, -0.1);
+        poseGeste(geste, tGeste);
+        j.forEach(([h, g], i) => { jambes[i].rotation.x = h; K.genou(i, g); });
+        tete.rotation.y = 0;
+      }
+    } else if (danse) {
+      rendu = 0;
+      tDanse += dt * (112 / 60);
+      K.remise();
+      for (let i = 0; i < 2; i++) K.coude(i, -0.28);
+      poseDanse(tDanse);
+      for (let i = 0; i < 2; i++) K.genou(i, 0.12 + Math.abs(jambes[i].rotation.x) * 1.3);
+      tete.rotation.y = 0;
+    } else if (geste) {
+      rendu = 0;
+      tGeste += dt;
+      K.remise();
+      const g = GESTES[geste];
+      if (g) {
+        optionsGeste.objet = objetPris;
+        optionsGeste.visage = visage;
+        g.poser(K, tGeste, optionsGeste);
+      } else {
+        for (let i = 0; i < 2; i++) K.coude(i, -0.12);
+        poseGeste(geste, tGeste);
+        for (let i = 0; i < 2; i++) K.genou(i, Math.max(0, Math.abs(jambes[i].rotation.x) * 1.5 - 0.1));
+        tete.rotation.y = 0;
+      }
+    }
+    if (!geste && humeur !== 'normal') visage('normal');
+    fondu.apres(dt);
+    // ce qui suit en retard : les couettes, la jupe
+    const vent = m.vitesse / 6.6;
+    if (brins) {
+      for (const b of brins) {
+        b.g.rotation.x = b.avant.maj(dt, 0.95 * vent * vent + 0.12 * vent + corps.rotation.x * 0.3 - tete.rotation.x * 0.5 + 0.22 * deux * elan * (0.4 + 0.6 * m.course) + 0.012 * m.acceleration);
+        b.g.rotation.z = b.cote.maj(dt, b.s * (0.05 + 0.2 * vent) + m.virage * 0.05 + 0.02 * poids);
+      }
+    }
+    if (jupe && mBas.visible) {
+      mBas.rotation.set(-corps.rotation.x * 0.45 + jupe.avant.maj(dt, 0.1 * vent + 0.007 * m.acceleration), 0, -corps.rotation.z * 0.6 + jupe.cote.maj(dt, 0.035 * Math.sin(2 * PI * m.phase) * elan + m.virage * 0.015));
+      for (let i = 0; i < 2; i++) jupe.pans.suivre(i, jambes[i].rotation.x, membres.jambes[i].bas.rotation.x, corps.rotation.x + mBas.rotation.x);
+    }
+    if (habitPorte?.pans) for (let i = 0; i < 2; i++) habitPorte.pans.suivre(i, jambes[i].rotation.x, membres.jambes[i].bas.rotation.x, corps.rotation.x, assis && aCheval ? jambes[i].rotation.z : 0);
+    return rendu;
+  }
+
   return {
     objet: racine,
     /** Porte-t-il l'ombrelle de Shan-shan ? (ses grelots, à chaque pas : balade.js, unPas) */
@@ -2266,16 +2525,18 @@ export function creerHeros(ctx, sorte = 'garcon') {
      * rames ; phase (radians) : où en est le coup de rame (les bras tendus vers l'avant à l'attaque, puis tirés vers la
      * poitrine, le corps qui se penche et se redresse) ; null : plus de rames.
      */
-    ramer(p) { rame = p; },
+    ramer(p, mains = null) { rame = p; poignees = mains; },
     /** Assis sur un banc (oui) ou debout : les jambes tendues devant (la racine posée à la hauteur du siège moins ASSIS). */
     asseoir(oui) { assis = oui; },
     /** La danse des fêtes (oui), ou plus ; t0 : où en est la musique (en battements), pour danser en mesure. */
     danser(oui, t0 = 0) { danse = oui; tDanse = t0; },
     /** Un geste ('victoire', 'saut', 'salut', 'coeur', 'coucou', 'creuser', 'offrir', 'prier', 'washi', 'kokiriko', 'grimper', 'baguettes', 'boire'), ou null. */
-    geste(g) { if (g !== geste) tGeste = 0; geste = g; },
+    geste(g) { if (g !== geste) tGeste = 0; geste = g; finGeste = null; if (D && !g && objetPris) this.prendre(null); },
+    /** Laisser son geste aller au bout, puis revenir au repos ; il s'interrompt dès qu'on marche (le style doux ; l'autre : tout de suite). */
+    finirGeste() { if (D && geste && GESTES[geste] && !assis) finGeste = tGeste < GESTES[geste].duree ? GESTES[geste].duree : tGeste; else this.geste(null); },
     /** Tenir un objet (un Object3D, bâti autour de la main) dans la main droite, ou plus rien (null) : la tasse de thé de Tsubosaka, le temps du geste « boire ». Il suit la main. */
     // (o.leve : le bras reste levé tant qu'on le tient, en marchant aussi : une torche ; voir animer)
-    tenir(objet, o = {}) { if (enMain && enMain !== objet) bras[0].remove(enMain); enMain = objet; enMainLeve = !!(objet && o.leve); if (objet) bras[0].add(objet); },
+    tenir(objet, o = {}) { if (enMain && enMain !== objet) prise(0).remove(enMain); enMain = objet; enMainLeve = !!(objet && o.leve); if (objet) prise(0).add(objet); },
     /**
      * Porter la pièce id (tenues.js) à sa place ('tete', 'yeux', 'habit', 'dos', 'cou') : sur la tête, elle remplace la casquette ou
      * le chapeau ('defaut' : les remettre ; 'nue' : rien) ; 'aucune' : rien sur les yeux ; 'habit-defaut' : les habits de
@@ -2302,7 +2563,7 @@ export function creerHeros(ctx, sorte = 'garcon') {
           pivotL.add(maillage(o.lanterne.fin(0, false)), centre);
           centre.position.y = LANTERNE.y;
           objet.add(perche, pivotL);
-          bras[0].add(objet);
+          prise(0).add(objet);
           lanterne = { objet, pivot: pivotL, centre };
         }
         if (lanterne) lanterne.objet.visible = lanternePortee;
@@ -2312,7 +2573,7 @@ export function creerHeros(ctx, sorte = 'garcon') {
           const objet = maillage(flecheHamaya(THREE, atelier).fin(0, false));
           objet.position.set(0, -0.312, 0);
           objet.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(-0.07, 0.5, 0.86).normalize());
-          bras[0].add(objet);
+          prise(0).add(objet);
           hamaya = { objet };
         }
         if (hamaya) hamaya.objet.visible = hamayaPortee;
@@ -2351,7 +2612,7 @@ export function creerHeros(ctx, sorte = 'garcon') {
           // (l'axe, dans le repère du bras levé à BRAS_OMBRELLE : vers le haut, un peu en arrière et vers l'extérieur : il passe loin de la tête, et la toile la couvre)
           objet.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(-0.27, 0.34, 0.9).normalize());
           ombrelle = { objet, tourne, gr };
-          bras[0].add(objet);
+          prise(0).add(objet);
         }
         if (ombrelle) ombrelle.objet.visible = ombrellePortee;
         return;
@@ -2458,12 +2719,22 @@ export function creerHeros(ctx, sorte = 'garcon') {
           pieces[id].position.set(...f.p);
           pieces[id].quaternion.set(...f.q);
         } else pieces[id] = maillage(f.fin(0, false));
+        // (le style doux : ses yeux sont plus bas ; les lunettes tournent autour du milieu de la tête, elles restent posées sur le visage)
+        if (D && (id === 'etoiles' || id === 'flocons')) { const a = 0.175, p = pieces[id]; p.rotation.x = a; p.position.set(0, CY - CY * Math.cos(a), -CY * Math.sin(a)); }
         tete.add(pieces[id]);
       }
       pieces[id].visible = true;
       portees[place] = pieces[id];
     },
-    animer(dt, vitesse, temps) {
+    /** Son visage ('normal', 'content') ; ce que son geste prend (un Object3D, dans son repère), et où (o : y, z, haut). */
+    visage,
+    prendre(objet, o = {}) { if (objetPris && objetPris !== objet) danseur.remove(objetPris); objetPris = objet; optionsGeste = o; if (objet) danseur.add(objet); },
+    /** D'où en est son geste (secondes), et ce qu'on en sait (GESTES : duree, effet) ; null : pas de geste à durée. */
+    get gesteEnCours() { return geste && GESTES[geste] ? { nom: geste, t: tGeste, effet: GESTES[geste].effet, duree: GESTES[geste].duree } : null; },
+    /** Où se pose le pied, devant lui, au moment du pas (les empreintes). */
+    get pasDevant() { return D ? 0.16 : 0.12; },
+    animer(dt, vitesse, temps, o = {}) {
+      if (D) return animerDoux(dt, vitesse, temps, o);
       cligner(dt);
       animerAiles(dt, vitesse, danse || geste === 'saut' || geste === 'victoire');
       animerCape(dt, vitesse, danse || geste === 'saut' || geste === 'victoire');
@@ -2802,8 +3073,38 @@ export function creerPersonnage(ctx, T) {
   const seiza = T.pose === 'seiza' || T.pose === 'jouer';
   if (seiza) echelle.position.y = -0.3 * (T.taille || 1);
 
+  // (le style doux, la refonte graphique du 2026-12-22 : D, ses formes (formes.js, formesHabitant) ; ses articulations plient (allures.js) ; tous ses
+  // morceaux ne font qu'un maillage à la fin : morceaux, chacun avec l'os qu'il suit)
+  const D = ctx.doux ? FD.formesHabitant(ctx, T) : null, membres = { jambes: [], bras: [] }, morceaux = [], danseur = new THREE.Group();
+  const OS = { corps: 0, tete: 1, yeux: 2, bouche: 3, bras: [4, 7], jambes: [10, 13], taille: 16 }, YT = 0.82;
+  const placer = (x, y, z) => new THREE.Matrix4().makeTranslation(x, y, z);
+  /** Un membre : ses os, et l'atelier de ce qu'il porte (des rangs serrés : il plie). */
+  const membreDoux = (sorte, i, haut, l1, l2, o, dessiner) => {
+    const mb = creerMembre(THREE, haut, l1, l2, o), k = OS[sorte][i];
+    membres[sorte].push(mb);
+    morceaux.push({ geo: dessiner(plusDeRangs(THREE, atelier())).fin(0, false).geometrie, matrice: placer(haut.position.x, haut.position.y, 0), os: { membre: mb, numeros: [k, k + 1, k + 2] } });
+    return haut;
+  };
+  if (D) { echelle.add(danseur); danseur.add(corps); }
+  // (le style doux : le balai est un os à lui, tenu à deux mains, la paille au sol ; au bout du bras, il s'enfonçait dedans, 2026-12-22 ; balayer)
+  const balai = D && T.pose === 'balai' ? pivot(ctx, 0, 0, 0) : null, BALAI = 0.86;
+  let coupBalai = 0;   // (−1 à 1 : le coup de balai, de droite à gauche)
+  if (balai) danseur.add(balai);
+  const versBas = new THREE.Vector3(0, -1, 0), bout = new THREE.Vector3(), sens = new THREE.Vector3(), poing = new THREE.Vector3(), versCorpsM = new THREE.Matrix4();
+  const balayer = (o) => {
+    bout.set(-0.3 + 0.26 * o, 0.012, 0.42 - 0.05 * o * o); sens.set(0.01 + 0.03 * o, 0.79, 0.215); sens.subVectors(bout, sens).normalize();
+    balai.position.copy(bout).addScaledVector(sens, -BALAI); balai.quaternion.setFromUnitVectors(versBas, sens);
+    corps.updateMatrix(); versCorpsM.copy(corps.matrix).invert();
+    for (const [i, d] of [[0, 0.24], [1, 0.05]]) { poing.copy(balai.position).addScaledVector(sens, d).applyMatrix4(versCorpsM); K.main(i, poing.x, poing.y, poing.z); }
+  };
+
   // les jambes (pivot à la hanche) et leurs chaussures
-  const jambes = [-1, 1].map((s) => {
+  const jambes = [-1, 1].map((s, i) => {
+    if (D) {
+      const j = pivot(ctx, s * 0.085, JAMBE.hanche, 0);
+      danseur.add(j);
+      return membreDoux('jambes', i, j, JAMBE.cuisse, JAMBE.tibia, { seuilBout: 0.03 }, (a) => (seiza ? a : D.jambe(a, s)));
+    }
     const a = atelier()
       .cylindre(0.064, 0.058, 0.3, 10, jambeCouleur, { y: -0.16 })
       .ovale(0.085, T.chaussures, { y: -0.35, z: 0.035, sx: 0.95, sy: 0.62, sz: 1.35 }, 12)
@@ -2816,12 +3117,12 @@ export function creerPersonnage(ctx, T) {
   // le buste : le haut, le bas (short, jupe, hakama, pantalon), le col, le tablier, le sac, l'appareil photo
   // (2026-10-24 : le buste plus plat devant-derrière, la taille un peu marquée, comme le voyageur)
   const taille = (x, y, z) => { const k = 1 - 0.07 * Math.exp(-(((y + 0.06) / 0.1) ** 2)); return [x * k, y, z * k]; };
-  const b = atelier()
+  const b = D ? D.buste(atelier()) : atelier()
     .piece(new THREE.CylinderGeometry(0.155, 0.19, 0.34, 16, 4), T.haut, { y: 0.6, sz: 0.9, deformer: taille })
     .ovale(0.158, T.haut, { y: 0.77, sy: 0.45, sz: 0.9 }, 14)
     .cylindre(0.05, 0.056, 0.08, 10, T.peau, { y: 0.815 });
   // l'obi, la large ceinture d'un kimono (sauf sous un hakama, qui la cache), et son nœud dans le dos
-  if (T.manches === 'kimono' && !long) {
+  if (!D && T.manches === 'kimono' && !long) {
     const OB = T.obi || T.col || '#3a2c24';
     b.cylindre(0.172, 0.178, 0.1, 16, OB, { y: 0.55, sz: 0.92 })
       .boite(0.2, 0.09, 0.07, OB, { y: 0.56, z: -0.18 })
@@ -2841,16 +3142,25 @@ export function creerPersonnage(ctx, T) {
           .ovale(0.085, T.chaussures, { x: s * 0.085, y: 0.345, z: -0.12, sx: 0.9, sy: 0.55, sz: 1.3 }, 12)
           .ovale(0.088, T.semelle, { x: s * 0.085, y: 0.385, z: -0.12, sx: 0.92, sy: 0.2, sz: 1.33 }, 12);
       }
-      echelle.add(maillage(pli.fin(0, false)));
+      if (D) morceaux.push({ geo: pli.fin(0, false).geometrie, matrice: null, os: OS.corps });
+      else echelle.add(maillage(pli.fin(0, false)));
     }
   }
-  if (bas.sorte === 'jupe') b.cylindre(0.17, 0.27, 0.2, 14, bas.c, { y: 0.44 });
+  let evase = null;
+  if (D) {
+    // (la jupe, le hakama, le tablier : quatre pans que les genoux poussent ; à genoux, d'un bloc)
+    if (D.evase) {
+      evase = creerJupe(THREE, pivot(ctx, 0, 0.55, 0), D.evase.options);
+      corps.add(evase.haut);
+      morceaux.push({ geo: D.evase.dessiner(atelier()).fin(0, false).geometrie, matrice: placer(0, 0.55, 0), os: { membre: evase, numeros: [16, 17, 18, 19, 20] } });
+    }
+  } else if (bas.sorte === 'jupe') b.cylindre(0.17, 0.27, 0.2, 14, bas.c, { y: 0.44 });
   else if (long) {
     // le hakama : une large jupe-culotte plissée jusqu'aux chevilles
     b.piece(new THREE.CylinderGeometry(0.2, 0.31, 0.5, 16), bas.c, { y: 0.29, teinte: (x, y, z) => (Math.floor((Math.atan2(x, z) + PI) * 2.6) % 2 ? bas.c : bas.c2 || bas.c) })
       .cylindre(0.2, 0.2, 0.05, 16, bas.c, { y: 0.53 });
   } else b.cylindre(0.19, 0.2, 0.15, 14, bas.c, { y: 0.47 });
-  if (T.col) {
+  if (T.col && !D) {
     // le col croisé (gauche sur droite) du kimono
     for (const s of [-1, 1]) b.boite(0.05, 0.24, 0.02, T.col, { x: s * 0.04, y: 0.7, z: 0.165, rz: s * 0.42, trait: false });
   }
@@ -2864,14 +3174,16 @@ export function creerPersonnage(ctx, T) {
   // le col rond d'un tee-shirt qui dépasse d'un pull (le peintre d'Inkami, 2026-11-19) : un croissant clair au bas du cou, devant, posé sur le
   // haut de la poitrine (le menton cache le cou)
   if (T.colRond) b.piece(new THREE.TorusGeometry(0.158, 0.013, 4, 8, PI * 0.5), T.colRond, { y: 0.8, rx: PI / 2 + 0.45, rz: PI / 4, trait: false });
-  if (T.tablier) {
+  if (T.tablier && !D) {
     // le tablier (2026-10-24 : une plaque plate qui flottait devant le buste, comme une feuille tenue à la main) : un pan
     // courbe qui suit le devant du corps, de la taille aux genoux (plus ample sur une jupe), et sa ceinture nouée
     const bas0 = bas.sorte === 'jupe' || long ? 0.32 : 0.25, haut0 = bas.sorte === 'jupe' || long ? 0.2 : 0.215;
     b.piece(new THREE.CylinderGeometry(haut0, bas0, 0.42, 14, 2, true, -0.95, 1.9), T.tablier, { y: 0.41 })
       .cylindre(0.2, 0.2, 0.035, 16, T.tablier, { y: 0.61, sz: 0.93 });
   }
-  if (T.sac?.sorte === 'dos') {
+  if (D) {
+    // (déjà faits)
+  } else if (T.sac?.sorte === 'dos') {
     b.ovale(0.17, T.sac.c, { y: 0.62, z: -0.2, sx: 1.0, sy: 1.08, sz: 0.55 }, 12)
       .ovale(0.12, T.sac.c, { y: 0.72, z: -0.24, sx: 1.12, sy: 0.4, sz: 0.5 }, 10)
       .boite(0.16, 0.05, 0.02, T.sac.c2, { y: 0.6, z: -0.29 })
@@ -2887,13 +3199,13 @@ export function creerPersonnage(ctx, T) {
   if (T.mino) capeMino(THREE, b, { y: 0.79, k: 1.04 });
   // les habits d'hiver (2026-11-20, la fête de la neige d'Iiyama) : la doudoune (un manteau matelassé, plus ample que le buste, qui descend sur les
   // hanches ; ses piqûres en travers, son col montant) et l'écharpe (nouée au cou, un pan qui pend devant)
-  if (T.doudoune) {
+  if (T.doudoune && !D) {
     b.piece(new THREE.CylinderGeometry(0.172, 0.215, 0.43, 16, 4), T.doudoune, { y: 0.57, sz: 0.92, deformer: (x, y, z) => { const k = 1 + 0.035 * Math.cos(y * 44); return [x * k, y, z * k]; } })
       .ovale(0.172, T.doudoune, { y: 0.785, sy: 0.42, sz: 0.92 }, 14)
       .cylindre(0.075, 0.09, 0.07, 12, T.doudoune, { y: 0.835 });
     b.boite(0.014, 0.4, 0.012, T.doudoune2 || '#2f2c30', { y: 0.58, z: 0.186, trait: false });
   }
-  if (T.echarpe) {
+  if (T.echarpe && !D) {
     // (un gros tour de cou, le nœud devant, deux pans arrondis de longueurs inégales qui s'écartent, des franges au plus long ; un seul pan
     // plat et droit, une boîte, se lisait comme une planchette pendue au cou)
     b.piece(new THREE.TorusGeometry(0.116, 0.056, 7, 16), T.echarpe, { y: 0.838, rx: PI / 2 })
@@ -2902,7 +3214,7 @@ export function creerPersonnage(ctx, T) {
       .cylindre(0.042, 0.05, 0.12, 9, T.echarpe, { x: -0.006, y: 0.735, z: 0.17, sz: 0.42, rz: -0.24 })
       .cylindre(0.057, 0.06, 0.032, 9, T.echarpe2 || T.echarpe, { x: 0.0915, y: 0.582, z: 0.176, sz: 0.42, rz: 0.16, trait: false });
   }
-  if (T.appareil) {
+  if (T.appareil && !D) {
     b.boite(0.14, 0.09, 0.06, '#2a2a30', { y: 0.62, z: 0.2 })
       .cylindre(0.032, 0.032, 0.05, 10, '#3a3a44', { y: 0.62, z: 0.25, rx: PI / 2 })
       .ovale(0.016, '#9fd0e8', { y: 0.62, z: 0.276, trait: false }, 6);
@@ -2931,7 +3243,8 @@ export function creerPersonnage(ctx, T) {
     // l'éventail fermé, posé à plat devant les genoux (le chœur)
     b.boite(0.3, 0.025, 0.04, '#3a2420', { y: 0.32, z: 0.3, ry: 0.1 });
   }
-  corps.add(maillage(b.fin(0, false)));
+  if (D) morceaux.push({ geo: b.fin(0, false).geometrie, matrice: null, os: OS.corps });
+  else corps.add(maillage(b.fin(0, false)));
   // la sasara (binzasara) de la kokiriko : une centaine de lamelles de bois enfilées en arc (ici, une vingtaine), tenue
   // par ses deux poignées ; elle monte, descend et claque pendant la danse (voir animer)
   let sasara = null;
@@ -2950,11 +3263,13 @@ export function creerPersonnage(ctx, T) {
   }
 
   // les bras (pivot à l'épaule) : manche, avant-bras, main ; les larges manches d'un kimono
-  const bras = [-1, 1].map((s) => {
-    const a = atelier();
+  const bras = [-1, 1].map((s, i) => {
+    const a = D ? D.bras(plusDeRangs(THREE, atelier()), s) : atelier();
     // (2026-10-24 : la manche de kimono qui pend, arrondie ; la main a son pouce, comme celle du voyageur)
     const main = (y) => a.ovale(0.05, T.peau, { y, z: 0.01, sx: 0.8, sy: 1.08 }, 10).ovale(0.021, T.peau, { x: -s * 0.024, y: y + 0.024, z: 0.035, sy: 1.4, rx: 0.3, trait: false }, 6);
-    if (T.manches === 'kimono') {
+    if (D) {
+      // (déjà faits)
+    } else if (T.manches === 'kimono') {
       a.cylindre(0.07, 0.075, 0.22, 10, T.haut, { y: -0.1 })
         .ovale(0.15, T.haut, { x: s * 0.015, y: -0.17, z: -0.03, sx: 0.5, sy: 0.95, sz: 0.78 }, 12)
         .cylindre(0.05, 0.05, 0.06, 10, T.col || T.haut, { y: -0.245, trait: false });
@@ -3019,7 +3334,7 @@ export function creerPersonnage(ctx, T) {
       }
     }
     // le balai de bambou (la main droite) : le long manche, la touffe de brindilles au bout
-    if (T.pose === 'balai' && s === -1) {
+    if (T.pose === 'balai' && s === -1 && !D) {
       a.baton([0, -0.28, 0.02], [0.06, -0.92, 0.36], 0.014, '#b8955a', 5)
         .cone(0.13, 0.36, 9, '#c9a65a', { x: 0.075, y: -1.06, z: 0.43, rx: PI - 0.5, sz: 0.4 });
     }
@@ -3030,10 +3345,11 @@ export function creerPersonnage(ctx, T) {
         .cylindre(0.065, 0.135, 0.66, 9, '#c8a65a', { y: -2.03, z: 0.03 });
       for (const y of [-1.8, -2.0, -2.2]) a.cylindre(0.1 + (-1.8 - y) * 0.09, 0.105 + (-1.8 - y) * 0.09, 0.03, 9, '#8a6a3a', { y, z: 0.03, trait: false });
     }
-    const br = pivot(ctx, s * 0.205, 0.75, 0, maillage(a.fin(0, false)));
+    const br = pivot(ctx, s * 0.205, 0.75, 0, D ? null : maillage(a.fin(0, false)));
+    if (D) membreDoux('bras', i, br, BRAS.haut, BRAS.bas, {}, () => a);
     br.rotation.z = s * 0.12;
     corps.add(br);
-    if (T.pose === 'torche' && s === -1) { const bout = new THREE.Object3D(); bout.name = 'torche-bout'; bout.position.set(0, -2.3, 0.03); br.add(bout); }
+    if (T.pose === 'torche' && s === -1) { const bout = new THREE.Object3D(); bout.name = 'torche-bout'; bout.position.set(0, -2.3, 0.03); (D ? membres.bras[0].prise : br).add(bout); }
     return br;
   });
 
@@ -3047,13 +3363,13 @@ export function creerPersonnage(ctx, T) {
     return { x: lx, y: CY + ly, z, rx, ry };
   };
   const machoire = (x, y, z) => (y < 0 ? [x * (1 + 0.14 * (y / R)), y * 1.03, z * (1 + 0.05 * (y / R))] : [x, y, z]);
-  const t = atelier()
+  const t = D ? D.tete(atelier()) : atelier()
     .ovale(R, T.peau, { y: CY, sx: 1.04, deformer: machoire }, 18)
     .ovale(0.05, T.peau, { x: -0.3, y: 0.22, sz: 0.6 }, 8)
     .ovale(0.05, T.peau, { x: 0.3, y: 0.22, sz: 0.6 }, 8);
   const SOURCILS = T.coiffure === 'chauve' || /^#[cdef]/i.test(T.cheveux || '') ? '#8a7f74' : T.cheveux;
   const cercle = (r, c, o, n = 14) => t.piece(new THREE.CircleGeometry(r, n), c, { trait: false, ...o });
-  for (const s of [-1, 1]) {
+  if (!D) for (const s of [-1, 1]) {
     t.ovale(0.034, P.joue, { ...surVisage(s * 0.168, -0.088, -0.004), sx: 1.3, sy: 0.62, sz: 0.25, trait: false }, 8);
     // (sourcils 'epais' : deux barres pleines, presque droites, un peu plus basses vers le nez — ceux du peintre d'Inkami ; sinon un arc fin)
     if (T.sourcils === 'epais') t.ovale(0.05, SOURCILS, { ...surVisage(s * 0.108, 0.072, 0), sx: 1, sy: 0.3, sz: 0.13, rz: s * 0.07, trait: false }, 8);
@@ -3077,11 +3393,11 @@ export function creerPersonnage(ctx, T) {
       t.piece(new THREE.TorusGeometry(0.04, 0.0068, 3, 12, PI), P.oeil, { ...sur(0, 0.003, 0.003), sx: 0.9, sy: 1.22, sz: 0.5, trait: false });
     }
   }
-  if (!T.masque) {
+  if (!T.masque && !D) {
     t.ovale(0.011, '#f0b796', { ...surVisage(0, -0.07, -0.002), sz: 0.6, trait: false }, 6)
       .piece(new THREE.TorusGeometry(0.021, 0.0055, 3, 8, PI * 0.72), '#a8443c', { ...surVisage(0, -0.112, 0.001), rz: PI * 1.14, trait: false });
   }
-  if (T.lunettes) {
+  if (T.lunettes && !D) {
     for (const s of [-1, 1]) t.piece(new THREE.TorusGeometry(0.06, 0.009, 4, 14), '#3a3236', { x: s * 0.105, y: 0.22, z: 0.29, trait: false });
     t.boite(0.07, 0.012, 0.01, '#3a3236', { y: 0.235, z: 0.3, trait: false });
   }
@@ -3124,7 +3440,10 @@ export function creerPersonnage(ctx, T) {
     t.ovale(0.022, '#c8372d', { y: 0.075, z: 0.29, sx: 1.4, sy: 0.6, sz: 0.5, trait: false }, 6);
   }
   const C1 = T.cheveux;
-  if (T.coiffure === 'chauve') {
+  // (la crinière du kagura, la chevelure du grand tengu, la perruque du nō : les mêmes dans les deux styles ; le reste, formes.js)
+  const coiffeD = D && !['criniere', 'tengu', 'kazura'].includes(T.coiffure);
+  if (coiffeD) D.cheveux(t);
+  else if (T.coiffure === 'chauve') {
     // le crâne dégarni : une couronne de cheveux derrière et sur les côtés, d'une tempe à l'autre, au-dessus des oreilles
     // (un peu plus bas derrière, vers la nuque), ses deux bouts arrondis ; le front et le visage dégagés. (Avant le
     // 2026-10-29, l'arc tournait du mauvais côté : la couronne passait devant le visage, à la hauteur des yeux — « la
@@ -3142,7 +3461,9 @@ export function creerPersonnage(ctx, T) {
     }
     for (const s of [-1, 1]) t.cone(0.045, 0.12, 4, C1, { x: s * 0.27, y: CY + 0.03, z: 0.07, rx: PI - 0.15, rz: s * 0.2, sz: 0.5 });
   }
-  if (T.coiffure === 'nattes') {
+  if (coiffeD) {
+    // (déjà faite)
+  } else if (T.coiffure === 'nattes') {
     t.ovale(0.27, C1, { y: 0.14, z: -0.1, sx: 1.05, sy: 1.0, sz: 0.85 }, 14);
     for (const s of [-1, 1]) t.ovale(0.075, C1, { x: s * 0.29, y: 0.02, z: -0.04, sy: 1.6 }, 10).ovale(0.03, P.ruban, { x: s * 0.29, y: 0.14, z: -0.03 }, 8);
   } else if (T.coiffure === 'queue') {
@@ -3179,8 +3500,9 @@ export function creerPersonnage(ctx, T) {
       .boite(0.4, 0.62, 0.08, C1, { y: -0.2, z: -0.24, rx: 0.08 })
       .piece(new THREE.TorusGeometry(0.315, 0.022, 5, 22), '#c8372d', { y: 0.37, rx: PI / 2 - 0.22, teinte: (x) => (Math.floor(x * 30 + 50) % 3 ? '#c8372d' : P.or) });
   }
-  const H = T.chapeau;
-  if (H?.sorte === 'casquette') {
+  const H = T.chapeau, chapeauD = D && H ? FD.couvreChef(THREE, atelier, H, P) : null;
+  if (chapeauD) morceaux.push({ geo: chapeauD.fin.geometrie, matrice: chapeauD.matrice.premultiply(placer(0, YT, 0)), os: OS.tete });
+  else if (H?.sorte === 'casquette') {
     t.piece(new THREE.SphereGeometry(0.33, 18, 8, 0, 2 * PI, 0, PI / 2), H.c, { y: 0.32, rx: -0.14 })
       .piece(new THREE.CylinderGeometry(0.23, 0.23, 0.024, 18, 1, false, -PI / 2, PI), H.c2, { y: 0.35, z: 0.2, rx: -0.12 })
       .boule(0.035, H.c2, { y: 0.655, z: -0.045 }, 1);
@@ -3228,12 +3550,90 @@ export function creerPersonnage(ctx, T) {
     for (const s of [-1, 1]) t.ovale(0.12, H.c, { x: s * 0.31, y: 0.16, z: -0.02, sx: 0.4, sy: 1.25, sz: 0.9 }, 8);
   }
   if (T.barbe) barbeCourte(THREE, t, T.barbe, { R, CY, machoire, surVisage });
-  const tete = pivot(ctx, 0, 0.82, 0, maillage(t.fin(0, false)));
+  const tete = pivot(ctx, 0, 0.82, 0, D ? null : maillage(t.fin(0, false)));
   corps.add(tete);
+  let K = null, fondu = null, marcheur = null, visageBouche = null, visageYeux = null;
+  if (D) {
+    const y1 = CY + FD.YEUX.y, y2 = CY - 0.148;
+    visageYeux = pivot(ctx, 0, y1, 0); visageBouche = pivot(ctx, 0, y2, 0);
+    tete.add(visageYeux, visageBouche);
+    morceaux.push({ geo: t.fin(0, false).geometrie, matrice: placer(0, YT, 0), os: OS.tete });
+    if (!T.masque) {
+      const q = FD.surVisage(0, -0.148, 0.006);
+      morceaux.push({ geo: D.yeux(atelier()).fin(0, false).geometrie, matrice: placer(0, YT, 0), os: OS.yeux },
+        { geo: D.bouche(atelier()).fin(0, false).geometrie, matrice: placer(q.x, YT + q.y, q.z).multiply(new THREE.Matrix4().makeRotationX(q.rx)), os: OS.bouche });
+    }
+    const os = [corps, tete, visageYeux, visageBouche, ...membres.bras.flatMap((m) => [m.haut, m.bas, m.bout]), ...membres.jambes.flatMap((m) => [m.haut, m.bas, m.bout]), ...(evase ? [evase.haut, ...evase.pans] : []), ...(balai ? [balai] : [])];
+    if (balai) {
+      const a = atelier().baton([0, 0, 0], [0, -0.62, 0], 0.0125, '#c9a765', 8);
+      for (let k = 0; k < 13; k++) { const t = (k / 13) * 2 * Math.PI, w = 0.55 + 0.45 * ((k * 7) % 5) / 4; a.baton([0.012 * Math.sin(t), -0.55, 0.012 * Math.cos(t)], [0.105 * Math.sin(t) * w, -BALAI + 0.014 * ((k * 3) % 4), 0.05 * Math.cos(t) * w], 0.011, k % 3 ? '#b98f4e' : '#a27a40', 5, { trait: false }); }
+      for (const y of [-0.575, -0.62]) a.cylindre(0.024, 0.027, 0.018, 10, '#7a5636', { y, trait: false });
+      morceaux.push({ geo: a.fin(0, false).geometrie, matrice: null, os: os.length - 1 });
+    }
+    // (leur place au repos, dans le repère du personnage : son inverse, pour la peau)
+    const repos = [[0, 0, 0], [0, YT, 0], [0, YT + y1, 0], [0, YT + y2, 0], ...[-1, 1].flatMap((s) => [0.75, 0.75 - BRAS.haut, 0.75 - BRAS.haut - BRAS.bas].map((y) => [s * 0.205, y, 0])),
+      ...[-1, 1].flatMap((s) => [JAMBE.hanche, JAMBE.hanche - JAMBE.cuisse, JAMBE.cheville].map((y) => [s * 0.085, y, 0])), ...(evase ? [[0, 0.55, 0], ...evase.pans.map((p) => [0, 0.55, p.position.z])] : []), ...(balai ? [[0, 0, 0]] : [])];
+    echelle.add(ctx.maillageUni(morceaux, os, repos.map(([x, y, z]) => placer(-x, -y, -z)), racine));
+    K = creerPosture(THREE, { danseur, corps, jambes, bras, tete, membres });
+    marcheur = creerMarcheur();
+    fondu = creerFondu(THREE, [danseur, corps, tete, ...jambes, ...bras, ...membres.jambes.flatMap((m) => [m.bas, m.bout]), ...membres.bras.flatMap((m) => [m.bas, m.bout])]);
+    visageBouche.scale.set(D.sourit ? 1 : 0.001, D.sourit ? 1 : 0.001, 1);
+  }
 
   let phase = 0, salut = 0, foulee = 0, assis = false;
   const decalage = (T.taille || 1) * 7.3 + (T.haut?.length || 0);
-  return {
+
+  // ---- Le style doux : la base de chaque image (la marche, l'attente, la parole), avant sa pose à lui (T.pose, la même que dans l'autre style)
+  const vie = D ? { clin: 1 + Math.random() * 4, ferme: 0, regardX: 0, regardY: 0, vx: 0, vy: 0, attente: Math.random() * 3, parle: 0, geste: null, t: 0, objet: null, options: {} } : null;
+  const mainsAttente = (i, k) => {
+    // (les mains jointes devant, dans le dos, ou une main sur la hanche : mêlé à ce que fait le bras)
+    const s = i ? 1 : -1, V = bras[i].rotation, B = membres.bras[i].bas.rotation, x0 = V.x, z0 = V.z, b0 = B.x;
+    if (D.attente === 1) K.main(i, s * 0.034, 0.545, evase ? 0.235 : 0.215);
+    else if (D.attente === 2) { V.x = 0.52; V.z = -s * 0.3; B.x = -0.62; }
+    else if (D.attente === 3 && i === 1) { V.x = 0.3; V.z = 0.78; B.x = -1.35; membres.bras[i].bas.rotation.y = -1.15 * k; }
+    V.x = x0 + (V.x - x0) * k; V.z = z0 + (V.z - z0) * k; B.x = b0 + (B.x - b0) * k;
+  };
+  const baseDouce = (dt, vitesse, temps, o) => {
+    const m = marcheur.avancer(dt, assis || seiza ? 0 : vitesse / (T.taille || 1), { cap: o.cap, long }), calme = 1 - m.elan, respire = Math.sin(temps * 2.1 + decalage), poids = Math.sin(temps * 0.41 + decalage) * calme;
+    K.remise();
+    K.marcher(m);
+    K.buste(m.penche + 0.012 * respire * calme + (D.vieux && T.canne ? 0.1 : 0), m.roulis + 0.02 * poids, m.torsion, m.bassin + (0.004 * respire - 0.004) * calme);
+    if (m.elan < 0.02) K.planter([0.012 + 0.006 * poids], [-0.006]);
+    // les yeux : un clignement de temps en temps, parfois deux de suite
+    if ((vie.clin -= dt) < 0) { vie.ferme = 0.13; vie.clin = Math.random() < 0.2 ? 0.28 : 1.8 + Math.random() * 4.2; }
+    vie.ferme = Math.max(0, vie.ferme - dt);
+    visageYeux.scale.y = vie.ferme && !D.vieux ? Math.max(0.08, Math.abs(vie.ferme / 0.065 - 1)) : 1;
+    // le regard : vers le joueur s'il est tout près (o.regard : l'angle), sinon ici et là, chacun à son rythme
+    if ((vie.attente -= dt) < 0) { const loin = Math.random() < 0.55; vie.vy = loin ? (Math.random() - 0.5) * 1.1 : 0; vie.vx = loin ? (Math.random() - 0.6) * 0.2 : 0; vie.attente = 1.2 + Math.random() * 3.8; }
+    const vise = o.regard != null && calme > 0.5;
+    vie.regardY = amorti(vie.regardY, vise ? o.regard : vie.vy * calme, 5, dt); vie.regardX = amorti(vie.regardX, vise ? 0 : vie.vx * calme, 5, dt);
+    // la parole : une main qui accompagne, la tête qui approuve, la bouche qui s'ouvre et se ferme
+    vie.parle = amorti(vie.parle, o.parle ? 1 : 0, 7, dt);
+    const dit = vie.parle > 0.02 ? vie.parle : 0, u = temps * 2.4 + decalage, bas0 = D.sourit ? 1 : 0.001, h = 0.35 + 0.75 * Math.abs(Math.sin(temps * 9 + 1.7 * Math.sin(temps * 3.1)));
+    visageBouche.scale.set(bas0 + (1 - bas0) * dit, bas0 + (h - bas0) * dit, 1);
+    if (!seiza && !assis && !T.pose) {
+      if (D.attente && calme > 0) for (let i = 0; i < 2; i++) if (!(T.canne && i === 1)) mainsAttente(i, calme * (1 - 0.9 * dit));
+      if (dit) {
+        const V = bras[0].rotation, B = membres.bras[0].bas.rotation, k = dit * calme;
+        V.x += (-0.5 - 0.22 * Math.sin(u) - V.x) * k; V.z += (-0.2 - 0.1 * Math.sin(u * 0.7) - V.z) * k; B.x += (-1.25 + 0.28 * Math.sin(u + 0.8) - B.x) * k;
+      }
+      if (T.canne) { bras[1].rotation.x = -0.14 + (bras[1].rotation.x) * 0.25; bras[1].rotation.z = 0.12; K.coude(1, 0); }
+    }
+    tete.rotation.set(-m.penche * 0.7 + vie.regardX + 0.05 * dit * Math.sin(u * 1.3), vie.regardY - m.torsion * 0.8, -m.roulis * 0.6 + 0.03 * dit * Math.sin(u * 0.8));
+    return m;
+  };
+  /** La fin de chaque image : le buste penche autour des hanches, les pans du tissu, le fondu avec la pose d'avant. */
+  const finirDouce = (dt) => {
+    if (T.pose && !assis && !seiza) {
+      const { x, y, z } = corps.rotation, hausse = corps.position.y;
+      if (poseLibre) { K.buste(x, z, y, Math.min(hausse, 0.03)); if (balai) balayer(coupBalai); if (!jambes[0].rotation.x && !jambes[1].rotation.x) K.planter([0.02], [-0.02]); }
+    }
+    fondu.apres(dt);
+    if (evase && !seiza) for (let i = 0; i < 2; i++) evase.suivre(i, jambes[i].rotation.x, membres.jambes[i].bas.rotation.x, corps.rotation.x);
+  };
+  let poseLibre = false;
+
+  const perso = {
     objet: racine,
     /** Une petite courbette (on lui parle, il remercie…). */
     saluer() { salut = 1; },
@@ -3243,36 +3643,65 @@ export function creerPersonnage(ctx, T) {
      * vitesse : m/s au sol (0 : à l'arrêt) ; temps : secondes. Renvoie le pied qui vient de se poser (1 : la
      * jambe de x > 0, la gauche ; −1 : la droite), ou 0 : un pied touche le sol au bout de chaque balancement.
      */
-    animer(dt, vitesse, temps) {
+    animer(dt, vitesse, temps, o = {}) {
+      if (!D) return perso.poser(dt, vitesse, temps, o);
+      fondu.avant(assis ? 'assis' : vie.geste ? vie.geste : T.pose ? (T.repos ? 'repos' : 'pose') : 'debout', 0.25);
+      const pose = perso.poser(dt, vitesse, temps, o);
+      finirDouce(dt);
+      return pose;
+    },
+    poser(dt, vitesse, temps, o) {
       const marche = Math.min(1, vitesse / 3.2);
-      phase += dt * (5 + vitesse * 1.9);
-      const f = Math.floor((phase - PI / 2) / PI);
       let pose = 0;
-      if (f !== foulee) { foulee = f; if (marche > 0.3) pose = f & 1 ? -1 : 1; }
-      const sw = Math.sin(phase) * (long ? 0.4 : 0.62) * marche;
-      jambes[0].rotation.x = sw;
-      jambes[1].rotation.x = -sw;
-      bras[0].rotation.x = -sw * 0.85;
-      bras[1].rotation.x = sw * 0.85;
       const respire = Math.sin(temps * 2.2) * 0.008 * (1 - marche);
       salut = Math.max(0, salut - dt * 0.9);
       const courbe = Math.sin(Math.min(1, salut) * PI) * 0.5;
-      corps.position.y = Math.abs(Math.cos(phase)) * 0.045 * marche + respire;
-      corps.rotation.x = 0.08 * marche + courbe;
-      tete.rotation.x = -0.05 * marche + Math.sin(temps * 1.1) * 0.02 * (1 - marche) + courbe * 0.3;
-      tete.rotation.z = Math.sin(phase) * 0.04 * marche;
+      if (D) {
+        const m = baseDouce(dt, vitesse, temps, o);
+        pose = m.pose < 0 ? 0 : m.pose ? 1 : -1;
+        poseLibre = !!T.pose && !assis && !seiza;
+        if (poseLibre) {
+          // (sa pose à lui : écrite pour des bras tendus, elle part d'un corps droit)
+          const y = tete.rotation.y;
+          K.remise();
+          for (let i = 0; i < 2; i++) K.coude(i, 0);
+          if (marche > 0.02) K.marcher(m);
+          corps.position.y = respire; corps.position.z = 0; corps.rotation.set(0.08 * marche + courbe, 0, 0);
+          tete.rotation.set(Math.sin(temps * 1.1) * 0.02 + courbe * 0.3, T.pose === 'peche' ? 0 : y * 0.4, 0);
+        } else if (courbe) { K.buste(corps.rotation.x + courbe, corps.rotation.z, corps.rotation.y); tete.rotation.x += courbe * 0.3; }
+      } else {
+        phase += dt * (5 + vitesse * 1.9);
+        const f = Math.floor((phase - PI / 2) / PI);
+        if (f !== foulee) { foulee = f; if (marche > 0.3) pose = f & 1 ? -1 : 1; }
+        const sw = Math.sin(phase) * (long ? 0.4 : 0.62) * marche;
+        jambes[0].rotation.x = sw;
+        jambes[1].rotation.x = -sw;
+        bras[0].rotation.x = -sw * 0.85;
+        bras[1].rotation.x = sw * 0.85;
+        corps.position.y = Math.abs(Math.cos(phase)) * 0.045 * marche + respire;
+        corps.rotation.x = 0.08 * marche + courbe;
+        tete.rotation.x = -0.05 * marche + Math.sin(temps * 1.1) * 0.02 * (1 - marche) + courbe * 0.3;
+        tete.rotation.z = Math.sin(phase) * 0.04 * marche;
+      }
       if (assis) {
         // sur un banc : les jambes devant, un peu tombantes, les mains sur les cuisses
-        jambes[0].rotation.x = jambes[1].rotation.x = -1.3;
-        bras[0].rotation.x = bras[1].rotation.x = -0.55;
-        corps.rotation.x = -0.05 + courbe;
+        if (D) {
+          K.asseoir(0.06 * Math.sin(temps * 1.6 + decalage) * Math.max(0, Math.sin(temps * 0.27 + decalage)));
+          if (courbe) K.buste(courbe, 0, 0, 0.02);
+        } else {
+          jambes[0].rotation.x = jambes[1].rotation.x = -1.3;
+          bras[0].rotation.x = bras[1].rotation.x = -0.55;
+          corps.rotation.x = -0.05 + courbe;
+        }
         if (T.pose === 'ramer') {
           // un promeneur qui rame (Takachiho) : le même mouvement que le voyageur, à son rythme (la même phase que ses rames :
           // takachiho.js, promeneurs ; la poussée plus vive que le retour)
           const ph = temps * 2.6 + decalage, o = Math.sin(ph + 0.35 * Math.sin(ph)), tire = 0.5 + 0.5 * o;
           bras[0].rotation.x = bras[1].rotation.x = -1.35 + 0.65 * tire;
           bras[0].rotation.z = 0.42; bras[1].rotation.z = -0.42;
-          corps.rotation.x = 0.04 - 0.24 * o;
+          if (D && T.poignees) K.ramer(o, T.poignees);
+          else if (D) { K.buste(0.04 - 0.24 * o, 0, 0, 0.02); for (let i = 0; i < 2; i++) { K.coude(i, -0.1 - 0.3 * tire); K.genou(i, 0.9); } }
+          else corps.rotation.x = 0.04 - 0.24 * o;
         }
         return 0;
       }
@@ -3281,6 +3710,7 @@ export function creerPersonnage(ctx, T) {
         jambes[0].rotation.x = jambes[1].rotation.x = PI / 2 - 0.05;
         bras[0].rotation.x = bras[1].rotation.x = -0.5;
         bras[0].rotation.z = -0.12; bras[1].rotation.z = 0.12;
+        if (D) { corps.rotation.set(0, 0, 0); corps.position.set(0, 0, 0); for (let i = 0; i < 2; i++) K.coude(i, I ? 0 : -0.55); if (!I) bras[0].rotation.x = bras[1].rotation.x = -0.28; }
         corps.rotation.x = 0.04 + courbe;
         corps.position.y = respire;
         // les coups du musicien : vifs, de temps en temps (chacun à son rythme)
@@ -3358,6 +3788,7 @@ export function creerPersonnage(ctx, T) {
         bras[0].rotation.x = -0.55 + 0.25 * o; bras[1].rotation.x = -0.8 + 0.2 * o;
         bras[0].rotation.z = -0.2 + 0.3 * o; bras[1].rotation.z = 0.4 + 0.25 * o;
         corps.rotation.y = 0.3 * o; corps.rotation.x = 0.2 + courbe;
+        if (balai) { coupBalai = o; corps.rotation.y = 0.16 * o; }
       } else if (T.pose === 'kagura') {
         if (T.masque === 'tajikarao') {
           // Tajikarao : la force ; il cherche la porte de la grotte, la saisit à pleins bras et l'arrache, en frappant le
@@ -3431,6 +3862,7 @@ export function creerPersonnage(ctx, T) {
       return pose;
     },
   };
+  return perso;
 }
 
 // ---------------------------------------------------------------- Les compagnons
@@ -3737,48 +4169,9 @@ const FORMES = {
   },
 };
 
-/**
- * Un compagnon (FORMES), environ 0,5 m. Il trotte (la loutre bondit, le dos qui ondule ; Saya marche sur ses deux
- * jambes ; Fuwa flotte et ondule), s'assoit quand il attend (le tanuki sur son derrière, et de temps en temps il se
- * tambourine le ventre ; la loutre se dresse sur ses pattes arrière et regarde autour d'elle ; le shisa se tient droit
- * comme les gardiens des toits), cligne des yeux, s'ébroue en sortant de l'eau ; la loutre nage. Il danse avec le
- * voyageur (danser), et porte un accessoire acheté au marchand (porter : un foulard, un petit chapeau de paille, un
- * grelot). Renvoie { objet, espece, animer(dt, vitesse, temps, nage), secouer(), sauter(), danser(oui), porter(id) } ;
- * animer renvoie 1 ou −1 quand une paire de pattes se pose, sinon 0 (toujours 0 en nageant, et pour Fuwa qui vole).
- * o.tambour() : Pon se tape sur le ventre (pour le son).
- */
-export function creerCompagnon(ctx, espece, o = {}) {
-  const { THREE, atelier, maillage } = ctx;
-  const PI = Math.PI, F = FORMES[espece](ctx);
-  const racine = new THREE.Group(), bascule = new THREE.Group(), corps = new THREE.Group();
-  const [by, bz] = F.bascule;
-  bascule.position.set(0, by, bz);
-  corps.position.set(0, -by, -bz);
-  racine.add(bascule);
-  bascule.add(corps);
-  corps.add(maillage(F.corps.fin(0, false)));
-  const tete = pivot(ctx, ...F.tete.p, maillage(F.tete.a.fin(0, false)));
-  corps.add(tete);
-  const yeux = F.yeux.map((y) => {
-    const g = pivot(ctx, ...y.p, maillage(y.a.fin(0, false), false));
-    g.rotation.set(...y.r);
-    tete.add(g);
-    return g;
-  });
-  // (Fuwa : les anneaux de son corps, qui ondulent)
-  const anneaux = (F.anneaux || []).map((q) => { const g = pivot(ctx, ...q.p, maillage(q.a.fin(0, false))); corps.add(g); return { g, p: q.p }; });
-  const pattes = F.pattes.map((q) => { const g = pivot(ctx, ...q.p, maillage(q.a.fin(0, false))); (q.anneau !== undefined ? anneaux[q.anneau].g : corps).add(g); return g; });
-  const queue = F.queue ? pivot(ctx, ...F.queue.p, maillage(F.queue.a.fin(0, false))) : new THREE.Group();
-  corps.add(queue);
-  const cligner = cligneur(yeux);
-  // (2026-11-01, Yakushima : le petit esprit monte sur son dos ; Saya le porte sur sa tête. Tant qu'il porte quelqu'un, il reste debout : assis,
-  // la loutre dressée sur ses pattes ou le tanuki sur son derrière l'auraient couché sur le dos)
-  const dos = new THREE.Group();
-  if (F.accessoires.dosTete) { dos.position.set(...F.accessoires.dosTete); tete.add(dos); } else { dos.position.set(...(F.accessoires.dos || [0, 0.45, 0])); corps.add(dos); }
-  let porte = false;
-
-  // ---- Les accessoires (tenues.js, place « compagnon ») : faits la première fois qu'on les porte
-  const A = F.accessoires, accessoires = {};
+/** Les accessoires d'un compagnon (tenues.js, place « compagnon »), faits la première fois qu'il les porte. A : ses mesures ; corps, tete : où ils s'accrochent. Renvoie porter(id). */
+function accessoiresDe(ctx, A, corps, tete) {
+  const { THREE, atelier, maillage } = ctx, PI = Math.PI, accessoires = {};
   let accessoire = null;
   const FORMES_ACC = {
     // un foulard noué au cou, à pois blancs, sa pointe qui tombe devant
@@ -3808,6 +4201,125 @@ export function creerCompagnon(ctx, espece, o = {}) {
       return { a, sur: corps };
     },
   };
+  return (id) => {
+    if (accessoire) accessoire.visible = false;
+    accessoire = null;
+    if (!FORMES_ACC[id] || !A) return;
+    if (!accessoires[id]) {
+      const { a, sur } = FORMES_ACC[id]();
+      accessoires[id] = maillage(a.fin(0, false));
+      sur.add(accessoires[id]);
+    }
+    accessoire = accessoires[id];
+    accessoire.visible = true;
+  };
+}
+
+/** Un compagnon du style doux (compagnons.js) : les mêmes gestes que creerCompagnon, et la même interface. */
+function compagnonDoux(ctx, espece, o = {}) {
+  const { THREE } = ctx, PI = Math.PI, F = FORMES_DOUCES[espece](ctx), C = creerCorpsDoux(ctx, F);
+  const racine = new THREE.Group(), danseur = C.racine, dos = new THREE.Group();
+  racine.add(danseur);
+  if (F.accessoires.dosTete) { dos.position.set(...F.accessoires.dosTete); C.tete.add(dos); } else { dos.position.set(...(F.accessoires.dos || [0, 0.4, 0])); C.corps.add(dos); }
+  const porter = accessoiresDe(ctx, F.accessoires, C.poitrail, C.tete);
+  let porte = false, secousse = 0, saut = 0, danse = false, tDanse = 0, joie = 0, queueCote = 0, tambour = 0, prochainTambour = 6 + Math.random() * 6;
+  return {
+    objet: racine, espece, dos, porter,
+    queueSurLeCote(oui, cote = 1) { queueCote = oui ? cote : 0; },
+    porterSurLeDos(oui) { porte = oui; },
+    secouer() { secousse = 1; },
+    sauter() { saut = 1; joie = 1.1; },
+    danser(oui, t0 = 0) { danse = oui; tDanse = t0; },
+    /** cap : vers où il va (il se penche dans les virages) ; regard : de combien tourner la tête vers ce qu'il regarde (radians), ou rien. */
+    animer(dt, vitesse, temps, nage = false, cap = null, regard = null) {
+      joie = Math.max(0, joie - dt);
+      const pose = C.animer(dt, vitesse, temps, { nage, cap, regard, assis: !porte && !danse && saut <= 0, content: danse || joie > 0 });
+      danseur.position.y = 0; danseur.rotation.set(0, 0, 0); danseur.scale.set(1, 1, 1);
+      if (danse) {
+        // en mesure : il saute, se balance, et tourne sur lui-même à la fin de chaque phrase
+        tDanse += dt * (112 / 60);
+        const b = tDanse, u = ((b % 16) + 16) % 16, r = Math.abs(Math.sin(PI * b));
+        danseur.position.y = 0.08 * r; danseur.rotation.z = 0.16 * Math.sin(PI * b * 0.5);
+        danseur.scale.set(1 + 0.05 * (1 - r) ** 3, 1 - 0.07 * (1 - r) ** 3, 1 + 0.05 * (1 - r) ** 3);
+        if (u >= 5.5 && u < 7.5) danseur.rotation.y = ((u - 5.5) / 2) * 2 * PI;
+        // (ceux qui ont les mains libres dansent avec : la loutre et l'esprit les bras en l'air, le tanuki en se tapant sur le ventre)
+        if (F.danseBras) for (let i = 0; i < 2; i++) { const g = C.membres[i], [x, z] = F.danseBras; g.haut.rotation.set(x - 0.5 * (i ? r : 1 - r), 0, (i ? -1 : 1) * z); g.bas.rotation.x = -0.35; }
+      }
+      // le tanuki se tambourine le ventre de temps en temps (pon, poko, pon) ; o.tambour : le son
+      if (F.tambour) {
+        if (C.assis > 0.9 && !danse) prochainTambour -= dt; else { prochainTambour = Math.max(prochainTambour, 3); tambour = 0; }
+        if (prochainTambour <= 0) { tambour = 1.2; prochainTambour = 9 + Math.random() * 8; }
+        if (tambour > 0) {
+          const avant = tambour, coup = (w) => Math.max(0, Math.sin(w * PI * 5));
+          tambour = Math.max(0, tambour - dt);
+          const k = Math.min(1, (1.2 - tambour) * 8, tambour * 8);
+          for (let i = 0; i < 2; i++) { const g = C.membres[i]; g.haut.rotation.x -= 0.6 * k * coup(tambour + (i ? 0.2 : 0)); g.bas.rotation.x -= 0.15 * k; }
+          for (const x of [1.0, 0.8, 0.6, 0.4, 0.2]) if (avant > x && tambour <= x) o.tambour?.();
+        }
+      }
+      if (saut > 0) {
+        // un bond de joie : il se ramasse, s'étire en l'air, s'écrase un peu en touchant le sol
+        saut = Math.max(0, saut - dt / 0.62);
+        const u = 1 - saut, air = Math.max(0, Math.sin(PI * Math.min(1, Math.max(0, (u - 0.16) / 0.66)))), bas = Math.max(0, Math.sin(PI * Math.min(1, u / 0.18))) + Math.max(0, Math.sin(PI * Math.min(1, Math.max(0, (u - 0.8) / 0.2))));
+        danseur.position.y += 0.24 * air;
+        danseur.scale.set(1 + 0.08 * bas - 0.05 * air, 1 - 0.14 * bas + 0.08 * air, 1 + 0.08 * bas - 0.05 * air);
+      }
+      if (secousse > 0) {
+        // il s'ébroue : le corps d'un côté puis de l'autre, la tête et la queue plus fort
+        secousse = Math.max(0, secousse - dt / 0.9);
+        const s = Math.sin((1 - secousse) * 0.9 * 2 * PI * 8.6) * Math.sin(secousse * PI) * 0.4;
+        C.bascule.rotation.z += s; C.tete.rotation.z += s * 0.9; if (C.queues[0]) C.queues[0].rotation.y += s * (C.queues.length > 3 ? 0.5 : 1.4);
+        for (const [i, g] of C.oreilles.entries()) g.rotation.z += s * (i ? 0.9 : 0.8);
+      }
+      // (contre un dossier : la queue à plat sur l'assise, de côté)
+      if (queueCote && C.queues.length === 3) { C.queues[0].rotation.set(0.9, queueCote * 1.7, 0); C.queues[1].rotation.y = queueCote * 0.3; }
+      return nage ? 0 : pose;
+    },
+  };
+}
+
+/**
+ * Un compagnon (FORMES), environ 0,5 m. Il trotte (la loutre bondit, le dos qui ondule ; Saya marche sur ses deux
+ * jambes ; Fuwa flotte et ondule), s'assoit quand il attend (le tanuki sur son derrière, et de temps en temps il se
+ * tambourine le ventre ; la loutre se dresse sur ses pattes arrière et regarde autour d'elle ; le shisa se tient droit
+ * comme les gardiens des toits), cligne des yeux, s'ébroue en sortant de l'eau ; la loutre nage. Il danse avec le
+ * voyageur (danser), et porte un accessoire acheté au marchand (porter : un foulard, un petit chapeau de paille, un
+ * grelot). Renvoie { objet, espece, animer(dt, vitesse, temps, nage), secouer(), sauter(), danser(oui), porter(id) } ;
+ * animer renvoie 1 ou −1 quand une paire de pattes se pose, sinon 0 (toujours 0 en nageant, et pour Fuwa qui vole).
+ * o.tambour() : Pon se tape sur le ventre (pour le son).
+ */
+export function creerCompagnon(ctx, espece, o = {}) {
+  if (ctx.doux && FORMES_DOUCES[espece]) return compagnonDoux(ctx, espece, o);
+  const { THREE, atelier, maillage } = ctx;
+  const PI = Math.PI, F = FORMES[espece](ctx);
+  const racine = new THREE.Group(), bascule = new THREE.Group(), corps = new THREE.Group();
+  const [by, bz] = F.bascule;
+  bascule.position.set(0, by, bz);
+  corps.position.set(0, -by, -bz);
+  racine.add(bascule);
+  bascule.add(corps);
+  corps.add(maillage(F.corps.fin(0, false)));
+  const tete = pivot(ctx, ...F.tete.p, maillage(F.tete.a.fin(0, false)));
+  corps.add(tete);
+  const yeux = F.yeux.map((y) => {
+    const g = pivot(ctx, ...y.p, maillage(y.a.fin(0, false), false));
+    g.rotation.set(...y.r);
+    tete.add(g);
+    return g;
+  });
+  // (Fuwa : les anneaux de son corps, qui ondulent)
+  const anneaux = (F.anneaux || []).map((q) => { const g = pivot(ctx, ...q.p, maillage(q.a.fin(0, false))); corps.add(g); return { g, p: q.p }; });
+  const pattes = F.pattes.map((q) => { const g = pivot(ctx, ...q.p, maillage(q.a.fin(0, false))); (q.anneau !== undefined ? anneaux[q.anneau].g : corps).add(g); return g; });
+  const queue = F.queue ? pivot(ctx, ...F.queue.p, maillage(F.queue.a.fin(0, false))) : new THREE.Group();
+  corps.add(queue);
+  const cligner = cligneur(yeux);
+  // (2026-11-01, Yakushima : le petit esprit monte sur son dos ; Saya le porte sur sa tête. Tant qu'il porte quelqu'un, il reste debout : assis,
+  // la loutre dressée sur ses pattes ou le tanuki sur son derrière l'auraient couché sur le dos)
+  const dos = new THREE.Group();
+  if (F.accessoires.dosTete) { dos.position.set(...F.accessoires.dosTete); tete.add(dos); } else { dos.position.set(...(F.accessoires.dos || [0, 0.45, 0])); corps.add(dos); }
+  let porte = false;
+
+  const porter = accessoiresDe(ctx, F.accessoires, corps, tete);
 
   let phase = 0, assis = 1, foulee = 0, secousse = 0, saut = 0, tambour = 0, prochainTambour = 6 + Math.random() * 6, danse = false, tDanse = 0;
   // (la queue qui bat, les anneaux de Fuwa qui ondulent : leur phase avance de dt × leur rythme. 2026-10-26, « quand il se
@@ -3830,18 +4342,7 @@ export function creerCompagnon(ctx, espece, o = {}) {
     /** Il danse avec le voyageur (oui), en mesure (t0 : en battements). */
     danser(oui, t0 = 0) { danse = oui; tDanse = t0; },
     /** Porter l'accessoire id ('cp-bandana', 'cp-chapeau', 'cp-grelot' ; sinon rien de plus). */
-    porter(id) {
-      if (accessoire) accessoire.visible = false;
-      accessoire = null;
-      if (!FORMES_ACC[id] || !A) return;
-      if (!accessoires[id]) {
-        const { a, sur } = FORMES_ACC[id]();
-        accessoires[id] = maillage(a.fin(0, false));
-        sur.add(accessoires[id]);
-      }
-      accessoire = accessoires[id];
-      accessoire.visible = true;
-    },
+    porter,
     animer(dt, vitesse, temps, nage = false) {
       cligner(dt);
       const allure = nage ? 0 : Math.min(1, vitesse / 3);
@@ -3991,6 +4492,7 @@ export function creerDaim(ctx, male = false, decalage = 0) {
   // la croupe ronde), la raie sombre du dos, les rangées de taches blanches du pelage d'été du cerf sika, le miroir
   // blanc de la croupe cerclé de noir et la petite queue ; les pattes en deux morceaux (le haut charnu, le bas fin et
   // plus sombre, le jarret des pattes de derrière qui part en arrière) et leurs sabots noirs
+  const doux = ctx.doux ? formesDaim(ctx, male) : null;   // (le style doux : animaux.js)
   const PATTE = '#a06d42', DOS = '#9c6538';
   const corpsDaim = (x, y, z) => {
     const l = Math.hypot(x, y, z) || 1, fz = z / l, fy = y / l;
@@ -4019,7 +4521,7 @@ export function creerDaim(ctx, male = false, decalage = 0) {
       .fut(genou, [x, 0.04, z + 0.01], 0.026, 0.02, PATTE, 6)
       .ovale(0.03, P.noir, { x, y: 0.025, z: z + 0.02, sy: 0.75, sz: 1.2 }, 6);
   }
-  corps.add(maillage(c.fin(0, false)));
+  corps.add(maillage(doux ? doux.corps : c.fin(0, false)));
   // le cou part de l'épaule, vers l'avant et le haut ; pour brouter, il pivote jusqu'au sol. La tête : le crâne, le
   // museau qui s'affine, la truffe noire et la bouche, la gorge claire ; les yeux sombres et leur reflet ; les grandes
   // oreilles bordées de sombre, claires dedans ; le mâle a des bois à trois pointes (comme les cerfs sika)
@@ -4045,7 +4547,7 @@ export function creerDaim(ctx, male = false, decalage = 0) {
         .fut([s * 0.07, 0.52, 0.35], [s * 0.1, 0.56, 0.45], 0.011, 0.005, B, 5);
     }
   }
-  const cou = pivot(ctx, 0, 0.86, 0.3, maillage(t.fin(0, false)));
+  const cou = pivot(ctx, 0, 0.86, 0.3, maillage(doux ? doux.cou : t.fin(0, false)));
   corps.add(cou);
   return {
     objet: racine,
@@ -4073,6 +4575,7 @@ export function creerMarchand(ctx) {
   const PI = Math.PI, BR = '#8f6f50', FO = '#4a3a30', CR = '#efe3cc', VE = '#e6d2ae', IND = '#33456e', BOIS = '#b8875a';
   const racine = new THREE.Group(), corps = new THREE.Group();
   racine.add(corps);
+  const doux = ctx.doux ? formesMarchand(ctx) : null;   // (le style doux : animaux.js)
   const c = atelier()
     .ovale(0.075, FO, { x: -0.12, y: 0.05, z: 0.05, sy: 0.6, sz: 1.3 }, 10).ovale(0.075, FO, { x: 0.12, y: 0.05, z: 0.05, sy: 0.6, sz: 1.3 }, 10)
     .cylindre(0.075, 0.08, 0.2, 10, FO, { x: -0.12, y: 0.15 }).cylindre(0.075, 0.08, 0.2, 10, FO, { x: 0.12, y: 0.15 })
@@ -4096,20 +4599,20 @@ export function creerMarchand(ctx) {
   c.baton([0.2, 1.05, -0.5], [0.2, 1.62, -0.52], 0.012, '#6a4a30', 5)
     .boite(0.004, 0.16, 0.26, '#c8302c', { x: 0.2, y: 1.5, z: -0.39 })
     .boite(0.014, 0.09, 0.09, '#fbf6ea', { x: 0.2, y: 1.5, z: -0.35, trait: false });   // (5 mm devant le rouge de chaque côté : à 1 mm, le carré blanc scintillait de loin)
-  corps.add(maillage(c.fin(0, false)));
+  corps.add(maillage(doux ? doux.corps : c.fin(0, false)));
   // le gros ventre (à part : il respire)
-  const ventre = maillage(atelier().ovale(0.25, VE, { z: 0.1, sx: 0.92, sy: 0.95, sz: 0.75 }, 16).fin(0, false));
+  const ventre = maillage(doux ? doux.ventre : atelier().ovale(0.25, VE, { z: 0.1, sx: 0.92, sy: 0.95, sz: 0.75 }, 16).fin(0, false));
   ventre.position.y = 0.47;
   corps.add(ventre);
   // les bras : la bouteille de saké (tokkuri) dans la main gauche, le livre de comptes dans la droite
-  const bras = [-1, 1].map((s) => {
+  const bras = [-1, 1].map((s, k) => {
     const a = atelier().cylindre(0.065, 0.058, 0.3, 10, FO, { y: -0.13 }).ovale(0.07, FO, { y: -0.3, sy: 0.9 }, 10);
     if (s > 0) {
       a.baton([0, -0.33, 0.04], [0, -0.42, 0.05], 0.008, '#c8302c', 4, { trait: false })
         .ovale(0.075, '#efe6cf', { y: -0.5, z: 0.06, sy: 1.15 }, 12).cylindre(0.022, 0.03, 0.08, 10, '#efe6cf', { y: -0.4, z: 0.06 })
         .boite(0.07, 0.06, 0.005, '#3a3236', { y: -0.5, z: 0.137, trait: false });
     } else a.boite(0.03, 0.22, 0.16, '#f3ead8', { y: -0.32, z: 0.08, rx: -0.2 }).boite(0.04, 0.05, 0.17, '#3f6aa0', { y: -0.22, z: 0.06, rx: -0.2, trait: false });   // (la bande à 5 mm de la couverture : à 1 mm, elle scintillait)
-    const b = pivot(ctx, s * 0.3, 0.72, 0.02, maillage(a.fin(0, false)));
+    const b = pivot(ctx, s * 0.3, 0.72, 0.02, maillage(doux ? doux.bras[k] : a.fin(0, false)));
     b.rotation.z = s * 0.35;
     b.rotation.x = -0.25;
     corps.add(b);
@@ -4131,9 +4634,9 @@ export function creerMarchand(ctx) {
   }
   t.piece(new THREE.ConeGeometry(0.44, 0.16, 26, 2), '#e6c87a', { y: 0.37, z: -0.01, rx: -0.12, teinte: (x, y, z) => (Math.floor(Math.hypot(x, z + 0.01) / 0.055) % 2 ? '#e6c87a' : '#c9a65a') })
     .boule(0.03, '#c9a65a', { y: 0.46, z: -0.02 }, 1);
-  const tete = pivot(ctx, 0, 0.92, 0.06, maillage(t.fin(0, false)));
+  const tete = pivot(ctx, 0, 0.92, 0.06, maillage(doux ? doux.tete : t.fin(0, false)));
   corps.add(tete);
-  const yeux = [-1, 1].map((s) => {
+  const yeux = doux ? doux.yeux.map((q) => { const g = pivot(ctx, ...q.p, maillage(q.g, false)); g.rotation.set(q.r[0], q.r[1], 0, 'YXZ'); tete.add(g); return g; }) : [-1, 1].map((s) => {
     const a = atelier().piece(new THREE.CircleGeometry(0.022, 12), '#1e1418', { trait: false }).piece(new THREE.CircleGeometry(0.007, 8), '#ffffff', { x: s * 0.006, y: 0.007, z: 0.001, trait: false });
     const g = pivot(ctx, s * 0.085, 0.13, 0.205, maillage(a.fin(0, false), false));
     g.rotation.set(-0.15, s * 0.4, 0);

@@ -31,6 +31,8 @@ import { ateliers } from '../modeles3d.js';
 import { MATIERES } from './textures.js';
 import { creerStyle, matieresStyle, eclairerParLampes, LAMPES_GLSL, EAU_GLSL, passeFinale, rafale, VENT_GLSL, VITESSE_RAFALE, PENTE_NEIGE, QUART_ABRI, DIRECTIONS_NEIGE, VERDURE } from './styles.js';
 import { creerHeros, creerPersonnage, creerCompagnon, COMPAGNONS, COMPAGNONS_SECRETS, creerDaim, creerMarchand } from './personnages.js';
+import { fondre } from './allures.js';
+import { GESTE_DU_VERBE, GESTE_PRECIS, poigneesRames } from './postures.js';
 import { creerPassant, avancerPassant, tourner, lisse, pointDuBanc, ASSIS } from './monde.js';
 import { creerEtiquettes } from './etiquettes.js';
 import { installerSumo, carnetSumo } from './sumo.js';
@@ -129,10 +131,14 @@ const MARCHE = 3.4, COURSE = 6.6; // m/s
 // au-delà, un passant n'a plus son trait d'encre (un ou deux pixels à cette distance) : six appels de dessin de moins
 // chacun, ce qui compte quand on voit tout un village d'en haut (le belvédère de Gokayama)
 const TRAIT_PASSANT = 60;
+// (ce que voit la caméra, pour animer moins souvent un passant hors de l'écran ; 2,4 m : son ombre, ses bras levés, un objet qu'il porte)
+const CHAMP = new THREE.Frustum(), MAT_CHAMP = new THREE.Matrix4(), BOULE_CHAMP = new THREE.Sphere(new THREE.Vector3(), 2.4);
 // de même, le trait d'encre d'un morceau de décor dont la boîte est à plus de TRAIT_DECOR mètres de la caméra : la forêt et
 // les falaises au loin (Takachiho, 2026-10-25 : depuis le pont, en regardant toute la gorge, leurs traits doublaient les
 // triangles de l'image)
 const TRAIT_DECOR = 75;
+// le décor à deux niveaux de détail (atelier.niveau) : fin à moins de tant de mètres de la caméra (le bord de son morceau), léger au-delà
+const DETAIL_DECOR = 11;
 // au-delà, un passant ne porte plus d'ombre (Takachiho, 2026-10-25)
 const OMBRE_PASSANT = 28;
 const $ = (s) => document.querySelector(s);
@@ -228,14 +234,44 @@ function construire() {
     if (trait && traitM) g.add(new THREE.Mesh(geometrie, traitM));
     return g;
   };
+  /** Le même pour un morceau de bras ou de jambe qui plie (membre : allures.js, creerMembre) : un seul maillage qui suit les os du membre. */
+  // (l'ombre de ce qui suit des os a sa matière à elle : partagée avec celle du décor, three.js refaisait ses réglages à chaque passage de l'un à l'autre)
+  const ombrePlie = style.doux ? new THREE.MeshDepthMaterial() : undefined;
+  const maillagePliantDe = (corpsM) => ({ geometrie }, membre, ombre = true) => {
+    lisser(geometrie, false, style.doux);
+    membre.habiller(geometrie);
+    const g = new THREE.Group(), corps = new THREE.SkinnedMesh(geometrie, corpsM);
+    corps.bind(membre.squelette, new THREE.Matrix4());
+    // (de quoi savoir s'il est à l'écran, sans recalculer sa place à chaque pose)
+    corps.boundingSphere = membre.sphere?.clone() || new THREE.Sphere(new THREE.Vector3(0, -(membre.l1 + membre.l2) / 2, 0), membre.l1 + membre.l2 + 0.25);
+    corps.castShadow = ombre;
+    corps.receiveShadow = true;
+    corps.customDepthMaterial = ombrePlie;
+    g.add(corps);
+    return g;
+  };
+  /** Tous les morceaux d'un habitant (style doux) en un seul maillage qui suit ses os (allures.js, fondre) ; gele : sur racine.userData, il ne bouge pas à cette image. */
+  const maillageUniDe = (materiel) => (morceaux, os, inverses, racine) => {
+    for (const m of morceaux) lisser(m.geo, false, style.doux);
+    const geo = fondre(THREE, morceaux), corps = new THREE.SkinnedMesh(geo, materiel), S = new THREE.Skeleton(os, inverses), maj = S.update;
+    S.update = function () { if (!racine.userData.gele || !this.vu) { this.vu = true; maj.call(this); } };
+    corps.bind(S, new THREE.Matrix4());
+    geo.computeBoundingSphere();
+    corps.boundingSphere = geo.boundingSphere.clone();
+    corps.boundingSphere.radius += 0.35;
+    corps.castShadow = corps.receiveShadow = true;
+    corps.customDepthMaterial = ombrePlie;
+    return corps;
+  };
+  const maillageUni = maillageUniDe(mats.corpsPersoPlie);
   const maillage = maillageDe(mats.corps, mats.trait, mats.profondeur, true);
   // (sortesNuit : les couleurs du lieu qui s'allument ou s'illuminent la nuit, styles.js)
   const ctx = { THREE, atelier: ateliers(THREE, style.repeindre, style.matieres, LIEUX[LIEU].sortesNuit?.(P), { doux: style.doux }), P, peinture: style.peinture, maillage };
-  const ctxPerso = { ...ctx, maillage: maillageDe(mats.corpsPerso, mats.traitPerso) };
+  const ctxPerso = { ...ctx, doux: style.doux, maillage: maillageDe(mats.corpsPerso, mats.traitPerso), maillagePliant: maillagePliantDe(mats.corpsPersoPlie), maillageUni };
   // le joueur et son compagnon se mouillent dans l'eau : chacun sa matière (les passants restent secs)
   const mouilleJoueur = mats.persoMouille(P.peau), mouilleKon = mats.persoMouille();
-  const ctxJoueur = { ...ctx, maillage: maillageDe(mouilleJoueur.materiel, mats.traitPerso) };
-  const ctxKon = { ...ctx, maillage: maillageDe(mouilleKon.materiel, mats.traitPerso) };
+  const ctxJoueur = { ...ctx, doux: style.doux, maillage: maillageDe(mouilleJoueur.materiel, mats.traitPerso), maillagePliant: maillagePliantDe(mouilleJoueur.materielPlie) };
+  const ctxKon = { ...ctx, doux: style.doux, maillage: maillageDe(mouilleKon.materiel, mats.traitPerso), maillagePliant: maillagePliantDe(mouilleKon.materielPlie), maillageUni: style.doux ? maillageUniDe(mouilleKon.materielPlie) : null };
   // (perso : pour ce que le lieu anime à la manière des personnages : les corbeaux)
   const lieu = LIEUX[LIEU].construire({ ...ctx, perso: ctxPerso });
   // Sumi, le peintre d'Inkami, et ses tableaux (inkami.js, 2026-11-19) : son étal s'ajoute au décor du lieu, à ses passants, à ce qu'on y fait
@@ -261,7 +297,8 @@ function construire() {
   // (decor : leurs corps, pour savoir ce qui cacherait le voyageur à une caméra posée devant lui : cadrerDeFace ; un
   // décor du dedans, o.dedans : [x0, x1, z0, z1], n'est dessiné que la caméra dans ce rectangle : on ne le voit pas de
   // dehors, le dedans d'un donjon ; [x0, x1, z0, z1, y0, y1] : et entre ces deux hauteurs, un étage)
-  const decor = [], decorsDedans = [], traitsDecor = [];
+  // (paliersDecor : les morceaux à deux niveaux de détail, atelier.niveau : fins de près, légers au loin, voir dessiner)
+  const decor = [], decorsDedans = [], traitsDecor = [], paliersDecor = [];
   for (const o of lieu.objets) {
     const m = maillage(o.fin, o.ombre, o.trait !== false);
     // (l'enduit du dedans d'une boutique : aucune ombre du dehors n'y tombe ; udo.js, doublure)
@@ -274,6 +311,8 @@ function construire() {
     for (const c of m.children) { c.updateMatrix(); c.matrixAutoUpdate = false; }
     groupe.add(m);
     decor.push(m.children[0]);
+    const paliers = m.children[0].geometry.userData.paliers;
+    if (paliers) { m.updateWorldMatrix(true, true); m.children[0].geometry.setDrawRange(...paliers.pres); paliersDecor.push({ geo: m.children[0].geometry, paliers, boite: new THREE.Box3().setFromObject(m.children[0]), pres: true }); }
     // (et sa boîte : la caméra dedans, au milieu de ce décor, on le dessine en premier, voir dessiner ; o.avant : un objet
     // toujours dessiné, lui aussi en premier la caméra dans sa boîte, les murs d'un étage où l'on entre)
     if (o.dedans || o.avant) { m.updateWorldMatrix(true, true); decorsDedans.push([m, o.dedans, new THREE.Box3().setFromObject(m)]); }
@@ -374,7 +413,7 @@ function construire() {
     return { ...p, perso, etat: etatP, traits, loin: false };
   });
   const daims = lieu.daims.map((d, i) => {
-    const b = creerDaim(ctx, d.male, [0, 0.95, 0.5, 0.25, 0.7][i] ?? i * 0.37);
+    const b = creerDaim({ ...ctx, doux: style.doux }, d.male, [0, 0.95, 0.5, 0.25, 0.7][i] ?? i * 0.37);
     b.objet.position.set(d.x, lieu.monde.hauteur(d.x, d.z), d.z);
     b.objet.rotation.y = d.cap;
     // (taille : les cerfs de Yakushima sont plus petits, 2026-10-31)
@@ -402,7 +441,7 @@ function construire() {
   const mouettes = lieu.mouettes ? creerMouettes(ctxPerso, { ...lieu.mouettes, poses: (lieu.mouettes.poses || []).map(surLeDecor), terrain: lieu.terrain, niveau: lieu.eau?.niveau || 0 }) : null;
   if (mouettes) { groupe.add(mouettes.groupe); sansOmbreRecue(mouettes.groupe); }
   // les bêtes (Aogashima)
-  const betes = lieu.betes ? creerBetes(ctx, { monde: lieu.monde, ...lieu.betes }) : null;
+  const betes = lieu.betes ? creerBetes({ ...ctx, doux: style.doux }, { monde: lieu.monde, ...lieu.betes }) : null;
   if (betes) groupe.add(betes.groupe);
   const effets = creerEffets(THREE);
   groupe.add(effets.groupe);
@@ -471,7 +510,7 @@ function construire() {
   M = {
     carte, effets, lueurs, betes, mouilleJoueur, mouilleKon, feuillage: densiteFeuillage(lieu), bruitage: creerBruitage({ oiseaux: lieu.oiseaux || [], ambiances: lieu.ambiances || [], betes: [...(lieu.betes?.chats?.length ? ['miaou', 'ronron'] : []), ...(lieu.betes?.chiens?.length ? ['ouaf'] : [])], extras: lieu.sons || [] }), musique: creerMusique(lieu.id), focale: 800,
     marchand, feux, chutes, barque, miroir, role, sac: new Set(), trace: null, saison: 'ete', flash: { v: 0, c: new THREE.Color() }, hemiBase: { intensite: 0, couleur: new THREE.Color() },
-    style, jour, ctx, mats, lieu, groupe, decor, decorsDedans, traitsDecor, voyageurs, compagnons, kon: null, cadre: null, passants, daims, mouettes, eau, courants, ciel, soleil, hemi, etoiles, vapeurs, rais, touffes, finale: passeFinale(THREE, style, { zInverse: rendu.capabilities.reversedDepthBuffer, echantillons: params.get('aa') === '0' ? 0 : 4, flou: params.get('flou') !== '0', creux: params.get('creux') === 'voir' ? 'voir' : params.get('creux') !== '0' }), cible: null, sauvage: null, nuit: { v: 0, cible: 0, fin: null } };
+    style, jour, ctx, mats, lieu, groupe, decor, decorsDedans, traitsDecor, paliersDecor, voyageurs, compagnons, kon: null, cadre: null, passants, daims, mouettes, eau, courants, ciel, soleil, hemi, etoiles, vapeurs, rais, touffes, finale: passeFinale(THREE, style, { zInverse: rendu.capabilities.reversedDepthBuffer, echantillons: params.get('aa') === '0' ? 0 : 4, flou: params.get('flou') !== '0', creux: params.get('creux') === 'voir' ? 'voir' : params.get('creux') !== '0' }), cible: null, sauvage: null, nuit: { v: 0, cible: 0, fin: null } };
   // (lieu.flou : [début, fin] du lointain flou, en mètres ; 2026-10-29, Motonosumi : « le fond est un peu flou », ses falaises
   // à 50–150 m)
   if (lieu.flou) M.finale.reglerFlou(...lieu.flou);
@@ -572,7 +611,7 @@ function carteCanopee(decor, f, pas = 1) {
     const pos = m.geometry.attributes.position, sa = m.geometry.attributes.saison;
     if (!sa) continue;
     m.updateWorldMatrix(true, false);
-    for (let i = 0; i + 2 < pos.count; i += 3) {
+    for (let i = 0, fin = Math.min(pos.count, m.geometry.drawRange.count); i + 2 < fin; i += 3) {
       let k = Math.round(sa.getX(i));
       if (k > 20) k -= 20;
       if (k < 1 || k > 3) continue;
@@ -1090,7 +1129,7 @@ function carteContactEau(decor, lieu, pas = 0.25) {
     boite.copy(m.geometry.boundingBox).applyMatrix4(m.matrixWorld);
     if (boite.min.y > niveau || boite.max.y < niveau || boite.max.x < f.x0 || boite.min.x > f.x1 || boite.max.z < f.z0 || boite.min.z > f.z1) continue;
     const idx = m.geometry.index?.array;
-    const nb = idx ? idx.length : pos.count;
+    const nb = Math.min(idx ? idx.length : pos.count, m.geometry.drawRange.count); // (de près : la première tranche)
     for (let k = 0; k + 2 < nb; k += 3) {
       const ia = idx ? idx[k] : k, ib = idx ? idx[k + 1] : k + 1, ic = idx ? idx[k + 2] : k + 2;
       A.fromBufferAttribute(pos, ia).applyMatrix4(m.matrixWorld);
@@ -1164,7 +1203,7 @@ function carteOmbreSol(decor, lieu, pas = 0.5) {
     boite.copy(m.geometry.boundingBox).applyMatrix4(m.matrixWorld);
     if (boite.max.x < f.x0 || boite.min.x > f.x1 || boite.max.z < f.z0 || boite.min.z > f.z1) continue;
     const idx = m.geometry.index?.array;
-    const nb = idx ? idx.length : pos.count;
+    const nb = Math.min(idx ? idx.length : pos.count, m.geometry.drawRange.count); // (de près : la première tranche)
     for (let k = 0; k + 2 < nb; k += 3) {
       A.fromBufferAttribute(pos, idx ? idx[k] : k).applyMatrix4(m.matrixWorld);
       B.fromBufferAttribute(pos, idx ? idx[k + 1] : k + 1).applyMatrix4(m.matrixWorld);
@@ -2236,6 +2275,7 @@ function majCompteur() {
 const tactile = matchMedia('(pointer: coarse)').matches;
 const touches = new Set();
 const joy = { x: 0, y: 0, id: null };
+let coursAuPouce = false;
 const ACTION = ['KeyE', 'Space', 'Enter', 'NumpadEnter'];
 // un petit jeu qui prend les appuis sur A (jeu.capterAppuis : les nouilles de Takachiho) : la fonction qui les reçoit
 let appuis = null;
@@ -2715,22 +2755,26 @@ function cibleProche() {
     for (const c of cands) { const d = Math.hypot(c.x - M.barque.x, c.z - M.barque.z); if (d < (c.rayon || 3) && d < sc) { sc = d; mieux = c; } }
     return mieux;
   }
+  // (d'abord la distance, dans le plan : ce qui est trop loin ne coûte rien. Avant le 2026-12-22, on calculait à chaque image la hauteur du sol sous
+  // toutes les interactions du lieu, 0,8 ms par image sur un téléphone moyen)
+  const trop = (x, z, rayon) => { const dx = x - etat.x, dz = z - etat.z, r = rayon || 1.6; return dx * dx + dz * dz > r * r; };
   for (const i of L.interactions) {
-    if (i.barque) continue;
+    if (i.barque || (!i.passant && !i.pres && trop(i.x, i.z, i.rayon))) continue;
     if (i.passant) {
       const p = M.passants.find((q) => q.id === i.passant);
-      if (!p || absent(p)) continue;
+      if (!p || absent(p) || trop(p.etat.x, p.etat.z, 1.8)) continue;
       cands.push({ ...i, x: p.etat.x, z: p.etat.z, y: p.etat.y, rayon: 1.8, haut: 1.95 * (p.tenue.taille || 1), p });
     } else {
       // pres(x, z) : un endroit qui suit le joueur (le long d'une corde…), sinon le point fixe de l'interaction ;
       // si(jeu) : seulement à certains moments (la carte au trésor vue…) ; verbe(jeu) : un verbe qui change
       if (i.si && !i.si(jeu)) continue;
       const q = i.pres ? { ...i, ...i.pres(etat.x, etat.z) } : i;
+      if (i.pres && trop(q.x, q.z, q.rayon)) continue;
       cands.push({ ...q, verbe: typeof q.verbe === 'function' ? q.verbe(jeu) : q.verbe, y: q.y ?? L.monde.hauteur(q.x, q.z), haut: q.haut || 2.1 });
     }
   }
   // (verbeDaim : à Yakushima, des cerfs sauvages qu'on regarde sans les toucher)
-  for (const d of M.daims) cands.push({ x: d.x, z: d.z, y: L.monde.hauteur(d.x, d.z), rayon: 1.9, verbe: L.verbeDaim || 'caresser', haut: (1.55 - 0.5 * lisse(0, 1, d.couche)) * (d.taille ?? 1), action: L.actionDaim });
+  for (const d of M.daims) if (!trop(d.x, d.z, 1.9)) cands.push({ x: d.x, z: d.z, y: L.monde.hauteur(d.x, d.z), rayon: 1.9, verbe: L.verbeDaim || 'caresser', haut: (1.55 - 0.5 * lisse(0, 1, d.couche)) * (d.taille ?? 1), action: L.actionDaim });
   // les bêtes : les regarder, caresser un chat (il ronronne)
   for (const b of M.betes?.cibles() || []) {
     cands.push({ ...b, action: async (jeu) => {
@@ -2753,6 +2797,66 @@ function cibleProche() {
   return meilleur;
 }
 
+// ---- Les gestes des actions (le style doux, 2026-12-22) : chaque action a le sien (postures.js : GESTE_DU_VERBE), et son effet tombe quand la main touche.
+// enAction : l'action en cours { verbe, … } ; attenteEffet : ce qui attend le moment du geste. Rien n'y reste bloqué : un geste remplacé, interrompu ou trop long libère l'action.
+let enAction = null, attenteEffet = null;
+const doux = () => !!M?.style?.doux;
+/** Fait le geste nom ; se résout au moment où il fait effet (la main touche, l'objet est pris). */
+function jouerGeste(nom) {
+  M.joueur.geste(nom);
+  return new Promise((fin) => {
+    attenteEffet?.fin();
+    const a = attenteEffet = { nom, fin: () => { if (attenteEffet === a) attenteEffet = null; clearTimeout(a.minuteur); fin(); } };
+    a.minuteur = setTimeout(a.fin, 2500);
+  });
+}
+/** À chaque image : le geste attendu a-t-il fait effet ? */
+function surveillerGeste() {
+  if (enAction?.copie && !enAction.copie.visible) { const g = M.joueur.gesteEnCours; if (g && g.t >= g.effet && (!enAction.original.visible || !enAction.original.parent || g.t > g.effet + 0.25)) enAction.copie.visible = true; }
+  const a = attenteEffet;
+  if (!a) return;
+  const g = M.joueur.gesteEnCours;
+  if (!g || g.nom !== a.nom || g.t >= g.effet) a.fin();
+}
+/** Où est ce qu'on touche, vu du voyageur : sa distance, sa hauteur au-dessus de ses pieds, l'angle de la tête pour le regarder. */
+function viserAction(c) {
+  const o = c.objet?.(), p = o ? o.getWorldPosition(new THREE.Vector3()) : null, [vx, vz] = c.p || c.kon || !c.vers ? [c.x, c.z] : c.vers;
+  const d = Math.hypot((p ? p.x : vx) - etat.x, (p ? p.z : vz) - etat.z), haut = c.haut || 1.4;
+  // (une bulle est au-dessus de ce qu'elle montre : la chose est plus bas)
+  const y = p ? p.y - etat.y : (c.y ?? etat.y) - etat.y + (c.verbe === 'ramasser' ? 0.1 : c.verbe === 'caresser' ? haut * 0.55 : Math.max(0.35, haut * 0.55));
+  const yeux = c.p ? (c.y - etat.y) + 1.0 * (c.p.tenue.taille || 1) - (c.p.etat.assis != null ? 0.1 : 0) : c.kon ? 0.35 : c.vers ? (d > 4 ? 1.0 + d * 0.06 : 0.8) : Math.max(0.3, haut * 0.6);
+  // (x, z : où elle est, dans le lieu ; devant : à quelle distance, dans le repère du voyageur)
+  return { x: p ? p.x : vx, z: p ? p.z : vz, d, y, devant: Math.max(0.24, d), vise: Math.max(-0.45, Math.min(0.6, Math.atan2(1.0 - yeux, Math.max(0.6, d)))), modele: o };
+}
+/** S'approcher à d mètres de ce qu'on va ramasser ou caresser, si rien ne gêne (à petits pas, puis l'action). */
+async function approcher(v, d) {
+  if (v.d < d + 0.1 || siege || grimpe || M.barque?.actif) return;
+  const k = (v.d - d) / v.d, x = etat.x + (v.x - etat.x) * k, z = etat.z + (v.z - etat.z) * k, monde = M.lieu.monde, n = Math.ceil((v.d - d) / 0.12);
+  let bon = 0;
+  for (let i = 1; i <= n && monde.libre(etat.x + ((x - etat.x) * i) / n, etat.z + ((z - etat.z) * i) / n, etat.y); i++) bon = i / n;
+  if (bon * (v.d - d) < 0.08) return;
+  await jeu.marcher([[etat.x, etat.z], [etat.x + (x - etat.x) * bon, etat.z + (z - etat.z) * bon]], 3.2);
+}
+/** Le début d'une action : il s'approche s'il le faut, et fait le geste du verbe. */
+async function commencerGeste(c) {
+  const g = GESTE_DU_VERBE[c.verbe];
+  if (!g || siege) return;
+  let v = viserAction(c);
+  if (g.pres && Math.abs(v.y) < 1.2) { await approcher(v, g.pres); v = viserAction(c); }
+  const prises = { y: v.y, z: v.devant, vise: v.vise };
+  let copie = null;
+  if (v.modele && (c.verbe === 'ramasser' || c.verbe === 'prendre')) {
+    // (ce qu'il lève dans ses mains : le même objet ; celui du décor disparaît quand le lieu le dit, le sien apparaît à ce moment-là)
+    copie = v.modele.clone();
+    copie.visible = false;
+    copie.position.set(0, 0, 0); copie.rotation.set(0, 0, 0);
+    enAction.original = v.modele; enAction.copie = copie;
+  }
+  M.joueur.prendre(copie, prises);
+  if (!g.geste) return;
+  if (g.attend) await jouerGeste(g.geste); else M.joueur.geste(g.geste);
+}
+
 let cible = null;
 async function agir() {
   const c = cible;
@@ -2766,9 +2870,13 @@ async function agir() {
   const [vx, vz] = c.vers || [c.x, c.z];
   etat.cap = Math.atan2(vx - etat.x, vz - etat.z);
   if (c.p) c.p.etat.parle = true;
+  if (c.kon) renard.parle = true;
   try {
+    if (doux()) { enAction = { verbe: c.verbe }; await commencerGeste(c); }
     await c.action(jeu);
   } finally {
+    if (enAction) { enAction = null; attenteEffet?.fin(); M.joueur.finirGeste(); }
+    renard.parle = false;
     if (c.p) { c.p.etat.parle = false; c.p.perso.saluer(); }
     // (sauf si l'action a ouvert autre chose : la boutique du marchand)
     if (etat.mode === 'dialogue') etat.mode = 'jeu';
@@ -2852,6 +2960,10 @@ const attendre = (ms) => new Promise((r) => setTimeout(r, ms));
 // le dessus) ; il se relève là où il était debout (le siège, lui, est dans ce qui arrête : on y restait coincé).
 // libre : il y reste jusqu'à ce qu'il veuille marcher (ou A : se lever) ; cote : la place du compagnon sur le banc
 let siege = null, vueAvantSiege = null, debout = null;
+// (le style doux) ce qu'on voit du voyageur : le cap où il se tourne ; versSiege : d'où il vient, quand il s'assoit ou se lève
+const vuDe = { cap: null, x: 0, z: 0 };
+let versSiege = null;
+const glisserDepuis = (x, y, z) => { const o = { x: x - etat.x, y: y - etat.y, z: z - etat.z, t: 0 }; versSiege = Math.hypot(o.x, o.z) < 1.8 && Math.abs(o.y) < 1.2 ? o : null; };
 /** L'échelle qu'on monte ou descend (jeu.grimper) : { points, duree, t, fin }, ou null. */
 let grimpe = null;
 /** Le chemin que le voyageur suit en marchant (jeu.marcher) : { points, cum (les longueurs), v, s, i, fin }, ou null. */
@@ -2938,9 +3050,11 @@ const jeu = {
    * lever (null) : la caméra reprend sa place.
    */
   asseoir(s, vue = null) {
+    const avant = [etat.x, etat.y, etat.z];
     if (s && !siege) debout = { x: etat.x, z: etat.z, y: etat.y, t: 0 };
     else if (!s && siege && debout) Object.assign(etat, debout);
     siege = s;
+    if (doux()) { if (s) Object.assign(etat, { x: s.x, z: s.z, y: s.y - ASSIS, cap: s.cap }); glisserDepuis(...avant); }
     M.joueur.asseoir(!!s);
     if (s) {
       vueAvantSiege = { lacet: cam.lacet, tangage: cam.tangage, distance: cam.distance };
@@ -2992,7 +3106,18 @@ const jeu = {
   donner: (o) => { M.sac.add(o); },
   prendre: (o) => { M.sac.delete(o); },
   /** Un geste du voyageur ('creuser', 'offrir', 'prier', 'washi', 'kokiriko'… : personnages.js), ou null. */
-  geste: (g) => M.joueur.geste(g),
+  geste: (g) => {
+    if (!doux()) return M.joueur.geste(g);
+    // (le style doux : le geste précisé par l'action, « offrir » pour ramasser, pour lancer… ; et null le laisse aller au bout : ce qu'il a ramassé, il le montre jusqu'à la fin de l'action)
+    const v = enAction?.verbe, en = M.joueur.gesteEnCours;
+    if (g === null) { if (!(enAction && en && (en.nom === 'ramasser' || en.nom === 'prendre'))) M.joueur.finirGeste(); return; }
+    const n = GESTE_PRECIS[v]?.[g] || g;
+    // (« prier » est déjà le bon : le même geste redemandé repart du début)
+    if (en?.nom === n) M.joueur.geste(null);
+    M.joueur.geste(n);
+  },
+  /** (le style doux) Prendre ce qui est devant soi ; se résout quand les mains le touchent. Dans l'autre style : tout de suite. */
+  saisir: async () => { if (doux() && enAction) await jouerGeste(enAction.verbe === 'prendre' ? 'prendre' : 'ramasser'); },
   /** Un objet dans la main droite du voyageur (personnages.js, tenir), ou null ; opt.leve : le bras reste levé (une torche). */
   tenir: (o, opt) => M.joueur.tenir(o, opt),
   /**
@@ -3662,10 +3787,14 @@ function avancer(dt) {
       break;
     }
   }
-  const course = appuye('ShiftLeft', 'ShiftRight') || Math.hypot(joy.x, joy.y) > 0.92;
+  // (le style doux : on court au pouce au-delà de 0,92, on ne s'arrête qu'en deçà de 0,8 : au bord, il ne change plus d'allure à chaque instant)
+  const pousse = Math.hypot(joy.x, joy.y);
+  coursAuPouce = pousse > (coursAuPouce && doux() ? 0.8 : 0.92);
+  const course = appuye('ShiftLeft', 'ShiftRight') || coursAuPouce;
   // (lieu.allure : monter une dune, le sable se dérobe, on va moins vite ; 2026-11-02, Tottori)
   const vmax = (course ? COURSE : MARCHE) * (dansLEau ? 0.62 : 1) * (L.allure && m > 0.05 ? L.allure(etat.x, etat.z, dx / m, dz / m) : 1);
-  const k = Math.min(1, dt * 10);
+  // (le style doux : il s'élance, plus vite pour marcher que pour courir, il freine court ; le même mouvement à 30 et à 120 images par seconde)
+  const k = doux() ? 1 - Math.exp(-dt * (m < 0.05 ? 13 : course ? (etat.vitesse > COURSE * 0.8 ? 10 : 5.5) : 9)) : Math.min(1, dt * 10);
   etat.vx += (dx * vmax - etat.vx) * k;
   etat.vz += (dz * vmax - etat.vz) * k;
   if (grimpe) {
@@ -3763,11 +3892,14 @@ function avancer(dt) {
       }
       if (!renard.placeLibre) { const q = dansLaPiste(Math.max(0.6, recul)); if (q) [cx, cz] = q; }
     }
+    // (on lui parle : il reste où il est, tourné vers le voyageur ; sa place, derrière un voyageur qui vient de se tourner vers lui, l'envoyait de l'autre
+    // côté, souvent à travers ses jambes, et le voyageur parlait dans le vide ; 2026-12-22)
+    if (renard.parle) { cx = renard.x; cz = renard.z; renard.surPiste = false; }
     const d = Math.hypot(cx - renard.x, cz - renard.z);
     // (il va droit à sa place ; bloqué, le long de la piste)
     let vx = cx, vz = cz, reste = d;
     if (renard.surPiste) { const q = suiteDePiste(renard.x, renard.z); vx = q[0]; vz = q[1]; reste = Math.max(d, q[2]); }
-    const ex = vx - renard.x, ez = vz - renard.z, dv = Math.hypot(ex, ez), vr = reste > 0.35 ? Math.min(COURSE * 1.15, reste * 2.8) : 0;
+    const ex = vx - renard.x, ez = vz - renard.z, dv = Math.hypot(ex, ez), vr = reste > (Math.hypot(cx - etat.x, cz - etat.z) < 0.5 ? 0.9 : 0.35) ? Math.min(COURSE * 1.15, reste * 2.8) : 0;
     renard.vitesse += (vr - renard.vitesse) * Math.min(1, dt * 6);
     const avantX = renard.x, avantZ = renard.z;
     if (dv > 0.01 && renard.vitesse > 0.05) {
@@ -3782,7 +3914,16 @@ function avancer(dt) {
         }
       }
       renard.cap = tourner(renard.cap, cap, dt * 8);
-    } else renard.cap = tourner(renard.cap, Math.atan2(etat.x - renard.x, etat.z - renard.z), dt * 3);
+    } else renard.cap = tourner(renard.cap, Math.atan2(etat.x - renard.x, etat.z - renard.z), dt * (renard.parle ? 7 : 3));
+    // jamais dans les jambes du voyageur : à moins de 50 cm, il s'écarte (droit, sinon de côté), s'il y a la place
+    const gx = renard.x - etat.x, gz = renard.z - etat.z, g2 = gx * gx + gz * gz;
+    if (g2 < 0.25 && !essai && Math.abs(renard.y - etat.y) < 1) {
+      const g = Math.sqrt(g2), a0 = g > 0.02 ? Math.atan2(gx, gz) : etat.cap + Math.PI, pas = Math.min(0.5 - g, dt * 2.6);
+      for (const a of [0, 0.8, -0.8, 1.5, -1.5]) {
+        const x = renard.x + Math.sin(a0 + a) * pas, z = renard.z + Math.cos(a0 + a) * pas;
+        if (monde.libre(x, z, renard.y, [], [renard.x, renard.z])) { renard.x = x; renard.z = z; break; }
+      }
+    }
     // n'avance plus alors qu'il est loin de sa place (tous les 0,4 s) : d'abord le long de la piste ; au bout de 1,6 s, il saute près du joueur. La piste quittée dès que le
     // chemin droit est dégagé
     if ((renard.tBute += dt) >= 0.4) {
@@ -3902,13 +4043,15 @@ function piloter(dt, pousse, vire) {
     // (sur leurs tolets : amarrée, elles étaient rangées dans la barque)
     r.position.set(s * B.tolet[0], B.tolet[1], B.tolet[2]);
     // (la pelle dans l'eau pendant la poussée — de la proue vers la poupe —, levée pendant le retour)
-    r.rotation.set(0,s * (0.15 + 0.5 * o * Math.max(0.15, b.rame)), s * (0.12 + (0.2 * Math.max(0, -Math.cos(b.phase)) - 0.05 * Math.max(0, Math.cos(b.phase))) * b.rame));
+    r.rotation.set(0, s * (B.balayage ? B.balayage[0] + B.balayage[1] * o * Math.max(0.15, b.rame) : 0.15 + 0.5 * o * Math.max(0.15, b.rame)), s * (0.12 + (0.2 * Math.max(0, -Math.cos(b.phase)) - 0.05 * Math.max(0, Math.cos(b.phase))) * b.rame));
   });
   // le voyageur sur le banc du milieu, tourné vers la poupe ; le compagnon à la proue
   const c = Math.cos(b.cap), sn = Math.sin(b.cap), ici = (lx, lz) => [b.x + lx * c + lz * sn, b.z - lx * sn + lz * c];
   const [jx, jz] = ici(0, B.siege);
   Object.assign(etat, { x: jx, z: jz, y: B.niveau - 0.03 + houle + B.assise - ASSIS, cap: b.cap + Math.PI, vx: 0, vz: 0, vitesse: 0 });
-  M.joueur.ramer(b.rame > 0.05 ? b.phase : null);
+  // (le style doux : ses mains sur les poignées, même quand il ne rame plus ; ASSIS : la racine, sous l'assise)
+  if (doux() && B.poignee) M.joueur.ramer(Math.asin(Math.sin(b.phase) * Math.max(0.15, b.rame)), poigneesRames(b.rames, { y: B.assise - ASSIS, z: B.siege, poignee: B.poignee, sortie: (b.mains ??= [new THREE.Vector3(), new THREE.Vector3()]) }));
+  else M.joueur.ramer(b.rame > 0.05 ? b.phase : null);
   renard.banc = null;
   if (espece === 'chapu') {
     const [rx, rz] = ici(1.4, 0.2);
@@ -3963,7 +4106,7 @@ async function daimSauvage() {
   etat.mode = 'dialogue';
   touches.clear();
   etat.vx = etat.vz = 0;
-  const d = creerDaim(M.ctx, Math.random() < 0.5, 0.3);
+  const d = creerDaim({ ...M.ctx, doux: M.style.doux }, Math.random() < 0.5, 0.3);
   const x = etat.x + Math.sin(etat.cap) * 2.4, z = etat.z + Math.cos(etat.cap) * 2.4;
   d.objet.position.set(x, M.lieu.monde.hauteur(x, z), z);
   d.objet.rotation.y = etat.cap + Math.PI;
@@ -4057,7 +4200,7 @@ function unPas(qui, cote) {
   const course = !kon && etat.vitesse > MARCHE * 1.2;
   // le pied : sur le côté (x > 0 du personnage : sa gauche), un peu devant
   const lx = Math.cos(p.cap), lz = -Math.sin(p.cap), fx = Math.sin(p.cap), fz = Math.cos(p.cap);
-  const ecart = kon ? 0.06 : 0.085, x = p.x + (lx * cote * ecart) + fx * 0.12, z = p.z + (lz * cote * ecart) + fz * 0.12;
+  const ecart = kon ? 0.06 : 0.085, dv = kon ? 0.12 : M.joueur.pasDevant || 0.12, x = p.x + (lx * cote * ecart) + fx * dv, z = p.z + (lz * cote * ecart) + fz * dv;
   const loin = kon ? Math.hypot(renard.x - camera.position.x, renard.z - camera.position.z) : 0;
   // (le compagnon trotte vite : on n'entend qu'une paire de pattes sur deux, sinon il couvrirait nos pas)
   if (!kon || cote > 0) {
@@ -4232,10 +4375,22 @@ function vivre(dt, temps, pasJoueur, pasKon) {
 function dessiner(dt, temps) {
   const { joueur, autre, kon, lieu } = M;
   joueur.objet.position.set(etat.x, etat.y, etat.z);
-  joueur.objet.rotation.y = etat.cap;
+  if (lieu && doux()) {
+    // (le style doux : il se tourne au lieu de changer de côté d'un coup ; il s'assoit et se lève en un tiers de seconde. Ce sont des vues : le jeu, lui, le sait déjà à sa place)
+    surveillerGeste();
+    const loin = Math.hypot(etat.x - vuDe.x, etat.z - vuDe.z) > 1.8 + etat.vitesse * dt * 2;
+    vuDe.cap = loin || vuDe.cap === null ? etat.cap : tourner(vuDe.cap, etat.cap, 1 - Math.exp(-(siege ? 9 : 16) * dt));
+    vuDe.x = etat.x; vuDe.z = etat.z;
+    if (versSiege) {
+      versSiege.t += dt / 0.36;
+      if (versSiege.t >= 1) versSiege = null;
+      else { const e = 1 - versSiege.t * versSiege.t * (3 - 2 * versSiege.t); joueur.objet.position.x += versSiege.x * e; joueur.objet.position.y += versSiege.y * e + 0.05 * Math.sin(Math.PI * versSiege.t); joueur.objet.position.z += versSiege.z * e; }
+    }
+  } else vuDe.cap = etat.cap;
+  joueur.objet.rotation.y = vuDe.cap;
   // (siege.roulis : le siège se balance, le voyageur avec lui : un chameau au pas)
   joueur.objet.rotation.z = siege?.roulis || 0;
-  const pasJoueur = joueur.animer(dt, etat.vitesse, temps);
+  const pasJoueur = joueur.animer(dt, etat.vitesse, temps, { cap: etat.cap });
   // (le shamisen de Sawaichi, Tsubosaka : à l'arrêt, le voyageur en joue, une note à chaque coup de plectre ; ses sons faits la première fois)
   joueur.permettreShamisen(etat.mode === 'jeu' || etat.mode === 'tenue');
   if (joueur.aShamisen) {
@@ -4266,22 +4421,28 @@ function dessiner(dt, temps) {
   if (!trio.actif && !enDuel && !enConcours && !enTalent) {
     kon.objet.position.set(renard.x, renard.y, renard.z);
     kon.objet.rotation.y = renard.cap;
-    pasKon = kon.animer(dt, renard.vitesse, temps, renard.nage);
+    pasKon = kon.animer(dt, renard.vitesse, temps, renard.nage, renard.cap);
   }
   for (const p of M.passants) {
     if ((p.dedans || p.quand) && !p.perso.objet.visible) continue;
     // (loin de la caméra, au-delà de TRAIT_PASSANT, un passant ne s'anime qu'une image sur quatre, avec le temps écoulé
     // depuis ; ses matrices ne sont pas recalculées entre-temps : à cette distance, cela ne se voit pas ; 2026-10-25)
     p.dtCumul = (p.dtCumul || 0) + dt;
-    p.tour = ((p.tour || 0) + 1) % 4;
-    const gele = p.loin && p.tour !== 0;
+    // (le style doux : hors de l'écran, une image sur quatre aussi ; à plus de 28 m, une sur deux ; chacun à son tour, pour que le travail
+    // ne tombe pas sur la même image ; la refonte graphique, 2026-12-22)
+    p.tour = ((p.tour ?? (DOUX ? M.passants.indexOf(p) : 0)) + 1) % 4;
+    const gele = DOUX ? p.tour % (p.cadence || 1) !== 0 : p.loin && p.tour !== 0;
     p.perso.objet.userData.gele = gele;
     if (gele) continue;
     const dtp = p.dtCumul;
     p.dtCumul = 0;
     p.perso.objet.position.set(p.etat.x, p.etat.y, p.etat.z);
     p.perso.objet.rotation.y = p.etat.cap;
-    const pied = p.perso.animer(dtp, p.etat.v, temps + p.x);
+    // (près de lui, il tourne la tête vers le voyageur)
+    let regard = null;
+    const vx = etat.x - p.etat.x, vz = etat.z - p.etat.z;
+    if (vx * vx + vz * vz < 9 && !p.fixe) { const a = Math.atan2(Math.sin(Math.atan2(vx, vz) - p.etat.cap), Math.cos(Math.atan2(vx, vz) - p.etat.cap)); if (Math.abs(a) < 1.7) regard = Math.max(-0.95, Math.min(0.95, a)); }
+    const pied = p.perso.animer(dtp, p.etat.v, temps + p.x, { cap: p.etat.cap, regard, parle: p.etat.parle });
     // (l'hiver du calendrier : les passants aussi laissent leurs pas dans la neige)
     if (pied && p.etat.v > 0.2 && M.mats.saisons.value.z > 0.5) pasDansLaNeige(p.etat, pied);
   }
@@ -4432,8 +4593,10 @@ function dessiner(dt, temps) {
   // (sauf dans une scène posée qui le demande, jeu.cadrer({ entier: true }) : l'œil et la cible partent au loin, plus rien ne s'efface)
   if (M.cadre?.entier) { M.mats.coupe.oeil.value.set(0, -1e4, 0); M.mats.coupe.cible.value.set(0, -1e4, 0); }
   else { M.mats.coupe.oeil.value.copy(camera.position); M.mats.coupe.cible.value.set(etat.x, etat.y + 0.95, etat.z); }
+  if (DOUX) { camera.updateMatrixWorld(); CHAMP.setFromProjectionMatrix(MAT_CHAMP.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse), camera.coordinateSystem, camera.reversedDepth); }
   for (const p of M.passants) {
     const d = Math.hypot(camera.position.x - p.etat.x, camera.position.z - p.etat.z), loin = d > TRAIT_PASSANT;
+    if (DOUX) { BOULE_CHAMP.center.set(p.etat.x, p.etat.y + 0.8, p.etat.z); p.cadence = loin || (d > 7 && !CHAMP.intersectsSphere(BOULE_CHAMP)) ? 4 : d > 28 ? 2 : 1; }
     // (un passant dans une maison, dedans : [x0, x1, z0, z1] : caché, et immobile, quand la caméra est dehors à plus de
     // 14 m ; par la porte, on ne le verrait pas. [x0, x1, z0, z1, y0, y1] : à un étage, la caméra à un autre étage)
     const q = camera.position, dehors = p.dedans && !(q.x > p.dedans[0] && q.x < p.dedans[1] && q.z > p.dedans[2] && q.z < p.dedans[3]);
@@ -4446,6 +4609,11 @@ function dessiner(dt, temps) {
     if (ombre !== p.ombre) { p.ombre = ombre; p.perso.objet.traverse((m) => { if (m.isMesh && m.material !== M.mats.traitPerso) m.castShadow = ombre; }); }
   }
   for (const [t, boite] of M.traitsDecor) t.visible = boite.distanceToPoint(camera.position) < TRAIT_DECOR;
+  // (à deux mètres près, pour ne pas changer sans arrêt au bord)
+  for (const p of M.paliersDecor) {
+    const pres = p.boite.distanceToPoint(camera.position) < (p.pres ? DETAIL_DECOR + 2 : DETAIL_DECOR);
+    if (pres !== p.pres) { p.pres = pres; p.geo.setDrawRange(...(pres ? p.paliers.pres : p.paliers.loin)); }
+  }
   for (const [m, d, boite] of M.decorsDedans) {
     const q = camera.position;
     if (d) { const [x0, x1, z0, z1, y0 = -Infinity, y1 = Infinity] = d; m.visible = q.x > x0 && q.x < x1 && q.z > z0 && q.z < z1 && q.y > y0 && q.y < y1; }

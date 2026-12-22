@@ -22,6 +22,7 @@ import { panneau, trepied, PAPIER_PANNEAU } from './decor.js';
 import { MATIERES as M } from './textures.js';
 import { secretTrouve, indiceVu } from './tresors.js';
 import { creerPersonnage } from './personnages.js';
+import { poigneesRames } from './postures.js';
 import { fabriquerCarpe, nager, onduler } from './carpes.js';
 
 const PI = Math.PI;
@@ -1090,7 +1091,11 @@ export function construire(ctx) {
   };
   const U_PONT = 0.75, U_TOLET = 0.05 / 1.5;
   /** Les tolets (où pivotent les rames) : [x, y, z] dans le repère de la barque. */
-  const TOLET = [formeBarque(U_TOLET).W + 0.005, formeBarque(U_TOLET).H + 0.05, 0.05];
+  // (le style doux : 27 cm plus près de la poupe, les poignées devant le rameur, qui les tient ; avant, il ramait à vide, 2026-12-22)
+  const DOUX = !!ctx.perso?.doux, Z_TOLET = DOUX ? -0.22 : 0.05;
+  const TOLET = [formeBarque(DOUX ? Z_TOLET / 1.5 : U_TOLET).W + 0.005, formeBarque(DOUX ? Z_TOLET / 1.5 : U_TOLET).H + 0.05, Z_TOLET];
+  /** La poignée d'une rame (geoRame), du côté tribord ; et le jeu des rames : de combien elles balaient (l'angle au repos, l'amplitude). */
+  const POIGNEE = [-0.968 * 0.42, 0.251 * 0.42], BALAYAGE = DOUX ? [0.06, 0.34] : null;
   /**
    * Une barque de location (dans le repère R d'un objet : R(lx, ly, lz, o) → la pose d'une pièce) : la coque dehors, blanche
    * avec la bande turquoise ; dedans, plus claire ; le plat-bord de bois qui les relie et en déborde ; le tableau arrière ;
@@ -3137,6 +3142,7 @@ export function construire(ctx) {
       const gens = TENUES[i].map((T, k) => {
         const q = creerPersonnage(ctx.perso || ctx, T);
         q.asseoir(true);
+        if (DOUX && !k) T.poignees = [new THREE.Vector3(), new THREE.Vector3()];
         q.objet.position.set(0, 0.22 - 0.38, k ? 0.85 : 0.05);
         q.objet.rotation.y = k ? 0 : PI;
         coque.add(q.objet);
@@ -3148,7 +3154,7 @@ export function construire(ctx) {
       g.traverse((o) => { if (o.isMesh && o.parent?.children.length === 2 && o.parent.children[1] === o && o.parent.children[0].geometry === o.geometry) traits.push(o); });
       // (la phase du rameur : personnages.js, la pose « ramer » ; ses rames la suivent)
       const T0 = TENUES[i][0], dec = (T0.taille || 1) * 7.3 + (T0.haut?.length || 0);
-      liste.push({ ...bo, g, coque, rames, gens, traits, dec, loin: false, t: i * 2.1, x: bo.cx, z: bo.cz, cap: 0, arret: 0 });
+      liste.push({ ...bo, g, coque, rames, gens, traits, dec, mains: DOUX ? [T0.poignees[1], T0.poignees[0]] : null, taille: T0.taille || 1, loin: false, t: i * 2.1, x: bo.cx, z: bo.cz, cap: 0, arret: 0 });
     });
     return {
       objet, liste,
@@ -3168,7 +3174,8 @@ export function construire(ctx) {
           b.g.position.set(x, NIV - 0.03 + 0.025 * Math.sin(temps * 1.6 + b.cx), z);
           const p0 = (temps + b.cx) * 2.6 + b.dec, ph = p0 + 0.35 * Math.sin(p0);
           b.g.rotation.set(0.01 * Math.sin(temps * 1.2 + b.cz) - (gene ? 0 : 0.025 * Math.max(0, Math.cos(ph))), b.cap, 0.012 * Math.sin(temps * 1.0), 'YXZ');
-          b.rames.forEach((r, k) => { const s = k ? 1 : -1; r.rotation.set(0, s * (0.15 + (gene ? 0.05 : 0.45) * Math.sin(ph)), s * (0.12 + (gene ? 0.1 : 0.2 * Math.max(0, -Math.cos(ph)) - 0.05 * Math.max(0, Math.cos(ph))))); });
+          b.rames.forEach((r, k) => { const s = k ? 1 : -1; r.rotation.set(0, s * (BALAYAGE ? BALAYAGE[0] + BALAYAGE[1] * Math.sin(ph) : 0.15 + (gene ? 0.05 : 0.45) * Math.sin(ph)), s * (0.12 + (gene ? 0.1 : 0.2 * Math.max(0, -Math.cos(ph)) - 0.05 * Math.max(0, Math.cos(ph))))); });
+          if (b.mains) poigneesRames(b.rames, { y: 0.22 - 0.38, z: 0.05, poignee: POIGNEE, echelle: b.taille, sortie: b.mains });
           for (const q of b.gens) q.animer(dt, 0, temps + b.cx);
         }
         return [];
@@ -3196,7 +3203,7 @@ export function construire(ctx) {
   };
   const barqueDuLieu = {
     niveau: NIV, quai: QUAI, debarque: [QUAI.ponton, QUAI.z, PI],
-    coque: (a) => barque(a, ICI), rame: rameDe, tolet: TOLET, siege: 0.05, assise: 0.24, proue: 0.86,
+    coque: (a) => barque(a, ICI), rame: rameDe, tolet: TOLET, siege: 0.05, assise: 0.24, proue: 0.86, poignee: POIGNEE, balayage: BALAYAGE,
     masque: masqueBarque,
     /** Une rame rangée dans la barque amarrée (couchée sur les bancs) ; groupe : son pivot, dans le repère de la barque. */
     rangerRame(groupe, s) { const q = RANGEE(s); groupe.position.set(q.x, q.y, q.z); groupe.rotation.set(q.rx, q.ry, q.rz, 'YXZ'); },

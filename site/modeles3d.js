@@ -280,13 +280,21 @@ export function ateliers(THREE, repeindre = null, matieres = null, sortes = null
     return v;
   };
   return function atelier() {
-    const morceaux = [];
+    let morceaux = [], niveau = 0;
     const a = {
+      /**
+       * Deux niveaux de détail dans le même modèle (la balade, 2026-12-22) : ce que f ajoute ne se voit que de près (n = 1), ou que de loin (n = 2) ; le
+       * reste, toujours. fin() range les triangles dans cet ordre : de près, toujours, de loin ; un seul objet, dont le jeu ne dessine qu'une tranche
+       * (geometrie.userData.paliers { pres, loin } : [le premier sommet, combien]).
+       */
+      niveau(n, f) { const avant = niveau; niveau = n; try { return f(); } finally { niveau = avant; } },
       /**
        * Ajoute une forme. o : position (x, y, z), rotation (rx, ry, rz, ordre), taille (s, sx, sy, sz), et :
        * - deformer(x, y, z) → [x, y, z] : plie la forme avant de la placer (poutre courbe…) ;
        * - teinte(x, y, z) → couleur : une couleur par triangle, selon son centre (rangs de pierres…) ;
        * - couleurs : une couleur par triangle (dans l'ordre) ;
+       * - parSommet(x, y, z) → [c1, c2, t, k] : une couleur par sommet, de c1 (t = 0) à c2 (t = 1), fois k (1 ; plus sombre dans un creux) : un vrai dégradé, sans facettes (les mèches et les
+       *   reflets des personnages du style doux de la balade, 2026-12-22) ;
        * - trait: false : pas de trait d'encre (fumée, petits détails) ; nuance : écart de peinture d'un triangle à l'autre ;
        * - sorte : ce que la saison en fait (SORTES) ; sinon, d'après la couleur de chaque triangle (SORTE_COULEUR).
        */
@@ -302,7 +310,7 @@ export function ateliers(THREE, repeindre = null, matieres = null, sortes = null
           for (let i = 0; i < p.count; i++) p.setXYZ(i, ...o.deformer(p.getX(i), p.getY(i), p.getZ(i)));
         }
         g.applyMatrix4(m);
-        morceaux.push({ pos: g.attributes.position.array, c, teinte: o.teinte, couleurs: o.couleurs, trait: o.trait !== false, nuance: o.nuance ?? 0.05, sorte: o.sorte, graine: o.graine, volume: o.volume });
+        morceaux.push({ pos: g.attributes.position.array, c, teinte: o.teinte, couleurs: o.couleurs, parSommet: o.parSommet, trait: o.trait !== false, nuance: o.nuance ?? 0.05, sorte: o.sorte, graine: o.graine, volume: o.volume, niveau });
         return a;
       },
       boite: (l, h, p, c, o) => a.piece(new THREE.BoxGeometry(l, h, p), c, o),
@@ -881,6 +889,9 @@ export function ateliers(THREE, repeindre = null, matieres = null, sortes = null
        * normales lissées de chaque pièce, pour le trait d'encre).
        */
       fin(decalage = 0, peinture = true) {
+        const parNiveau = [0, 0, 0];
+        for (const m of morceaux) parNiveau[m.niveau] += m.pos.length / 3;
+        if (parNiveau[1] || parNiveau[2]) morceaux = [1, 0, 2].flatMap((k) => morceaux.filter((m) => m.niveau === k));
         let n = 0;
         for (const m of morceaux) n += m.pos.length;
         const pos = new Float32Array(n);
@@ -939,9 +950,14 @@ export function ateliers(THREE, repeindre = null, matieres = null, sortes = null
               // deux sinus par sommet, ne se voyait pas sous les matières peintes et coûtait 130 ms au chargement —, le volume d'une touffe
               // devient un dégradé)
               const peint = doux ? (vol ? 0.72 + 0.36 * lisse(-1, 0.9, (p[k + s + 1] - vol[1]) / vol[3]) : 1) : lavis;
-              col[i + k + s] = r * peint * sol;
-              col[i + k + s + 1] = g * peint * sol;
-              col[i + k + s + 2] = b * peint * sol;
+              if (m.parSommet) {
+                const [c1, c2, t2, k2 = 1] = m.parSommet(p[k + s], p[k + s + 1], p[k + s + 2]), A = rvb(c1), B = rvb(c2);
+                for (let q = 0; q < 3; q++) col[i + k + s + q] = (A[q] + (B[q] - A[q]) * t2) * k2 * peint * sol;
+              } else {
+                col[i + k + s] = r * peint * sol;
+                col[i + k + s + 1] = g * peint * sol;
+                col[i + k + s + 2] = b * peint * sol;
+              }
               saison[i + k + s] = sorte;
               saison[i + k + s + 1] = matiere ? graine : lavis * sol;
               saison[i + k + s + 2] = tirage;
@@ -959,6 +975,7 @@ export function ateliers(THREE, repeindre = null, matieres = null, sortes = null
         geo.translate(0, decalage, 0);
         geo.computeVertexNormals(); // chaque triangle a ses propres sommets : facettes nettes, style maquette
         geo.computeBoundingBox();
+        if (parNiveau[1] || parNiveau[2]) geo.userData.paliers = { pres: [0, parNiveau[1] + parNiveau[0]], loin: [parNiveau[1], parNiveau[0] + parNiveau[2]] };
         return { geometrie: geo, hauteur: geo.boundingBox.max.y };
       },
     };

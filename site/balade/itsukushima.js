@@ -1405,7 +1405,7 @@ export function construire(ctx) {
     },
     { id: 'bosquet', x: xPorte + 1.3, z: zPorte, rayon: 2.4, verbe: 'regarder', si: () => !ouvert, action: (jeu) => jeu.dire(jeu.tx('bosquet')) },
     {
-      id: 'koban', x: SANBO.x, z: SANBO.z, rayon: 1.5, haut: 0.95, verbe: 'prendre', si: (jeu) => ouvert && !jeu.secretTrouve('corbeaux'),
+      id: 'koban', x: SANBO.x, z: SANBO.z, rayon: 1.5, haut: 0.95, verbe: 'prendre', objet: () => koban, si: (jeu) => ouvert && !jeu.secretTrouve('corbeaux'),
       async action(jeu) {
         await jeu.dire(jeu.tx('sanctuaireCache'));
         jeu.geste('offrir');

@@ -280,14 +280,18 @@ export function construire(ctx) {
   const ROUILLE = '#a35a40', ROUILLE2 = '#95503a', ROUILLE_B = '#6e3c2c', TOLE_B = '#5f86a8', TOLE_B2 = '#557a9c', TOLE_G = '#8f979a', TOLE_G2 = '#848c90', CREME = '#eee3c6', CREME2 = '#e4d8b8', BLANC = '#f6f3ea';
   const BETON = '#d6d0c2', BETON2 = '#cbc5b6', BETON_F = '#aaa495', VERT_F = '#4f8f72', VERT_F2 = '#3f7a60', ORANGE = '#d9663c', FER = '#8a8d92', FONTE = '#3a3c42', GARDE = '#f0eee6', ASPHALTE = '#85888a', ASPHALTE2 = '#8c8f90';
   const PLANCHER = '#c39a66', PLANCHER2 = '#b88e5a', GYM_SOL = '#b0603f', GYM_SOL2 = '#a85a3b', TUILE = P.tuileShiro, TUILE2 = P.tuileShiroClaire, TUILE_B = '#565b62', JONQUILLE = '#f7d23a', JONQUILLE2 = '#f2b52a';
-  const K = { THREE };
+  const K = { THREE, doux: !!ctx.perso?.doux }, K_LOIN = { ...K, leger: true };
   // (toutes les poupées posées dans le décor : leur nombre se lit au registre de l'atelier)
   let nPoupees = 0;
   /** Une poupée du décor, et ce qui arrête autour d'elle (r : son rayon ; 0 : rien, un siège ou un champ l'arrête déjà). */
   const poupeeEn = (x, y, z, cap, T = {}, r = 0.42, a = null) => {
     nPoupees++;
     if (r) monde.cercle(x, z, r + 0.07, y - 1, y + 2);
-    return poupee(K, a || morceau(x, z), x, y, z, cap, T);
+    const A = a || morceau(x, z);
+    if (!K.doux) return poupee(K, A, x, y, z, cap, T);
+    // (deux poupées au même endroit : la fine, vue de près ; la légère, cinq fois moins de triangles, au loin)
+    A.niveau(2, () => poupee(K_LOIN, A, x, y, z, cap, T));
+    return A.niveau(1, () => poupee(K, A, x, y, z, cap, T));
   };
 
   // ================================================================ LA ROUTE : sa chaussée, ses deux lignes blanches, le caniveau, la glissière
@@ -1336,7 +1340,7 @@ export function construire(ctx) {
     const rue = (z, e) => { const q = surLigne(ROUTE, enZ(ROUTE, z), e); return [q.x, q.z]; };
     passants.push(
       // ---- la route
-      { id: 'factrice', x: rue(-62, 1.1)[0], z: rue(-62, 1.1)[1], cap: 0.2, ronde: [rue(-62, 1.1), rue(-40, 1.1), rue(-20, 1.1), rue(-2, 1.1), rue(-2, -1.0), rue(-20, -0.9), rue(-40, -0.9), rue(-62, -0.9)], vitesse: 1.0, attente: [3, 7], tenue: { taille: 1.0, peau: PEAUX[1], cheveux: BRUNC, coiffure: 'queue', chapeau: { sorte: 'casquette', c: '#2f4a74', c2: '#22304a' }, haut: '#3a5a8a', manches: 'longues', col: '#f4f0e6', bas: { sorte: 'pantalon', c: '#2f4a74' }, chaussures: '#2f2c30', semelle: '#f4f2ea', sac: { sorte: 'dos', c: '#8a5a34' } } },
+      { id: 'factrice', x: rue(-62, 1.1)[0], z: rue(-62, 1.1)[1], cap: 0.2, ronde: [rue(-62, 1.1), rue(-40, 1.1), rue(-20, 1.1), rue(-2, 1.1), rue(-2, -1.0), rue(-20, -0.9), rue(-40, -0.9), rue(-62, -0.9)], vitesse: 1.0, attente: [3, 7], tenue: { taille: 1.0, peau: PEAUX[1], cheveux: BRUNC, coiffure: 'queue', chapeau: { sorte: 'casquette', forme: 'facteur', c: '#2c5aa8', c2: '#234a8c' }, haut: '#2f60ae', manches: 'longues', col: '#f4f0e6', cravate: '#2a3560', boutons: '#f2c443', bas: { sorte: 'pantalon', c: '#2c5499' }, chaussures: '#4a3530', semelle: '#33262a', sac: { sorte: 'dos', c: '#8a5a34' }, sacoche: { c: '#f0b93a', c2: '#d9962a' } } },
       { id: 'fermier', x: 4, z: -42.7, cap: PI / 2, ronde: [[4, -42.9], [17.5, -42.9], [17.5, -42.1], [4, -42.1]], vitesse: 0.65, attente: [4, 9], tenue: habit('#6a7a5a', '#5a564e', { taille: 0.98, peau: PEAUX[2], cheveux: BLANCC, coiffure: 'court', chapeau: { sorte: 'paille', c: '#e2c684', c2: '#4a3a2a' }, yeux: 'plisses', tablier: '#4a5a6a' }) },
       // ---- la vieille maison : la grand-mère de la cour ; le dormeur, au milieu des épouvantails
       { id: 'obaachan', x: 5.3, z: -24.2, cap: 2.3, tenue: { taille: 0.88, peau: PEAUX[3], cheveux: BLANCC, coiffure: 'chignon', haut: '#8a7aa0', manches: 'kimono', col: '#f4efe2', bas: { sorte: 'jupe', c: '#5a5468' }, tablier: '#f4ecdc', chaussures: '#c8a868', semelle: '#8a6a3a', yeux: 'plisses' } },
@@ -1692,7 +1696,9 @@ const BRAS = {
  * - sac ('dos' | 'randoseru', sacC), porte : ce qu'elle tient ('canne', 'houe', 'canneAPeche', 'fagot', 'citrouille', 'livre', 'balai', 'bebe').
  */
 function poupee(k, a, x, y, z, cap, T = {}) {
-  const { THREE } = k, t = T.taille ?? 1, g = T.graine ?? hasard(x * 3.1 + 7, z * 2.7 - 3), V = (q) => new THREE.Vector3(...q);
+  // (doux, le style doux, 2026-12-22 : les mêmes poupées de tissu, plus rondes — la tête, les épaules, les moufles à pouce, les gros souliers —, une frange
+  // de laine, des yeux ovales, un képi gonflé pour le facteur)
+  const { THREE } = k, doux = !!k.doux, leger = !!k.leger, N = (n) => (leger ? Math.max(5, Math.round(n * 0.42)) : n), t = T.taille ?? 1, g = T.graine ?? hasard(x * 3.1 + 7, z * 2.7 - 3), V = (q) => new THREE.Vector3(...q);
   const m4 = (p, rx = 0, ry = 0, rz = 0, s = 1) => new THREE.Matrix4().compose(V(p), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz, 'YXZ')), new THREE.Vector3(s, s, s));
   const y0 = T.assis ? y + (0.07 - 0.42) * t : y;
   const racine = m4([x, y0, z], 0, cap, 0, t);
@@ -1713,9 +1719,9 @@ function poupee(k, a, x, y, z, cap, T = {}) {
     a.piece(q, couleurs ? couleurs[0] : c, { couleurs: couleurs || undefined, trait: o.trait, nuance: o.nuance ?? 0.045 });
   };
   const vers = (R, q) => V(q).applyMatrix4(R).toArray();
-  const ovale = (R, r, c, o, n = 10) => mettre(R, new THREE.SphereGeometry(r, n, Math.max(4, Math.round(n * 0.7))), c, o);
+  const ovale = (R, r, c, o, n = 10) => mettre(R, new THREE.SphereGeometry(r, N(doux ? n + 3 : n), Math.max(leger ? 3 : 4, Math.round(N(doux ? n + 3 : n) * 0.7))), c, o);
   const boite = (R, l, h, p, c, o) => mettre(R, new THREE.BoxGeometry(l, h, p), c, o);
-  const cyl = (R, rh, rb, h, n, c, o, ny = 1) => mettre(R, new THREE.CylinderGeometry(rh, rb, h, n, ny), c, o);
+  const cyl = (R, rh, rb, h, n, c, o, ny = 1) => mettre(R, new THREE.CylinderGeometry(rh, rb, h, N(n), ny), c, o);
   const baton = (R, p, q, r, c, n = 5, trait = true) => a.baton(vers(R, p), vers(R, q), r * t, c, n, { trait });
   const peau = TOILE[Math.floor(g * 97) % TOILE.length], haut = T.haut ?? '#8a9ab0', bas = T.bas ?? '#4a4e5a', cb = unie(bas), ch = unie(haut);
   const chaussures = T.chaussures ?? '#3a3a40', kimono = !!T.yukata;
@@ -1724,31 +1730,38 @@ function poupee(k, a, x, y, z, cap, T = {}) {
   for (const s of [-1, 1]) {
     const P0 = [s * 0.088, 0.44, 0], [P1, P2, F] = T.assis === 'terre' ? [[s * 0.12, 0.43, 0.24], [s * 0.135, 0.4, 0.45], [s * 0.135, 0.44, 0.5]]
       : T.assis ? [[s * 0.105, 0.435, 0.235], [s * 0.11, 0.17, 0.265], [s * 0.112, 0.13, 0.3]] : [[s * 0.095, 0.25, T.pas ? s * 0.07 : 0.012], [s * 0.098, 0.08, T.pas ? s * 0.12 : 0], [s * 0.1, 0.052, 0.035 + (T.pas ? s * 0.12 : 0)]];
-    if (!(kimono && !T.assis)) a.tronc([P0, P1, P2].map((q) => vers(racine, q)), [0.078, 0.068, 0.06].map((r) => r * t), kimono ? cb : cb, 7);
-    ovale(racine, 0.082, chaussures, { x: F[0], y: F[1], z: F[2], sx: 0.92, sy: 0.64, sz: 1.35, rx: T.assis === 'terre' ? -1.2 : 0 }, 8);
+    if (!(kimono && !T.assis)) a.tronc([P0, P1, P2].map((q) => vers(racine, q)), (doux ? [0.084, 0.076, 0.07] : [0.078, 0.068, 0.06]).map((r) => r * t), cb, N(doux ? 10 : 7));
+    if (doux && !leger) { const plat = T.assis === 'terre', h = plat ? [0, 0.004, 0.03] : [0, -0.026, 0.004]; ovale(racine, 0.092, '#4a3a34', { x: F[0] + h[0], y: F[1] + h[1], z: F[2] + h[2], sy: 0.26, sz: 1.4, rx: plat ? -1.2 : 0 }, 9); }
+    ovale(racine, doux ? 0.09 : 0.082, chaussures, { x: F[0], y: F[1], z: F[2], sx: 0.92, sy: 0.64, sz: 1.35, rx: T.assis === 'terre' ? -1.2 : 0 }, 8);
   }
   // ---- le bas : le pantalon, la jupe, la longue robe du yukata ; assis, le tissu qui couvre les cuisses
   if (kimono) {
     if (T.assis) ovale(racine, 0.235, haut, { y: 0.44, z: 0.1, sy: 0.5, sz: 1.12 }, 10);
-    else mettre(racine, new THREE.CylinderGeometry(0.185, 0.2, 0.42, 12, 3), haut, { y: 0.31, sz: 0.88 });
+    else mettre(racine, new THREE.CylinderGeometry(0.185, 0.2, 0.42, leger ? 8 : 12, 3), haut, { y: 0.31, sz: 0.88 });
   } else if (T.jupe) {
     if (T.assis) ovale(racine, 0.24, T.jupe, { y: 0.45, z: 0.1, sy: 0.46, sz: 1.14 }, 10);
-    else mettre(racine, new THREE.CylinderGeometry(0.17, 0.27, 0.25, 12, 2), T.jupe, { y: 0.4 });
-  } else cyl(racine, 0.188, 0.196, 0.16, 12, bas, { y: 0.465, sz: 0.94 });
+    else mettre(racine, doux ? new THREE.CylinderGeometry(0.206, 0.285, 0.25, N(20), leger ? 1 : 2) : new THREE.CylinderGeometry(0.17, 0.27, 0.25, 12, 2), T.jupe, { y: 0.4 });
+  } else if (doux) cyl(racine, 0.17, 0.184, 0.16, 16, bas, { y: 0.435, sz: 0.94 });
+  else cyl(racine, 0.188, 0.196, 0.16, 12, bas, { y: 0.465, sz: 0.94 });
   // ---- le buste, les épaules, rembourrés de papier journal (un peu bosselés) ; le cou serré par une ficelle
   const bosses = (px, py, pz) => { const r = 1 + 0.05 * Math.sin(px * 23 + g * 9) * Math.cos(py * 19 + g * 5); return [px * r, py, pz * r]; };
-  mettre(buste, new THREE.CylinderGeometry(0.158, 0.192, 0.35, 12, 4), haut, { y: 0.6, sz: 0.92, deformer: bosses });
-  ovale(buste, 0.16, haut, { y: 0.77, sy: 0.46, sz: 0.92 }, 10);
+  mettre(buste, new THREE.CylinderGeometry(doux ? 0.162 : 0.158, doux ? 0.2 : 0.192, 0.35, N(doux ? 18 : 12), leger ? 2 : 4), haut, { y: 0.6, sz: 0.92, deformer: bosses });
+  ovale(buste, doux ? 0.164 : 0.16, haut, { y: doux ? 0.765 : 0.77, sy: doux ? 0.56 : 0.46, sz: 0.92 }, doux ? 14 : 10);
   cyl(buste, 0.062, 0.068, 0.1, 8, peau, { y: 0.83 });
-  cyl(buste, 0.074, 0.074, 0.022, 8, FICELLE, { y: 0.842, trait: false });
-  if (T.paille) for (let i = 0; i < 5; i++) { const u = (i / 5) * 2 * PI + g * 6; baton(buste, [Math.sin(u) * 0.06, 0.85, Math.cos(u) * 0.06], [Math.sin(u) * 0.15, 0.8 + 0.03 * (i % 2), Math.cos(u) * 0.15], 0.006, PAILLE, 3, false); }
+  if (!leger) cyl(buste, 0.074, 0.074, 0.022, 8, FICELLE, { y: 0.842, trait: false });
+  if (T.paille && !leger) for (let i = 0; i < 5; i++) { const u = (i / 5) * 2 * PI + g * 6; baton(buste, [Math.sin(u) * 0.06, 0.85, Math.cos(u) * 0.06], [Math.sin(u) * 0.15, 0.8 + 0.03 * (i % 2), Math.cos(u) * 0.15], 0.006, PAILLE, 3, false); }
   if (kimono) { cyl(buste, 0.178, 0.186, 0.1, 12, T.obi || '#c8402c', { y: 0.555, sz: 0.94 }); for (const s of [-1, 1]) boite(buste, 0.045, 0.22, 0.018, T.col || '#f4f0e6', { x: s * 0.038, y: 0.71, z: 0.158, rz: s * 0.42, trait: false }); if (!T.assis) boite(buste, 0.19, 0.1, 0.06, T.obi || '#c8402c', { y: 0.565, z: -0.185 }); }
   else if (T.col) for (const s of [-1, 1]) boite(buste, 0.075, 0.05, 0.02, T.col, { x: s * 0.05, y: 0.795, z: 0.13, rz: s * 0.5, rx: -0.5, trait: false });
-  if (T.boutons) for (const dy of [0.68, 0.6, 0.52]) cyl(buste, 0.014, 0.014, 0.012, 8, T.boutons, { y: dy, z: 0.172 + (0.68 - dy) * 0.07, rx: PI / 2, trait: false });
+  if (T.boutons && leger) { /* (trop petits au loin) */ } else if (T.boutons && doux && T.croise) {
+    // (le facteur : la veste croisée, deux rangs de boutons dorés, la cravate entre les revers)
+    for (const s of [-1, 1]) for (const dy of [0.68, 0.605, 0.53]) ovale(buste, 0.017, T.boutons, { x: s * 0.055, y: dy, z: 0.158 + (0.68 - dy) * 0.08, sz: 0.6, trait: false }, 6);
+    boite(buste, 0.034, 0.09, 0.014, '#2a2f4a', { y: 0.755, z: 0.158, rx: -0.2, trait: false }); ovale(buste, 0.021, '#2a2f4a', { y: 0.797, z: 0.15, sz: 0.7, trait: false }, 6);
+    for (const s of [-1, 1]) boite(buste, 0.05, 0.15, 0.012, T.revers, { x: s * 0.056, y: 0.752, z: 0.15, rz: s * 0.42, rx: -0.22, trait: false });
+  } else if (T.boutons) for (const dy of [0.68, 0.6, 0.52]) cyl(buste, 0.014, 0.014, 0.012, 8, T.boutons, { y: dy, z: 0.172 + (0.68 - dy) * 0.07, rx: PI / 2, trait: false });
   if (T.gilet) { mettre(buste, new THREE.CylinderGeometry(0.172, 0.203, 0.32, 12, 1, true, 0.24, 2 * PI - 0.48), T.gilet, { y: 0.61, sz: 0.96 }); ovale(buste, 0.172, T.gilet, { y: 0.765, z: -0.008, sy: 0.42, sz: 0.94 }, 10); }
   if (T.bandes) for (const s of [-1, 1]) boite(buste, 0.035, 0.3, 0.014, T.bandes, { x: s * 0.085, y: 0.62, z: 0.182, rx: -0.09, trait: false });
   if (T.tablier) { const q = T.jupe ? 0.03 : 0; if (T.assis) ovale(racine, 0.21 + q, T.tablier, { y: 0.47, z: 0.13, sx: 0.86, sy: 0.44, sz: 1.06 }, 10); else mettre(racine, new THREE.CylinderGeometry(0.205, 0.235 + q * 1.4, 0.34, 10, 2, true, -0.9, 1.8), T.tablier, { y: 0.42 }); cyl(buste, 0.196, 0.196, 0.035, 12, unie(T.tablier), { y: 0.57, sz: 0.96 }); mettre(buste, new THREE.CylinderGeometry(0.176, 0.2, 0.2, 8, 1, true, -0.62, 1.24), T.tablier, { y: 0.66, sz: 0.98 }); }
-  if (T.echarpe) { mettre(buste, new THREE.TorusGeometry(0.108, 0.048, 6, 12), T.echarpe, { y: 0.835, rx: PI / 2 }); boite(buste, 0.085, 0.2, 0.03, unie(T.echarpe), { x: 0.06, y: 0.7, z: 0.18, rz: 0.12, rx: -0.08 }); }
+  if (T.echarpe) { mettre(buste, new THREE.TorusGeometry(0.108, 0.048, leger ? 4 : 6, leger ? 7 : 12), T.echarpe, { y: 0.835, rx: PI / 2 }); boite(buste, 0.085, 0.2, 0.03, unie(T.echarpe), { x: 0.06, y: 0.7, z: 0.18, rz: 0.12, rx: -0.08 }); }
 
   // ---- les bras : la manche, la main de coton blanc et son poignet serré
   const poses = Array.isArray(T.bras) ? T.bras : T.bras ? [T.bras, T.bras] : T.porte === 'houe' ? [[[0.22, 0.66, 0.12], [0.02, 0.72, 0.21]], [[0.25, 0.62, 0.12], [0.09, 0.56, 0.3]]]
@@ -1757,26 +1770,32 @@ function poupee(k, a, x, y, z, cap, T = {}) {
   [-1, 1].forEach((s, i) => {
     const def = T.assis ? 'genoux' : 'bas', [C, H] = (Array.isArray(poses[i]) ? poses[i] : BRAS[poses[i] || def]).map(([px, py, pz]) => [px * s, py, pz]);
     const E = [s * 0.19, 0.765, 0], lm = 0.85, Hm = C.map((v, j) => v + (H[j] - v) * lm);
-    a.tronc([E, C, Hm].map((q) => vers(buste, q)), [0.07, 0.062, 0.054].map((r) => r * t), ch, 7);
+    a.tronc([E, C, Hm].map((q) => vers(buste, q)), (doux ? [0.074, 0.07, 0.062] : [0.07, 0.062, 0.054]).map((r) => r * t), ch, N(doux ? 10 : 7));
+    if (doux && !leger) { ovale(buste, 0.077, ch, { x: E[0], y: E[1] - 0.004, z: E[2] }, 8); const v = [H[0] - C[0], H[1] - C[1], H[2] - C[2]], l = Math.hypot(...v) || 1; ovale(buste, 0.03, T.gants ?? GANT, { x: H[0] - s * 0.045, y: H[1] + 0.018 - (v[1] / l) * 0.02, z: H[2] + 0.03 }, 5); }
     if (kimono) ovale(buste, 0.12, haut, { x: (C[0] + H[0]) / 2, y: (C[1] + H[1]) / 2 - 0.05, z: (C[2] + H[2]) / 2, sx: 0.62, sy: 1.05, sz: 0.9 }, 8);
-    ovale(buste, 0.06, T.gants ?? GANT, { x: H[0], y: H[1], z: H[2], sx: 0.9 }, 8);
+    ovale(buste, doux ? 0.069 : 0.06, T.gants ?? GANT, { x: H[0], y: H[1], z: H[2], sx: 0.9 }, 8);
     mains.push(H);
   });
 
   // ---- la tête : un sac de toile rembourré, plus étroit au menton, posé sur le cou
-  const RT = 0.275, forme = (px, py, pz) => { const u = py / RT, e = u < 0 ? 1 - 0.16 * u * u : 1 - 0.04 * u * u, b = 1 + 0.022 * Math.sin(px * 17 + g * 20) * Math.cos(py * 13 + pz * 11); return [px * e * b, py * 1.03 * b, pz * e * b * 0.96]; };
+  const RT = 0.275, forme = (px, py, pz) => { const u = py / RT, e = u < 0 ? 1 - 0.16 * u * u : 1 - 0.04 * u * u, b = 1 + (doux ? 0.012 : 0.022) * Math.sin(px * 17 + g * 20) * Math.cos(py * 13 + pz * 11); return [px * e * b, py * 1.03 * b, pz * e * b * 0.96]; };
   const CT = 0.25;                                                     // (le milieu de la tête, au-dessus du cou)
-  mettre(tete, new THREE.SphereGeometry(RT, 16, 11), peau, { y: CT, deformer: forme, nuance: 0.03 });
+  mettre(tete, new THREE.SphereGeometry(RT, N(doux ? 24 : 16), leger ? 8 : doux ? 17 : 11), peau, { y: CT, deformer: forme, nuance: 0.03 });
   /** Le point du visage dans la direction (u : à droite, v : en haut, en radians), e mètres devant la toile, et sa pose tournée vers dehors. */
   const visage = (u, v, e = 0.004) => {
     const d = [Math.sin(u) * Math.cos(v), Math.sin(v), Math.cos(u) * Math.cos(v)], q = forme(d[0] * RT, d[1] * RT, d[2] * RT);
     return { x: q[0] + d[0] * e, y: CT + q[1] + d[1] * e, z: q[2] + d[2] * e, ry: u, rx: -v };
   };
-  const fil = (pts, r, c) => a.tube(pts.map(([u, v]) => { const q = visage(u, v, 0.003); return vers(tete, [q.x, q.y, q.z]); }), r * t, c, { cotes: 4, pas: pts.length * 2, trait: false });
+  const fil = (pts, r, c) => a.tube(pts.map(([u, v]) => { const q = visage(u, v, 0.003); return vers(tete, [q.x, q.y, q.z]); }), r * t, c, { cotes: leger ? 3 : 4, pas: leger ? pts.length - 1 : pts.length * 2, trait: false });
   const yeux = T.yeux ?? (g > 0.72 ? 'fermes' : 'boutons');
   for (const s of [-1, 1]) {
     const u = s * 0.4, v = 0.06;
-    if (yeux === 'fermes') fil([[u - 0.13, v - 0.02], [u - 0.06, v + 0.06], [u + 0.06, v + 0.06], [u + 0.13, v - 0.02]], 0.0085, FIL);
+    if (yeux === 'fermes') fil([[u - 0.13, v - 0.02], [u - 0.06, v + 0.06], [u + 0.06, v + 0.06], [u + 0.13, v - 0.02]], doux ? 0.0115 : 0.0085, FIL);
+    else if (doux && yeux !== 'ronds') {
+      // (deux gros boutons ovales, bombés, leur reflet, et la croix du fil qui les tient)
+      ovale(tete, 0.043, '#2a2226', { ...visage(u, v, 0.002), sx: 0.8, sy: 1.22, sz: 0.36, trait: false, nuance: 0 }, 9);
+      if (!leger) ovale(tete, 0.011, '#fbf8f0', { ...visage(u - 0.045, v + 0.085, 0.013), sz: 0.5, trait: false, nuance: 0 }, 4);
+    }
     else {
       const q = visage(u, v, 0.006), r = yeux === 'ronds' ? 0.047 : 0.036;
       if (yeux === 'ronds') cyl(tete, r, r, 0.012, 12, '#fbf8f0', { ...q, rx: q.rx + PI / 2, trait: false });
@@ -1784,27 +1803,39 @@ function poupee(k, a, x, y, z, cap, T = {}) {
       cyl(tete, 0.009, 0.009, 0.004, 6, '#f6f2ea', { ...visage(u + 0.035, v + 0.045, yeux === 'ronds' ? 0.022 : 0.018), rx: q.rx + PI / 2, trait: false });
     }
     // (les sourcils de laine)
-    if (T.sourcils !== false) fil([[u - 0.14, v + 0.24 + (T.sourcils === 'fronces' ? s * 0.05 : 0)], [u, v + 0.29], [u + 0.14, v + 0.24 - (T.sourcils === 'fronces' ? s * 0.05 : 0)]], T.vieux ? 0.012 : 0.008, T.vieux ? '#b8b2a6' : FIL);
+    if (T.sourcils !== false && !leger) fil([[u - 0.14, v + 0.24 + (T.sourcils === 'fronces' ? s * 0.05 : 0)], [u, v + 0.29], [u + 0.14, v + 0.24 - (T.sourcils === 'fronces' ? s * 0.05 : 0)]], T.vieux ? 0.012 : 0.008, T.vieux ? '#b8b2a6' : FIL);
     // (les joues roses, deux ronds de tissu)
-    if (T.joues !== false) cyl(tete, 0.034, 0.034, 0.006, 10, '#eeb2a0', { ...visage(s * 0.62, -0.22, 0.002), rx: 0.22 + PI / 2, trait: false, nuance: 0.02 });
+    if (T.joues !== false && doux) ovale(tete, 0.05, '#f0a698', { ...visage(s * 0.66, -0.2, 0), sx: 1.12, sy: 0.82, sz: 0.09, trait: false, nuance: 0.02 }, 9);
+    else if (T.joues !== false) cyl(tete, 0.034, 0.034, 0.006, 10, '#eeb2a0', { ...visage(s * 0.62, -0.22, 0.002), rx: 0.22 + PI / 2, trait: false, nuance: 0.02 });
   }
   ovale(tete, 0.034, peau, { ...visage(0, -0.07, 0.006), sy: 0.82, sz: 0.9 }, 7);       // (le nez, pincé par quelques points)
   const bouche = T.bouche ?? 'sourire';
   if (bouche === 'ronde') cyl(tete, 0.03, 0.03, 0.01, 9, FIL_ROUGE, { ...visage(0, -0.4, 0.004), rx: 0.4 + PI / 2, trait: false });
   else {
     const cr = bouche === 'droite' ? 0 : 0.085;
-    fil([[-0.21, -0.35], [-0.1, -0.35 - cr * 0.75], [0, -0.35 - cr], [0.1, -0.35 - cr * 0.75], [0.21, -0.35]], 0.0085, FIL_ROUGE);
-    for (const u of [-0.14, 0, 0.14]) fil([[u, -0.35 - cr * (1 - Math.abs(u) * 3) - 0.045], [u, -0.35 - cr * (1 - Math.abs(u) * 3) + 0.045]], 0.0055, FIL);
+    fil([[-0.21, -0.35], [-0.1, -0.35 - cr * 0.75], [0, -0.35 - cr], [0.1, -0.35 - cr * 0.75], [0.21, -0.35]], doux ? 0.0115 : 0.0085, FIL_ROUGE);
+    if (!leger) for (const u of [-0.14, 0, 0.14]) fil([[u, -0.35 - cr * (1 - Math.abs(u) * 3) - 0.045], [u, -0.35 - cr * (1 - Math.abs(u) * 3) + 0.045]], 0.0055, FIL);
   }
   if (T.moustache) for (const s of [-1, 1]) fil([[0, -0.2], [s * 0.14, -0.23], [s * 0.24, -0.3]], 0.016, T.vieux ? '#d8d4cc' : FIL);
-  if (T.lunettes) { for (const s of [-1, 1]) mettre(tete, new THREE.TorusGeometry(0.058, 0.007, 4, 14), '#2a2a30', { ...visage(s * 0.4, 0.05, 0.026), trait: false }); fil([[-0.2, 0.08], [0.2, 0.08]], 0.007, '#2a2a30'); }
+  if (T.lunettes) { for (const s of [-1, 1]) mettre(tete, new THREE.TorusGeometry(0.058, 0.007, leger ? 3 : 4, leger ? 7 : 14), '#2a2a30', { ...visage(s * 0.4, 0.05, 0.026), trait: false }); fil([[-0.2, 0.08], [0.2, 0.08]], 0.007, '#2a2a30'); }
 
   // ---- les cheveux de laine, puis le chapeau
   const cc = T.vieux ? '#d2cdc2' : (T.cheveux ?? ['#2e2624', '#3a2c26', '#4a3a30'][Math.floor(g * 31) % 3]), C0 = T.chapeau, cou = C0?.sorte;
-  const calotte = (r, c, angle, o = {}) => mettre(tete, new THREE.SphereGeometry(r, 14, 6, 0, 2 * PI, 0, angle), c, { y: CT, sy: 1.03, ...o });
+  const calotte = (r, c, angle, o = {}) => mettre(tete, new THREE.SphereGeometry(r, N(doux ? 22 : 14), leger ? 4 : doux ? 8 : 6, 0, 2 * PI, 0, angle), c, { y: CT, sy: 1.03, ...o });
   if (T.coiffure !== 'chauve' && !['foulard', 'fichu'].includes(cou)) {
     calotte(0.288, cc, PI * 0.47, { rx: -0.42, nuance: 0.1 });
-    if (T.coiffure === 'long' || T.coiffure === 'carre') mettre(tete, new THREE.CylinderGeometry(0.284, 0.262, T.coiffure === 'long' ? 0.36 : 0.22, 12, 2, true, PI * 0.36, PI * 1.28), cc, { y: CT - (T.coiffure === 'long' ? 0.17 : 0.1), z: -0.012, nuance: 0.1 });
+    if (doux && !T.frange && !leger) {
+      // (des mèches de laine couchées sur le front, partagées d'un côté ; sous un chapeau, elles dépassent un peu)
+      const bas = C0 ? 0.52 : 0.6, raie = g > 0.5 ? 0.3 : -0.3;
+      for (let i = 0; i < 6; i++) { const u = -0.78 + i * 0.312, v = bas + 0.16 * Math.exp(-(((u - raie) / 0.3) ** 2)) - 0.1 * Math.abs(u); ovale(tete, 0.074, cc, { ...visage(u, v, -0.008), rz: (u - raie) * 0.7, sx: 0.82, sy: 1.3, sz: 0.42, nuance: 0.1 }, 6); }
+      for (const s of [-1, 1]) ovale(tete, 0.07, cc, { ...visage(s * 1.12, 0.14, -0.012), sx: 0.7, sy: 1.5, sz: 0.45, nuance: 0.1 }, 6);
+    }
+    if (doux && (T.coiffure === 'long' || T.coiffure === 'carre')) {
+      // (une nappe de laine qui épouse la nuque et se referme en rond au bout)
+      const lg = T.coiffure === 'long' ? 0.4 : 0.25, P1 = [[0.215, -lg], [0.262, -lg + 0.018], [0.29, -lg + 0.07], [0.298, -lg * 0.5], [0.292, 0], [0.27, 0.09]];
+      mettre(tete, new THREE.LatheGeometry(P1.map(([r, py]) => new THREE.Vector2(r, py)), N(14), PI * 0.33, PI * 1.34), cc, { y: CT, z: -0.012, nuance: 0.1 });
+      for (const s of [-1, 1]) a.tronc([[s * 0.245, CT + 0.06, 0.13], [s * 0.262, CT - lg * 0.45, 0.13], [s * 0.238, CT - lg + 0.03, 0.1]].map((q) => vers(tete, q)), [0.05, 0.055, 0.03].map((r) => r * t), cc, N(7));
+    } else if (T.coiffure === 'long' || T.coiffure === 'carre') mettre(tete, new THREE.CylinderGeometry(0.284, 0.262, T.coiffure === 'long' ? 0.36 : 0.22, 12, 2, true, PI * 0.36, PI * 1.28), cc, { y: CT - (T.coiffure === 'long' ? 0.17 : 0.1), z: -0.012, nuance: 0.1 });
     if (T.coiffure === 'chignon') ovale(tete, 0.1, cc, { y: CT + 0.24, z: -0.16, nuance: 0.1 }, 8);
     if (T.coiffure === 'nattes') for (const s of [-1, 1]) { a.tronc([[s * 0.25, CT - 0.02, -0.05], [s * 0.31, CT - 0.16, 0], [s * 0.3, CT - 0.32, 0.03]].map((q) => vers(tete, q)), [0.045, 0.04, 0.026].map((r) => r * t), cc, 6); ovale(tete, 0.035, T.ruban ?? '#e0453a', { x: s * 0.303, y: CT - 0.29, z: 0.025, sy: 0.6 }, 6); }
     if (T.frange) for (const u of [-0.42, -0.14, 0.14, 0.42]) ovale(tete, 0.062, cc, { ...visage(u, 0.62, 0.006), sy: 1.25, sz: 0.4, nuance: 0.1 }, 6);
@@ -1812,18 +1843,26 @@ function poupee(k, a, x, y, z, cap, T = {}) {
   if (C0) {
     const c = C0.c, c2 = C0.c2 ?? '#8a4a3a';
     if (cou === 'paille') {
-      mettre(tete, new THREE.CylinderGeometry(0.2, 0.52, 0.16, 16, 2, true), c ?? PAILLE, { y: CT + 0.17, rx: -0.06, nuance: 0.09, deformer: (px, py, pz) => [px, py + 0.012 * Math.sin(Math.atan2(px, pz) * 3 + g * 9), pz] });
-      mettre(tete, new THREE.CylinderGeometry(0.2, 0.515, 0.15, 16, 1, true), '#b99a5c', { y: CT + 0.155, rx: -0.06, sx: 0.985, sz: 0.985, deformer: (px, py, pz) => [-px, py + 0.012 * Math.sin(Math.atan2(-px, pz) * 3 + g * 9), pz], trait: false });
-      mettre(tete, new THREE.SphereGeometry(0.215, 14, 5, 0, 2 * PI, 0, PI / 2), c ?? PAILLE, { y: CT + 0.2, rx: -0.06, sy: 0.82, nuance: 0.09 });
+      mettre(tete, new THREE.CylinderGeometry(0.2, 0.52, 0.16, N(doux ? 26 : 16), leger ? 1 : 2, true), c ?? PAILLE, { y: CT + 0.17, rx: -0.06, nuance: 0.09, deformer: (px, py, pz) => [px, py + 0.012 * Math.sin(Math.atan2(px, pz) * 3 + g * 9), pz] });
+      mettre(tete, new THREE.CylinderGeometry(0.2, 0.515, 0.15, N(doux ? 26 : 16), 1, true), '#b99a5c', { y: CT + 0.155, rx: -0.06, sx: 0.985, sz: 0.985, deformer: (px, py, pz) => [-px, py + 0.012 * Math.sin(Math.atan2(-px, pz) * 3 + g * 9), pz], trait: false });
+      mettre(tete, new THREE.SphereGeometry(0.215, N(14), leger ? 3 : 5, 0, 2 * PI, 0, PI / 2), c ?? PAILLE, { y: CT + 0.2, rx: -0.06, sy: 0.82, nuance: 0.09 });
       cyl(tete, 0.212, 0.222, 0.05, 14, c2, { y: CT + 0.23, rx: -0.06, trait: false });
+    } else if (cou === 'casquette' && doux) {
+      // (le tour de tête, le dessus gonflé qui retombe autour — très gonflé pour le képi du facteur —, la visière bombée)
+      const G1 = C0.gonfle ? 1 : 0, P1 = G1 ? [[0.0, 0.335], [0.15, 0.325], [0.27, 0.28], [0.345, 0.205], [0.362, 0.135], [0.335, 0.08], [0.292, 0.055]] : [[0.0, 0.312], [0.12, 0.302], [0.215, 0.262], [0.278, 0.19], [0.303, 0.105], [0.304, 0.05], [0.298, 0.02]];
+      mettre(tete, new THREE.LatheGeometry(P1.slice().reverse().map(([r, py]) => new THREE.Vector2(r, py)), N(22)), c, { y: CT + (G1 ? 0.035 : 0.045), z: -0.015, rx: G1 ? -0.2 : -0.2, nuance: 0.02 });
+      if (G1) cyl(tete, 0.294, 0.296, 0.075, 22, c2, { y: CT + 0.085, z: -0.014, rx: -0.16 });
+      ovale(tete, 0.215, c2, { y: CT + (G1 ? 0.1 : 0.125), z: G1 ? 0.19 : 0.165, rx: G1 ? 0.1 : 0.06, sx: 1.06, sy: 0.13, sz: 0.88 }, 14);
+      if (!G1) ovale(tete, 0.024, c2, { y: CT + 0.335, z: -0.055, sy: 0.7 }, 6);
+      if (G1) ovale(tete, 0.032, '#e2b84a', { y: CT + 0.175, z: 0.322, sz: 0.4, trait: false }, 8);
     } else if (cou === 'casquette') {
       calotte(0.296, c, PI * 0.46, { rx: -0.16 });
       mettre(tete, new THREE.CylinderGeometry(0.2, 0.215, 0.024, 12, 1, false, -PI * 0.5, PI), c2, { y: CT + 0.075, z: 0.2, rx: 0.16, sz: 1.05 });
       ovale(tete, 0.022, c2, { y: CT + 0.3, z: -0.045 }, 6);
     } else if (cou === 'bob') {
       calotte(0.292, c, PI * 0.42, { rx: -0.08 });
-      mettre(tete, new THREE.CylinderGeometry(0.272, 0.385, 0.12, 14, 1, true), c2 === '#8a4a3a' ? c : c2, { y: CT + 0.05, rx: -0.05, nuance: 0.05 });
-      mettre(tete, new THREE.CylinderGeometry(0.268, 0.38, 0.115, 14, 1, true), unie(c), { y: CT + 0.045, rx: -0.05, deformer: (px, py, pz) => [-px, py, pz], trait: false });
+      mettre(tete, new THREE.CylinderGeometry(0.272, 0.385, 0.12, N(doux ? 24 : 14), 1, true), c2 === '#8a4a3a' ? c : c2, { y: CT + 0.05, rx: -0.05, nuance: 0.05 });
+      mettre(tete, new THREE.CylinderGeometry(0.268, 0.38, 0.115, N(doux ? 24 : 14), 1, true), unie(c), { y: CT + 0.045, rx: -0.05, deformer: (px, py, pz) => [-px, py, pz], trait: false });
     } else if (cou === 'foulard' || cou === 'fichu') {
       // (la serviette nouée sous le menton, ou le bonnet de toile à fleurs des champs, son grand bord et son pan dans le cou)
       calotte(0.293, c, PI * 0.42, { rx: -0.3 });
@@ -1836,14 +1875,14 @@ function poupee(k, a, x, y, z, cap, T = {}) {
       for (const s of [-1, 1]) ovale(tete, 0.045, unie(c), { x: s * 0.045, y: CT - 0.285, z: 0.12, sy: 0.6, rz: s * 0.5 }, 6);
     } else if (cou === 'bonnet') {
       calotte(0.3, c, PI * 0.46, { rx: -0.2, nuance: 0.08 });
-      mettre(tete, new THREE.TorusGeometry(0.278, 0.034, 6, 14), c2, { y: CT + 0.085, z: -0.018, rx: PI / 2 - 0.2 });
+      mettre(tete, new THREE.TorusGeometry(0.278, 0.034, leger ? 4 : 6, leger ? 8 : 14), c2, { y: CT + 0.085, z: -0.018, rx: PI / 2 - 0.2 });
       ovale(tete, 0.065, c2, { y: CT + 0.33, z: -0.07 }, 8);
     } else if (cou === 'casque') {
       calotte(0.315, c, PI * 0.47, { rx: -0.1, nuance: 0.02 });
       cyl(tete, 0.325, 0.34, 0.025, 16, c, { y: CT + 0.045, z: 0.015, rx: 0.06, sz: 1.06 });
       boite(tete, 0.05, 0.05, 0.4, c2, { y: CT + 0.315, z: -0.03, rx: 0.08, trait: false });
       for (const s of [-1, 1]) fil([[s * 0.95, 0.1], [s * 0.8, -0.5], [s * 0.25, -0.95]], 0.008, '#3a3a40');
-    } else if (cou === 'bandeau') mettre(tete, new THREE.TorusGeometry(0.276, 0.026, 5, 16), c, { y: CT + 0.1, rx: PI / 2 - 0.12 });
+    } else if (cou === 'bandeau') mettre(tete, new THREE.TorusGeometry(0.276, 0.026, leger ? 3 : 5, leger ? 8 : 16), c, { y: CT + 0.1, rx: PI / 2 - 0.12 });
     else if (cou === 'voile') {
       // (la mariée : le grand bonnet blanc, 綿帽子)
       calotte(0.35, c, PI * 0.42, { rx: -0.25, y: CT - 0.01 });
@@ -1959,7 +1998,7 @@ function habits() {
     cuisiniere: { haut: '#f2e8da', jupe: '#8a9ab0', bas: '#c8bca8', tablier: carreaux('#f6f0e0', '#d86a5a', 0.055), chapeau: { sorte: 'foulard', c: carreaux('#d86a5a', '#f6f0e0', 0.07) } },
     couturiere: { haut: '#8ab0a0', jupe: fleurs('#4a5a6a', '#d8c8a0', '#c87a7a'), bas: '#a89a8a', tablier: '#e8dcc8', coiffure: 'chignon', lunettes: true, vieux: true },
     peintre: { haut: '#e8d8b0', bas: '#7a5a3a', chapeau: { sorte: 'bonnet', c: '#8a3a3a', c2: '#a84a44' }, echarpe: '#3a6a8a', moustache: true },
-    facteur: { haut: '#3a5a8a', col: BLANC, bas: '#2f4a74', chapeau: casquette('#3a5a8a', '#22304a'), boutons: '#e2b84a', sac: 'dos', sacC: '#8a5a34' },
+    facteur: { haut: '#3a5a8a', col: BLANC, bas: '#2f4a74', chapeau: { ...casquette('#3a5a8a', '#22304a'), gonfle: true }, boutons: '#e2b84a', croise: true, revers: '#456a9e', sac: 'dos', sacC: '#8a5a34' },
     musicien: { haut: '#2f3a4a', bas: NOIR, chapeau: { sorte: 'bob', c: '#4a4a52', c2: '#3a3a42' }, echarpe: '#e2b84a', lunettes: true },
     costume: { haut: '#3f4654', bas: '#3f4654', col: BLANC, chaussures: '#22222a', lunettes: true },
     manteau: { haut: '#9a5a4a', jupe: '#7a463a', bas: '#4a3a3a', col: '#e8d8c0', chapeau: { sorte: 'bob', c: '#7a463a', c2: '#6a3a30' }, coiffure: 'carre', boutons: '#e8d8c0' },

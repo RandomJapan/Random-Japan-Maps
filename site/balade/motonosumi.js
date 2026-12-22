@@ -1932,7 +1932,7 @@ export function construire(ctx) {
       },
     },
     {
-      id: 'koban124', x: torii124.x, z: torii124.z, rayon: 1.4, haut: 0.6, verbe: 'prendre', si: (jeu) => compteur.revele && !jeu.secretTrouve('torii124'),
+      id: 'koban124', x: torii124.x, z: torii124.z, rayon: 1.4, haut: 0.6, verbe: 'prendre', objet: () => renard.piece, si: (jeu) => compteur.revele && !jeu.secretTrouve('torii124'),
       async action(jeu) {
         jeu.geste('offrir');
         await jeu.attendre(600);
@@ -2130,6 +2130,7 @@ function creerRenardBlanc(ctx, atelier) {
       scene = false;
       await attendre(500);
     },
+    piece: koban,
     koban(oui) { koban.visible = oui; },
     veiller(p) { veille = p; },
     maj(dt, temps, c) {

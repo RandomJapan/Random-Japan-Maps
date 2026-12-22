@@ -37,7 +37,7 @@ JS = r"""
   let nm = 0;
   for (const o of meshes) {
     const g = o.geometry, P = g.attributes.position, I = g.index, C = g.attributes.color;
-    const nb = I ? I.count : P.count;
+    const nb = Math.min(I ? I.count : P.count, (g.userData.paliers ? g.userData.paliers.pres[1] : Infinity)); // (un morceau à deux niveaux de détail : sa version de près)
     const mats = [];
     if (o.isInstancedMesh) { for (let k = 0; k < o.count; k++) mats.push(mul(o.matrixWorld.elements, o.instanceMatrix.array.slice(k * 16, k * 16 + 16))); }
     else mats.push(o.matrixWorld.elements);

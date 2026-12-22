@@ -3969,10 +3969,11 @@ export function construire(ctx) {
       },
     },
     {
-      id: 'lunettesJizo', x: JIZO_LUN.x, z: JIZO_LUN.z + 1.45, y: HAUT.y, rayon: 1.5, haut: 1.3, verbe: 'ramasser', quoi: Q.prendreLunettes, vers: [JIZO_LUN.x, JIZO_LUN.z], si: () => LUN.etat < 2,
+      id: 'lunettesJizo', x: JIZO_LUN.x, z: JIZO_LUN.z + 1.45, y: HAUT.y, rayon: 1.5, haut: 1.3, verbe: 'ramasser', quoi: Q.prendreLunettes, vers: [JIZO_LUN.x, JIZO_LUN.z], objet: () => LUN_JIZO, si: () => LUN.etat < 2,
       async action(jeu) {
         const r0 = LUN.etat === 0;
         await jeu.dire(jeu.tx('lunettesJizo'));
+        await jeu.saisir();
         LUN_JIZO.visible = false;
         jeu.donner('lunettes');
         LUN.etat = 2;

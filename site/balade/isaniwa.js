@@ -927,6 +927,7 @@ export function construire(ctx) {
   /** Un des trois ronds de bois du secret : on le ramasse. */
   const ramasser = async (jeu, r) => {
     if (pris[r]) return;
+    await jeu.saisir();
     jeu.voirIndice(`tomoe-${r}`);
     pris[r] = true;
     jeu.son('oiseau/trouve');

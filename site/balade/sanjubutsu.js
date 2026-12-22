@@ -1889,7 +1889,7 @@ export function construire(ctx) {
     },
     {
       // le koban de l'oni, posé devant le voyageur
-      id: 'koban-oni', x: CLOCHE.x + 2.0, z: CLOCHE.z - 0.9, rayon: 1.6, haut: 0.8, verbe: 'prendre', si: (jeu) => oni.kobanVisible && !jeu.secretTrouve('oni'),
+      id: 'koban-oni', x: CLOCHE.x + 2.0, z: CLOCHE.z - 0.9, rayon: 1.6, haut: 0.8, verbe: 'prendre', objet: () => oni.piece, si: (jeu) => oni.kobanVisible && !jeu.secretTrouve('oni'),
       async action(jeu) { jeu.geste('offrir'); await jeu.attendre(600); oni.koban(false); jeu.geste(null); await jeu.trouverSecret('oni'); await oni.allerVeille([ONI_CHEMIN[ONI_CHEMIN.length - 1], [12.9, -25.0], [VEILLE.x, VEILLE.z]], terrain, VEILLE); },
     },
     { id: 'veille', x: VEILLE.x - 1.4, z: VEILLE.z - 1.6, rayon: 2.0, haut: 1.4, verbe: 'regarder', vers: [VEILLE.x, VEILLE.z], si: (jeu) => jeu.estNuit && jeu.secretTrouve('oni') && oni.veille, action: (jeu) => jeu.dire(jeu.tx('oniApres'), 'oni') },
@@ -2360,6 +2360,7 @@ function creerOni(ctx, atelier, lampe) {
     },
     taper() { frappe = 0; return new Promise((r) => { finFrappe = r; }); },
     donnerKoban(x, y, z) { koban.position.set(x, y, z); koban.visible = true; },
+    piece: koban,
     koban(oui) { koban.visible = oui; },
     /** Après le koban : il va à pied se chauffer à son brasero (pts : de là où il est jusqu'à sa place, ou), et y reste les nuits. */
     async allerVeille(pts, terrain, ou) {

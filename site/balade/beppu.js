@@ -2348,7 +2348,7 @@ export function construire(ctx) {
     // en fait. À la deuxième, on dit où est la dernière (2026-10-27, le propriétaire, deux pierres jetées : « le troisième,
     // je sais pas où c'est… peut-être réduire la difficulté pour le troisième »)
     ...PIERRES.map((p) => ({
-      id: `pierre-${p.id}`, x: p.x, z: p.z, rayon: 1.7, haut: 0.7, verbe: 'ramasser', si: () => !indiceVu(`ippen-${p.id}`) && !secretTrouve('ippen'),
+      id: `pierre-${p.id}`, x: p.x, z: p.z, rayon: 1.7, haut: 0.7, verbe: 'ramasser', objet: () => pierres.laquelle(p.id), si: () => !indiceVu(`ippen-${p.id}`) && !secretTrouve('ippen'),
       async action(jeu) {
         jeu.cadrerDeCote(p.x, terrain(p.x, p.z), p.z, { distance: 3.2, haut: 1.2 });
         await jeu.dire(jeu.tx('pierre'));
@@ -2845,6 +2845,7 @@ function creerPierres(THREE, liste, lampe, appels) {
     montrer: null, vue: false,
     // (après une pierre ramassée ou jetée, l'état est relu à l'image suivante)
     ramasser(id) { const p = pierres.find((q) => q.id === id); if (p) p.g.visible = false; s = null; },
+    laquelle: (id) => pierres.find((q) => q.id === id)?.g,
     lancer(de, vers) {
       return new Promise((fin) => { jet = { de, vers, t: 0, fin }; vol.visible = true; });
     },

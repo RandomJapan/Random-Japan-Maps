@@ -25,8 +25,15 @@ class Balade:
         if opt('--ancien'): ctx.route(f'**/balade/{lieu}.js*', lambda r: r.fulfill(path=opt('--ancien'), content_type='application/javascript'))
         if opt('--ancien-moteur'): ctx.route('**/balade/balade.js*', lambda r: r.fulfill(path=opt('--ancien-moteur'), content_type='application/javascript'))
         if opt('--ancien-monde'): ctx.route('**/balade/monde.js*', lambda r: r.fulfill(path=opt('--ancien-monde'), content_type='application/javascript'))
+        # (--commit : la balade telle qu'au dernier commit, sans les changements en cours : une panne vient-elle d'eux, ou du PC ?)
+        if '--commit' in ARGS:
+            import subprocess
+            depot = str(Path(__file__).resolve().parents[2]); git = lambda *q: subprocess.run(['git', '-C', depot, *q], capture_output=True).stdout
+            for nom in git('diff', '--name-only', 'HEAD', '--', 'site').decode().split():
+                if nom.endswith('.js'): ctx.route('**/' + nom[len('site/'):] + '*', (lambda c: lambda r: r.fulfill(body=c, content_type='application/javascript'))(git('show', f'HEAD:{nom}')))
         self.tel = tel
         self.erreurs = []
+        p.on('crash', lambda *_: print('!!! la page a planté (le navigateur, pas une erreur du jeu)'))
         p.on('pageerror', lambda e: (self.erreurs.append(str(e)), print('erreur page :', e, '|', ' < '.join(l.strip() for l in (getattr(e, 'stack', '') or '').splitlines()[1:5]))))  # (avec d'où elle vient : les quatre premières lignes de la pile)
         p.on('console', lambda m: m.type == 'error' and 'supported source' not in m.text and print('console :', m.text))
         url = f'http://localhost:{port}/balade/?lieu={lieu}&perso={perso}&langue=fr&compagnon={compagnon}'

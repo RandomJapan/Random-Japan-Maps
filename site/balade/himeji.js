@@ -2181,7 +2181,7 @@ export function construire(ctx) {
     objet.add(parTerre, lueur, pile);
     let rendue = secretTrouve('okiku');
     return {
-      objet, pile,
+      objet, pile, parTerre,
       /** Rendue : la dixième assiette sur la pile. */
       rendre() { rendue = true; },
       maj(dt, temps, c) {
@@ -2486,7 +2486,7 @@ export function construire(ctx) {
     },
     {
       // la dixième assiette, dans l'impasse (on la voit une fois le fantôme entendu)
-      id: 'assiette', x: ASSIETTE.x, z: ASSIETTE.z, y: T2.h, rayon: 1.6, haut: 0.8, verbe: 'ramasser',
+      id: 'assiette', x: ASSIETTE.x, z: ASSIETTE.z, y: T2.h, rayon: 1.6, haut: 0.8, verbe: 'ramasser', objet: () => assiette.parTerre,
       si: () => indiceVu('okiku-nuit') && !assietteRamassee && !secretTrouve('okiku'),
       async action(jeu) {
         jeu.geste('offrir');

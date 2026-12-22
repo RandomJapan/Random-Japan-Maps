@@ -27,6 +27,8 @@
 //  Repère : x vers l'est, z vers le sud, y vers le haut ; une bête regarde vers +z.
 // ================================================================
 
+import { formesAogashima, formesGokayama as formesGokayamaDouces, formesCoqs as formesCoqsDouces } from './animaux.js';
+
 const PI = Math.PI;
 const lisse = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 const tourner = (a, b, f) => { const d = ((b - a + PI) % (2 * PI) + 2 * PI) % (2 * PI) - PI; return a + d * Math.min(1, f); };
@@ -49,6 +51,7 @@ function pivot(THREE, x, y, z, ...enfants) {
 
 // ---------------------------------------------------------------- Les formes (une fois pour toutes)
 function formes(ctx) {
+  if (ctx.doux) return formesAogashima(ctx);   // (le style doux : animaux.js ; les mêmes morceaux, aux mêmes attaches)
   const { THREE, atelier } = ctx;
   // la grive : le corps (le dos brun, le ventre roux), la tête noire et son bec jaune, le cercle jaune de l'œil, la
   // queue, les pattes ; ses ailes à part (repliées au sol, battantes en vol)
@@ -149,6 +152,7 @@ const HE = { gris: '#a7afb4', fonce: '#6f787e', blanc: '#eef0ec', noir: '#2a2628
 const SHIBA = { poil: '#d98a40', fonce: '#b86a2a', creme: '#f6ead2', nez: '#2a2224' };
 const RAINETTE = { vert: '#62b23c', clair: '#c9e08a', oeil: '#1e1a18' };
 function formesGokayama(ctx) {
+  if (ctx.doux) return formesGokayamaDouces(ctx);
   const { atelier, THREE } = ctx;
   // le héron cendré : le corps gris un peu penché, le cou blanc en S rayé de noir devant, la tête blanche et sa huppe
   // noire, le long bec jaune, les longues pattes ; les ailes à part (repliées le long du corps, grandes ouvertes en vol)
@@ -247,6 +251,7 @@ function formesGokayama(ctx) {
 const COQ = { rouge: '#d8302c', or: '#e8a23a', orFonce: '#c8782a', roux: '#b8562a', brun: '#7a4424', noir: '#1f2a26', vert: '#2f5a44', jaune: '#e8b62e', oeil: '#1e1a18' };
 const POULE = { corps: '#b8865a', fonce: '#8a6440', clair: '#d8b088' };
 function formesCoqs(ctx) {
+  if (ctx.doux) return formesCoqsDouces(ctx);
   const { atelier } = ctx;
   // le coq : le corps roux, le ventre noir, le camail doré qui tombe du cou sur les épaules, la crête dentelée et les
   // barbillons rouges, le bec jaune, la grande queue noire aux reflets verts en faucilles, les ailes brunes, les pattes jaunes

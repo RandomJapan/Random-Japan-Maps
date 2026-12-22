@@ -1463,6 +1463,7 @@ export function construire(ctx) {
       // vue : déjà dite (ou dite en ramassant) : sinon, en arrivant avec deux ou trois plumes, on la dit une fois, dès qu'on est libre
       montrer: null, vue: false,
       ramasser(id) { const p = sol.find((q) => q.id === id); if (p) p.m.visible = false; S = null; },
+      laquelle: (id) => sol.find((q) => q.id === id)?.m,
       /** La plume k vole de (x, y, z) jusqu'au toit ; se résout à l'arrivée. */
       voler(k, de, vers) {
         finIci();
@@ -3356,7 +3357,7 @@ export function construire(ctx) {
     // les trois plumes : les ramasser. Devant la première, sans avoir vu la hutte, le compagnon dit ce que c'est et ce qu'on en
     // fait ; à la deuxième, on dit où est la dernière ; à la troisième, d'aller à la hutte
     ...PLUMES.map((p, k) => ({
-      id: `plume-${p.id}`, x: p.x, z: p.z, y: monde.hauteur(p.x, p.z), rayon: 1.6, haut: 0.7, verbe: 'ramasser', vers: [p.x, p.z],
+      id: `plume-${p.id}`, x: p.x, z: p.z, y: monde.hauteur(p.x, p.z), rayon: 1.6, haut: 0.7, verbe: 'ramasser', vers: [p.x, p.z], objet: () => plumesSecret.laquelle(p.id),
       si: () => !etatPlumes().pris[k] && !etatPlumes().fini,
       async action(jeu) {
         etatPlumes.oublier();

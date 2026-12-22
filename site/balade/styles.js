@@ -978,9 +978,14 @@ export function matieresStyle(THREE, style, { anisotropie = 4 } = {}) {
   // (le style doux : une rampe à eux, un passage un peu adouci, style.rampe.perso ; sans trait pour les cerner, deux tons trop nets
   // découpaient chaque rondeur en taches)
   const rampePerso = style.rampe.perso ? rampe(THREE, ...style.rampe.perso) : null;
-  const corpsPerso = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: rampePerso });
-  corpsPerso.onBeforeCompile = (s) => { eclairerParLampes(s, lampes, 0.5); lumierePerso(s); };
-  corpsPerso.customProgramCacheKey = () => 'perso-lampes';
+  // (deux fois la même matière : une pour les morceaux d'une pièce, une pour ceux qui plient, SkinnedMesh ; partagée entre les deux, three.js
+  // recalculait son programme à chaque passage de l'un à l'autre)
+  const [corpsPerso, corpsPersoPlie] = [0, 1].map(() => {
+    const m = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: rampePerso });
+    m.onBeforeCompile = (s) => { eclairerParLampes(s, lampes, 0.5); lumierePerso(s); };
+    m.customProgramCacheKey = () => 'perso-lampes';
+    return m;
+  });
 
   // le sol : la carte du sol autour du jeu, ailleurs la couleur de ses sommets et la matière d'un sommet par
   // triangle (« flat » : entre l'herbe, 2, et le sous-bois, 8, pas de bandes des matières 3 à 7)
@@ -1112,6 +1117,7 @@ export function matieresStyle(THREE, style, { anisotropie = 4 } = {}) {
    */
   const persoMouille = (peau = null) => {
     const u = { mouille: { value: 0 }, ligne: { value: 0 }, pied: { value: 0 }, peau: { value: new THREE.Color(peau || '#000000') }, avecPeau: { value: peau ? 1 : 0 } };
+    const faire = () => {
     const m = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: rampePerso });
     m.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, u);
@@ -1130,10 +1136,12 @@ export function matieresStyle(THREE, style, { anisotropie = 4 } = {}) {
           }`);
     };
     m.customProgramCacheKey = () => 'perso-mouille';
-    return { materiel: m, ...u };
+    return m;
+    };
+    return { materiel: faire(), materielPlie: faire(), ...u };
   };
   return {
-    corps, corpsPerso, sol, trait: creerTrait(true, epaisseurs.decor), traitPerso: creerTrait(false, epaisseurs.perso),
+    corps, corpsPerso, corpsPersoPlie, sol, trait: creerTrait(true, epaisseurs.decor), traitPerso: creerTrait(false, epaisseurs.perso),
     brume, coupe, ecran, epaisseurs, carte, canopee, ombreSol, abri, eauSol, dunes, details, vent, profondeur, persoMouille, lueur, lampes, saisons,
   };
 }
