@@ -108,7 +108,7 @@ const creer = (v: Video): [React.FC<{ bgm: boolean; voix?: boolean; sfx?: boolea
     }
     blocs.push({ de: image(debut), a: image(t), y: s.y ?? 250, taille: s.taille ?? 70, lignes: s.lignes.map((l) => ({ texte: l.texte, de: image(debut + (l.a ?? 0)) })) });
     // la voix : la question dès l'image 0, les autres lignes juste après l'apparition de leur texte
-    for (const l of s.lignes) voix.push([image(debut + (l.a ?? 0)) / 60 + (morceau ? 0.07 : 0), `sv-${v.cle}-${++morceau}.wav`, 1]);
+    for (const l of s.lignes) voix.push([image(debut + (l.a ?? 0)) / 60 + (morceau ? 0.07 : 0), `sv-${v.cle}-${++morceau}.wav`, 1, 5]); // 5 s au plus : sans ce nombre, Son coupe à 3 s
   }
   const duree = image(t), debutMusique = ((v.musique.sommet - dureeScene(v.scenes[0])) * 60) / v.musique.bpm;
   const Montage: React.FC<{ bgm: boolean; voix?: boolean; sfx?: boolean }> = ({ bgm, voix: parle = true }) => (

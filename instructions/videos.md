@@ -438,6 +438,7 @@ Three single-place TikToks (Ine, Nachi waterfall, Shimonada Station; about 20 s 
 - Timetables: check each time on the operator's own page the same day, and write the check date in the caption. Yahoo Transit and Japan Travel by NAVITIME refuse visitors from Europe; JR West's « JR Odekake » and the bus companies' PDF leaflets can be read.
 - One Remotion bundle for all renders (`finir.py` → `remotion bundle`, 90 s because it copies 2.6 GB of `public/`): three `remotion render src/index.ts` at once fail with EPERM on the shared webpack cache; `finir.py pret …` reuses the bundle. The picture is rendered once, muted, then three soundtracks. `montage/planches.mjs` makes stills of several compositions from one bundle.
 - /real-sfx event lists: a type unknown to `from_cues` (« foley ») is silently dropped and the next `sheet.py apply` fails; `sheet.py gain --role hit` fails when there is no hit.
+- `Son` (`Commun.tsx`) cuts every sound at 3 s unless its fourth number says otherwise: a 3.4 s sentence lost its last word. Transcribe the finished MP4, not only the voice take: that is what showed it.
 
 ### The « ancien Japon » theme (`outils/video/musique/`, 2026-12-04)
 
