@@ -14,6 +14,7 @@ import { AogaDoc, DUREE_AOGA_DOC } from "./AogaDoc";
 import { DUREE_JOURS, Jours } from "./Jours";
 import { DUREE_HIMEJI, DUREE_KINKAKUJI, DUREE_MIYAJIMA, DUREE_NAGORO, Himeji, Kinkakuji, Miyajima, Nagoro } from "./Boucles";
 import { DUREE_TAKACHIHO, Takachiho, DUREE_TOTTORI, Tottori, DUREE_GOKAYAMA, Gokayama, DUREE_BEPPU, Beppu, DUREE_NIKKO, Nikko } from "./Boucles";
+import { DUREE_SV_INE, DUREE_SV_NACHI, DUREE_SV_SHIMONADA, SansVoitureIne, SansVoitureNachi, SansVoitureShimonada } from "./SansVoiture";
 import { DUREE_TRADITIONS, Traditions } from "./Traditions";
 import { DUREE_GRUE, Grue, MiniatureGrue } from "./Grue";
 import { FPS, H, W } from "./theme";
@@ -27,6 +28,9 @@ const MiniatureAogaCarte = premiere(AogaCarte), MiniatureAogaDoc = premiere(Aoga
 const MiniatureMiyajima = premiere(Miyajima), MiniatureHimeji = premiere(Himeji);
 const MiniatureKinkakuji = premiere(Kinkakuji), MiniatureNagoro = premiere(Nagoro);
 const MiniatureTakachiho = premiere(Takachiho), MiniatureTottori = premiere(Tottori), MiniatureGokayama = premiere(Gokayama), MiniatureBeppu = premiere(Beppu), MiniatureNikko = premiere(Nikko);
+
+// les trois « Sans voiture ? » (outils/video/sansvoiture/plan.md) ; voix: false : la version sans voix
+const SANS_VOITURE = [["SansVoitureIne", SansVoitureIne, DUREE_SV_INE], ["SansVoitureNachi", SansVoitureNachi, DUREE_SV_NACHI], ["SansVoitureShimonada", SansVoitureShimonada, DUREE_SV_SHIMONADA]] as const;
 
 export const RemotionRoot: React.FC = () => (
   <>
@@ -74,5 +78,11 @@ export const RemotionRoot: React.FC = () => (
     <Composition id="MiniatureBeppu" component={MiniatureBeppu} durationInFrames={1} fps={FPS} width={W} height={H} />
     <Composition id="Nikko" component={Nikko} durationInFrames={DUREE_NIKKO} fps={FPS} width={W} height={H} defaultProps={{ bgm: true }} />
     <Composition id="MiniatureNikko" component={MiniatureNikko} durationInFrames={1} fps={FPS} width={W} height={H} />
+    {SANS_VOITURE.map(([id, C, duree]) => (
+      <React.Fragment key={id}>
+        <Composition id={id} component={C} durationInFrames={duree} fps={FPS} width={W} height={H} defaultProps={{ bgm: true, voix: true }} />
+        <Composition id={`Miniature${id}`} component={premiere(C)} durationInFrames={1} fps={FPS} width={W} height={H} />
+      </React.Fragment>
+    ))}
   </>
 );

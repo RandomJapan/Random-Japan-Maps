@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="fr">
+<meta charset="utf-8">
+<title>Le trajet en train puis en bus, sur la vue satellite</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@6.11.2/dist/maplibre-gl.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Antique&display=block">
+<style>
+  html, body { margin: 0; background: #05070d; overflow: hidden; }
+  #carte, #trace { position: absolute; left: 0; top: 0; width: 100vw; height: 100vh; }
+  .nom { position: absolute; white-space: nowrap; font: 400 46px/1 'Zen Antique', serif; color: #35251a; background: #efe4c8;
+    border: 3px solid #35251a; border-radius: 2px; padding: 11px 18px 12px; transform-origin: 0 0; }
+</style>
+<div id="carte"></div>
+<svg id="trace"></svg>
+<script type="module">
+// Le trajet de trajet.py : la même terre que le hook satellite (outils/video/hook), la ligne du train puis celle du bus qui
+// avancent, le nom de la gare où l'on change. La ligne et les noms sont dessinés par-dessus la carte, à leur place exacte
+// (map.project tient compte du relief) : ils restent nets et de la même épaisseur à tous les zooms.
+import * as M from 'https://cdn.jsdelivr.net/npm/maplibre-gl@6.11.2/dist/maplibre-gl.mjs';
+const R = window.REGLAGES; // {troncons: [[[lng, lat]…]…], arrets: [{nom, lng, lat, t, cote}], temps: [[t0, t1]…], vues: [vue, vue], duree, bord}
+const HOTES = ['127.0.0.1', 'a.localhost', 'b.localhost'].map((h) => `http://${h}:${location.port}`);
+const images = (nom, min, max) => ({ type: 'raster', tiles: HOTES.map((h) => `${h}/t/${nom}/{z}/{x}/{y}.jpg`), tileSize: 256, minzoom: min, maxzoom: max });
+const couche = (id, de, a) => ({ id, type: 'raster', source: id, minzoom: Math.max(0, de - 0.05), paint: { 'raster-fade-duration': 0,
+  'raster-opacity': de ? ['interpolate', ['linear'], ['zoom'], de, 0, a, 1] : 1 } });
+const carte = new M.Map({ container: 'carte', center: [137, 35], zoom: 6, maxPitch: 80, interactive: false, attributionControl: false,
+  fadeDuration: 0, centerClampedToGround: false, canvasContextAttributes: { preserveDrawingBuffer: true, antialias: true }, style: {
+    version: 8, projection: { type: 'mercator' },
+    sky: { 'sky-color': '#7fb0de', 'horizon-color': '#c9dcea' },
+    sources: { terre: images('terre', 0, 8), landsat: images('landsat', 9, 13),
+      relief: { type: 'raster-dem', tiles: [`${location.origin}/t/relief/{z}/{x}/{y}.webp`], tileSize: 512, maxzoom: 12, encoding: 'terrarium' } },
+    layers: [couche('terre', 0, 0), couche('landsat', 7.6, 8)],
+  } });
+window.carte = carte;
+
+const doux = (x) => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); };
+const pret = () => new Promise((ok) => {
+  const secours = setTimeout(ok, 15000);
+  const relance = setInterval(() => carte.areTilesLoaded() && carte.triggerRepaint(), 150);
+  carte.once('idle', () => { clearTimeout(secours); clearInterval(relance); ok(); });
+  carte.triggerRepaint();
+});
+
+// ---------------------------------------------------------------- la caméra
+// une vue : {zoom, incline, cap, ancre: [lng, lat], ecran: [x, y]} : ce point du monde à cet endroit de l'écran
+const centrer = (v) => {
+  let c = v.ancre;
+  for (let i = 0; i < 12; i++) {
+    carte.jumpTo({ center: c, zoom: v.zoom, pitch: v.incline, bearing: v.cap });
+    const p = carte.project(v.ancre), dx = p.x - (v.ecran[0] + R.bord), dy = p.y - (v.ecran[1] + R.bord);
+    if (Math.hypot(dx, dy) < 0.3) break;
+    const o = carte.project(c), n = carte.unproject([o.x + dx, o.y + dy]);
+    c = [n.lng, n.lat];
+  }
+  return c;
+};
+const [v0, v1] = R.vues;
+const mele = (a, b, k) => a + (b - a) * k;
+const cadrer = (t) => {
+  // une lente avancée dès la première image, puis la caméra s'approche de l'arrivée pendant la fin du trajet
+  const k = 0.1 * Math.min(1, t / R.duree) + 0.9 * doux((t - R.depart) / (R.duree - R.depart));
+  const m = (p) => M.MercatorCoordinate.fromLngLat(p), a = m(v0.ancre), b = m(v1.ancre);
+  const ancre = new M.MercatorCoordinate(mele(a.x, b.x, k), mele(a.y, b.y, k)).toLngLat();
+  centrer({ zoom: mele(v0.zoom, v1.zoom, k), incline: mele(v0.incline, v1.incline, k), cap: mele(v0.cap, v1.cap, k),
+    ancre: [ancre.lng, ancre.lat], ecran: [mele(v0.ecran[0], v1.ecran[0], k), mele(v0.ecran[1], v1.ecran[1], k)] });
+};
+
+// ---------------------------------------------------------------- la ligne et les noms
+const LONGUEURS = R.troncons.map((c) => { const l = [0]; for (let i = 1; i < c.length; i++) l.push(l[i - 1] + new M.LngLat(...c[i]).distanceTo(new M.LngLat(...c[i - 1]))); return l; });
+const jusque = (i, part) => { // le début du tronçon i, jusqu'à cette part de sa longueur
+  const c = R.troncons[i], l = LONGUEURS[i], but = part * l[l.length - 1], sortie = [];
+  for (let k = 0; k < c.length; k++) {
+    if (l[k] <= but) { sortie.push(c[k]); continue; }
+    const u = (but - l[k - 1]) / (l[k] - l[k - 1]);
+    sortie.push([mele(c[k - 1][0], c[k][0], u), mele(c[k - 1][1], c[k][1], u)]);
+    break;
+  }
+  return sortie;
+};
+const svg = document.getElementById('trace');
+const noms = R.arrets.map((a) => { const d = document.createElement('div'); d.className = 'nom'; d.textContent = a.nom; document.body.append(d); return d; });
+const chemin = (pts, style) => `<path d="M${pts.map((p) => { const q = carte.project(p); return `${q.x.toFixed(1)} ${q.y.toFixed(1)}`; }).join('L')}" fill="none" stroke-linecap="round" stroke-linejoin="round" ${style}/>`;
+const dessiner = (t) => {
+  let s = '';
+  for (const c of R.troncons) s += chemin(c, 'stroke="#f6eedb" stroke-width="7" stroke-opacity=".85"'); // tout le trajet, en clair
+  const faits = R.troncons.map((c, i) => { const [a, b] = R.temps[i], k = Math.min(1, Math.max(0, (t - a) / (b - a))); return k > 0 ? jusque(i, 0.35 * k + 0.65 * doux(k)) : null; }).filter(Boolean);
+  for (const f of faits) s += chemin(f, 'stroke="#f6eedb" stroke-width="22"');
+  for (const f of faits) s += chemin(f, 'stroke="#a8321f" stroke-width="13"');
+  R.arrets.forEach((a, i) => {
+    const vu = t >= a.t - 1e-6, q = carte.project([a.lng, a.lat]);
+    noms[i].style.display = vu ? 'block' : 'none';
+    if (!vu) return;
+    s += `<circle cx="${q.x.toFixed(1)}" cy="${q.y.toFixed(1)}" r="13" fill="#f6eedb" stroke="#35251a" stroke-width="5"/>`;
+    const l = noms[i].offsetWidth, h = noms[i].offsetHeight;
+    const x = a.cote === 'g' ? q.x - l - 30 : a.cote === 'd' ? q.x + 30 : q.x - l / 2;
+    const y = a.cote === 'h' ? q.y - h - 34 : a.cote === 'b' ? q.y + 32 : q.y - h / 2;
+    noms[i].style.transform = `translate(${x.toFixed(2)}px, ${y.toFixed(2)}px)`;
+  });
+  const tete = faits.length ? faits[faits.length - 1].at(-1) : R.troncons[0][0], q = carte.project(tete);
+  s += `<circle cx="${q.x.toFixed(1)}" cy="${q.y.toFixed(1)}" r="21" fill="#a8321f" stroke="#f6eedb" stroke-width="7"/>`;
+  svg.innerHTML = s;
+};
+window.image = async (t) => {
+  cadrer(t);
+  await pret();
+  dessiner(t);
+  return { zoom: carte.getZoom(), arrets: R.arrets.map((a) => { const q = carte.project([a.lng, a.lat]); return [a.nom, Math.round(q.x - R.bord), Math.round(q.y - R.bord)]; }) };
+};
+carte.on('error', (e) => { if (!/404|Failed to fetch/.test(String(e.error?.message))) console.log('carte :', e.error?.message); });
+carte.on('load', async () => {
+  carte.setTerrain({ source: 'relief', exaggeration: 1.6 });
+  await document.fonts.load("46px 'Zen Antique'");
+  await document.fonts.ready;
+  window.charge = true;
+});
+</script>
+</html>

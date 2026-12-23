@@ -307,7 +307,7 @@ def jpg(t):
 class Serveur:
     """La page et ses tuiles, servies ici : plusieurs à la fois, sans questions d'origine."""
 
-    def __init__(self, images):
+    def __init__(self, images, page=ICI / 'survol.html'):
         class Main(BaseHTTPRequestHandler):
             protocol_version = 'HTTP/1.1'
 
@@ -318,7 +318,7 @@ class Serveur:
                 chemin = self.path.split('?')[0].strip('/')
                 corps, sorte = None, 'text/html; charset=utf-8'
                 if chemin == '':
-                    corps = (ICI / 'survol.html').read_bytes()
+                    corps = Path(page).read_bytes()
                 elif chemin.startswith('t/'):
                     _, nom, z, x, y = chemin.split('/')
                     y, ext = y.split('.')
