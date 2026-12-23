@@ -34,7 +34,8 @@ GRAINE = """(() => { const tirage = (s) => () => { s = (s + 0x6D2B79F5) | 0; let
 def noms_a_part(route):
     r = route.fetch(); t = r.text(); k = t.index('function generateUUID('); route.fulfill(response=r, body=t[:k] + t[k:k + 900].replace('Math.random()', '__noms()') + t[k + 900:])
 AVANT = {f: subprocess.run(['git', '-C', str(DEPOT), 'show', f'{REF}:{f}'], capture_output=True).stdout for f in FICHIERS}
-TOUS = re.findall(r'\w+', re.search(r'const LIEUX = Object\.fromEntries\(Object\.entries\(\{([^}]*)\}', (DEPOT / 'site/balade/balade.js').read_text(encoding='utf-8')).group(1))
+ESSAI = re.findall(r'\w+', re.search(r'const EN_ESSAI = \[([^\]]*)\]', (DEPOT / 'site/balade/balade.js').read_text(encoding='utf-8')).group(1))
+TOUS = [l for l in re.findall(r'^  (\w+): \{', (DEPOT / 'site/balade/lieux-infos.js').read_text(encoding='utf-8'), re.M) if l not in ESSAI]  # (les lieux publics)
 choisis = (opt('--lieux') or ','.join(TOUS)).split(',')
 if not ARGS: sys.exit(__doc__)
 D = Path(ARGS[0]); D.mkdir(parents=True, exist_ok=True)

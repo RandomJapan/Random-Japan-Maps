@@ -105,6 +105,13 @@
     }
     addEventListener('error', () => echecBalade(false));
   </script>
+  <script>
+    // le code du lieu demandé (et du lieu dont il emprunte des modèles) se charge en même temps que le moteur, sans l'attendre
+    {
+      const lieu = new URLSearchParams(location.search).get('lieu') || 'itsukushima', avec = { isaniwa: ['dogo'], nagoro: ['dogo'], tsubosaka: ['sanjubutsu'] };
+      if (/^[a-z]+$/.test(lieu)) for (const f of [lieu, ...(avec[lieu] || [])]) document.head.append(Object.assign(document.createElement('link'), { rel: 'modulepreload', href: f + '.js' }));
+    }
+  </script>
   <script type="module" src="balade.js" onerror="echecBalade(true)"></script>
 </body>
 </html>

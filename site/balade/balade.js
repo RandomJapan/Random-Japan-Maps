@@ -59,23 +59,7 @@ import { creerChutes, SAISONS } from './calendrier.js';
 import { creerPhoto } from './photo.js';
 import { carteTraversee, carteCourse, animerTraversee } from './traversee.js';
 import { installerInkami, poserToiles, montrerTableau, quandSceau, TEXTES as TEXTES_INKAMI } from './inkami.js';
-import * as itsukushima from './itsukushima.js';
-import * as aogashima from './aogashima.js';
-import * as gokayama from './gokayama.js';
-import * as himeji from './himeji.js';
-import * as takachiho from './takachiho.js';
-import * as kinkakuji from './kinkakuji.js';
-import * as beppu from './beppu.js';
-import * as motonosumi from './motonosumi.js';
-import * as sanjubutsu from './sanjubutsu.js';
-import * as udo from './udo.js';
-import * as yakushima from './yakushima.js';
-import * as tottori from './tottori.js';
-import * as tsubosaka from './tsubosaka.js';
-import * as iiyama from './iiyama.js';
-import * as dogo from './dogo.js';
-import * as isaniwa from './isaniwa.js';
-import * as nagoro from './nagoro.js';
+import { INFOS } from './lieux-infos.js';
 
 // chaque lieu : { infos (noms, tampons, textes : sans rien construire), construire(ctx) }
 // (EN_ESSAI : les lieux en cours, qu'on ne voit qu'en mode développeur, localStorage.modeDev = 'oui', celui de la carte ; le
@@ -106,12 +90,15 @@ const ILES = { yakushima: 'baladeYakushima' };
 const ileOuverte = (id) => { try { return !ILES[id] || localStorage.getItem(ILES[id]) === 'oui'; } catch { return false; } };
 /** Peut-on aller à ce lieu (en bateau) ? Pas s'il est en essai et qu'on n'est pas en mode développeur. */
 const peutPartir = (id) => !EN_ESSAI.includes(id) || modeDev();
-const LIEUX = Object.fromEntries(Object.entries({ itsukushima, aogashima, gokayama, himeji, takachiho, kinkakuji, beppu, motonosumi, sanjubutsu, udo, yakushima, tottori, tsubosaka, iiyama, dogo, isaniwa, nagoro }).filter(([id]) => (!EN_ESSAI.includes(id) || modeDev()) && ileOuverte(id)));
+// (seulement ce que le carnet en montre ; le code d'un lieu, 40 à 170 Ko compressés, n'est chargé que lorsqu'on y va : juste après LIEU)
+const LIEUX = Object.fromEntries(Object.entries(INFOS).filter(([id]) => (!EN_ESSAI.includes(id) || modeDev()) && ileOuverte(id)).map(([id, infos]) => [id, { infos }]));
 const params = new URLSearchParams(location.search);
 const PHOTO = params.get('photo');
 const DEMO = params.has('demo');
 const ARRIVEE = params.get('arrivee') === 'bateau';
 const LIEU = LIEUX[params.get('lieu')] ? params.get('lieu') : 'itsukushima';
+// (index.html l'a déjà demandé, en même temps que ce fichier-ci ; un raté du réseau : on redemande une fois, sinon le mot d'excuse)
+LIEUX[LIEU] = await import(`./${LIEU}.js`).catch(() => import(`./${LIEU}.js?encore`)).catch((e) => { console.warn(e); window.echecBalade?.(true); return new Promise(() => {}); });
 // Les graphismes « doux » (2026-12-01 ; le propriétaire, avec sept captures : « j'aimerais que les graphismes se rapprochent le plus possible du
 // jeu Pokémon Let's Go Pikachu… tout en gardant de bons FPS et une bonne fluidité ») : plus de trait d'encre, des formes lissées et peintes sans
 // facettes, une lumière plus chaude aux ombres bleutées, l'ombre au creux des choses, un halo doux (styles.js, creerStyle({ doux }) : tout y est dit).

@@ -18,7 +18,7 @@ libres = [a for i, a in enumerate(ARGS) if not a.startswith('--') and not (i and
 if not libres: sys.exit(__doc__)
 D = Path(libres[0]); D.mkdir(parents=True, exist_ok=True)
 SITE = Path(__file__).resolve().parents[2] / 'site' / 'balade'
-LIEUX = re.findall(r'\w+', re.search(r'const LIEUX = Object\.fromEntries\(Object\.entries\(\{([^}]*)\}', (SITE / 'balade.js').read_text(encoding='utf-8')).group(1))
+LIEUX = re.findall(r'^  (\w+): \{', (SITE / 'lieux-infos.js').read_text(encoding='utf-8'), re.M)
 if opt('--seul'): LIEUX = [l for l in LIEUX if l in opt('--seul').split(',')]
 bloc = re.search(r'export const TABLEAUX = \{(.*?)\n\};', (SITE / 'inkami.js').read_text(encoding='utf-8'), re.S).group(1)
 TABLEAUX = re.findall(r"(\w+): '", re.sub(r'//[^\n]*', '', bloc))
