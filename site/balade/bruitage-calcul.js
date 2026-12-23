@@ -423,6 +423,35 @@ function tremble(n, sr, r, f) {
 }
 
 const BOUCLES = {
+  // (le temps vivant, 2026-12-23) l'averse, dehors : un souffle large et doux, et les gouttes, une à une, qui s'écrasent sur la terre et les feuilles
+  pluie(sr, r) {
+    const L = 7, F = 0.8, T = L + F, n = Math.ceil(T * sr);
+    return normaliser([0, 1].map(() => {
+      const x = blanc(n, r), moyen = tremble(n, sr, r, 1.3);
+      filtrer(x, sr, 'bas', 5200, 0.6); filtrer(x, sr, 'haut', 420, 0.6); filtrer(x, sr, 'bande', 1700, 0.35);
+      normaliser([x]);
+      const b = composer(sr, r, T).grains(1150, { zones: [[0, T, 1]], f: [1400, 5200], d: [0.002, 0.008], g: [0.03, 0.22], q: 1.4 }).grains(160, { zones: [[0, T, 1]], f: [500, 1300], d: [0.006, 0.016], g: [0.06, 0.3], q: 3 }).b;
+      normaliser([b]);
+      // (les plus grosses gouttes arrondies : isolées, elles revenaient à chaque tour de boucle comme un tic)
+      for (let i = 0; i < n; i++) x[i] = x[i] * 0.62 * (0.88 + 0.12 * Math.tanh(moyen[i])) + 2.6 * Math.tanh((b[i] * 0.55) / 2.6);
+      filtrer(x, sr, 'bas', 7000, 0.7);
+      return boucler(x, sr, F);
+    }));
+  },
+  // et sous un toit : les gouttes tambourinent au-dessus, le dehors s'étouffe
+  pluieToit(sr, r) {
+    const L = 8, F = 0.8, T = L + F, n = Math.ceil(T * sr);
+    return normaliser([0].map(() => {
+      const x = blanc(n, r);
+      filtrer(x, sr, 'bas', 900, 0.6); filtrer(x, sr, 'haut', 140, 0.6);
+      normaliser([x]);
+      const b = composer(sr, r, T).grains(680, { zones: [[0, T, 1]], f: [260, 900], d: [0.008, 0.03], g: [0.06, 0.4], q: 5 }).grains(320, { zones: [[0, T, 1]], f: [900, 2200], d: [0.003, 0.01], g: [0.03, 0.16], q: 2.5 }).b;
+      normaliser([b]);
+      for (let i = 0; i < n; i++) x[i] = x[i] * 0.5 + 2.4 * Math.tanh((b[i] * 0.7) / 2.4);
+      filtrer(x, sr, 'bas', 3200, 0.7);
+      return boucler(x, sr, F);
+    }));
+  },
   // le vent doux : un souffle grave qui enfle et retombe lentement
   ventDoux(sr, r) {
     const L = 10, F = 0.6, n = Math.ceil((L + F) * sr), lent = houle(r, 7.7, 3.2, 1.9);
@@ -796,6 +825,15 @@ function echo(x, sr) {
 }
 
 const OISEAUX = {
+  // (le temps vivant, 2026-12-23) un clapot : quelque chose bouge sous l'eau de la rivière ; « blop », deux bulles, l'eau qui retombe
+  clapot(sr, r) {
+    const c = composer(sr, r, 1.1);
+    c.ton(0.01, 0.13, (t) => 240 + 420 * Math.min(1, t / 0.09), ad(0.01, 0.07, 0.13), 0.5)
+      .ton(0.16, 0.08, (t) => 380 + 620 * Math.min(1, t / 0.05), ad(0.005, 0.045, 0.08), 0.3)
+      .ton(0.27, 0.06, (t) => 520 + 700 * Math.min(1, t / 0.04), ad(0.004, 0.035, 0.06), 0.18)
+      .bruit(0.03, { f: 1100, q: 0.8, duree: 0.5, forme: ad(0.02, 0.16, 0.5), gain: 0.3 });
+    return cadrer([echo(c.b, sr)], sr, 0.2);
+  },
   // (les Trente Bouddhas, 2026-10-29) une goutte qui tombe de la voûte de la grotte de l'ermite dans son bol de pierre :
   // « plic », un son pur qui monte très vite, puis l'écho de la grotte
   goutte(sr, r) {

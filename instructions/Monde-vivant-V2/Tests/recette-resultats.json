@@ -1,0 +1,92 @@
+{
+ "V01": [
+  "Conforme",
+  "Mesures de départ faites sur Nagoro et Tsubosaka-dera ; courir, parler, ouvrir et fermer la carte pendant le trajet.",
+  "Mesures-suivi.csv, version « Actuelle ». Pas de vidéo de départ : des images seulement."
+ ],
+ "V02": [
+  "Conforme",
+  "42 vues de 14 lieux comparées à la version d'avant, en visiteur : 0 pixel de différence. Les 50 actions de Nagoro passent, tampons et secret compris.",
+  "identique.py ; voyage_nagoro.py, parties 1 à 4"
+ ],
+ "T01": [
+  "Conforme",
+  "Midi, après-midi, lumière dorée, soir, heure bleue, nuit, aube, matin : même caméra, couleurs et ombres suivent ; fenêtres et lanternes s'allument par groupes.",
+  "vivant_vues.py"
+ ],
+ "T04": [
+  "Conforme",
+  "Le sol exposé fonce, les flaques se forment par endroits puis sèchent ; pas de goutte sous les toits ; l'éclaircie revient en une vingtaine de secondes.",
+  "vivant_vues.py (pluie, apres, pluiesoir)"
+ ],
+ "A01": [
+  "Conforme",
+  "Sous l'averse, les six habitants gagnent un abri accessible et reprennent leur ronde après ; un chemin bouché : ils recalculent, puis renoncent. Les épouvantails ne bougent pas. La journée entière (travail, conversation, repos) est au lot 2.",
+  "chemins.py, deux graines, quatre averses"
+ ],
+ "S03": [
+  "Conforme",
+  "13 m de pont à pied puis en courant, sous l'averse : aucun rond, aucune gerbe.",
+  "recette_nagoro.py S03"
+ ],
+ "Y01": [
+  "Conforme",
+  "Deux ronds, Kon tourne la tête, puis le kappa sort, regarde, salue, agite la main et plonge : environ 9 secondes. En traversant sans s'arrêter ou en courant : seulement l'indice.",
+  "rencontre.py : arret, ignore, fuite ; ordinateur et téléphone en portrait"
+ ],
+ "O05": [
+  "Conforme",
+  "Dos tourné dix secondes, les habitants continuent leur chemin ; au retour, rien ne manque.",
+  "recette_nagoro.py O05"
+ ],
+ "P01": [
+  "Conforme",
+  "Trois passages par lieu à qualité fixe, un en automatique ; aucun intervalle de 2 s sous 29 images par seconde. PC puissant : ce résultat ne vaut pas pour un téléphone.",
+  "Mesures-suivi.csv"
+ ],
+ "P02": [
+  "Non testé",
+  "",
+  "Il faut de vrais téléphones."
+ ],
+ "T02": [
+  "Non testé",
+  "Fait à Nagoro : l'onglet caché, l'heure s'arrête ; au retour, rien ne se rattrape. Le changement de lieu au crépuscule vient avec le lot 2 (Beppu n'a pas encore son temps vivant).",
+  "recette_nagoro.py T02"
+ ],
+ "T03": [
+  "Non testé",
+  "Fait à Nagoro : les quatre saisons se chargent, le temps suit la saison, les cinq tampons restent là. Un défaut trouvé et corrigé : une saison demandée dans l'adresse n'arrivait pas à la météo. Iiyama et le passage automatique : lot 2.",
+  "recette_nagoro.py T03"
+ ],
+ "T06": [
+  "Non testé",
+  "À Nagoro, une même rafale passe dans les arbres, les drapeaux, les cheveux et les habits. Le vent garde encore une seule direction : le faire tourner est au lot 2.",
+  ""
+ ],
+ "A03": [
+  "Conforme",
+  "Pendant une rafale (la main au chapeau), parler à Kon ouvre bien le dialogue ; à la fin, on repart en courant sans attendre.",
+  "recette_nagoro.py A03"
+ ],
+ "A04": [
+  "Non testé",
+  "La main tient le chapeau (fille et garçon, vus de près). L'oiseau et le compagnon volant sur le pont restent à regarder.",
+  "gestes_vivants.py"
+ ],
+ "S04": [
+  "Non testé",
+  "Fait à Nagoro : dans une flaque, un petit rond en marchant, une gerbe en courant. Le rivage d'Itsukushima : lot 2.",
+  "recette_nagoro.py S04"
+ ],
+ "Y04": [
+  "Non testé",
+  "Fait pour le kappa : ouvrir la carte le fait plonger, il ne revient pas aussitôt ; un mauvais tirage n'est pas rejoué avant dix minutes et la sortie du secteur. Les deux autres rencontres : lot 2.",
+  "rencontre.py dialogue, double, tirage"
+ ],
+ "Y05": [
+  "Non testé",
+  "Fait pour le kappa : la même graine donne deux fois les mêmes étapes, à l'image près. Les commandes n'existent qu'en mode développeur. Les deux autres rencontres : lot 2.",
+  "recette_nagoro.py Y05"
+ ]
+}

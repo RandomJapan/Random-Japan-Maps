@@ -8,6 +8,7 @@ from playwright.sync_api import sync_playwright
 sys.stdout.reconfigure(encoding='utf-8')
 ARGS = sys.argv[1:]
 opt = lambda n, d=None: ARGS[ARGS.index(n) + 1] if n in ARGS else d
+PORT = opt('--port', '8123')
 LIEU, MINUTES = (opt('--lieu') or sys.exit(__doc__)), float(opt('--minutes', '15'))
 
 JS = """
@@ -53,7 +54,7 @@ with sync_playwright() as pw:
     nav = pw.chromium.launch(channel='msedge', headless=True, args=['--enable-gpu', '--use-angle=d3d11', '--ignore-gpu-blocklist'])
     p = nav.new_context(viewport={'width': 1280, 'height': 720}).new_page()
     p.on('pageerror', lambda e: print('ERREUR page :', e))
-    url = f'http://localhost:8123/balade/?lieu={LIEU}&perso=garcon&langue=fr&compagnon=kon'
+    url = f'http://localhost:{PORT}/balade/?lieu={LIEU}&perso=garcon&langue=fr&compagnon=kon'
     p.goto(url); p.evaluate("localStorage.clear(); localStorage.setItem('modeDev', 'oui'); localStorage.setItem('baladeYakushima', 'oui')"); p.goto(url)
     p.wait_for_function('window.__pret === true', timeout=180000)
     r = p.evaluate(JS, MINUTES)

@@ -13,6 +13,8 @@
 // ================================================================
 import { NB_LAMPES } from './styles.js';
 
+import { allumeIci, groupeDe } from './vivant-glsl.js';
+
 const CHAUD = '#ffc879';
 // la force des lampes sur ce qu'elles éclairent (la couleur de la surface × la leur × FORCE, tout près)
 const FORCE = 1.5;
@@ -20,27 +22,29 @@ const FORCE = 1.5;
 /** lampes : les uniformes des lampes (styles.js, matieresStyle : lampesPos, lampesCouleur). */
 export function creerLueurs(THREE, lumieres, lampes) {
   const groupe = new THREE.Group();
-  const nuit = { value: 0 }, focale = { value: 800 };
+  const nuit = { value: 0 }, focale = { value: 800 }, allume = { value: 1 }; // (allume : le temps vivant, vie.js ; les lanternes s'allument par groupes, vivant-glsl.js ; 1 : toutes)
   const couleur = new THREE.Color();
 
   // les halos : un point par lanterne, sa taille à l'écran selon la distance (comme un disque du monde)
   {
-    const n = lumieres.length, pos = new Float32Array(n * 3), col = new Float32Array(n * 3), taille = new Float32Array(n);
+    const n = lumieres.length, pos = new Float32Array(n * 3), col = new Float32Array(n * 3), taille = new Float32Array(n), tour = new Float32Array(n);
     lumieres.forEach((l, i) => {
       pos.set([l.x, l.y, l.z], i * 3);
       col.set(couleur.set(l.c || CHAUD).toArray(), i * 3);
       taille[i] = l.halo ?? 0.6;
+      tour[i] = groupeDe(l.x, l.z);
     });
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     g.setAttribute('teinte', new THREE.BufferAttribute(col, 3));
     g.setAttribute('taille', new THREE.BufferAttribute(taille, 1));
+    g.setAttribute('tour', new THREE.BufferAttribute(tour, 1));
     const halos = new THREE.Points(g, new THREE.ShaderMaterial({
-      uniforms: { nuit, focale },
+      uniforms: { nuit, focale, allume },
       vertexShader: `
         attribute vec3 teinte;
-        attribute float taille;
-        uniform float focale;
+        attribute float taille, tour;
+        uniform float focale, allume;
         varying vec3 vTeinte;
         varying float vLoin;
         void main() {
@@ -48,7 +52,7 @@ export function creerLueurs(THREE, lumieres, lampes) {
           gl_Position = projectionMatrix * vue;
           gl_PointSize = 2.0 * taille * focale / max(0.5, -vue.z);
           vTeinte = teinte;
-          vLoin = 1.0 - smoothstep(70.0, 180.0, -vue.z);
+          vLoin = (1.0 - smoothstep(70.0, 180.0, -vue.z)) * clamp(allume * 2.0 - tour, 0.0, 1.0);
         }`,
       fragmentShader: `
         uniform float nuit;
@@ -83,7 +87,7 @@ export function creerLueurs(THREE, lumieres, lampes) {
    * entrent dans la liste ou en sortent (la caméra bouge) s'allument et s'éteignent doucement : leur force baisse
    * jusqu'à 0 à la distance de la première lampe laissée de côté.
    */
-  function choisir(n, camera) {
+  function choisir(n, camera, vif) {
     const P = lampes.lampesPos.value, Cl = lampes.lampesCouleur.value, Z = lampes.lampesZone.value;
     const tri = n > 0.01 ? toutes : triJour;
     if (!tri.length) { P[0].w = 0; Z.w = 0; return; }
@@ -106,7 +110,7 @@ export function creerLueurs(THREE, lumieres, lampes) {
       const l = tri[i];
       const f = (coupe < Infinity ? 1 - lisse(coupe * 0.75, coupe, l.d) : 1) * (1 - lisse(70, 160, Math.hypot(l.x - cp.x, l.y - cp.y, l.z - cp.z)));
       P[i].set(l.x, l.y, l.z, l.portee);
-      Cl[i].set(l.c.r, l.c.g, l.c.b).multiplyScalar(FORCE * (l.jour ? 1 : n) * f);
+      Cl[i].set(l.c.r, l.c.g, l.c.b).multiplyScalar(FORCE * (l.jour ? 1 : vif === null ? n : vif * (l.mobile ? n : allumeIci(n, l.x, l.z))) * f);
     }
     if (k < NB_LAMPES) P[k].w = 0;
     // la boule qui les contient (son centre : la moyenne des lampes)
@@ -117,12 +121,14 @@ export function creerLueurs(THREE, lumieres, lampes) {
 
   return {
     groupe,
-    /** nuit : 0 à 1 ; f : la focale de la caméra en pixels de l'image (la taille des halos) ; camera : pour choisir les lampes. */
-    maj(n, f, camera) {
-      nuit.value = n;
+    /** nuit : 0 à 1 ; f : la focale de la caméra en pixels de l'image (la taille des halos) ; camera : pour choisir les lampes ; soir (le temps vivant : 0 à 1) : jusqu'où les lanternes sont allumées, avant même la nuit (leur lumière se voit moins tant que le ciel est clair). */
+    maj(n, f, camera, soir = null) {
+      const vif = soir === null ? null : 0.5 + 0.5 * n;
+      nuit.value = soir === null ? n : vif;
+      if (soir !== null) { allume.value = soir; n = soir; }
       focale.value = f;
       groupe.visible = n > 0.01;
-      choisir(n, camera);
+      choisir(n, camera, vif);
     },
   };
 }

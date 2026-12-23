@@ -14,6 +14,7 @@ if not ARGS: sys.exit(__doc__)
 DEPOT = Path(__file__).resolve().parents[2]
 REF, PORT, STYLES = opt('--ref', 'HEAD'), opt('--port', '8127'), opt('--styles', 'doux').split(',')
 QUALITES = opt('--qualites', 'eleve').split(',')
+ESSAI = opt('--essai', '')  # (le temps vivant : « heure=18&meteo=averse&graine=7&gele=oui »)
 VUES = []
 for v in ARGS[0].split(';'):
     nom, r = v.split('=', 1); lieu, c = r.split(':'); VUES.append((nom, lieu, [float(a) for a in c.split(',')]))
@@ -44,7 +45,7 @@ with sync_playwright() as pw:
                     for f, corps in ANCIENS.items():
                         if corps: ctx.route('**/' + f.removeprefix('site/') + '*', servir(f, corps))
                 url = f'http://localhost:{PORT}/balade/?lieu={lieu}&perso=fille&langue=fr&compagnon=kon&style={style}&demo' + (f'&qualite={q}' if q else '')
-                p.goto(url); p.evaluate("localStorage.setItem('modeDev', 'oui')"); p.goto(url); p.wait_for_function('window.__pret === true', timeout=60000)
+                url += ('&' + ESSAI) if ESSAI else ''; p.goto(url); p.evaluate("localStorage.setItem('modeDev', 'oui')"); p.goto(url); p.wait_for_function('window.__pret === true', timeout=60000)
                 r = p.evaluate(MESURE, ou); base = base or r['ms']
                 print(f"{nom:10} {style:5} {version} {q:10} {r['ms']:.3f} ms (p90 {r['p90']:.3f}) ×{r['ms'] / base:.2f}  {r['tri']:>8} triangles  {r['app']:>4} appels  {r['px']}", flush=True)
                 ctx.close()

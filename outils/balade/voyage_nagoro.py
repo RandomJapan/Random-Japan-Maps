@@ -2,7 +2,7 @@
 """Le voyage complet du village des épouvantails de Nagoro, joué pour de vrai (d'après voyage_isaniwa.py) : on est posé près de chaque chose à
 faire, la bulle du jeu doit proposer la bonne action, on appuie sur E (la vraie touche), les dialogues avancent avec E, les questions avec les
 flèches et Entrée. Au lancer de balles, on appuie quand le curseur est dans le vert (balles='bien'), ou n'importe quand (balles='mal').
-    python outils/balade/voyage_nagoro.py dossier [--tel] [--couche] [--langue fr] [--perso garcon] [--seul a,b] [--port 8123] [--tout] [--nuit]
+    python outils/balade/voyage_nagoro.py dossier [--tel] [--couche] [--langue fr] [--perso garcon] [--seul a,b] [--port 8123] [--tout] [--nuit] [--partie 1|2|3|4]
 Les étapes : ETAPES (plus bas). À chaque étape : l'action lancée (son id), ce qui est dit, les tampons, des photos ; à la fin un bilan.
 --tout : toutes les actions du lieu, une fois chacune (on répond non aux questions)."""
 import sys, math, json, io
@@ -20,6 +20,7 @@ def drapeau(n):
     if n in ARGS: ARGS.remove(n); return True
     return False
 PORT, LANGUE, PERSO, SEUL = opt('--port', '8123'), opt('--langue', 'fr'), opt('--perso', 'garcon'), opt('--seul')
+PARTIE = opt('--partie')
 TEL, COUCHE = drapeau('--tel'), drapeau('--couche')   # (--couche : le téléphone couché)
 TOUT, NUIT = drapeau('--tout'), drapeau('--nuit')
 D = Path(ARGS[0]); D.mkdir(parents=True, exist_ok=True)
@@ -61,6 +62,10 @@ ETAPES = [
     dict(id='sumi', choix=[], boutique=True),
 ]
 if SEUL: ETAPES = [e for e in ETAPES if e['id'] in SEUL.split(',')]
+if PARTIE:   # (2026-12-23 : quatre parties indépendantes, à lancer en même temps : les habitants ; le village ; l'école et le gymnase ; la petite absente et la nuit)
+    IDS = [e['id'] for e in ETAPES]; i1, i2, i3 = IDS.index('dormeur'), IDS.index('coureurs'), IDS.index('absente-2')
+    def partie(k, e): return '4' if e['id'].startswith('absente-') or (k > i3 and e['id'] in ('bureau', 'obaachan', 'dormeur')) or (k > IDS.index('absente-4') and e['id'] == 'danseuse') else '1' if k < i1 else '2' if k < i2 else '3'
+    ETAPES = [e for k, e in enumerate(ETAPES) if partie(k, e) == PARTIE]
 PRE = """
 window.__agi = [];
 (() => {

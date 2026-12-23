@@ -61,6 +61,8 @@ const V = {
   top: 0.05, depart: 0.06, porte: 0.05, rate: 0.05, arrivee: 0.06, clac: 0.06, trouve: 0.055,
   // (Iiyama) la torche du grand tengu qui s'abat, le grand feu qui prend et ceux qui lui répondent (oiseau())
   torche: 0.085, feu: 0.1,
+  // (le temps vivant, 2026-12-23) l'averse dehors, l'averse sur un toit ; un clapot dans la rivière (oiseau())
+  pluie: 0.017, pluieToit: 0.015, clapot: 0.12,
 };
 const lisse = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 
@@ -145,7 +147,10 @@ export function creerBruitage({ oiseaux = [], ambiances = [], betes = [], extras
     if (b.p && pan !== undefined) b.p.pan.setTargetAtTime(Math.max(-1, Math.min(1, pan)), t, 0.3);
   }
   function regler() {
-    const a = actuel, v = a.vent;
+    // (le temps vivant : a.pluie, 0 à 1, et a.toit, 1 sous un abri ; la pluie couvre ce qui est loin ; a.parole, 1 quand quelqu'un parle : le fond baisse)
+    const p = actuel.pluie || 0, t = actuel.toit || 0, bas = 1 - 0.42 * (actuel.parole || 0), loin = (1 - 0.4 * p) * bas;
+    if (actuel.pluie !== undefined) { viser('pluie', V.pluie * p * (1 - 0.72 * t) * bas); viser('pluieToit', V.pluieToit * p * t * bas); }
+    const a = loin === 1 ? actuel : { ...actuel, vagues: actuel.vagues * loin, vapeur: actuel.vapeur * loin, nuit: actuel.nuit * (1 - 0.75 * p) * bas, ruisseau: actuel.ruisseau * loin, grenouilles: actuel.grenouilles * bas, cascade: actuel.cascade * loin, semi: actuel.semi * (1 - p) * bas }, v = a.vent * bas;
     viser('ventDoux', V.ventDoux[0] + V.ventDoux[1] * v);
     viser('ventFort', V.ventFort * lisse(0.35, 1, v));
     viser('feuilles', a.feuilles * (V.feuilles[0] + V.feuilles[1] * lisse(0.25, 1, v)));
@@ -238,7 +243,7 @@ export function creerBruitage({ oiseaux = [], ambiances = [], betes = [], extras
       prochainOiseau -= dt;
       if (prochainOiseau <= 0) {
         prochainOiseau = 28 + Math.random() * 45;
-        if (actuel.oiseau && actuel.nuit < 0.3) jouer(`oiseau/${actuel.oiseau}`, { gain: V.oiseau * (0.6 + 0.4 * Math.random()), pan: (Math.random() - 0.5) * 1.4, vitesse: 0.97 + Math.random() * 0.06 });
+        if (actuel.oiseau && actuel.nuit < 0.3 && !(actuel.pluie > 0.35)) jouer(`oiseau/${actuel.oiseau}`, { gain: V.oiseau * (0.6 + 0.4 * Math.random()), pan: (Math.random() - 0.5) * 1.4, vitesse: 0.97 + Math.random() * 0.06 });
       }
     },
     /** Fabrique les sons dès maintenant, si le son joue déjà (les cris du départ seront prêts à temps). */

@@ -1859,10 +1859,10 @@ export function creerHeros(ctx, sorte = 'garcon') {
   const BRAS_LANTERNE = -0.6;
   // (le bras qui tient la flèche porte-bonheur : levé de 46° devant soi, le poing à la hauteur du ventre ; la flèche, presque droite)
   const BRAS_HAMAYA = -0.8;
-  const animerCape = (dt, vitesse, fete) => {
+  const animerCape = (dt, vitesse, fete, souffle = 0) => {
     const C = cape?.objet.visible ? cape : capeL?.objet.visible ? capeL : null;
     if (!C) return;
-    const vif = fete || vitesse > 4.4, voulu = fete ? 0.5 : vif ? 0.36 : vitesse > 0.4 ? 0.12 : 0;
+    const vif = fete || vitesse > 4.4, voulu = Math.max(fete ? 0.5 : vif ? 0.36 : vitesse > 0.4 ? 0.12 : 0, 0.3 * souffle);
     ecartCape += (voulu - ecartCape) * Math.min(1, dt * 4);
     phaseCape += dt * 2 * PI * (vif ? 2.6 : 1.2);
     const bat = (vif ? 0.06 : 0.02) * Math.min(1, ecartCape / 0.1);
@@ -2348,12 +2348,14 @@ export function creerHeros(ctx, sorte = 'garcon') {
   const fondu = D ? creerFondu(THREE, [danseur, corps, tete, ...jambes, ...bras, ...membres.jambes.flatMap((m) => [m.bas, m.bout]), ...membres.bras.flatMap((m) => [m.bas, m.bout])]) : null;
   // (où il regarde, au repos : il tourne la tête de temps en temps, jamais au même rythme)
   const regard = { x: 0, y: 0, vx: 0, vy: 0, attente: 2 };
+  let rafaleVue = 0, versCuriosite = 0, etire = false;
+  const mainChapeau = new THREE.Vector3(fille ? 0.335 : 0.29, fille ? 1.125 : 1.15, fille ? 0.09 : 0.13), brasTendu = { haut: null, bas: null, l1: 0, l2: 0 }; // (dans le repère du buste : le bord du chapeau de paille, la visière)
   function animerDoux(dt, vitesse, temps, o) {
     const fete = danse || geste === 'saut' || geste === 'victoire', B = bras[0], G = bras[1];
     fondu.avant(assis ? `assis${rame !== null ? ':rame' : ''}${aCheval ? ':cheval' : ''}${geste ? ':' + geste : ''}` : danse ? 'danse' : geste ? `geste:${geste}` : 'debout', assis || danse ? 0.28 : 0.2);
     cligner(dt);
     animerAiles(dt, vitesse, fete);
-    animerCape(dt, vitesse, fete);
+    animerCape(dt, vitesse, fete, o.vent ? Math.hypot(o.vent[0], o.vent[1]) : 0);
     animerQueue(dt, vitesse);
     K.remise();
     const m = marcheur.avancer(dt, assis || danse || geste ? 0 : vitesse, { cap: o.cap, long, sol: assis || danse || geste ? null : o.sol, lourd: o.lourd });
@@ -2485,18 +2487,37 @@ export function creerHeros(ctx, sorte = 'garcon') {
         tete.rotation.y = 0;
       }
     }
-    if (!geste && humeur !== 'normal') visage('normal');
+    if (!geste && humeur !== 'normal' && !o.sourire) visage('normal');
+    // (le temps vivant : vie.js) une bourrasque : la tête se baisse et se tourne un peu, les yeux se plissent, une main tient le chapeau si elle est libre ;
+    // quelque chose de drôle sur l'eau : il regarde, il sourit
+    rafaleVue = amorti(rafaleVue, o.vent && libre && !assis ? Math.max(0, Math.min(1, (Math.hypot(o.vent[0], o.vent[1]) - 0.8) / 0.35)) : 0, 5, dt);
+    if (o.sourire && !geste && !danse) visage('content');
+    versCuriosite = amorti(versCuriosite, o.regard == null || geste || danse || assis ? 0 : Math.max(-1.05, Math.min(1.05, o.regard)) * calme, 6, dt);
+    if (Math.abs(versCuriosite) > 0.01) tete.rotation.y += versCuriosite - regard.y * Math.min(1, Math.abs(versCuriosite) * 3);
+    if (rafaleVue > 0.01) {
+      tete.rotation.x += 0.16 * rafaleVue;
+      tete.rotation.z += 0.1 * rafaleVue * Math.sign(o.vent?.[1] || 1);
+      for (const g of yeux) g.scale.y = Math.min(g.scale.y, 1 - 0.55 * rafaleVue);
+      if (coiffe.visible && !shamisenEnMain && !enMain) {
+        const a = G.rotation.x, z = G.rotation.z;
+        // (le bras est court et le bord du chapeau est haut : il s'étire un peu, comme dans un dessin animé, le temps du geste)
+        const k = Math.min(1, rafaleVue * 1.6), M1 = membres.bras[1], long = Math.min(1.36, Math.max(1, mainChapeau.distanceTo(G.position) / (M1.l1 + M1.l2 + 0.03)));
+        amenerMain(Object.assign(brasTendu, { haut: M1.haut, bas: M1.bas, l1: M1.l1 * long, l2: M1.l2 * long }), mainChapeau, 0.04 * long);
+        G.scale.y = 1 + (long - 1) * k; etire = true;
+        G.rotation.x = a + (G.rotation.x - a) * k; G.rotation.z = z + (G.rotation.z - z) * k;
+      }
+    } else if (etire) { G.scale.y = 1; etire = false; }
     fondu.apres(dt);
     // ce qui suit en retard : les couettes, la jupe
     const vent = m.vitesse / 6.6;
     if (brins) {
       for (const b of brins) {
-        b.g.rotation.x = b.avant.maj(dt, 0.95 * vent * vent + 0.12 * vent + corps.rotation.x * 0.3 - tete.rotation.x * 0.5 + 0.22 * deux * elan * (0.4 + 0.6 * m.course) + 0.012 * m.acceleration);
-        b.g.rotation.z = b.cote.maj(dt, b.s * (0.05 + 0.2 * vent) + m.virage * 0.05 + 0.02 * poids);
+        b.g.rotation.x = b.avant.maj(dt, (o.vent ? 0.75 * o.vent[0] : 0) + 0.95 * vent * vent + 0.12 * vent + corps.rotation.x * 0.3 - tete.rotation.x * 0.5 + 0.22 * deux * elan * (0.4 + 0.6 * m.course) + 0.012 * m.acceleration);
+        b.g.rotation.z = b.cote.maj(dt, (o.vent ? 0.55 * o.vent[1] : 0) + b.s * (0.05 + 0.2 * vent) + m.virage * 0.05 + 0.02 * poids);
       }
     }
     if (jupe && mBas.visible) {
-      mBas.rotation.set(-corps.rotation.x * 0.45 + jupe.avant.maj(dt, 0.1 * vent + 0.007 * m.acceleration), 0, -corps.rotation.z * 0.6 + jupe.cote.maj(dt, 0.035 * Math.sin(2 * PI * m.phase) * elan + m.virage * 0.015));
+      mBas.rotation.set(-corps.rotation.x * 0.45 + jupe.avant.maj(dt, (o.vent ? 0.1 * o.vent[0] : 0) + 0.1 * vent + 0.007 * m.acceleration), 0, -corps.rotation.z * 0.6 + jupe.cote.maj(dt, 0.035 * Math.sin(2 * PI * m.phase) * elan + m.virage * 0.015));
       for (let i = 0; i < 2; i++) jupe.pans.suivre(i, jambes[i].rotation.x, membres.jambes[i].bas.rotation.x, corps.rotation.x + mBas.rotation.x);
     }
     if (habitPorte?.pans) for (let i = 0; i < 2; i++) habitPorte.pans.suivre(i, jambes[i].rotation.x, membres.jambes[i].bas.rotation.x, corps.rotation.x, assis && aCheval ? jambes[i].rotation.z : 0);
@@ -4231,9 +4252,9 @@ function compagnonDoux(ctx, espece, o = {}) {
     sauter() { saut = 1; joie = 1.1; },
     danser(oui, t0 = 0) { danse = oui; tDanse = t0; },
     /** cap : vers où il va (il se penche dans les virages) ; regard : de combien tourner la tête vers ce qu'il regarde (radians), ou rien. */
-    animer(dt, vitesse, temps, nage = false, cap = null, regard = null) {
+    animer(dt, vitesse, temps, nage = false, cap = null, regard = null, eveil = 0) {
       joie = Math.max(0, joie - dt);
-      const pose = C.animer(dt, vitesse, temps, { nage, cap, regard, assis: !porte && !danse && saut <= 0, content: danse || joie > 0 });
+      const pose = C.animer(dt, vitesse, temps, { nage, cap, regard, eveil, assis: eveil < 0.4 && !porte && !danse && saut <= 0, content: danse || joie > 0 });
       danseur.position.y = 0; danseur.rotation.set(0, 0, 0); danseur.scale.set(1, 1, 1);
       if (danse) {
         // en mesure : il saute, se balance, et tourne sur lui-même à la fin de chaque phrase

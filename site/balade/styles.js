@@ -16,6 +16,7 @@
 //  Ce module donne la palette (noms de couleurs → teintes, et les couleurs de l'atelier des modèles 3D
 //  repeintes), la matière de chaque couleur, les matières de three.js (objets, trait, sol) et la passe finale.
 // ================================================================
+import { GROUPES_GLSL, DECOR_MOUILLE_GLSL, HUMIDE_GLSL } from './vivant-glsl.js';
 import { C } from '../modeles3d.js';
 import { MATIERES, ECHELLES, texturesDetail } from './textures.js';
 
@@ -207,10 +208,13 @@ export function creerStyle({ ciel, doux = false } = {}) {
  * 7 m/s, on la voit arriver dans les arbres. La même formule en GLSL (VENT_GLSL), pour que le bruit du vent
  * (bruitage.js) et les arbres soient d'accord.
  */
-export function rafale(u) {
+export function rafale(u, plus = null) {
   const g = 0.5 + 0.3 * Math.sin(0.23 * u) + 0.22 * Math.sin(0.61 * u + 1.7) + 0.12 * Math.sin(1.43 * u + 0.4);
-  const t = Math.min(1, Math.max(0, (g - 0.62) / 0.43));
-  return 0.25 + 0.75 * t * t * (3 - 2 * t);
+  const t = Math.min(1, Math.max(0, (g - 0.62) / 0.43)), r = 0.25 + 0.75 * t * t * (3 - 2 * t);
+  if (!plus || plus.y <= 0) return r;
+  // (la bourrasque du temps vivant, vivant.js : elle monte en deux secondes, retombe en cinq ; plus : { x : son début, y : sa force })
+  const l = (a, b, x) => { const k = Math.min(1, Math.max(0, (x - a) / (b - a))); return k * k * (3 - 2 * k); }, q = u - plus.x;
+  return r + plus.y * l(0, 2.2, q) * (1 - l(5.5, 11, q));
 }
 export const VITESSE_RAFALE = 7;
 
@@ -224,10 +228,11 @@ export const VITESSE_RAFALE = 7;
  */
 export const VENT_GLSL = `
   uniform float ventTemps, ventForce;
-  uniform vec2 ventDir;
+  uniform vec2 ventDir, ventPlus;
   float rafale(float u) {
-    float g = 0.5 + 0.3 * sin(0.23 * u) + 0.22 * sin(0.61 * u + 1.7) + 0.12 * sin(1.43 * u + 0.4);
-    return 0.25 + 0.75 * smoothstep(0.62, 1.05, g);
+    float g = 0.5 + 0.3 * sin(0.23 * u) + 0.22 * sin(0.61 * u + 1.7) + 0.12 * sin(1.43 * u + 0.4), r = 0.25 + 0.75 * smoothstep(0.62, 1.05, g);
+    if (ventPlus.y > 0.0) { float q = u - ventPlus.x; r += ventPlus.y * smoothstep(0.0, 2.2, q) * (1.0 - smoothstep(5.5, 11.0, q)); }
+    return r;
   }
   float forceVent(vec2 xz) { return rafale(ventTemps - dot(xz, ventDir) / ${VITESSE_RAFALE.toFixed(1)}) * ventForce; }
   vec3 souffle(vec3 p, float souplesse) {
@@ -1004,8 +1009,9 @@ function rampe(THREE, bas, haut, debut, fin) {
  * Les matières du style : le corps des objets du décor (couleurs des sommets, matières peintes), celui des
  * personnages (deux tons nets), leur trait, et le sol (la carte du sol, les matières peintes).
  */
-export function matieresStyle(THREE, style, { anisotropie = 4 } = {}) {
+export function matieresStyle(THREE, style, { anisotropie = 4, vivant = false } = {}) {
   const doux = !!style.doux;
+  vivant = vivant && doux;
   const details = texturesDetail(THREE, anisotropie, doux);
   const communs = { details: { value: details }, echelles: { value: ECHELLES } };
   // l'œil et la poitrine du joueur (balade.js les met à jour à chaque image), communs à toutes les matières du décor
@@ -1025,7 +1031,10 @@ export function matieresStyle(THREE, style, { anisotropie = 4 } = {}) {
   const uniformesCoupe = (sphere, marge) => ({ coupeOeil: coupe.oeil, coupeCible: coupe.cible, coupeSphere: { value: sphere }, coupeMarge: { value: marge } });
   const douce = rampe(THREE, ...style.rampe.decor);
   // le vent (balade.js règle le temps, la direction et la force du lieu), commun au décor, à son trait, à ses ombres et à l'herbe
-  const vent = { ventTemps: { value: 0 }, ventDir: { value: new THREE.Vector2(0, 1) }, ventForce: { value: 1 } };
+  const vent = { ventTemps: { value: 0 }, ventDir: { value: new THREE.Vector2(0, 1) }, ventForce: { value: 1 }, ventPlus: { value: new THREE.Vector2(0, 0) } };
+  // (le temps vivant, vivant.js, 2026-12-23 : ce qui est mouillé, les flaques, ce que reflète l'eau au sol, les lanternes allumées par groupes)
+  const humide = { humide: { value: new THREE.Vector4() }, flaqueCarte: { value: null }, refletBas: { value: new THREE.Color() }, flaqueZone: { value: new THREE.Vector4(0, 0, 1, 0) }, flaqueTaille: { value: new THREE.Vector2(1, 1) }, refletHaut: { value: new THREE.Color() }, refletHorizon: { value: new THREE.Color() }, refletSoleil: { value: new THREE.Vector3(0, 1, 0) }, refletLumiere: { value: new THREE.Color(0, 0, 0) } };
+  const allume = { value: 0 };
   // les lumières du décor (attribut saison des modèles) : les lanternes et les fenêtres (« lumiere ») s'allument
   // la nuit, d'une lumière chaude (une couleur vive, une lanterne rouge, garde sa couleur) ; les lampes (« lampe » : un tunnel, un sauna) brillent toujours ; ce qu'on
   // illumine la nuit (« illumine » : le grand torii et le sanctuaire d'Itsukushima) s'éclaire d'orangé.
@@ -1048,6 +1057,7 @@ export function matieresStyle(THREE, style, { anisotropie = 4 } = {}) {
     ombreNette(s);
     if (doux) ombreLegere(s);
     Object.assign(s.uniforms, uniformesCoupe(0.6, 0), communs, vent, abri, { lueur, saisons, versSoleil, aretes });
+    if (vivant) Object.assign(s.uniforms, { humide: humide.humide, allume });
     s.vertexShader = s.vertexShader
       .replace('#include <common>', `#include <common>\nattribute float matiere;\nattribute vec3 saison;\nattribute vec3 contour;\nuniform vec3 saisons;\nvarying float vMatiere;\nvarying float vLueur;\nvarying vec3 vCoupe;\nvarying vec3 vCoupeN;\nvarying vec3 vLisse;\nvarying vec3 vSaison;\nvarying vec2 vPan;${doux ? '\nattribute float areteA;\nattribute float areteB;\nvarying vec2 vArete;\nvarying vec3 vRepos;\nvarying vec3 vTouffe;' : ''}${VENT_GLSL}${CHUTE_GLSL}`)
       // (les tuiles et le chaume : leur normale arrive telle qu'est leur face (balade.js, lisser ne la lisse pas) ; vCoupeN la
@@ -1070,16 +1080,18 @@ export function matieresStyle(THREE, style, { anisotropie = 4 } = {}) {
       .replace('#include <begin_vertex>', `#include <begin_vertex>${doux ? '\nvRepos = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvArete = vec2(areteA, areteB);' : ''}\ntransformed += souffleObjet(transformed, saison);\nif (tombee(saison)) transformed = vec3(0.0);`)
       .replace('#include <project_vertex>', '#include <project_vertex>\nvLisse = mat3(modelMatrix) * contour;\nvSaison = saison;\nvMatiere = matiere;\nvLueur = abs(saison.x - 8.0) < 0.5 ? 1.0 : abs(saison.x - 9.0) < 0.5 ? 2.0 : abs(saison.x - 10.0) < 0.5 ? 3.0 : abs(saison.x - 14.0) < 0.5 ? 4.0 : 0.0;\nvCoupe = (modelMatrix * vec4(transformed, 1.0)).xyz;');
     eclairerParLampes(s, lampes);
+    const li = vivant ? 'lueurIci' : 'lueur';
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying float vMatiere;\nvarying float vLueur;\nvarying vec3 vLisse;\nvarying vec3 vSaison;\nvarying vec2 vPan;\nuniform float lueur;${COUPE_GLSL}${PEINDRE_GLSL}${SAISONS_GLSL}${ABRI_GLSL}${doux ? `\nvarying vec3 vRepos;${FEUILLES_GLSL}${ARETES_GLSL}` : ''}`)
+      .replace('#include <common>', `#include <common>\nvarying float vMatiere;\nvarying float vLueur;\nvarying vec3 vLisse;\nvarying vec3 vSaison;\nvarying vec2 vPan;\nuniform float lueur;${COUPE_GLSL}${PEINDRE_GLSL}${SAISONS_GLSL}${ABRI_GLSL}${doux ? `\nvarying vec3 vRepos;${FEUILLES_GLSL}${ARETES_GLSL}` : ''}${vivant ? GROUPES_GLSL + DECOR_MOUILLE_GLSL : ''}`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>${doux ? '\nif (dot(areteVue, areteVue) > 0.0) normal = normalize(normal + (viewMatrix * vec4(areteVue, 0.0)).xyz);' : ''}`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         // (les croisillons des shōji, la nuit : de loin, ils prennent un peu de la lumière du papier, la fenêtre devient
         // une vitre de papier allumée ; de près, ils restent sombres)
-        if (vLueur > 3.5) totalEmissiveRadiance += vec3(1.0, 0.78, 0.45) * 0.62 * lueur * smoothstep(7.0, 28.0, distance(vCoupe, cameraPosition));
-        else if (vLueur > 2.5) totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.86, 0.68) * 0.55 * lueur;
-        else if (vLueur > 1.5) totalEmissiveRadiance += diffuseColor.rgb * (0.75 + 0.5 * lueur);
-        else if (vLueur > 0.5) totalEmissiveRadiance += mix(diffuseColor.rgb, vec3(1.0, 0.78, 0.45), 0.55 * (1.0 - clamp(diffuseColor.r - diffuseColor.b, 0.0, 1.0))) * 1.1 * lueur;`)
+        ${vivant ? 'float lueurIci = allumeIci(vCoupe.xz);' : ''}
+        if (vLueur > 3.5) totalEmissiveRadiance += vec3(1.0, 0.78, 0.45) * 0.62 * ${li} * smoothstep(7.0, 28.0, distance(vCoupe, cameraPosition));
+        else if (vLueur > 2.5) totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.86, 0.68) * 0.55 * ${li};
+        else if (vLueur > 1.5) totalEmissiveRadiance += diffuseColor.rgb * (0.75 + 0.5 * ${li});
+        else if (vLueur > 0.5) totalEmissiveRadiance += mix(diffuseColor.rgb, vec3(1.0, 0.78, 0.45), 0.55 * (1.0 - clamp(diffuseColor.r - diffuseColor.b, 0.0, 1.0))) * 1.1 * ${li};`)
       .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\ncoupe();')
       // (le style doux : les feuillages et l'herbe des modèles à l'ombre, d'un vert plus froid, style.verdure)
       .replace('#include <aomap_fragment>', REFLETS_DECOR + (style.ombre ? OMBRE_BLEUE(style.ombre.decor) : '') + (style.verdure ? `
@@ -1098,10 +1110,11 @@ export function matieresStyle(THREE, style, { anisotropie = 4 } = {}) {
           if (couche == ${MATIERES.roche}.0) peint *= mix(vec3(0.84, 0.85, 0.94), vec3(1.2, 1.16, 1.1), smoothstep(-0.15, 0.9, nf.y));
           peint *= adoucir(nf);` : 'vec3 peint = peindre(diffuseColor.rgb, couche, vCoupe, nf, vPan);'}
           diffuseColor.rgb = neigeFeuillage(peint, vSaison.x, nf, vLisse, vCoupe, saisons.z > 0.001 ? abrite(vCoupe) : 0.0);
+          ${vivant ? `diffuseColor.rgb = decorMouille(diffuseColor.rgb, vSaison.x > 20.5 ? floor(vSaison.x + 0.5) - 20.0 : floor(vSaison.x + 0.5), vCoupe, nf);` : ''}
           ${doux ? 'if (partVue < 0.12) discard;\n          diffuseColor.a = partVue;' : ''}
         }`);
   };
-  corps.customProgramCacheKey = () => (doux ? 'corps-decor-doux' : 'corps-decor');
+  corps.customProgramCacheKey = () => (vivant ? 'corps-decor-vivant' : doux ? 'corps-decor-doux' : 'corps-decor');
   // l'ombre du décor bouge avec lui (les feuillages)
   const profondeur = new THREE.MeshDepthMaterial();
   profondeur.onBeforeCompile = (s) => {
@@ -1172,6 +1185,7 @@ export function matieresStyle(THREE, style, { anisotropie = 4 } = {}) {
     Object.assign(s.uniforms, communs, carte, { saisons });
     eclairerParLampes(s, lampes);
     Object.assign(s.uniforms, canopee, ombreSol, abri, { eauSol, dunes });
+    if (vivant) Object.assign(s.uniforms, humide);
     s.vertexShader = s.vertexShader
       .replace('#include <common>', '#include <common>\nattribute float motif;\nvarying float vMotif;\nvarying vec3 vMonde;\nvarying vec3 vMondeN;')
       .replace('#include <project_vertex>', '#include <project_vertex>\nvMotif = motif;\nvMonde = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvMondeN = mat3(modelMatrix) * objectNormal;');
@@ -1197,13 +1211,16 @@ export function matieresStyle(THREE, style, { anisotropie = 4 } = {}) {
           diffuseColor.rgb = solSaison(peint, couche, vMonde, nl);
           ${doux ? 'if (saisons.z > 0.001) diffuseColor.rgb = min(diffuseColor.rgb, vec3(0.8, 0.84, 0.93));' : ''}
           diffuseColor.rgb *= lireOmbreSol(vMonde.xz);
+          ${vivant ? 'diffuseColor.rgb = solMouille(diffuseColor.rgb, couche, vMonde, nl);' : ''}
         }`)
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += caustiques(vMonde);');
     // (le style doux : l'herbe à l'ombre, d'un vert plus froid, style.verdure)
     if (style.ombre) s.uniforms.lueur = lueur;
+    // (le temps vivant : le sol mouillé, les flaques et ce qu'elles reflètent, vivant-glsl.js)
+    if (vivant) s.fragmentShader = s.fragmentShader.replace('void main() {', `${HUMIDE_GLSL(MATIERES)}\nvoid main() {`).replace('#include <opaque_fragment>', 'outgoingLight = refletMouille(outgoingLight, vMonde);\n#include <opaque_fragment>');
     if (style.verdure) s.fragmentShader = s.fragmentShader.replace('#include <aomap_fragment>', `#include <aomap_fragment>${style.ombre ? OMBRE_BLEUE(style.ombre.sol) : ''}${doux ? `\nreflectedLight.indirectDiffuse *= mix(coucheSol == ${MATIERES.herbe}.0 ? ${VERDURE(style)} : vec3(1.0), vec3(1.45, 1.0, 0.86), petaleVu);` : `\nif (coucheSol == ${MATIERES.herbe}.0) reflectedLight.indirectDiffuse *= ${VERDURE(style)};`}`);
   };
-  sol.customProgramCacheKey = () => (doux ? 'sol-carte-doux' : 'sol-carte');
+  sol.customProgramCacheKey = () => (vivant ? 'sol-carte-vivant' : doux ? 'sol-carte-doux' : 'sol-carte');
 
   // Le trait : la « coque inversée » des modèles 3D (attribut contour), gonflée d'un nombre fixe de pixels à
   // l'écran (un peu moins au loin), d'une teinte plus sombre que la couleur de l'objet
@@ -1284,6 +1301,15 @@ export function matieresStyle(THREE, style, { anisotropie = 4 } = {}) {
       .replace('#include <common>', '#include <common>\nvarying float vLumP;\nuniform float lueur;')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vLumP * (0.35 + 0.9 * lueur);')
       .replace('#include <aomap_fragment>', LISERE_PERSO);
+    // (un lieu vivant : ils passent à l'ombre avec le sol, comme sous un arbre ou derrière un mur au couchant. L'ombre se lit une fois par morceau du corps, un peu
+    // plus haut vers le soleil : jamais la leur, ni de taches sur un visage)
+    if (vivant) {
+      s.uniforms.versSoleil = versSoleil;
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 versSoleil;');
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform vec3 versSoleil;').replace('#include <shadowmap_vertex>', THREE.ShaderChunk.shadowmap_vertex
+        .replace('worldPosition + vec4( shadowWorldNormal * directionalLightShadows[ i ].shadowNormalBias, 0 )', 'vec4( modelMatrix[3].xyz + vec3(0.0, 0.5, 0.0) + versSoleil * (1.1 + 0.9 * versSoleil.y), 1.0 )'));
+      s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin.replace('vDirectionalShadowCoord[ i ] ) : 1.0;', 'vDirectionalShadowCoord[ i ] ) ) : 1.0;').replace('( directLight.visible && receiveShadow ) ? getShadow( directionalShadowMap', 'directLight.visible ? mix(0.74, 1.0, smoothstep(0.25, 0.6, versSoleil.y)) * ( 0.14 + 0.86 * getShadow( directionalShadowMap'));
+    }
     // (le style doux : 0 dans l'alpha de l'image, la passe finale y pose un contour fin)
     if (style.rendu.contour) s.fragmentShader = s.fragmentShader.replace('#include <dithering_fragment>', '#include <dithering_fragment>\ngl_FragColor.a = 0.0;');
   }
@@ -1321,6 +1347,7 @@ export function matieresStyle(THREE, style, { anisotropie = 4 } = {}) {
     versSoleil,
     aretes,
     corps, corpsPerso, corpsPersoPlie, sol, trait: creerTrait(true, epaisseurs.decor), traitPerso: creerTrait(false, epaisseurs.perso),
+    vivant, humide, allume,
     brume, coupe, ecran, epaisseurs, carte, canopee, ombreSol, abri, eauSol, dunes, details, vent, profondeur, persoMouille, lueur, lampes, saisons,
   };
 }

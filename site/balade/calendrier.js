@@ -27,13 +27,14 @@ export function creerChutes(THREE, abri) {
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(base, 3));
   geo.setAttribute('prm', new THREE.BufferAttribute(prm, 4));
-  const u = { temps: { value: 0 }, oeil: { value: new THREE.Vector3() }, sorte: { value: 0 }, force: { value: 0 }, focale: { value: 800 }, nuit: { value: 0 }, boite: { value: new THREE.Vector3(...BOITE) }, ...abri };
+  const u = { temps: { value: 0 }, oeil: { value: new THREE.Vector3() }, sorte: { value: 0 }, force: { value: 0 }, focale: { value: 800 }, nuit: { value: 0 }, boite: { value: new THREE.Vector3(...BOITE) }, derive: { value: new THREE.Vector2() }, ...abri };
   const points = new THREE.Points(geo, new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, uniforms: u,
     vertexShader: `
       attribute vec4 prm;
       uniform float temps, sorte, focale, force;
       uniform vec3 oeil, boite;
+      uniform vec2 derive; // (le temps vivant : de combien le vent des arbres les a poussés, en plus)
       varying vec4 vPrm;
       varying float vAlpha;
       ${ABRI_GLSL}
@@ -42,6 +43,7 @@ export function creerChutes(THREE, abri) {
         // la chute (les flocons plus lents), le balancement ; puis ramené dans la boîte autour de l'œil
         float lent = sorte > 2.5 ? 0.55 : sorte > 1.5 ? 0.9 : 0.7;
         vec3 d = vec3(sin(temps * 0.7 * prm.x + prm.y) * 1.4 + temps * 0.5, -temps * prm.x * lent, cos(temps * 0.6 * prm.x + prm.y * 1.3) * 1.2 + temps * 0.3);
+        d.xz += derive;
         vec3 p = mod(position + d - oeil + boite * 0.5, boite) - boite * 0.5 + oeil;
         vec4 mv = viewMatrix * vec4(p, 1.0);
         gl_Position = projectionMatrix * mv;
@@ -97,6 +99,8 @@ export function creerChutes(THREE, abri) {
     groupe,
     /** La part de ce qui tombe qu'on dessine (0 à 1 ; qualite.js) : leurs places sont au hasard, il en reste partout. */
     densite(k) { geo.setDrawRange(0, Math.round(N * k)); },
+    /** Le vent les pousse de x, z mètres de plus (à chaque image ; la boîte où ils tombent se répète, le compte aussi). */
+    pousser(x, z) { const d = u.derive.value; d.set((d.x + x) % BOITE[0], (d.y + z) % BOITE[2]); },
     /** La saison (SAISONS) : ce qui tombe change en fondu. */
     regler(saison) { sorteVoulue = Math.max(0, SAISONS.indexOf(saison)); voulue = sorteVoulue ? 1 : 0; },
     maj(dt, temps, oeil, focale, nuit) {

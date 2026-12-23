@@ -240,7 +240,7 @@ export const sortesNuit = (P) => ({ [P.shoji]: 'lumiere', [P.shojiCadre]: 'treil
 
 export function construire(ctx) {
   const { THREE, atelier, P } = ctx;
-  const objets = [], bancs = [], lumieres = [], animes = [], etiquettes = [], courants = [];
+  const objets = [], bancs = [], lumieres = [], animes = [], etiquettes = [], courants = [], rochersPont = [];
   const monde = creerMonde({ terrain, cadre: dansLeCadre, profond: null, pente: null });
   const poser = (fin, x, z, o = {}) => objets.push({ fin, x, z, y: o.y ?? terrain(x, z), ry: o.ry || 0, ombre: o.ombre !== false, trait: o.trait !== false, dedans: o.dedans, avant: o.avant, recoit: o.recoit });
   /** Un repère tourné : la pose (x, y, z, ry) d'une pièce donnée dans le repère d'un objet posé en x0, z0, tourné de ry0. */
@@ -457,6 +457,7 @@ export function construire(ctx) {
       const s = enZ(RIVIERE, -108) + hasard(i, 1.7) * (s1 - enZ(RIVIERE, -108)), bord = i % 3 > 0, e = (hasard(i, 2.9) > 0.5 ? 1 : -1) * (bord ? DEMI_EAU + 0.2 + hasard(i, 3.3) * 2.6 : hasard(i, 3.3) * (DEMI_EAU - 0.6));
       const q = surLigne(RIVIERE, s, e), r = 0.35 + hasard(i, 4.1) ** 2 * (bord ? 1.1 : 0.8);
       if (Math.abs(q.z - PONT.z) < 3.4 && Math.abs(e) > 3) continue;
+      if (Math.abs(q.z - PONT.z) < 34) rochersPont.push([q.x, q.z, r]);
       morceau(q.x, q.z, 60).rocher(q.x, Math.max(terrain(q.x, q.z), Y_EAU - 0.25) + r * 0.2, q.z, r, hasard(i, 5) > 0.5 ? '#a9a596' : '#97948a', { sy: 0.7, graine: i });
     }
   }
@@ -1621,6 +1622,20 @@ export function construire(ctx) {
   /** Les bêtes : le chat de la véranda de l'atelier, le shiba de la maison bleue. */
   const actionBete = async (jeu, b) => jeu.dire(jeu.tx(b.id) || jeu.tx(b.sorte));
 
+  // (le temps vivant : où quelque chose peut remuer dans l'eau près du pont ; jamais sur un rocher, ni sous le tablier)
+  const pointsPont = [];
+  for (let z = PONT.z - 26; z <= PONT.z + 26; z += 1.4) for (const e of [-2.4, 0, 2.4]) {
+    const q = surLigne(RIVIERE, enZ(RIVIERE, z), e);
+    if (Math.abs(q.z - PONT.z) > 3.6 && rochersPont.every(([x, zz, rr]) => Math.hypot(q.x - x, q.z - zz) > rr + 0.9)) pointsPont.push([q.x, q.z]);
+  }
+  // (ce qui cache l'eau, du pont : les poteaux de sa rambarde, ses deux lampadaires, ses quatre dés, le pêcheur de tissu : [x, z, rayon, bas, haut])
+  const poteauxPont = [[-16.4, PONT.z - PONT.demi + 0.42, 0.35, 0, 1.5]];
+  for (const s of [-1, 1]) {
+    const z = PONT.z + s * (PONT.demi + 0.08), cx = (PONT.x0 + PONT.x1) / 2;
+    for (const [a, b] of [[PONT.x1 + 0.1, cx], [cx, PONT.x0 - 0.1]]) { const n = Math.round(Math.abs(a - b) / 2.1); for (let j = 0; j <= n; j++) poteauxPont.push([a + ((b - a) * j) / n, z, 0.11, -0.2, 1.15]); }
+    for (const x of [PONT.x0 - 0.2, PONT.x1 + 0.2]) poteauxPont.push([x, z, 0.3, -0.2, 1.2]);
+  }
+  for (const x of [-9.5, -21.5]) poteauxPont.push([x, PONT.z + PONT.demi + 0.08, 0.08, -0.2, 2.9]);
   const D0 = surLigne(ROUTE, S_NORD + 6, 0.2), depart = { x: D0.x, z: D0.z, cap: D0.cap };
   const lieu = {
     ...infos, textes: TEXTES,
@@ -1649,6 +1664,24 @@ export function construire(ctx) {
     solDetaille,
     etendue: ETENDUE,
     vent: { dir: [0.5, 0.75], force: 0.5 }, oiseaux: ['uguisu', 'milan'], ambiances: ['riviere'],
+    // Un Japon vivant (vie.js, 2026-12-23 ; en essai) : le soleil se couche derrière l'école, la pluie du printemps passe, chacun a son toit ; la rivière, sous le pont, a
+    // un habitant qu'on ne voit presque jamais (une scène imaginée pour le jeu, pas une légende du village)
+    vivant: {
+      climat: { printemps: { clair: 4, nuageux: 1.5, averse: 3, vent: 2 } },
+      lumiere: { couchant: [-1, 0.12], levant: [1, -0.3], bas: 14 },
+      gens: ['factrice', 'fermier', 'gamin', 'touriste', 'randonneuse', 'chauffeur'],
+      // (sous un vrai toit, jamais devant une porte : l'abribus, l'avant-toit de la vieille maison, la véranda de l'atelier, le porche de l'école, l'avant-toit du gymnase)
+      abris: [
+        { x: -19.3, z: -70.4, cap: PI / 2 }, { x: -19.3, z: -73.6, cap: PI / 2 }, { x: 6.3, z: -37.3, cap: -PI / 2 }, { x: 6.3, z: -24.6, cap: -PI / 2 },
+        { x: 8.0, z: -5.8, cap: -PI / 2 }, { x: 7.8, z: -13.9, cap: -PI / 2 }, { x: -52.3, z: 7.0, cap: PI / 2, qui: ['gamin', 'touriste'] }, { x: -53.2, z: 5.2, cap: PI / 2, qui: ['gamin', 'touriste'] },
+        { x: -47.7, z: -17, cap: PI / 2, qui: ['gamin', 'touriste'] },
+      ],
+      ponts: [[PONT.x0, PONT.x1, PONT.z - PONT.demi - 0.3, PONT.z + PONT.demi + 0.3, 0.3]],
+      poteaux: poteauxPont,
+      curiosites: [{ x0: PONT.x0, x1: PONT.x1, z0: PONT.z - 3, z1: PONT.z + 3, vers: pointsPont, y: Y_EAU }],
+      kappa: { points: pointsPont, y: Y_EAU, secteur: (x, z) => x > PONT.x0 - 2 && x < PONT.x1 + 2 && Math.abs(z - PONT.z) < 5 },
+      sec: (x, z, r) => dans(PLACE, x, z, r) && Math.hypot(x - MARCHAND.x, z - MARCHAND.z) < 2,
+    },
     brume: [170, 1500],
     flou: [130, 520],
     // (une matinée d'avril à 900 m : une lumière claire, un ciel pâle au-dessus des crêtes)

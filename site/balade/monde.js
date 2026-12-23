@@ -323,6 +323,30 @@ export function avancerPassant(p, dt, monde, joueur, autres) {
   if (p.parle) {
     // (fixe : il ne se tourne pas vers le joueur, le pêcheur de Motonosumi, sa ligne dans l'eau, 2026-10-29)
     if (!p.fixe) p.cap = tourner(p.cap, Math.atan2(joueur.x - p.x, joueur.z - p.z), dt * 6);
+  } else if (p.trajet) {
+    // (2026-12-23, le temps vivant : il suit un chemin déjà cherché, chemins.js, vers un abri ou pour revenir ; à la place de sa ronde. bloque : depuis quand on lui barre la route)
+    const T = p.trajet, q = T.points[T.i];
+    if (!q) T.fini = true;
+    else {
+      const dx = q[0] - p.x, dz = q[1] - p.z, d = Math.hypot(dx, dz), dernier = T.i === T.points.length - 1;
+      // (au plus près de chaque point : coupé de 30 cm, le virage accrochait le coin d'un mur)
+      if (d < 0.1) { if (++T.i >= T.points.length) T.fini = true; }
+      if (!T.fini) {
+        voulu = dernier ? Math.min(T.vitesse, 0.35 + d * 2.2) : T.vitesse;
+        const but = Math.atan2(dx, dz), e = Math.abs(Math.atan2(Math.sin(but - p.cap), Math.cos(but - p.cap)));
+        p.cap = tourner(p.cap, but, dt * 7);
+        // (il se tourne avant de partir : sinon, il ferait un grand tour, à travers ce que son chemin évite)
+        if (e > 0.9) voulu = 0;
+        const pas = Math.min(d, p.v * dt), nx = p.x + (dx / (d || 1)) * pas, nz = p.z + (dz / (d || 1)) * pas;
+        // (les murs, son chemin les a déjà évités, un point tous les 20 cm : revus ici tous les 3 cm, le moindre coin frôlé l'arrêtait pour toujours. Restent les gens, qui bougent)
+        if (autres.every(([ax, az, r]) => (nx - ax) ** 2 + (nz - az) ** 2 >= r * r || (nx - ax) ** 2 + (nz - az) ** 2 >= (p.x - ax) ** 2 + (p.z - az) ** 2)) { p.x = nx; p.z = nz; if (pas > 0.3 * T.vitesse * dt || e > 0.9) T.bloque = 0; } else voulu = 0;
+        // (arrêté, son pas raccourcit et le dernier, tout petit, passe toujours : c'est sa vitesse qui dit s'il est bloqué)
+        T.bloque += dt;
+      }
+    }
+  } else if (p.capVoulu != null) {
+    // (arrivé à l'abri, il regarde tomber la pluie ; revenu, il se remet comme il était)
+    p.cap = tourner(p.cap, p.capVoulu, dt * 4);
   } else if (p.cap0 != null) {
     if (p.cap !== p.cap0) p.cap = Math.abs(p.cap - p.cap0) < 0.002 ? p.cap0 : tourner(p.cap, p.cap0, dt * 5);
   } else if (p.ronde && p.ronde.length) {

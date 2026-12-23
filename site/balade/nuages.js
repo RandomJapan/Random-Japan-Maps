@@ -57,17 +57,17 @@ export function creerNuages(THREE, force = 1, graine = 7) {
   t.anisotropy = 4;
   const m = new THREE.Mesh(new THREE.CylinderGeometry(4600, 4600, 2300, 40, 1, true).translate(0, 1130, 0), new THREE.ShaderMaterial({
     side: THREE.BackSide, transparent: true, depthWrite: false, fog: false,
-    uniforms: { carte: { value: t }, temps: { value: 0 }, nuit: { value: 0 }, force: { value: force }, horizon: { value: new THREE.Color() } },
+    uniforms: { carte: { value: t }, temps: { value: 0 }, nuit: { value: 0 }, force: { value: force }, horizon: { value: new THREE.Color() }, teinte: { value: new THREE.Color('#ffffff') } },
     vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
     fragmentShader: `
       uniform sampler2D carte;
-      uniform vec3 horizon;
+      uniform vec3 horizon, teinte; // (teinte : blanc ; dorés le soir, gris sous l'averse, vie.js)
       uniform float temps, nuit, force;
       varying vec2 vUv;
       void main() {
         vec4 c = texture2D(carte, vec2(vUv.x * 2.0 + temps * 0.0004, vUv.y));
         // (près de l'horizon, ils se fondent dans sa clarté ; la nuit, à peine une ombre bleue)
-        c.rgb = mix(mix(horizon, c.rgb, 0.55 + 0.45 * smoothstep(0.04, 0.4, vUv.y)), vec3(0.03, 0.045, 0.13), nuit);
+        c.rgb = mix(mix(horizon, c.rgb * teinte, 0.55 + 0.45 * smoothstep(0.04, 0.4, vUv.y)), vec3(0.03, 0.045, 0.13), nuit);
         gl_FragColor = vec4(c.rgb, c.a * force * mix(1.0, 0.45, nuit) * smoothstep(0.0, 0.06, vUv.y));
         #include <colorspace_fragment>
       }`,

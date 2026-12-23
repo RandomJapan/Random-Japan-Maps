@@ -428,13 +428,13 @@ function creerTete(ctx, F, tete) {
       regard = amorti(regard, o.regard == null ? coup : borner(o.regard, -1.15, 1.15), 7, dt);
       content = amorti(content, o.content ? 1 : 0, 14, dt);
       const hoche = rTete.maj(dt, vy * 0.09);
-      tete.rotation.set(-penche * 0.9 + hoche + leve + 0.025 * Math.sin(temps * 1.3) * calme - 0.06 * content, regard + borner(virage * 0.09, -0.3, 0.3), 0.13 * Math.sin(temps * 0.7) * A + 0.16 * content * Math.sin(temps * 5), 'YXZ');
+      tete.rotation.set(-penche * 0.9 + hoche + leve - (o.eveil ? 0.1 * o.eveil : 0) + 0.025 * Math.sin(temps * 1.3) * calme - 0.06 * content, regard + borner(virage * 0.09, -0.3, 0.3), 0.13 * Math.sin(temps * 0.7) * A + 0.16 * content * Math.sin(temps * 5), 'YXZ');
       // les oreilles : couchées par la vitesse, ballottées par les bonds, un petit tic de temps en temps
       tic -= dt;
       if (tic < 0) { tic = 2.5 + Math.random() * 5; ticQui = Math.random() < 0.5 ? 0 : 1; ticT = 0.32; }
       ticT = Math.max(0, ticT - dt);
       oreilles.forEach((g, i) => {
-        const r = F.oreilles[i].r, x = rOreille[i].maj(dt, -couche - vy * 0.42 - 0.35 * content);
+        const r = F.oreilles[i].r, x = rOreille[i].maj(dt, -couche - vy * 0.42 - 0.35 * content + (o.eveil ? 0.34 * o.eveil : 0));
         g.rotation.set(r[0] + x, r[1], r[2] + (i === ticQui && ticT > 0 ? (i ? -1 : 1) * 0.35 * Math.sin((ticT / 0.32) * PI * 3) : 0));
       });
       // les yeux : ils clignent ; contents, deux arcs

@@ -32,6 +32,7 @@ import { creerNuages } from './nuages.js';
 import { creerMiniCarte } from './mini-carte.js';
 import { creerQualite, TEXTES as TEXTES_QUALITE } from './qualite.js';
 import { MATIERES } from './textures.js';
+import { COUCHANT_GLSL, EAU_VIVANTE_GLSL } from './vivant-glsl.js';
 import { creerStyle, matieresStyle, eclairerParLampes, LAMPES_GLSL, EAU_GLSL, passeFinale, rafale, VENT_GLSL, VITESSE_RAFALE, PENTE_NEIGE, QUART_ABRI, DIRECTIONS_NEIGE, VERDURE } from './styles.js';
 import { creerHeros, creerPersonnage, creerCompagnon, COMPAGNONS, COMPAGNONS_SECRETS, creerDaim, creerMarchand } from './personnages.js';
 import { fondre } from './allures.js';
@@ -124,6 +125,13 @@ const GRAPHISMES_EN_ESSAI = true;
 const ROLE_EN_ESSAI = true;
 const ROLE = !ROLE_EN_ESSAI || modeDev();
 const DOUX = params.get('style') === 'doux' || (params.get('style') !== 'encre' && (!GRAPHISMES_EN_ESSAI || modeDev()));
+// Un Japon vivant (2026-12-23, la V2 du propriétaire, instructions/Monde-vivant-V2) : l'heure, la météo, le sol mouillé, les habitants qui s'abritent, le
+// compagnon attentif, une rencontre rare (vie.js). En essai : en mode développeur, dans le style doux, aux lieux de VIVANTS seulement ; ailleurs, rien n'en
+// est chargé ni dessiné. ?vie=non : sans (pour comparer) ; ?heure= &meteo= &vent= &rencontre= &graine= : pour les essais. Pour le sortir : VIVANT_EN_ESSAI à false.
+const VIVANT_EN_ESSAI = true;
+const VIVANTS = ['nagoro'];
+const VIVANT = DOUX && VIVANTS.includes(LIEU) && (!VIVANT_EN_ESSAI || modeDev()) && params.get('vie') !== 'non' && (!PHOTO || params.has('heure') || params.has('meteo'));
+const VIE = VIVANT ? await import('./vie.js').catch((e) => { console.warn('vie.js', e); return null; }) : null;
 /** Les pièces de tenue qu'on voit : sans celles des lieux en essai, pour un visiteur ; les pièces d'hiver du calendrier de l'Avent de
  *  la carte (tenues.js, noel), seulement celles qu'il a ouvertes (toutes en mode développeur) : rien à chercher ici, ni après Noël. */
 const PIECES_VUES = PIECES.filter((p) => (!p.lieu || LIEUX[p.lieu]) && (!p.noel || gagnee(p)));
@@ -220,7 +228,7 @@ const vue = { tangage: 0.24, distance: 6.4, leve: 0 };
 function construire() {
   const style = creerStyle({ ciel: params.get('ciel'), doux: DOUX });
   const P = style.palette;
-  const mats = matieresStyle(THREE, style, { anisotropie: Math.min(8, rendu.capabilities.getMaxAnisotropy()) });
+  const mats = matieresStyle(THREE, style, { anisotropie: Math.min(8, rendu.capabilities.getMaxAnisotropy()), vivant: !!VIE });
   const groupe = new THREE.Group();
   // le décor s'efface en pointillés quand il cache le joueur (styles.js) ; les personnages, jamais
   // (trait : false, pas de trait d'encre : la forêt lointaine de Gokayama, où il ne faisait plus qu'un pixel)
@@ -546,6 +554,7 @@ function construire() {
   else if (aAchete('calendrier')) changerSaison(memoire.lire('baladeSaison') || 'ete', { tout: true });
   M.hemiBase.intensite = hemi.intensity;
   M.hemiBase.couleur.copy(hemi.color);
+  if (VIE) M.vie = VIE.installerVie(M, { THREE, rendu, scene, camera, cam, etat, renard, params, memoire, panDe, nuit: NUIT, ctxPerso, changerSaison: (q) => changerSaison(q, { tout: true, noter: false }) });
   // la brume posée au fond de la vallée (Gokayama), de la couleur de la brume (elle suit la nuit)
   if (lieu.brumeVallee) M.finale.vallee(lieu.brumeVallee, scene.fog.color);
   dimensionner();
@@ -1077,6 +1086,7 @@ function uniformesEau(lieu, ciel) {
   return {
     eauSoleil: { value: new THREE.Vector3(...lieu.soleil).normalize() },
     eauCielHaut: ciel.material.uniforms.haut, eauCielHorizon: ciel.material.uniforms.horizon,
+    ...(VIE ? { eauTeinte: { value: new THREE.Color('#ffffff') }, eauVoile: { value: new THREE.Vector3() } } : {}),
   };
 }
 
@@ -1161,7 +1171,7 @@ function creerEau(lieu, P, lampes, ciel, contact) {
       varying vec3 vMonde;
       #include <fog_pars_fragment>
       ${LAMPES_GLSL}
-      ${DOUX ? '#define EAU_ETOILES\n' : ''}${EAU_GLSL}
+      ${DOUX ? '#define EAU_ETOILES\n' : ''}${EAU_GLSL}${VIE ? EAU_VIVANTE_GLSL : ''}
       // la distance (m) à ce qui sort de l'eau, jusqu'à 2 m (au-delà, ou sans carte : 2)
       float distContact(vec2 xz) {
         if (zoneContact.w < 0.5) return 2.0;
@@ -1214,6 +1224,7 @@ function creerEau(lieu, P, lampes, ciel, contact) {
         c = mix(c, ecume * mix(1.0, 0.32, nuit), mousse);
         a = max(a, mousse * 0.92);
         // (les lampes de la rive, la lanterne de la barque : leur lumière sur l'eau)
+        ${VIE ? 'c = eauVivante(c, vMonde);' : ''}
         c += lampe * 0.8;
         gl_FragColor = vec4(c, a);
         #include <colorspace_fragment>
@@ -1543,7 +1554,7 @@ function creerEauCourante(geo, P, lampes, lieu, ciel) {
       varying vec3 vMonde;
       #include <fog_pars_fragment>
       ${LAMPES_GLSL}
-      ${DOUX ? '#define EAU_ETOILES\n' : ''}${EAU_GLSL}
+      ${DOUX ? '#define EAU_ETOILES\n' : ''}${EAU_GLSL}${VIE ? EAU_VIVANTE_GLSL : ''}
       void main() {
         // (dans le repère du lit : s le long, vers l'aval, w en travers, en mètres ; bord : la distance au muret)
         float s = vUv.x, w = (vUv.y - 0.5) * largeur, bord = 0.5 * largeur - abs(w);
@@ -1579,6 +1590,7 @@ function creerEauCourante(geo, P, lampes, lieu, ciel) {
         float b = bruitE(vec2(s * 4.0 - temps * 3.0, w * 8.0)).x * 0.6 + bruitE(vec2(s * 9.0 - temps * 4.2, w * 17.0)).x * 0.4;
         float e = clamp(vEcume * (0.4 + 0.9 * b), 0.0, 1.0);
         c = mix(c, ecume * mix(1.0, 0.4, nuit), e);
+        ${VIE ? 'c = eauVivante(c, vMonde);' : ''}
         c += lampe * 1.2;
         gl_FragColor = vec4(c, mix(mix(0.8, 0.97, fres), 0.95, e));
         #include <colorspace_fragment>
@@ -2075,6 +2087,7 @@ function creerCiel(P, soleil) {
     uniforms: {
       haut: { value: new THREE.Color(P.cielHaut) }, horizon: { value: new THREE.Color(P.horizon) },
       dirSoleil: { value: new THREE.Vector3(...soleil).normalize() }, nuit: { value: 0 }, voie: { value: VOIE_LACTEE },
+      ...(VIE ? { couchant: { value: new THREE.Vector4() }, disque: { value: new THREE.Vector4(1, 0.95, 0.85, 1) } } : {}),
     },
     vertexShader: `
       varying vec3 vDir;
@@ -2085,7 +2098,7 @@ function creerCiel(P, soleil) {
     fragmentShader: `
       uniform vec3 haut, horizon, dirSoleil, voie;
       uniform float nuit;
-      varying vec3 vDir;
+      varying vec3 vDir;${VIE ? COUCHANT_GLSL : ''}
       float hasard3(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
       float bruit3(vec3 p) {
         vec3 i = floor(p), f = fract(p);
@@ -2097,7 +2110,7 @@ function creerCiel(P, soleil) {
         vec3 d = normalize(vDir);
         vec3 c = mix(horizon, haut, pow(clamp(d.y, 0.0, 1.0), 0.5));
         float s = max(dot(d, dirSoleil), 0.0);
-        c += vec3(1.0, 0.95, 0.85) * (pow(s, 900.0) * 1.5 + pow(s, 14.0) * 0.12) * (1.0 - nuit);
+        ${VIE ? 'c = cielDuSoir(c, d, dirSoleil);' : 'c += vec3(1.0, 0.95, 0.85) * (pow(s, 900.0) * 1.5 + pow(s, 14.0) * 0.12) * (1.0 - nuit);'}
         // la Voie lactée : une bande laiteuse en nuages d'étoiles (du bruit à trois échelles), plus claire en
         // son milieu, coupée d'une traînée sombre (les poussières), au-dessus de l'horizon
         if (nuit > 0.01) {
@@ -3261,14 +3274,14 @@ const jeu = {
    * jusqu'à ce qu'on rappelle le jour (le campeur d'Aogashima, le batelier d'Itsukushima) : les étoiles, les
    * lanternes allumées, l'air de nuit ; et des gens disent autre chose (txn).
    */
-  nuit: (oui) => new Promise((fin) => {
+  nuit: (oui) => M.vie ? M.vie.nuit(oui) : new Promise((fin) => {
     M.nuit.cible = oui ? 1 : 0;
     M.nuit.fin = fin;
   }),
   /** Fait-il nuit (ou la nuit tombe-t-elle) ? */
-  get estNuit() { return M.nuit.cible === 1; },
+  get estNuit() { return M.vie ? M.vie.estNuit : M.nuit.cible === 1; },
   /** Le texte cle du lieu, ou, la nuit, sa variante « cleNuit » s'il y en a une. */
-  txn: (cle) => (M.nuit.cible === 1 && tx(`${cle}Nuit`)) || tx(cle),
+  txn: (cle) => (jeu.estNuit && tx(`${cle}Nuit`)) || tx(cle),
   // les trésors (tresors.js) : le secret du lieu, les indices vus, ce qu'on porte dans son sac (une momiji manjū…)
   secretTrouve, indiceVu, voirIndice,
   trouverSecret: (id) => decouvrirSecret(id),
@@ -3802,6 +3815,7 @@ function changerSaison(s, { tout = false, noter = true } = {}) {
   if (tout) M.mats.saisons.value.set(...M.saisonCible);
   M.effets.effacerEmpreintes();
   M.chutes.regler(s);
+  M.vie?.saison(s);
 }
 
 // ---------------------------------------------------------------- Le jeu
@@ -4084,7 +4098,7 @@ function avancer(dt) {
         }
       }
       renard.cap = tourner(renard.cap, cap, dt * 8);
-    } else renard.cap = tourner(renard.cap, Math.atan2(etat.x - renard.x, etat.z - renard.z), dt * (renard.parle ? 7 : 3));
+    } else renard.cap = tourner(renard.cap, (!renard.parle && M.vie?.versQuoi()) ?? Math.atan2(etat.x - renard.x, etat.z - renard.z), dt * (renard.parle ? 7 : 3));
     // jamais dans les jambes du voyageur : à moins de 50 cm, il s'écarte (droit, sinon de côté), s'il y a la place
     const gx = renard.x - etat.x, gz = renard.z - etat.z, g2 = gx * gx + gz * gz;
     if (g2 < 0.25 && !essai && Math.abs(renard.y - etat.y) < 1) {
@@ -4372,11 +4386,13 @@ function unPas(qui, cote) {
   const lx = Math.cos(p.cap), lz = -Math.sin(p.cap), fx = Math.sin(p.cap), fz = Math.cos(p.cap);
   const ecart = kon ? 0.06 : 0.085, dv = kon ? 0.12 : M.joueur.pasDevant || 0.12, x = p.x + (lx * cote * ecart) + fx * dv, z = p.z + (lz * cote * ecart) + fz * dv;
   const loin = kon ? Math.hypot(renard.x - camera.position.x, renard.z - camera.position.z) : 0;
+  // (une flaque de l'averse : un petit rond et un « plic » en marchant, une gerbe brève en courant)
+  const flaque = M.vie && sol !== 'eau' && sol !== 'bois' && sol !== 'neige' && p.y < h + 0.12 ? M.vie.fond(x, z) : 0;
   // (le compagnon trotte vite : on n'entend qu'une paire de pattes sur deux, sinon il couvrirait nos pas)
   if (!kon || cote > 0) {
-    M.bruitage.pas(sol, {
+    M.bruitage.pas(flaque ? 'eau' : sol, {
       kon, course, pan: kon ? panDe(p.x, p.z) : -0.12 * cote,
-      force: (sol === 'eau' ? 0.6 + 0.6 * Math.min(1, eau / 0.3) : 1) / (1 + Math.max(0, loin - 5) * 0.12),
+      force: (flaque ? (course ? 0.6 : 0.38) : sol === 'eau' ? 0.6 + 0.6 * Math.min(1, eau / 0.3) : 1) / (1 + Math.max(0, loin - 5) * 0.12),
     });
   }
   const sorte = kon ? 2 : cote > 0 ? 0 : 1;
@@ -4389,6 +4405,10 @@ function unPas(qui, cote) {
     const niveau = niveauEau(x, z) ?? 0, k = Math.min(1, eau / 0.3);
     E.eclabousser(x, niveau, z, Math.round((kon ? 4 : 8) + k * (kon ? 5 : 10) * (course ? 1.5 : 1)), { sol: niveau, force: (kon ? 0.55 : 0.8) * (course ? 1.3 : 1) });
     if (!kon || cote > 0) E.rond(x, niveau, z, kon ? 0.45 : course ? 1 : 0.7, 1.3);
+  } else if (flaque) {
+    const y = solDessine(x, z) + 0.012;
+    if (!kon || cote > 0) E.rond(x, y, z, kon ? 0.24 : course ? 0.55 : 0.38, 0.9);
+    if (course) E.eclabousser(x, y, z, 7, { sol: y, force: 0.6, rayon: 0.1 });
   } else if (sol === 'bois') {
     if (o.v > 0.12) E.empreinte(x, p.y + 0.02, z, p.cap, [0, 1, 0], sorte, { teinte: 0.45, force: o.v, duree: 7 });
   } else if (dansLaCarte(x, z)) {
@@ -4484,7 +4504,7 @@ function vivre(dt, temps, pasJoueur, pasKon) {
   const d = oreille.dt;
   oreille.dt = 0;
   const x = etat.x, z = etat.z, V = M.mats.vent;
-  const vent = rafale(temps - (x * V.ventDir.value.x + z * V.ventDir.value.y) / VITESSE_RAFALE) * V.ventForce.value;
+  const vent = rafale(temps - (x * V.ventDir.value.x + z * V.ventDir.value.y) / VITESSE_RAFALE, V.ventPlus.value) * V.ventForce.value;
   const feuilles = M.feuillage(x, z);
   oreille.merDt += d;
   if (L.eau && oreille.merDt > 0.3) {
@@ -4537,7 +4557,7 @@ function vivre(dt, temps, pasJoueur, pasKon) {
   M.bruitage.ambiance({
     vent, feuilles, vagues: oreille.mer.vagues, panVagues: oreille.mer.pan, vapeur: Math.min(1, vapeur), panVapeur, nuit: M.nuit.v, oiseau, no,
     panNo: sc ? panDe(sc.x, sc.z) : 0, scene: sc?.son || 'no', eauSon: L.eau?.son || 'vagues', ruisseau, panRuisseau, grenouilles,
-    grenouilleSon: L.sonGrenouilles || 'grenouilles', cascade, panCascade, semi,
+    grenouilleSon: L.sonGrenouilles || 'grenouilles', cascade, panCascade, semi, ...(M.vie ? M.vie.sons(x, z, etat.y, dialogue.ouvert()) : null),
   }, d);
   M.musique.maj(M.nuit.v, 1 - 0.8 * no);
 }
@@ -4560,7 +4580,7 @@ function dessiner(dt, temps) {
   joueur.objet.rotation.y = vuDe.cap;
   // (siege.roulis : le siège se balance, le voyageur avec lui : un chameau au pas)
   joueur.objet.rotation.z = siege?.roulis || 0;
-  const pasJoueur = joueur.animer(dt, etat.vitesse, temps, { cap: etat.cap });
+  const pasJoueur = joueur.animer(dt, etat.vitesse, temps, M.vie ? { cap: etat.cap, ...M.vie.heros(temps, vuDe.cap) } : { cap: etat.cap });
   // (le shamisen de Sawaichi, Tsubosaka : à l'arrêt, le voyageur en joue, une note à chaque coup de plectre ; ses sons faits la première fois)
   joueur.permettreShamisen(etat.mode === 'jeu' || etat.mode === 'tenue');
   if (joueur.aShamisen) {
@@ -4591,7 +4611,8 @@ function dessiner(dt, temps) {
   if (!trio.actif && !enDuel && !enConcours && !enTalent) {
     kon.objet.position.set(renard.x, renard.y, renard.z);
     kon.objet.rotation.y = renard.cap;
-    pasKon = kon.animer(dt, renard.vitesse, temps, renard.nage, renard.cap);
+    const vers = M.vie && !renard.parle ? M.vie.versQuoi() : null;
+    pasKon = kon.animer(dt, renard.vitesse, temps, renard.nage, renard.cap, vers === null ? null : Math.atan2(Math.sin(vers - renard.cap), Math.cos(vers - renard.cap)), M.vie ? M.vie.regard.eveil : 0);
   }
   for (const p of M.passants) {
     if ((p.dedans || p.quand) && !p.perso.objet.visible) continue;
@@ -4668,6 +4689,7 @@ function dessiner(dt, temps) {
     mq.perso.animer(dt, temps, d < 7 ? Math.atan2(Math.sin(a), Math.cos(a)) : null);
     if (d > 4 && etat.mode === 'jeu') mq.capVoulu = mq.cap;
   }
+  M.vie?.maj(dt, temps);
   M.feux.maj(dt, M.focale);
   M.chutes.maj(dt, temps, camera.position, M.focale, M.nuit.v);
   // la saison du calendrier : les couleurs changent en fondu
@@ -4693,13 +4715,13 @@ function dessiner(dt, temps) {
   if (!PHOTO && etat.mode !== 'depart') vivre(dt, temps, pasJoueur, pasKon);
   M.effets.maj(dt, temps, M.focale, M.nuit.v);
   const N = M.nuit;
-  if (N.v !== N.cible) {
+  if (!M.vie && N.v !== N.cible) {
     N.v += Math.sign(N.cible - N.v) * Math.min(Math.abs(N.cible - N.v), dt * 0.75);
     appliquerNuit(N.v);
   }
   if (M.joueur?.lanterneMonde(vLanterne)) Object.assign(LAMPE_LANTERNE, { x: vLanterne.x, y: vLanterne.y, z: vLanterne.z });
   else LAMPE_LANTERNE.y = -500;
-  M.lueurs.maj(N.v, toile.height / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2)), camera);
+  M.lueurs.maj(N.v, toile.height / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2)), camera, M.vie ? M.vie.R.lampes : null);
   // (les tableaux d'Inkami : la nuit, la lueur du lampion sur la toile)
   M.toiles?.nuit(N.v);
   if (N.fin && N.v === N.cible) { const fin = N.fin; N.fin = null; fin(); }
@@ -4797,7 +4819,7 @@ function dessiner(dt, temps) {
 
   // le soleil suit le joueur (les ombres se calculent autour de lui), par pas d'un texel de la carte d'ombres :
   // sinon, à chaque pas du joueur, les bords des ombres glissent d'une fraction de texel et scintillent
-  const s = new THREE.Vector3(...lieu.soleil).normalize();
+  const s = M.vie ? M.vie.R.dir.clone() : new THREE.Vector3(...lieu.soleil).normalize();
   const ax = new THREE.Vector3(0, 1, 0).cross(s).normalize(), ay = new THREE.Vector3().crossVectors(s, ax);
   const texel = (M.soleil.shadow.camera.right - M.soleil.shadow.camera.left) / M.soleil.shadow.mapSize.x;
   const ici = new THREE.Vector3(etat.x, etat.y, etat.z), cale = (v) => Math.round(v / texel) * texel;
@@ -4943,7 +4965,7 @@ if (PHOTO === 'perso' || (!sorte && !PHOTO && !DEMO)) cadrerLesDeux(); else plac
 // (la mini-carte : son fond se dessine maintenant, pendant que le chargement est encore à l'écran)
 if (!PHOTO && M.style.doux) { miniCarte.installer(M, nomDe(M.lieu)); miniCarte.maj(etat.x, etat.z, etat.cap); }
 $('.chargement').hidden = true;
-window.balade = { miniCarte, scene, rendu, camera, monde: () => M, etat, cam, renard, jeu, rappel, ouvrirBoutique, commencerDanse, lancerFeux, ouvrirPhoto, changerSaison, photo }; // (pour les essais)
+window.balade = { miniCarte, scene, rendu, camera, monde: () => M, etat, cam, renard, jeu, rappel, ouvrirBoutique, commencerDanse, lancerFeux, ouvrirPhoto, changerSaison, photo, get vie() { return modeDev() ? M.vie : null; } }; // (pour les essais)
 
 /**
  * La qualité qui s'adapte : si l'image peine (la moitié des images de 2 s en plus de 22 ms, moins de 45 par
@@ -4962,6 +4984,7 @@ function appliquerQualite(q) {
   M.ombresAlternees = q.alterne;
   M.touffes.densite(q.herbe);
   M.chutes.densite(q.particules);
+  M.vie?.densite(q.particules);
   M.sansReflet = !q.reflet;
   [DETAIL_DECOR[0], DETAIL_DECOR[1]] = q.detail;
   M.mats.aretes.value = q.aretes; // (jusqu'où les arêtes du bois, de la pierre, du métal sont adoucies)
