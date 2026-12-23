@@ -11,7 +11,16 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800&display=swap">
   <link rel="stylesheet" href="balade.css">
+  <!-- Le cœur du moteur 3D dans sa version réduite (la même, 416 Ko à lire au lieu de 1,4 Mo) : three.module.min.js demande l'autre. Un navigateur sans « importmap » prend l'autre.
+       Ligne écrite par outils/balade/infos_lieux.mjs. -->
+  <script type="importmap">{"imports":{"https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.core.js":"https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.core.min.js"}}</script>
   <script>
+    // Le dessin des textures peintes démarre tout de suite, à côté du jeu (textures.js, preparerDetails, le reprend) : lancé plus tard, il attendait que le jeu ait fini de
+    // fabriquer le décor, et le jeu l'attendait ensuite (une demi-seconde, 2026-12-23).
+    try {
+      window.travailleurTextures = new Worker('textures-calcul.js', { type: 'module' });
+      window.travailleurTextures.onerror = () => { window.travailleurTextures = null; };
+    } catch { /* le jeu s'en charge */ }
     // Tout le code demandé d'un coup, le moteur et le lieu choisi : chaque fichier en appelle d'autres, et ils arrivaient en cascade (une seconde de perdue au
     // retour, 2026-12-23). La ligne qui suit est écrite par outils/balade/infos_lieux.mjs.
     const CODE = {'moteur':['https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.module.min.js','https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.core.min.js','balade.js','../modeles3d.js','nuages.js','mini-carte.js','textures.js','carnet.js','qualite.js','vivant-glsl.js','styles.js','personnages.js','animaux.js','allures.js','formes.js','compagnons.js','postures.js','monde.js','etiquettes.js','sumo.js','role.js','concours.js','talents.js','textes.js','dialogue.js','son.js','bruitage.js','bruitage-calcul.js','mouettes.js','betes.js','musique.js','effets.js','lueurs.js','tenues.js','tresors.js','feux.js','calendrier.js','photo.js','../commun.js','traversee.js','inkami.js','../config.js','lieux-infos.js'],'avec':{'itsukushima':['itsukushima.js','decor.js','corbeaux.js'],'aogashima':['aogashima.js','decor.js'],'gokayama':['gokayama.js','decor.js'],'himeji':['himeji.js','decor.js','carpes.js'],'takachiho':['takachiho.js','decor.js','carpes.js'],'kinkakuji':['kinkakuji.js','decor.js','carpes.js'],'beppu':['beppu.js','decor.js'],'motonosumi':['motonosumi.js','decor.js'],'sanjubutsu':['sanjubutsu.js','decor.js'],'udo':['udo.js','decor.js'],'yakushima':['yakushima.js','decor.js','esprits.js'],'tottori':['tottori.js','decor.js'],'tsubosaka':['tsubosaka.js','decor.js','sanjubutsu.js'],'iiyama':['iiyama.js'],'dogo':['dogo.js'],'isaniwa':['isaniwa.js','dogo.js'],'nagoro':['nagoro.js','dogo.js']}};

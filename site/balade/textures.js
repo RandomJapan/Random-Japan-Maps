@@ -528,7 +528,8 @@ export function preparerDetails(doux = false) {
   q.pret = new Promise((finir) => {
     const ici = () => { q.data ||= dessinerDetails(doux); finir(q.data); };
     try {
-      const w = new Worker(new URL('./textures-calcul.js', import.meta.url), { type: 'module' });
+      const w = window.travailleurTextures || new Worker(new URL('./textures-calcul.js', import.meta.url), { type: 'module' }); // (déjà lancé par la page : index.html)
+      window.travailleurTextures = null;
       w.onmessage = (e) => { q.data ||= e.data; w.terminate(); finir(q.data); };
       w.onerror = () => { w.terminate(); ici(); };
       w.postMessage({ doux });

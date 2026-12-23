@@ -28,8 +28,11 @@ const appels = (f, vus = new Set()) => { if (vus.has(f)) return vus; vus.add(f);
 const court = (f) => path.relative(B, f).replaceAll('\\', '/'), moteurTous = appels(path.join(B, 'balade.js')), moteur = [...moteurTous].map(court);
 const trois = readFileSync(path.join(B, 'balade.js'), 'utf8').match(/from '(https:[^']*three\.module[^']*)'/)[1];
 const avec = Object.fromEntries(LIEUX.map((id) => [id, [...appels(path.join(B, id + '.js'))].filter((f) => !moteurTous.has(f)).map(court)]));
-const PAGE = path.join(B, 'index.html'), page = readFileSync(PAGE, 'utf8'), ligne = `const CODE = ${JSON.stringify({ moteur: [trois, trois.replace('module', 'core'), ...moteur], avec }).replaceAll('"', "'")};`;
-const pageNeuve = page.replace(/const CODE = \{.*\};/, () => ligne), pageBonne = page === pageNeuve;
+// (le cœur de three.js : three.module.min.js demande three.core.js, 1,4 Mo ; la page lui donne three.core.min.js, le même en réduit — vérifié pour la 0.186.1 : les 447 mêmes noms ; à
+// revérifier en changeant de version)
+const COEUR = trois.replace('three.module.min.js', 'three.core.min.js'), carte = `<script type="importmap">${JSON.stringify({ imports: { [trois.replace('three.module.min.js', 'three.core.js')]: COEUR } })}</script>`;
+const PAGE = path.join(B, 'index.html'), page = readFileSync(PAGE, 'utf8'), ligne = `const CODE = ${JSON.stringify({ moteur: [trois, COEUR, ...moteur], avec }).replaceAll('"', "'")};`;
+const pageNeuve = page.replace(/const CODE = \{.*\};/, () => ligne).replace(/<script type="importmap">.*<\/script>/, () => carte), pageBonne = page === pageNeuve;
 const texte = `// Fabriqué par outils/balade/infos_lieux.mjs : ne pas modifier à la main. Ce que le carnet demande aux lieux où l'on n'est pas (leur nom, leurs tampons) ;
 // le code d'un lieu n'est chargé que lorsqu'on y va (balade.js).
 export const INFOS = {\n${lignes.join('\n')}\n};\n`;
