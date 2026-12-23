@@ -242,7 +242,7 @@ export function creerBruitage({ oiseaux = [], ambiances = [], betes = [], extras
       regler();
       prochainOiseau -= dt;
       if (prochainOiseau <= 0) {
-        prochainOiseau = (28 + Math.random() * 45) * (actuel.rythme ?? 1);
+        prochainOiseau = (28 + Math.random() * 45) * (actuel.rythme ?? 1) * (actuel.calme ?? 1);
         if (actuel.oiseau && actuel.nuit < 0.3 && !(actuel.pluie > 0.35)) jouer(`oiseau/${actuel.oiseau}`, { gain: V.oiseau * (0.6 + 0.4 * Math.random()), pan: (Math.random() - 0.5) * 1.4, vitesse: 0.97 + Math.random() * 0.06 });
       }
     },

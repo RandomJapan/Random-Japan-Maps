@@ -24,7 +24,7 @@
 //  à 10 m, la crête au-dessus de la grotte à 20 m, la terrasse de la grotte à 4,5 m, le quai du port à 1,2 m.
 //  ctx : { THREE, atelier, P (palette), peinture, perso, maillage }.
 // ================================================================
-import { creerMonde, interactionsBancs, lisse, hasard, bruitDoux, surLaLigne } from './monde.js';
+import { creerMonde, interactionsBancs, lisse, hasard, bruitDoux, surLaLigne, dansPoly, auBordPoly } from './monde.js';
 import { panneau, PAPIER_PANNEAU } from './decor.js';
 import { MATIERES as M } from './textures.js';
 import { aLeTampon } from './carnet.js';
@@ -227,25 +227,6 @@ const COTE = [
   [10, 6.6], [2, 6.9], [-6, 7.6], [-14, 10.4], [-24, 14.2], [-36, 18.4], [-46, 20.6], [-60, 23.6], [-76, 25.8], [-92, 27.6], [-104, 33], [-114, 52],
   [-124, 110], [-136, 260], [-148, 720], [-720, 720],
 ];
-/** Dans le polygone pts ([[x, z]…]) ? */
-function dansPoly(pts, x, z) {
-  let dedans = false;
-  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
-    const [xi, zi] = pts[i], [xj, zj] = pts[j];
-    if ((zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) dedans = !dedans;
-  }
-  return dedans;
-}
-/** La distance de x, z au bord du polygone pts. */
-function auBordPoly(pts, x, z) {
-  let d = Infinity;
-  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
-    const [x0, z0] = pts[j], [x1, z1] = pts[i], dx = x1 - x0, dz = z1 - z0, l2 = dx * dx + dz * dz || 1;
-    const f = Math.min(1, Math.max(0, ((x - x0) * dx + (z - z0) * dz) / l2));
-    d = Math.min(d, Math.hypot(x - x0 - f * dx, z - z0 - f * dz));
-  }
-  return d;
-}
 /** Où est x, z par rapport à la côte : la distance au rivage, positive sur la terre, négative en mer. */
 const cote = (x, z) => (dansPoly(COTE, x, z) ? 1 : -1) * auBordPoly(COTE, x, z);
 // le platier (千畳敷), au pied de la falaise sud : une table de roche à fleur d'eau, rayée de crêtes parallèles (le « planche à

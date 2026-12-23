@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """Combien de temps et d'octets pour entrer dans un lieu (V2, lot 3, 2026-12-23) : la première visite (rien en mémoire), le retour (les fichiers déjà reçus), sur un téléphone moyen en 4G.
-  python -X utf8 -u outils/balade/chargement.py nagoro,itsukushima [--passes 3] [--ref COMMIT] [--visiteur] [--reseau 9,85] [--cpu 4]
+  python -X utf8 -u outils/balade/chargement.py nagoro,itsukushima [--passes 3] [--ref COMMIT] [--visiteur] [--reseau 9,85] [--cpu 4] [--perime]
 Le site est servi par ce programme comme par GitHub Pages : fichiers compressés (gzip), gardés dix minutes, puis revalidés (ETag). --ref : le site tel qu'à ce commit (le « avant »).
-« jouer » : le lieu est prêt, les commandes répondent. Rien d'autre ne doit tourner."""
+--perime : le retour après plus de dix minutes (chaque fichier est redemandé, le serveur répond « inchangé »). « jouer » : le lieu est prêt, les commandes répondent. Rien d'autre ne doit tourner."""
 import sys, gzip, hashlib, statistics, subprocess, threading, mimetypes
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from pathlib import Path
@@ -12,6 +12,7 @@ ARGS = sys.argv[1:]; opt = lambda n, d=None: ARGS[ARGS.index(n) + 1] if n in ARG
 if not ARGS: sys.exit(__doc__)
 SITE = Path(__file__).resolve().parents[2] / 'site'; REF = opt('--ref'); DEBIT, LATENCE = [float(x) for x in opt('--reseau', '9,85').split(',')]
 git = lambda *q: subprocess.run(['git', '-C', str(SITE.parent), *q], capture_output=True)
+AGE = 'max-age=0' if '--perime' in ARGS else 'max-age=600'
 MEM = {}
 def corps(chemin):
     if chemin not in MEM:
@@ -26,8 +27,8 @@ class S(BaseHTTPRequestHandler):
         c = self.path.split('?')[0].lstrip('/'); c = c + 'index.html' if c == '' or c.endswith('/') else c; q = corps(c)
         if not q: self.send_response(404); self.send_header('Content-Length', '0'); self.end_headers(); return
         b, gz, tag = q
-        if self.headers.get('If-None-Match') == tag: self.send_response(304); self.send_header('ETag', tag); self.send_header('Cache-Control', 'max-age=600'); self.end_headers(); return
-        self.send_response(200); self.send_header('Content-Type', mimetypes.guess_type(c)[0] or 'application/octet-stream'); self.send_header('Content-Length', str(len(b))); self.send_header('ETag', tag); self.send_header('Cache-Control', 'max-age=600')
+        if self.headers.get('If-None-Match') == tag: self.send_response(304); self.send_header('ETag', tag); self.send_header('Cache-Control', AGE); self.end_headers(); return
+        self.send_response(200); self.send_header('Content-Type', mimetypes.guess_type(c)[0] or 'application/octet-stream'); self.send_header('Content-Length', str(len(b))); self.send_header('ETag', tag); self.send_header('Cache-Control', AGE)
         if gz: self.send_header('Content-Encoding', 'gzip')
         self.end_headers(); self.wfile.write(b)
 srv = ThreadingHTTPServer(('127.0.0.1', 0), S); srv.daemon_threads = True; threading.Thread(target=srv.serve_forever, daemon=True).start(); U = f'http://127.0.0.1:{srv.server_port}/balade/'

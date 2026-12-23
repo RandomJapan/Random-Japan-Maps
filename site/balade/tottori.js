@@ -18,7 +18,7 @@
 //  Repère : x vers l'est, z vers le sud, y vers le haut, en mètres ; la mer au nord (niveau 0).
 //  ctx : { THREE, atelier, P (palette), peinture, perso, maillage }.
 // ================================================================
-import { creerMonde, interactionsBancs, lisse, hasard, bruitDoux, ASSIS } from './monde.js';
+import { creerMonde, interactionsBancs, lisse, hasard, bruitDoux, dansPoly, ASSIS } from './monde.js';
 import { panneau, PAPIER_PANNEAU } from './decor.js';
 import { MATIERES as M } from './textures.js';
 import { secretTrouve } from './tresors.js';
@@ -291,14 +291,6 @@ const trouSol = (x0, z0, x1, z1) => z1 < zRivage((x0 + x1) / 2) - 90;
 // (x, z) le long du bord du sable : de la digue ouest, dans la mer, à la digue est, puis la clôture à l'est, au sud, à l'ouest. Le pied de chaque digue ferme la plage.
 const BORD_SABLE = [[-238, -196], [226, -196], [226, -126], [212, -92], [206, -60], [203, -12], [200.4, 33], [200.4, 43], [GARE_B.x1, GARE_B.z0], [GARE_B.x1, GARE_B.z1], [195, 88], [174, 128], [122, 146], [40, 151], [-60, 150], [-160, 153], [-238, 150]];
 const BORD_ROUTE = [[213, ROUTE.z0], [250, ROUTE.z0], [250, 80], [COUR.x1 - 0.25, 80], [COUR.x1 - 0.25, 130], [213, 130]];
-function dansPoly(pts, x, z) {
-  let c = false;
-  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
-    const [xi, zi] = pts[i], [xj, zj] = pts[j];
-    if ((zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) c = !c;
-  }
-  return c;
-}
 /** Peut-on être là ? Le voyageur, un point, s'arrête aux lignes : les clôtures et les digues sont dessinées 27 cm au-delà. */
 function dansLeCadre(x, z) {
   if (x < 150) return dansPoly(BORD_SABLE, x, z);

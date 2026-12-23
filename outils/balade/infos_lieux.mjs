@@ -2,6 +2,7 @@
 // dix-sept lieux à chaque visite (1,5 Mo compressé sur 2,2). Ce programme recopie dans site/balade/lieux-infos.js ce que le jeu demande aux AUTRES lieux ; le code
 // d'un lieu n'est plus chargé que lorsqu'on y va.
 //   node outils/balade/infos_lieux.mjs           écrit site/balade/lieux-infos.js (à relancer quand les « infos » ou les textes de tampons d'un lieu changent)
+// Il écrit aussi, dans index.html, la liste des fichiers à demander d'un coup (CODE) : à relancer quand un fichier s'ajoute au jeu.
 //   node outils/balade/infos_lieux.mjs --verifier   dit seulement s'il est à jour (code de sortie 1 sinon)
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -22,10 +23,18 @@ const lignes = LIEUX.map((id) => {
   sans(q, 'infos'); sans(t, 'textes');
   return `  ${id}: ${JSON.stringify({ ...q, textes: t })},`;
 });
+// Le code de chaque lieu et celui du moteur, tous les fichiers qu'ils appellent : la page les demande d'un coup (index.html, CODE)
+const appels = (f, vus = new Set()) => { if (vus.has(f)) return vus; vus.add(f); for (const [, q] of readFileSync(f, 'utf8').matchAll(/^(?:import|export)\s[^'"]*?from\s+'(\.[^']+)'/gm)) appels(path.resolve(path.dirname(f), q), vus); return vus; };
+const court = (f) => path.relative(B, f).replaceAll('\\', '/'), moteurTous = appels(path.join(B, 'balade.js')), moteur = [...moteurTous].map(court);
+const trois = readFileSync(path.join(B, 'balade.js'), 'utf8').match(/from '(https:[^']*three\.module[^']*)'/)[1];
+const avec = Object.fromEntries(LIEUX.map((id) => [id, [...appels(path.join(B, id + '.js'))].filter((f) => !moteurTous.has(f)).map(court)]));
+const PAGE = path.join(B, 'index.html'), page = readFileSync(PAGE, 'utf8'), ligne = `const CODE = ${JSON.stringify({ moteur: [trois, trois.replace('module', 'core'), ...moteur], avec }).replaceAll('"', "'")};`;
+const pageNeuve = page.replace(/const CODE = \{.*\};/, () => ligne), pageBonne = page === pageNeuve;
 const texte = `// Fabriqué par outils/balade/infos_lieux.mjs : ne pas modifier à la main. Ce que le carnet demande aux lieux où l'on n'est pas (leur nom, leurs tampons) ;
 // le code d'un lieu n'est chargé que lorsqu'on y va (balade.js).
 export const INFOS = {\n${lignes.join('\n')}\n};\n`;
 const avant = existsSync(F) ? readFileSync(F, 'utf8').replace(/\r\n/g, '\n') : '';
-if (process.argv.includes('--verifier')) { console.log(avant === texte ? 'lieux-infos.js : à jour' : 'lieux-infos.js : À REFAIRE (node outils/balade/infos_lieux.mjs)'); process.exit(avant === texte ? 0 : 1); }
+if (process.argv.includes('--verifier')) { const bon = avant === texte && pageBonne; console.log(bon ? 'lieux-infos.js, index.html : à jour' : 'lieux-infos.js, index.html : À REFAIRE (node outils/balade/infos_lieux.mjs)'); process.exit(bon ? 0 : 1); }
 if (avant !== texte) writeFileSync(F, texte);
+if (!pageBonne) writeFileSync(PAGE, pageNeuve);
 console.log(avant === texte ? 'déjà à jour' : 'écrit', Math.round(texte.length / 1024), 'Ko');

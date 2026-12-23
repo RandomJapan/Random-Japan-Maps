@@ -88,6 +88,18 @@ const INKAMI_EN_ESSAI = false;
 // en 3D… elle apparaît ». Prendre le bateau (jeu.partir) écrit localStorage.baladeYakushima = 'oui', que lit aussi la carte, app.js)
 const ILES = { yakushima: 'baladeYakushima' };
 const ileOuverte = (id) => { try { return !ILES[id] || localStorage.getItem(ILES[id]) === 'oui'; } catch { return false; } };
+/**
+ * Le code du lieu où l'on part, demandé pendant la traversée (2026-12-23, la V2, « préchargement ciblé ») : seulement quand le voyageur est vraiment parti, un seul
+ * lieu à la fois — un autre choix annule le précédent —, et rien si le téléphone économise ses données ou si l'image est réglée sur Économie.
+ */
+let prechargement = null;
+function prechargerLieu(lieu) {
+  prechargement?.abort();
+  prechargement = null;
+  if (navigator.connection?.saveData || paliers?.econome || !window.CODE_LIEUX?.[lieu]) return;
+  const q = prechargement = new AbortController();
+  (async () => { for (const f of window.CODE_LIEUX[lieu]) await (await fetch(f, { signal: q.signal, priority: 'low' })).arrayBuffer(); })().catch(() => { /* annulé, ou sans réseau : la page suivante le demandera */ });
+}
 /** Peut-on aller à ce lieu (en bateau) ? Pas s'il est en essai et qu'on n'est pas en mode développeur. */
 const peutPartir = (id) => !EN_ESSAI.includes(id) || modeDev();
 // (seulement ce que le carnet en montre ; le code d'un lieu, 40 à 170 Ko compressés, n'est chargé que lorsqu'on y va : juste après LIEU)
@@ -3422,6 +3434,7 @@ const jeu = {
    */
   async partir(lieu, o = {}) {
     const pousse = o.moyen === 'pousse';
+    prechargerLieu(lieu);
     if (ILES[lieu]) memoire.ecrire(ILES[lieu], 'oui');
     const el = $('.voyage');
     el.innerHTML = pousse ? carteCourse(M.lieu.id, lieu, langue) : carteTraversee(M.lieu.id, lieu, langue);
@@ -4552,6 +4565,7 @@ function vivre(dt, temps, pasJoueur, pasKon) {
     vent, feuilles, vagues: oreille.mer.vagues, panVagues: oreille.mer.pan, vapeur: Math.min(1, vapeur), panVapeur, nuit: M.nuit.v, oiseau, no,
     panNo: sc ? panDe(sc.x, sc.z) : 0, scene: sc?.son || 'no', eauSon: L.eau?.son || 'vagues', ruisseau, panRuisseau, grenouilles,
     grenouilleSon: L.sonGrenouilles || 'grenouilles', cascade, panCascade, semi, ...(M.vie ? M.vie.sons(x, z, etat.y, dialogue.ouvert(), feuilles) : null),
+    ...(paliers?.econome ? { calme: 1.8 } : null),
   }, d);
   M.musique.maj(M.nuit.v, 1 - 0.8 * no);
 }
@@ -5024,6 +5038,7 @@ if (DEMO) {
   rendu.setAnimationLoop((now) => {
     // (pendant la traversée en bateau, la carte couvre le paysage : on ne le dessine plus)
     if (M.enMer) { avant = now; return; }
+    if (paliers?.attendre(now - avant)) return; // (Économie : 30 images par seconde)
     // (jamais négatif : la première image peut porter une date un peu antérieure à la fin du chargement)
     const dt = Math.min(0.05, Math.max(0, (now - avant) / 1000));
     adapter(now - avant);

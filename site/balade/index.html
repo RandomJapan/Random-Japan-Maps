@@ -11,6 +11,17 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800&display=swap">
   <link rel="stylesheet" href="balade.css">
+  <script>
+    // Tout le code demandé d'un coup, le moteur et le lieu choisi : chaque fichier en appelle d'autres, et ils arrivaient en cascade (une seconde de perdue au
+    // retour, 2026-12-23). La ligne qui suit est écrite par outils/balade/infos_lieux.mjs.
+    const CODE = {'moteur':['https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.module.min.js','https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.core.min.js','balade.js','../modeles3d.js','nuages.js','mini-carte.js','textures.js','carnet.js','qualite.js','vivant-glsl.js','styles.js','personnages.js','animaux.js','allures.js','formes.js','compagnons.js','postures.js','monde.js','etiquettes.js','sumo.js','role.js','concours.js','talents.js','textes.js','dialogue.js','son.js','bruitage.js','bruitage-calcul.js','mouettes.js','betes.js','musique.js','effets.js','lueurs.js','tenues.js','tresors.js','feux.js','calendrier.js','photo.js','../commun.js','traversee.js','inkami.js','../config.js','lieux-infos.js'],'avec':{'itsukushima':['itsukushima.js','decor.js','corbeaux.js'],'aogashima':['aogashima.js','decor.js'],'gokayama':['gokayama.js','decor.js'],'himeji':['himeji.js','decor.js','carpes.js'],'takachiho':['takachiho.js','decor.js','carpes.js'],'kinkakuji':['kinkakuji.js','decor.js','carpes.js'],'beppu':['beppu.js','decor.js'],'motonosumi':['motonosumi.js','decor.js'],'sanjubutsu':['sanjubutsu.js','decor.js'],'udo':['udo.js','decor.js'],'yakushima':['yakushima.js','decor.js','esprits.js'],'tottori':['tottori.js','decor.js'],'tsubosaka':['tsubosaka.js','decor.js','sanjubutsu.js'],'iiyama':['iiyama.js'],'dogo':['dogo.js'],'isaniwa':['isaniwa.js','dogo.js'],'nagoro':['nagoro.js','dogo.js']}};
+    {
+      const lieu = new URLSearchParams(location.search).get('lieu');
+      CODE.fichiers = [...CODE.moteur, ...(CODE.avec[lieu] || CODE.avec.itsukushima)];
+      window.CODE_LIEUX = CODE.avec;
+      for (const f of CODE.fichiers) document.head.append(Object.assign(document.createElement('link'), { rel: 'modulepreload', href: f, crossOrigin: f.startsWith('http') ? '' : null }));
+    }
+  </script>
 </head>
 <body>
   <canvas id="jeu"></canvas>
@@ -84,9 +95,20 @@
     // Si la balade ne peut pas démarrer (un appareil sans WebGL 2 ; reseau : three.js ou un module injoignable) : un
     // mot et le retour à la carte, plutôt qu'un sablier sans fin (depuis qu'elle est pour tous, 2026-10-26). Une
     // erreur pendant le chargement qui ne l'empêche pas s'efface avec lui.
-    function echecBalade(reseau) {
+    // (reparer : le site vient d'être mis à jour et le navigateur garde encore, dix minutes, une partie des anciens fichiers : ils ne s'accordent plus. On les
+    // redemande tous, une seule fois, et on recommence.)
+    let repare = false;
+    function echecBalade(reseau, reparer = reseau) {
       const ch = document.querySelector('.chargement');
-      if (ch.hidden || ch.classList.contains('echec')) return;
+      if (repare || ch.hidden || ch.classList.contains('echec')) return;
+      let deja = 1;
+      try { deja = Date.now() - Number(sessionStorage.getItem('baladeReparee')) < 60000; if (reparer && !deja) sessionStorage.setItem('baladeReparee', String(Date.now())); } catch { /* navigation privée */ }
+      if (reparer && !deja) {
+        repare = true;
+        const locaux = CODE.fichiers.filter((f) => !f.startsWith('http'));
+        Promise.all(['', ...locaux].map((f) => fetch(f || location.href, { cache: 'reload' }).then((r) => { if (!r.ok) throw r.status; }))).then(() => location.reload(), () => { repare = false; echecBalade(reseau, false); });
+        return;
+      }
       const TEXTES = {
         en: ['This device can’t show the 3D walk.', 'The 3D walk couldn’t load. Check your connection and try again.', 'Back to the map'],
         fr: ['Ton appareil ne peut pas afficher la balade en 3D.', 'La balade en 3D n’a pas pu se charger. Vérifie ta connexion et réessaie.', 'Retour à la carte'],
@@ -103,14 +125,7 @@
       lien.textContent = retour;
       ch.querySelector('.cadre').append(lien);
     }
-    addEventListener('error', () => echecBalade(false));
-  </script>
-  <script>
-    // le code du lieu demandé (et du lieu dont il emprunte des modèles) se charge en même temps que le moteur, sans l'attendre
-    {
-      const lieu = new URLSearchParams(location.search).get('lieu') || 'itsukushima', avec = { isaniwa: ['dogo'], nagoro: ['dogo'], tsubosaka: ['sanjubutsu'] };
-      if (/^[a-z]+$/.test(lieu)) for (const f of [lieu, ...(avec[lieu] || [])]) document.head.append(Object.assign(document.createElement('link'), { rel: 'modulepreload', href: f + '.js' }));
-    }
+    addEventListener('error', (e) => echecBalade(false, /(Syntax|Type|Reference)Error/.test(`${e.error?.name} ${e.message}`)));
   </script>
   <script type="module" src="balade.js" onerror="echecBalade(true)"></script>
 </body>

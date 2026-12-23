@@ -200,17 +200,26 @@ const PAS_T = 0.5;
 function tableDe(Z, formes, degage) {
   const nx = Math.round((Z.x1 - Z.x0) / PAS_T) + 1, nz = Math.round((Z.z1 - Z.z0) / PAS_T) + 1;
   const H = new Float32Array(nx * nz), D = new Float32Array(nx * nz), toutes = [...formes, ...degage];
+  // (2026-12-23 : par carrés de 8 m, les seules formes qui peuvent y compter — à moins de 7 m, ou les plus proches ; les autres n'y changent rien)
+  const COTE = 16, carres = [], RAYON = (COTE / 2) * PAS_T * Math.SQRT2 + 1e-6;
+  const utiles = (i, j) => {
+    const cle = (j / COTE | 0) * 1024 + (i / COTE | 0);
+    if (carres[cle]) return carres[cle];
+    const cx = Z.x0 + ((i / COTE | 0) + 0.5) * COTE * PAS_T, cz = Z.z0 + ((j / COTE | 0) + 0.5) * COTE * PAS_T, E = toutes.map((f) => versForme(f, cx, cz)[0]);
+    const pres = Math.min(...E), presF = Math.min(...E.slice(0, formes.length));
+    return (carres[cle] = toutes.map((f, n) => [f, n < formes.length]).filter(([, forme], n) => E[n] <= Math.max(7, pres + RAYON) + RAYON || (forme && E[n] <= presF + 2 * RAYON)));
+  };
   for (let j = 0, k = 0; j < nz; j++) {
     for (let i = 0; i < nx; i++, k++) {
       const x = Z.x0 + i * PAS_T, z = Z.z0 + j * PAS_T, nat = relief(x, z);
       // le sol déneigé, tout près de chaque forme : sa hauteur ; plus loin, le relief reprend, en douceur
       let dm = Infinity, dn = Infinity, somme = 0, poids = 0;
-      for (const f of toutes) {
+      for (const [f, forme] of utiles(i, j)) {
         const [d, y] = versForme(f, x, z);
         if (d < dn) dn = d;
+        if (forme && d < dm) dm = d;
         if (d < 7) { const p = 1 - lisse(1.3, 7, d); somme += p * (y - nat); poids += p; }
       }
-      for (const f of formes) { const d = versForme(f, x, z)[0]; if (d < dm) dm = d; }
       const base = nat + (poids > 0 ? somme / Math.max(1, poids) : 0);
       H[k] = base + epaisseur(x, z) * talus(dn);
       D[k] = Math.min(dm, 30);

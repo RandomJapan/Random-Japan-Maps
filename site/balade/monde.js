@@ -20,11 +20,81 @@ export function bruitDoux(x, z, taille = 1) {
   return Math.min(1, Math.max(0, 0.5 + (n - 0.5) * 2.2));
 }
 
+// ---- les lignes et les contours, demandés des centaines de milliers de fois pendant qu'un lieu se construit (son relief, son sol, ses arbres) : dans chaque carré
+// de 8 m, on ne regarde que les morceaux qui peuvent y être les plus proches (2026-12-23 : un tiers du temps d'entrée à Udo). La même réponse, au nombre près :
+// d'un point à l'autre du carré, une distance ne change pas de plus que ce qui les sépare.
+const CARRE = 8, RAYON = CARRE * Math.SQRT1_2 + 1e-6, LIGNES = new WeakMap();
+const TOUS = (n) => Array.from({ length: n }, (_, k) => k);
+/** Ce qu'on garde d'une ligne : ses morceaux [i, j] (fermee : le dernier point rejoint le premier), les carrés déjà vus, et pour surLaLigne la longueur parcourue. */
+function ligneDe(points, fermee) {
+  let L = LIGNES.get(points);
+  if (L && L.fermee === fermee && L.n === points.length) return L;
+  const n = points.length, M = fermee ? points.map((_, i) => [i ? i - 1 : n - 1, i]) : TOUS(n - 1).map((k) => [k, k + 1]), cumul = [];
+  let s = 0;
+  if (!fermee) for (const [i, j] of M) { cumul.push(s); s += Math.hypot(points[j][0] - points[i][0], points[j][1] - points[i][1]); }
+  LIGNES.set(points, L = { fermee, n, M, cumul, tous: TOUS(M.length), carres: new Map(), bandes: new Map() });
+  return L;
+}
+/** Les morceaux de la ligne à regarder depuis x, z (tous, la première fois qu'on vient dans un carré : beaucoup, au loin, ne servent qu'une fois). */
+function prochesDe(points, L, x, z) {
+  const i = Math.floor(x / CARRE), j = Math.floor(z / CARRE), cle = i * 65536 + j, V = L.carres.get(cle);
+  if (V) return V;
+  if (V === undefined) { L.carres.set(cle, null); return L.tous; }
+  const cx = (i + 0.5) * CARRE, cz = (j + 0.5) * CARRE;
+  let m = Infinity;
+  const D = L.M.map(([a, b]) => {
+    const [x0, z0] = points[a], dx = points[b][0] - x0, dz = points[b][1] - z0, f = Math.min(1, Math.max(0, ((cx - x0) * dx + (cz - z0) * dz) / (dx * dx + dz * dz || 1))), d = Math.hypot(cx - x0 - f * dx, cz - z0 - f * dz);
+    if (d < m) m = d;
+    return d;
+  });
+  const W = L.tous.filter((k) => D[k] <= m + 2 * RAYON);
+  L.carres.set(cle, W);
+  return W;
+}
+/** x, z est-il dans le contour pts ([[x, z]…]) ? */
+export function dansPoly(pts, x, z) {
+  const L = ligneDe(pts, true), b = Math.floor(z / CARRE);
+  let V = L.bandes.get(b), dedans = false;
+  // (seuls comptent les morceaux qui passent par cette hauteur)
+  if (!V) L.bandes.set(b, V = L.tous.filter((k) => { const [i, j] = L.M[k], za = pts[i][1], zb = pts[j][1]; return Math.min(za, zb) <= (b + 1) * CARRE && Math.max(za, zb) >= b * CARRE; }));
+  for (const k of V) {
+    const [xi, zi] = pts[k], [xj, zj] = pts[L.M[k][0]];
+    if ((zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) dedans = !dedans;
+  }
+  return dedans;
+}
+/** La distance de x, z au bord du contour pts. */
+export function auBordPoly(pts, x, z) {
+  const L = ligneDe(pts, true);
+  let d = Infinity;
+  for (const k of prochesDe(pts, L, x, z)) {
+    const [x0, z0] = pts[L.M[k][0]], [x1, z1] = pts[k], dx = x1 - x0, dz = z1 - z0, l2 = dx * dx + dz * dz || 1;
+    const f = Math.min(1, Math.max(0, ((x - x0) * dx + (z - z0) * dz) / l2));
+    d = Math.min(d, Math.hypot(x - x0 - f * dx, z - z0 - f * dz));
+  }
+  return d;
+}
+
 /**
  * Le point le plus proche d'une ligne brisée [[x, z, h?], …] : sa distance d, sa hauteur h (si les points en
  * ont) et s, la longueur de ligne parcourue depuis le premier point jusqu'à lui.
  */
 export function surLaLigne(points, x, z) {
+  if (points.length < 6) return surLaLigneCourte(points, x, z);
+  const L = ligneDe(points, false);
+  let d = Infinity, h = 0, s = 0;
+  for (const k of prochesDe(points, L, x, z)) {
+    const [x0, z0, h0 = 0] = points[k], [x1, z1, h1 = 0] = points[k + 1];
+    const dx = x1 - x0, dz = z1 - z0, l = Math.hypot(dx, dz);
+    const f = Math.min(1, Math.max(0, ((x - x0) * dx + (z - z0) * dz) / (l * l || 1)));
+    const e = Math.hypot(x - x0 - f * dx, z - z0 - f * dz);
+    if (e < d) { d = e; h = h0 + (h1 - h0) * f; s = L.cumul[k] + f * l; }
+  }
+  return { d, h, s };
+}
+
+/** Le même calcul sans rien garder : une ligne de quelques points, souvent écrite sur place à chaque appel. */
+function surLaLigneCourte(points, x, z) {
   let d = Infinity, h = 0, s = 0, cumul = 0;
   for (let k = 0; k < points.length - 1; k++) {
     const [x0, z0, h0 = 0] = points[k], [x1, z1, h1 = 0] = points[k + 1];

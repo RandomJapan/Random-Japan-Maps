@@ -15,7 +15,7 @@
 //  Repère : x vers l'est, z vers le sud, y vers le haut, en mètres ; la mer au nord et à l'ouest (niveau 0) ; le parvis du
 //  sanctuaire à 26 m, le plateau de roche à 8,45 m. ctx : { THREE, atelier, P (palette), peinture, perso, maillage }.
 // ================================================================
-import { creerMonde, interactionsBancs, lisse, hasard, bruitDoux } from './monde.js';
+import { creerMonde, interactionsBancs, lisse, hasard, bruitDoux, dansPoly, auBordPoly } from './monde.js';
 import { panneau, PAPIER_PANNEAU } from './decor.js';
 import { MATIERES as M } from './textures.js';
 import { secretTrouve } from './tresors.js';
@@ -158,25 +158,6 @@ const COTE = [
   [33, -25], [38, -16], [46, -8], [58, -3], [76, -2], [100, -10], [140, -28], [190, -60], [240, -104], [290, -160], [330, -230],
   [360, -300], [400, -340], [450, -330], [520, -280], [600, -250], [720, -240], [720, 720], [-720, 720],
 ];
-/** Dans le polygone pts ([[x, z]…]) ? */
-function dansPoly(pts, x, z) {
-  let dedans = false;
-  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
-    const [xi, zi] = pts[i], [xj, zj] = pts[j];
-    if ((zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) dedans = !dedans;
-  }
-  return dedans;
-}
-/** La distance de x, z au bord du polygone pts. */
-function auBordPoly(pts, x, z) {
-  let d = Infinity;
-  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
-    const [x0, z0] = pts[j], [x1, z1] = pts[i], dx = x1 - x0, dz = z1 - z0, l2 = dx * dx + dz * dz || 1;
-    const f = Math.min(1, Math.max(0, ((x - x0) * dx + (z - z0) * dz) / l2));
-    d = Math.min(d, Math.hypot(x - x0 - f * dx, z - z0 - f * dz));
-  }
-  return d;
-}
 /** Où est x, z par rapport à la côte : la distance au rivage, positive sur la terre, négative en mer. */
 const cote = (x, z) => (dansPoly(COTE, x, z) ? 1 : -1) * auBordPoly(COTE, x, z);
 
