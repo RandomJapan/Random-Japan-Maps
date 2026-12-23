@@ -1033,7 +1033,7 @@ export function matieresStyle(THREE, style, { anisotropie = 4, vivant = false, d
   // le vent (balade.js règle le temps, la direction et la force du lieu), commun au décor, à son trait, à ses ombres et à l'herbe
   const vent = { ventTemps: { value: 0 }, ventDir: { value: new THREE.Vector2(0, 1) }, ventForce: { value: 1 }, ventPlus: { value: new THREE.Vector2(0, 0) } };
   // (le temps vivant, vivant.js, 2026-12-23 : ce qui est mouillé, les flaques, ce que reflète l'eau au sol, les lanternes allumées par groupes)
-  const humide = { humide: { value: new THREE.Vector4() }, flaqueCarte: { value: null }, refletBas: { value: new THREE.Color() }, flaqueZone: { value: new THREE.Vector4(0, 0, 1, 0) }, flaqueTaille: { value: new THREE.Vector2(1, 1) }, refletHaut: { value: new THREE.Color() }, refletHorizon: { value: new THREE.Color() }, refletSoleil: { value: new THREE.Vector3(0, 1, 0) }, refletLumiere: { value: new THREE.Color(0, 0, 0) } };
+  const humide = { humide: { value: new THREE.Vector4() }, rivage: { value: new THREE.Vector3() }, flaqueCarte: { value: null }, refletBas: { value: new THREE.Color() }, flaqueZone: { value: new THREE.Vector4(0, 0, 1, 0) }, flaqueTaille: { value: new THREE.Vector2(1, 1) }, refletHaut: { value: new THREE.Color() }, refletHorizon: { value: new THREE.Color() }, refletSoleil: { value: new THREE.Vector3(0, 1, 0) }, refletLumiere: { value: new THREE.Color(0, 0, 0) } };
   const allume = { value: 0 };
   // les lumières du décor (attribut saison des modèles) : les lanternes et les fenêtres (« lumiere ») s'allument
   // la nuit, d'une lumière chaude (une couleur vive, une lanterne rouge, garde sa couleur) ; les lampes (« lampe » : un tunnel, un sauna) brillent toujours ; ce qu'on
@@ -1211,7 +1211,7 @@ export function matieresStyle(THREE, style, { anisotropie = 4, vivant = false, d
           diffuseColor.rgb = solSaison(peint, couche, vMonde, nl);
           ${doux ? 'if (saisons.z > 0.001) diffuseColor.rgb = min(diffuseColor.rgb, vec3(0.8, 0.84, 0.93));' : ''}
           diffuseColor.rgb *= lireOmbreSol(vMonde.xz);
-          ${vivant ? 'diffuseColor.rgb = solMouille(diffuseColor.rgb, couche, vMonde, nl);' : ''}
+          ${vivant ? 'diffuseColor.rgb = sableRive(solMouille(diffuseColor.rgb, couche, vMonde, nl), couche, vMonde);' : ''}
         }`)
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += caustiques(vMonde);');
     // (le style doux : l'herbe à l'ombre, d'un vert plus froid, style.verdure)

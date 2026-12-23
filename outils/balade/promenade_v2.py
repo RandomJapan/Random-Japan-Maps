@@ -33,6 +33,8 @@ CHEMIN = """(but) => {
 }"""
 ROULER = """([pts, vise, duree]) => new Promise((fin) => {
   const B = balade, e = B.etat, t = [], T0 = performance.now(), mode = [], ratio = new Set(), notes = {}; let d = T0, k = 0, bloque = 0, px = e.x, pz = e.z, dist = 0, sens = 1, tA = 0, carte = 0;
+  // (les images vraiment dessinées : en Économie, l'écran se rafraîchit plus souvent que le jeu ne dessine ; 2026-12-23)
+  const F = B.monde().finale, rendre = F.rendre; let dessine = false, depuis = 0; F.rendre = function (...q) { dessine = true; return rendre.apply(this, q); };
   const bas = new Set(), touche = (code, oui) => { if (bas.has(code) === oui) return; oui ? bas.add(code) : bas.delete(code); dispatchEvent(new KeyboardEvent(oui ? 'keydown' : 'keyup', { code, bubbles: true })); };
   const appuyer = () => document.querySelector('.bouton-a').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
   const suivre = (dt, vite) => {
@@ -44,8 +46,8 @@ ROULER = """([pts, vise, duree]) => new Promise((fin) => {
     if (bloque > 1) { k = Math.max(0, Math.min(pts.length - 1, k + 2 * sens)); e.x = pts[k][0]; e.z = pts[k][1]; bloque = 0; notes.sauts = (notes.sauts || 0) + 1; }
   };
   const f = (n) => {
-    const dt = (n - d) / 1000, s = (n - T0) / 1000; t.push(n - d); d = n;
-    const ouvert = !document.querySelector('.fond-plan').hidden; mode.push(ouvert ? 'carte' : e.mode); ratio.add(B.rendu.getPixelRatio());
+    const dt = (n - d) / 1000, s = (n - T0) / 1000; depuis += n - d; d = n;
+    const ouvert = !document.querySelector('.fond-plan').hidden; if (dessine || ouvert) { t.push(depuis); depuis = 0; dessine = false; mode.push(ouvert ? 'carte' : e.mode); } ratio.add(B.rendu.getPixelRatio());
     if (s < 15) suivre(dt, true);
     else if (s < 30) suivre(dt, false);
     else if (s < 45) {
@@ -60,7 +62,7 @@ ROULER = """([pts, vise, duree]) => new Promise((fin) => {
       else if (!ouvert && s > carte + 2) { if (sens > 0) { sens = -1; k = Math.min(k, pts.length - 1); } suivre(dt, true); }
     }
     dist += Math.hypot(e.x - px, e.z - pz); px = e.x; pz = e.z;
-    if (s < duree) requestAnimationFrame(f); else { for (const c of [...bas]) touche(c, false); fin({ t, mode, dist, ratio: [...ratio], notes, ouvert: !document.querySelector('.fond-plan').hidden }); }
+    if (s < duree) requestAnimationFrame(f); else { for (const c of [...bas]) touche(c, false); F.rendre = rendre; fin({ t, mode, dist, ratio: [...ratio], notes, ouvert: !document.querySelector('.fond-plan').hidden }); }
   };
   requestAnimationFrame(f); })"""
 TEMOIN = "() => { const m = []; for (let k = 0; k < 9; k++) { const t = performance.now(); let x = 0; for (let i = 0; i < 4e6; i++) x += Math.sqrt(i) * 1e-9; m.push(performance.now() - t + x * 0); } return m.sort((a, b) => a - b)[4]; }"

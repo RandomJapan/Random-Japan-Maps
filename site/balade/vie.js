@@ -207,6 +207,7 @@ export function installerVie(M, env) {
     M.nuit.v = v; M.nuit.cible = v > 0.5 ? 1 : 0;
     H.humide.value.set(E.mouille, E.flaques, E.pluie, E.secondes % 600);
     H.refletBas.value.copy(R.bas);
+    if (M.eau && L.nappe) H.rivage.value.set(L.eau.niveau || 0, L.nappe, M.eau.material.uniforms.temps.value); // (la même horloge que l'eau : la vague finit sur le sable)
     H.refletLumiere.value.copy(R.soleil).multiplyScalar(R.force * 0.42);
     mats.vent.ventForce.value = base.vent * E.vent;
     // (l'hiver : quelques flocons épars par temps clair, tous quand il neige)

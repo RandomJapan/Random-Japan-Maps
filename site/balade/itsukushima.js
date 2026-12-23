@@ -1441,6 +1441,7 @@ export function construire(ctx) {
     rive: -9, // les lignes d'eau suivent la rive de la plage (z)
     etendue: { x0: -320, x1: 320, z0: -320, z1: 140, pas: 4, fin: { x0: -70, x1: 75, z0: -100, z1: 60, pas: 1 } },
     eau: { x0: -600, x1: 600, z0: -1400, z1: 30 },
+    nappe: 0.13, // (le temps vivant : la vague monte sur la plage de 13 cm, un mètre et demi de sable ; vivant-glsl.js, sableRive)
     // la brise de mer, qui pousse vers la terre (le sud) ; le milan noir tourne au-dessus de la baie, la
     // bouscarle chante dans les arbres de la colline
     vent: { dir: [0.3, 0.95], force: 0.85 }, oiseaux: ['milan', 'uguisu', 'mouette'], ambiances: ['vagues', 'no', 'insectes'],

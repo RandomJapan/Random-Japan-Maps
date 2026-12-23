@@ -22,6 +22,30 @@ export const allumeIci = (allume, x, z) => Math.min(1, Math.max(0, allume * 2 - 
  */
 export const HUMIDE_GLSL = (M) => `
   uniform vec4 humide;
+  // la vague qui monte sur la plage, le sable qu'elle fonce et qui sèche avant la suivante (l'idée de Cozywater, sans la bibliothèque). rivage : le niveau de la mer, la
+  // hauteur où monte la vague (lieu.nappe ; 0 : pas de plage), le temps de la mer. Sa phase est celle de la ligne d'écume de l'eau (creerEau, balade.js), avec le même bruit :
+  // la ligne arrive au bord, et l'eau continue en nappe sur le sable. Rien ne se calcule plus haut que la vague.
+  uniform vec3 rivage;
+  float hasardRive(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+  float bruitRive(vec2 p) {
+    vec2 i = floor(p), f = fract(p), u = f * f * (3.0 - 2.0 * f);
+    return mix(mix(hasardRive(i), hasardRive(i + vec2(1.0, 0.0)), u.x), mix(hasardRive(i + vec2(0.0, 1.0)), hasardRive(i + vec2(1.0, 1.0)), u.x), u.y);
+  }
+  vec3 sableRive(vec3 c, float couche, vec3 p) {
+    float h = p.y - rivage.x;
+    if (rivage.y < 0.001 || h < -0.05 || h > rivage.y * 1.35 || (couche != ${M.estran}.0 && couche != ${M.sable}.0)) return c;
+    // s : 0, la vague touche le bord ; elle monte jusqu'à 0,14, se retire jusqu'à 0,46, et le sable sèche jusqu'au bout
+    float s = fract(rivage.z * 0.085 + bruitRive(p.xz * 0.04) * 0.7 + 0.1);
+    float haut = rivage.y * (0.6 + 0.75 * bruitLisse(p.xz * vec2(0.5, 0.25)));
+    float bord = haut * smoothstep(0.0, 0.14, s) * (1.0 - smoothstep(0.16, 0.46, s)), nappe = smoothstep(-0.003, 0.012, bord - h) * step(0.003, bord);
+    float atteint = 1.0 - smoothstep(haut - 0.03, haut + 0.004, h);
+    // (pendant qu'elle monte, il reste un peu de l'humidité de la vague d'avant)
+    float trempe = atteint * max(s < 0.14 ? 0.12 : 1.0 - 0.88 * smoothstep(0.34, 1.0, s + 0.3 * h / rivage.y - 0.1), nappe);
+    c *= mix(vec3(1.0), vec3(0.56, 0.55, 0.62), trempe);
+    c = mix(c, vec3(0.4, 0.78, 0.7), nappe * (0.3 + 0.25 * smoothstep(0.0, 0.05, bord - h)));
+    float ecume = (1.0 - smoothstep(0.0, 0.014, abs(bord - h))) * step(0.003, bord) * smoothstep(0.25, 0.48, bruitLisse(p.xz * vec2(2.6, 1.7) + rivage.z * 0.2));
+    return mix(c, vec3(0.95, 0.98, 1.0), ecume * 0.85);
+  }
   uniform sampler2D flaqueCarte;
   uniform vec4 flaqueZone; // x0, z0, pas, 1 si la carte existe
   uniform vec2 flaqueTaille;
