@@ -31,7 +31,7 @@ import { ateliers } from '../modeles3d.js';
 import { creerNuages } from './nuages.js';
 import { creerMiniCarte } from './mini-carte.js';
 import { creerQualite, TEXTES as TEXTES_QUALITE } from './qualite.js';
-import { MATIERES } from './textures.js';
+import { MATIERES, preparerDetails } from './textures.js';
 import { COUCHANT_GLSL, EAU_VIVANTE_GLSL } from './vivant-glsl.js';
 import { creerStyle, matieresStyle, eclairerParLampes, LAMPES_GLSL, EAU_GLSL, passeFinale, rafale, VENT_GLSL, VITESSE_RAFALE, PENTE_NEIGE, QUART_ABRI, DIRECTIONS_NEIGE, VERDURE } from './styles.js';
 import { creerHeros, creerPersonnage, creerCompagnon, COMPAGNONS, COMPAGNONS_SECRETS, creerDaim, creerMarchand } from './personnages.js';
@@ -97,8 +97,6 @@ const PHOTO = params.get('photo');
 const DEMO = params.has('demo');
 const ARRIVEE = params.get('arrivee') === 'bateau';
 const LIEU = LIEUX[params.get('lieu')] ? params.get('lieu') : 'itsukushima';
-// (index.html l'a déjà demandé, en même temps que ce fichier-ci ; un raté du réseau : on redemande une fois, sinon le mot d'excuse)
-LIEUX[LIEU] = await import(`./${LIEU}.js`).catch(() => import(`./${LIEU}.js?encore`)).catch((e) => { console.warn(e); window.echecBalade?.(true); return new Promise(() => {}); });
 // Les graphismes « doux » (2026-12-01 ; le propriétaire, avec sept captures : « j'aimerais que les graphismes se rapprochent le plus possible du
 // jeu Pokémon Let's Go Pikachu… tout en gardant de bons FPS et une bonne fluidité ») : plus de trait d'encre, des formes lissées et peintes sans
 // facettes, une lumière plus chaude aux ombres bleutées, l'ombre au creux des choses, un halo doux (styles.js, creerStyle({ doux }) : tout y est dit).
@@ -118,6 +116,10 @@ const DOUX = params.get('style') === 'doux' || (params.get('style') !== 'encre' 
 const VIVANT_EN_ESSAI = true;
 const VIVANTS = ['itsukushima', 'aogashima', 'gokayama', 'himeji', 'takachiho', 'kinkakuji', 'beppu', 'motonosumi', 'sanjubutsu', 'udo', 'yakushima', 'tottori', 'tsubosaka', 'iiyama', 'dogo', 'isaniwa', 'nagoro'];
 const VIVANT = DOUX && VIVANTS.includes(LIEU) && (!VIVANT_EN_ESSAI || modeDev()) && params.get('vie') !== 'non' && (!PHOTO || params.has('heure') || params.has('meteo'));
+// (les textures peintes se dessinent à côté, pendant tout ce qui suit : textures.js)
+const DETAILS = preparerDetails(DOUX);
+// (index.html l'a déjà demandé, en même temps que ce fichier-ci ; un raté du réseau : on redemande une fois, sinon le mot d'excuse)
+LIEUX[LIEU] = await import(`./${LIEU}.js`).catch(() => import(`./${LIEU}.js?encore`)).catch((e) => { console.warn(e); window.echecBalade?.(true); return new Promise(() => {}); });
 const VIE = VIVANT ? await import('./vie.js').catch((e) => { console.warn('vie.js', e); return null; }) : null;
 /** Les pièces de tenue qu'on voit : sans celles des lieux en essai, pour un visiteur ; les pièces d'hiver du calendrier de l'Avent de
  *  la carte (tenues.js, noel), seulement celles qu'il a ouvertes (toutes en mode développeur) : rien à chercher ici, ni après Noël. */
@@ -164,6 +166,8 @@ const toile = $('#jeu');
 // (la profondeur inversée, là où le navigateur la connaît, EXT_clip_control : sa précision reste la même de près comme de loin. Avec le plan proche à 10 cm et
 // 24 bits, deux faces à moins de 2 mm l'une de l'autre scintillaient à 60 m, à moins de 6 mm à 100 m ; 2026-11-01. Sans elle : comme avant)
 const rendu = new THREE.WebGLRenderer({ canvas: toile, antialias: false, powerPreference: 'high-performance', reversedDepthBuffer: true });
+// (les programmes de la carte graphique : ne pas relire après chacun s'il est bon, la relecture attend qu'il soit fini ; en essai local, on relit, pour voir les fautes)
+rendu.debug.checkShaderErrors = location.hostname === 'localhost';
 rendu.setPixelRatio(Math.min(devicePixelRatio, matchMedia('(pointer: coarse)').matches ? 1.6 : 2));
 rendu.shadowMap.enabled = true;
 rendu.shadowMap.type = THREE.PCFShadowMap;
@@ -215,7 +219,7 @@ const vue = { tangage: 0.24, distance: 6.4, leve: 0 };
 function construire() {
   const style = creerStyle({ ciel: params.get('ciel'), doux: DOUX });
   const P = style.palette;
-  const mats = matieresStyle(THREE, style, { anisotropie: Math.min(8, rendu.capabilities.getMaxAnisotropy()), vivant: !!VIE });
+  const mats = matieresStyle(THREE, style, { anisotropie: Math.min(8, rendu.capabilities.getMaxAnisotropy()), vivant: !!VIE, details: DETAILS });
   const groupe = new THREE.Group();
   // le décor s'efface en pointillés quand il cache le joueur (styles.js) ; les personnages, jamais
   // (trait : false, pas de trait d'encre : la forêt lointaine de Gokayama, où il ne faisait plus qu'un pixel)
@@ -572,7 +576,7 @@ function lisser(geo, facesExactes = false, doux = false) {
     while (rond < ronds.length && i >= ronds[rond][1]) rond++;
     if (rond < ronds.length && i >= ronds[rond][0]) continue;
     if (m && (m[i / 3] === MATIERES.tuiles || m[i / 3] === MATIERES.chaume)) continue;
-    const l = Math.hypot(c[i], c[i + 1], c[i + 2]);
+    const l = doux ? Math.sqrt(c[i] * c[i] + c[i + 1] * c[i + 1] + c[i + 2] * c[i + 2]) : Math.hypot(c[i], c[i + 1], c[i + 2]);
     if (l < 0.5) continue;
     let feuillage = false;
     if (s) { const k = Math.round(s[i]) % 20; feuillage = (k >= 1 && k <= 4) || k === 11 || k === 12; }
@@ -4951,6 +4955,7 @@ document.body.classList.toggle('tactile', tactile);
 $('.chargement p').textContent = t('chargement');
 await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
 construire();
+await DETAILS.pret; // (d'ordinaire arrivées bien avant)
 majInterface();
 ecranEtroit.addEventListener('change', majInterface); // (le téléphone qu'on tourne)
 if (PHOTO === 'perso' || (!sorte && !PHOTO && !DEMO)) cadrerLesDeux(); else placer();

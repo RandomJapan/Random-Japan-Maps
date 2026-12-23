@@ -53,7 +53,7 @@ with sync_playwright() as pw:
             p.on('crash', lambda _, v=version, l=lieu: print(f'PLANTAGE du navigateur : {l}, version « {v} »', flush=True))
             if version == 'avant' or TEMOIN:
                 for f, corps in AVANT.items(): ctx.route('**/' + f[len('site/'):] + '*', servir(corps))
-            url = f'http://localhost:{PORT}/balade/?lieu={lieu}&perso=fille&langue=fr&compagnon=kon&demo'
+            url = f'http://localhost:{PORT}/balade/?lieu={lieu}&perso=fille&langue=fr&compagnon=kon&demo' + os.environ.get('SUITE', '')  # (SUITE='&style=doux' : la même comparaison dans le style doux)
             p.goto(url); p.evaluate("localStorage.clear(); localStorage.setItem('baladeYakushima', 'oui')"); p.goto(url)
             for essai in range(4):  # (un chargement resté bloqué, deux outils lancés en même temps : on recharge)
                 try: p.wait_for_function('window.__pret === true', timeout=40000); break

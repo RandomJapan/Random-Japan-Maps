@@ -1009,10 +1009,10 @@ function rampe(THREE, bas, haut, debut, fin) {
  * Les matières du style : le corps des objets du décor (couleurs des sommets, matières peintes), celui des
  * personnages (deux tons nets), leur trait, et le sol (la carte du sol, les matières peintes).
  */
-export function matieresStyle(THREE, style, { anisotropie = 4, vivant = false } = {}) {
+export function matieresStyle(THREE, style, { anisotropie = 4, vivant = false, details: prepare = null } = {}) {
   const doux = !!style.doux;
   vivant = vivant && doux;
-  const details = texturesDetail(THREE, anisotropie, doux);
+  const details = texturesDetail(THREE, anisotropie, doux, prepare);
   const communs = { details: { value: details }, echelles: { value: ECHELLES } };
   // l'œil et la poitrine du joueur (balade.js les met à jour à chaque image), communs à toutes les matières du décor
   const coupe = { oeil: { value: new THREE.Vector3(0, -1e4, 0) }, cible: { value: new THREE.Vector3(0, -1e4, 0) } };

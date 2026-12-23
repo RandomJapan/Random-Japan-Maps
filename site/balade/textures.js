@@ -504,11 +504,10 @@ const COUCHES_DOUX = {
   },
 };
 
-/** La texture en couches (THREE.DataArrayTexture) : la couche 0 est neutre. doux : les couches du style doux (COUCHES_DOUX). */
-export function texturesDetail(THREE, anisotropie = 1, doux = false) {
+/** Les octets de toutes les couches : la couche 0 est neutre. doux : les couches du style doux (COUCHES_DOUX). */
+export function dessinerDetails(doux = false) {
   const noms = Object.keys(MATIERES);
-  const couches = noms.length + 1;
-  const data = new Uint8Array(N * N * 4 * couches);
+  const data = new Uint8Array(N * N * 4 * (noms.length + 1));
   for (let j = 0; j < N * N; j++) data.set([128, 128, 128, 255], j * 4);
   noms.forEach((nom, i) => {
     const dessiner = (doux && COUCHES_DOUX[nom]) || COUCHES[nom];
@@ -517,7 +516,31 @@ export function texturesDetail(THREE, anisotropie = 1, doux = false) {
     dessiner(f);
     f.octets(data, N * N * 4 * MATIERES[nom]);
   });
-  const t = new THREE.DataArrayTexture(data, N, N, couches);
+  return data;
+}
+
+/**
+ * Commence le dessin à côté du jeu (textures-calcul.js), dès le début du chargement. Rend { data : les octets, quand ils sont là, pret : la promesse des octets } ;
+ * un navigateur sans « worker » de ce genre, ou un raté : dessinés ici, au moment où l'on en a besoin.
+ */
+export function preparerDetails(doux = false) {
+  const q = { data: null, pret: null };
+  q.pret = new Promise((finir) => {
+    const ici = () => { q.data ||= dessinerDetails(doux); finir(q.data); };
+    try {
+      const w = new Worker(new URL('./textures-calcul.js', import.meta.url), { type: 'module' });
+      w.onmessage = (e) => { q.data ||= e.data; w.terminate(); finir(q.data); };
+      w.onerror = () => { w.terminate(); ici(); };
+      w.postMessage({ doux });
+    } catch { ici(); }
+  });
+  return q;
+}
+
+/** La texture en couches (THREE.DataArrayTexture). prepare : ce que rend preparerDetails ; pas encore là, elle est vide d'abord, et se remplit avant que l'écran de chargement s'en aille. */
+export function texturesDetail(THREE, anisotropie = 1, doux = false, prepare = null) {
+  const data = prepare ? prepare.data || new Uint8Array(N * N * 4 * (Object.keys(MATIERES).length + 1)) : dessinerDetails(doux), t = new THREE.DataArrayTexture(data, N, N, data.length / (N * N * 4));
+  if (prepare && !prepare.data) prepare.pret.then((d) => { t.image.data = d; t.needsUpdate = true; });
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.magFilter = THREE.LinearFilter;
   t.minFilter = THREE.LinearMipmapLinearFilter;

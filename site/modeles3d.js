@@ -336,6 +336,17 @@ export function ateliers(THREE, repeindre = null, matieres = null, sortes = null
     if (!v) { couleur.set(repeindre?.[c] ?? c); v = [couleur.r, couleur.g, couleur.b]; teintes.set(c, v); }
     return v;
   };
+  // (les formes simples déjà faites, 2026-12-23 : les cent épouvantails, les lanternes, les poteaux redemandent les mêmes ; on n'en garde que les points)
+  const formes = new Map();
+  const forme = (cle, faire) => {
+    let g = formes.get(cle);
+    if (!g) {
+      const q = faire();
+      if (formes.size > 1500) formes.clear();
+      formes.set(cle, g = { gardee: true, index: q.index && { array: q.index.array }, attributes: { position: { array: q.attributes.position.array } } });
+    }
+    return g;
+  };
   return function atelier() {
     let morceaux = [], niveau = 0;
     const a = {
@@ -363,21 +374,32 @@ export function ateliers(THREE, repeindre = null, matieres = null, sortes = null
           new THREE.Quaternion().setFromEuler(new THREE.Euler(o.rx || 0, o.ry || 0, o.rz || 0, o.ordre || 'XYZ')),
           new THREE.Vector3(o.sx ?? o.s ?? 1, o.sy ?? o.s ?? 1, o.sz ?? o.s ?? 1),
         );
-        const g = geo.index ? geo.toNonIndexed() : geo;
-        if (o.deformer) {
-          const p = g.attributes.position;
-          for (let i = 0; i < p.count; i++) p.setXYZ(i, ...o.deformer(p.getX(i), p.getY(i), p.getZ(i)));
+        // (2026-12-23, un quart du temps de fabrication d'un lieu : toNonIndexed et applyMatrix4 de three.js, écrits ici pour la seule position — ils
+        // déroulaient et tournaient aussi les normales et les uv, dont on ne se sert pas ; les mêmes calculs dans le même ordre, donc les mêmes nombres)
+        let q = geo.attributes.position.array;
+        if (geo.index) {
+          const I = geo.index.array, source = q;
+          q = new Float32Array(I.length * 3);
+          for (let i = 0, k = 0; i < I.length; i++, k += 3) { const j = I[i] * 3; q[k] = source[j]; q[k + 1] = source[j + 1]; q[k + 2] = source[j + 2]; }
         }
-        g.applyMatrix4(m);
-        morceaux.push({ pos: g.attributes.position.array, c, teinte: o.teinte, couleurs: o.couleurs, parSommet: o.parSommet, trait: o.trait !== false, nuance: o.nuance ?? 0.05, sorte: o.sorte, graine: o.graine, volume: o.volume, ombres: o.ombres, rond: o.arrondi, boules: o.boules, reunis: o.reunis, niveau });
+        else if (geo.gardee) q = q.slice(); // (une forme gardée resservira)
+        if (o.deformer) for (let k = 0; k < q.length; k += 3) { const v = o.deformer(q[k], q[k + 1], q[k + 2]); q[k] = v[0]; q[k + 1] = v[1]; q[k + 2] = v[2]; }
+        const e = m.elements;
+        for (let k = 0; k < q.length; k += 3) {
+          const x = q[k], y = q[k + 1], z = q[k + 2], w = 1 / (e[3] * x + e[7] * y + e[11] * z + e[15]);
+          q[k] = (e[0] * x + e[4] * y + e[8] * z + e[12]) * w;
+          q[k + 1] = (e[1] * x + e[5] * y + e[9] * z + e[13]) * w;
+          q[k + 2] = (e[2] * x + e[6] * y + e[10] * z + e[14]) * w;
+        }
+        morceaux.push({ pos: q, c, teinte: o.teinte, couleurs: o.couleurs, parSommet: o.parSommet, trait: o.trait !== false, nuance: o.nuance ?? 0.05, sorte: o.sorte, graine: o.graine, volume: o.volume, ombres: o.ombres, rond: o.arrondi, boules: o.boules, reunis: o.reunis, niveau });
         return a;
       },
-      boite: (l, h, p, c, o) => a.piece(new THREE.BoxGeometry(l, h, p), c, o),
-      cylindre: (rHaut, rBas, h, cotes, c, o) => a.piece(new THREE.CylinderGeometry(rHaut, rBas, h, cotes), c, o),
-      cone: (r, h, cotes, c, o) => a.piece(new THREE.ConeGeometry(r, h, cotes), c, o),
-      boule: (r, c, o, finesse = 0) => a.piece(new THREE.IcosahedronGeometry(r, finesse), c, o),
+      boite: (l, h, p, c, o) => a.piece(forme(`b${l},${h},${p}`, () => new THREE.BoxGeometry(l, h, p)), c, o),
+      cylindre: (rHaut, rBas, h, cotes, c, o) => a.piece(forme(`c${rHaut},${rBas},${h},${cotes}`, () => new THREE.CylinderGeometry(rHaut, rBas, h, cotes)), c, o),
+      cone: (r, h, cotes, c, o) => a.piece(forme(`k${r},${h},${cotes}`, () => new THREE.ConeGeometry(r, h, cotes)), c, o),
+      boule: (r, c, o, finesse = 0) => a.piece(forme(`i${r},${finesse}`, () => new THREE.IcosahedronGeometry(r, finesse)), c, o),
       /** Dôme (demi-sphère posée à plat). */
-      dome: (r, c, o) => a.piece(new THREE.SphereGeometry(r, 12, 5, 0, 2 * PI, 0, PI / 2), c, o),
+      dome: (r, c, o) => a.piece(forme(`d${r}`, () => new THREE.SphereGeometry(r, 12, 5, 0, 2 * PI, 0, PI / 2)), c, o),
       anneau: (r, epaisseur, c, o) => a.piece(new THREE.TorusGeometry(r, epaisseur, 4, 28), c, o),
       /** Toit à deux pentes : un prisme couché, faîtage le long de x. */
       pignon(largeur, h, profondeur, c, o) {
@@ -774,7 +796,7 @@ export function ateliers(THREE, repeindre = null, matieres = null, sortes = null
         return a.piece(new THREE.TubeGeometry(courbe, o.pas || 24, r, o.cotes || 6), c, o);
       },
       /** Un ovoïde (sphère étirée) : corps, jambes, mains… */
-      ovale: (r, c, o, finesse = 12) => a.piece(new THREE.SphereGeometry(r, finesse, Math.max(4, Math.round(finesse * 0.7))), c, o),
+      ovale: (r, c, o, finesse = 12) => a.piece(forme(`o${r},${finesse}`, () => new THREE.SphereGeometry(r, finesse, Math.max(4, Math.round(finesse * 0.7)))), c, o),
       /** Un cèdre du Japon : tronc et trois étages de branches en cônes (enneigés si neige). */
       cedre(x, z, h, vert = C.pinVert, neige = null, y0 = 0) {
         a.cylindre(0.016 + h * 0.02, 0.022 + h * 0.025, h * 0.3, 5, C.brun, { x, y: y0 + h * 0.09, z });
@@ -1019,7 +1041,7 @@ export function ateliers(THREE, repeindre = null, matieres = null, sortes = null
         const lieux = doux && matiere ? new Int32Array(n / 3) : null;
         // (Math.hypot, exact mais lent, là où l'image ne doit pas changer d'un bit ; une racine pour le style doux)
         const long = doux ? (x, y, z) => Math.sqrt(x * x + y * y + z * z) : Math.hypot;
-        let i = 0, nLieux = 0, derniere = null, sorteDe = 0, matiereDe = 0;
+        let i = 0, nLieux = 0, derniere = null, sorteDe = 0, matiereDe = 0, r = 0, g = 0, b = 0;
         for (const m of morceaux) {
           const p = m.pos;
           pos.set(p, i);
@@ -1074,22 +1096,29 @@ export function ateliers(THREE, repeindre = null, matieres = null, sortes = null
           // tout entier —, à la place de la force de la peinture, dont la balade ne se sert pas)
           const graine = m.graine ?? hasard(p[0] * 0.37 + 1.3, p[2] * 0.41 - 2.1, p[1] * 0.23 + 7.7);
           const vol = m.volume;
+          let bouleDe = null, tirageDe = 0; // (le tirage d'une petite boule, gardé d'un triangle à l'autre)
           for (let k = 0, t = 0; k < p.length; k += 9, t++) {
             const cx = (p[k] + p[k + 3] + p[k + 6]) / 3, cy = (p[k + 1] + p[k + 4] + p[k + 7]) / 3, cz = (p[k + 2] + p[k + 5] + p[k + 8]) / 3;
             const teinte = m.couleurs ? m.couleurs[t] : m.teinte ? m.teinte(cx, cy, cz) : m.c;
-            const [r, g, b] = rvb(teinte);
             // (le volume d'une touffe de feuillage, houppe : son dessous dans l'ombre, son dessus dans la lumière)
-            const ombreTouffe = vol ? 0.72 + 0.36 * lisse(-1, 0.9, (cy - vol[1]) / vol[3]) : 1;
+            const ombreTouffe = vol && !lieux ? 0.72 + 0.36 * lisse(-1, 0.9, (cy - vol[1]) / vol[3]) : 1;
             const lavis = lieux ? 1 : (peinture ? 1 + m.nuance * (2 * hasard(cx, cy, cz) - 1) : 1) * ombreTouffe;
             // (la sorte et la matière d'une couleur : cherchées quand elle change)
             if (t === 0 || teinte !== derniere) {
               derniere = teinte;
+              const v = rvb(teinte); r = v[0]; g = v[1]; b = v[2];
               sorteDe = SORTES[m.sorte ?? sortes?.[teinte] ?? SORTE_COULEUR[teinte]] || 0;
               if (matiere) matiereDe = matieres[repeindre?.[teinte] ?? teinte] || 0;
             }
             const sorte = sorteDe;
             // (doux : le même tirage pour toute une petite boule de feuilles, ou toute la pièce : elle tombe et se colore d'un coup, et ses triangles partagent leurs sommets)
-            const tirage = lieux ? (sorte ? hasard(p[0] * 3.1 + 7 + (m.boules ? m.boules[t] * 1.7 : 0), p[1] * 5.7, p[2] * 2.3) : 0) : hasard(cx * 3.1 + 7, cy * 5.7, cz * 2.3);
+            let tirage = 0;
+            if (!lieux) tirage = hasard(cx * 3.1 + 7, cy * 5.7, cz * 2.3);
+            else if (sorte) {
+              const boule = m.boules ? m.boules[t] : 0;
+              if (boule !== bouleDe) { bouleDe = boule; tirageDe = hasard(p[0] * 3.1 + 7 + boule * 1.7, p[1] * 5.7, p[2] * 2.3); }
+              tirage = tirageDe;
+            }
             if (matiere) { const q = (i + k) / 3; matiere[q] = matiere[q + 1] = matiere[q + 2] = matiereDe; }
             for (let s = 0; s < 9; s += 3) {
               const y = p[k + s + 1] + decalage;
@@ -1121,12 +1150,24 @@ export function ateliers(THREE, repeindre = null, matieres = null, sortes = null
         geo.setAttribute('contour', new THREE.BufferAttribute(contour, 3));
         geo.setAttribute('saison', new THREE.BufferAttribute(saison, 3));
         if (matiere) geo.setAttribute('matiere', new THREE.BufferAttribute(matiere, 1));
-        geo.translate(0, decalage, 0);
-        geo.computeVertexNormals(); // chaque triangle a ses propres sommets : facettes nettes, style maquette
-        for (const [d, t] of ronds) geo.attributes.normal.array.set(t, d);
+        if (decalage) for (let k = 1; k < n; k += 3) pos[k] += decalage;
+        // chaque triangle a ses propres sommets : facettes nettes, style maquette (computeVertexNormals et computeBoundingBox de three.js, sans leurs détours : les mêmes nombres)
+        const normales = new Float32Array(n), rond = Math.fround;
+        let x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity;
+        for (let k = 0; k < n; k += 9) {
+          const bx = pos[k + 3], by = pos[k + 4], bz = pos[k + 5], ux = pos[k + 6] - bx, uy = pos[k + 7] - by, uz = pos[k + 8] - bz, vx = pos[k] - bx, vy = pos[k + 1] - by, vz = pos[k + 2] - bz;
+          const nx = rond(uy * vz - uz * vy), ny = rond(uz * vx - ux * vz), nz = rond(ux * vy - uy * vx), s = 1 / (Math.sqrt(nx * nx + ny * ny + nz * nz) || 1);
+          normales[k] = normales[k + 3] = normales[k + 6] = nx * s; normales[k + 1] = normales[k + 4] = normales[k + 7] = ny * s; normales[k + 2] = normales[k + 5] = normales[k + 8] = nz * s;
+          for (let c = k; c < k + 9; c += 3) {
+            const x = pos[c], y = pos[c + 1], z = pos[c + 2];
+            if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; if (z < z0) z0 = z; if (z > z1) z1 = z;
+          }
+        }
+        geo.setAttribute('normal', new THREE.BufferAttribute(normales, 3));
+        for (const [d, t] of ronds) normales.set(t, d);
         if (ronds.length) geo.userData.ronds = ronds.map(([d, t]) => [d, d + t.length]);
         if (lieux) geo.userData.reunis = { ids: lieux, n: nLieux };
-        geo.computeBoundingBox();
+        geo.boundingBox = new THREE.Box3(new THREE.Vector3(x0, y0, z0), new THREE.Vector3(x1, y1, z1));
         if (parNiveau.some((n, k) => k && n)) {
           const [t, a1, a2, b1, b2] = parNiveau;
           geo.userData.paliers = { pres: [0, a1 + b1 + t], moyen: [a1, b1 + t + a2], loin: [a1 + b1, t + a2 + b2] };

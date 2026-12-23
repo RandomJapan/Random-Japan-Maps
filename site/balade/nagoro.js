@@ -51,9 +51,22 @@ function ligneDouce(pts, n) {
   return L;
 }
 /** Le point de la ligne le plus proche de x, z : sa distance d, sa longueur s, de quel côté on est (c : 1 à l'est, −1 à l'ouest). */
+// (le relief et le sol la demandent près d'un million de fois : pour chaque carré de 8 m, on ne garde que les morceaux de la ligne qui peuvent être les plus proches — la même réponse)
+const VOISINS = new WeakMap(), CARRE = 8;
+function voisinsDe(L, x, z) {
+  let cases = VOISINS.get(L); if (!cases) VOISINS.set(L, cases = new Map());
+  const cle = Math.floor(x / CARRE) * 4096 + Math.floor(z / CARRE); let V = cases.get(cle); if (V) return V;
+  const cx = (Math.floor(x / CARRE) + 0.5) * CARRE, cz = (Math.floor(z / CARRE) + 0.5) * CARRE, D = [];
+  for (let i = 0; i + 1 < L.length; i++) {
+    const a = L[i], b = L[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], f = Math.min(1, Math.max(0, ((cx - a[0]) * dx + (cz - a[1]) * dz) / (dx * dx + dz * dz)));
+    D.push(Math.sqrt((cx - a[0] - f * dx) ** 2 + (cz - a[1] - f * dz) ** 2));
+  }
+  const loin = Math.min(...D) + CARRE * 1.4143; // (deux demi-diagonales du carré)
+  cases.set(cle, V = D.flatMap((d, i) => (d <= loin ? [i] : []))); return V;
+}
 function versLigne(L, x, z) {
   let d2 = Infinity, s = 0, c = 1;
-  for (let i = 0; i + 1 < L.length; i++) {
+  for (const i of voisinsDe(L, x, z)) {
     const a = L[i], b = L[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], vx = x - a[0], vz = z - a[1];
     const f = Math.min(1, Math.max(0, (vx * dx + vz * dz) / (dx * dx + dz * dz))), ex = vx - f * dx, ez = vz - f * dz, q = ex * ex + ez * ez;
     if (q < d2) { d2 = q; s = a[2] + f * (b[2] - a[2]); c = dx * vz - dz * vx < 0 ? 1 : -1; }
