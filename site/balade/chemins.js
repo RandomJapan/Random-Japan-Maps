@@ -98,22 +98,56 @@ export function chercherChemin(monde, de, a, y = Infinity, { pas = 0.5, marge = 
 export const longueur = (P) => P.reduce((s, p, i) => (i ? s + Math.hypot(p[0] - P[i - 1][0], p[1] - P[i - 1][1]) : 0), 0);
 
 /**
+ * Des abris trouvés tout seuls, pour un lieu qui n'en a pas de liste : sous le bord d'un toit (couvert(x, z) : couvert à hauteur de tête, d'après l'image des toits vue d'en haut),
+ * à ciel ouvert d'un côté (ouvert(x, z)), là où l'on tient debout, loin des portes, des panneaux et de ceux qui restent (eviter : [x, z]). passants : ceux qui se promènent ; rien
+ * n'est cherché à plus de portee mètres d'eux. Le chemin, creerRefuges le vérifie.
+ */
+export function trouverAbris(monde, passants, { terrain, couvert, ouvert, eviter = [], portee = 42, max = 6 } = {}) {
+  const trouves = [], DIRS = Array.from({ length: 8 }, (_, k) => [Math.sin((k * Math.PI) / 4), Math.cos((k * Math.PI) / 4)]), CROIX = [[0, 0], [0.35, 0], [-0.35, 0], [0, 0.35], [0, -0.35]];
+  for (const p of passants) {
+    const liste = [], { x: px, z: pz } = p.etat;
+    for (let dz = -portee; dz <= portee; dz += 0.9) for (let dx = -portee; dx <= portee; dx += 0.9) {
+      const x = px + dx, z = pz + dz, d = Math.hypot(dx, dz);
+      if (d < portee && couvert(x, z)) liste.push([d, x, z]);
+    }
+    liste.sort((a, b) => a[0] - b[0]);
+    let n = 0;
+    for (const [d, x, z] of liste) {
+      if (n >= max) break;
+      if (trouves.some((q) => (q.x - x) ** 2 + (q.z - z) ** 2 < 2.6) || eviter.some(([a, b]) => (a - x) ** 2 + (b - z) ** 2 < 3.2)) continue;
+      // (le dehors, à 1,5 m : de ce côté il regarde tomber la pluie ; pas plus loin sous le toit : ce serait dans une maison)
+      const dehors = DIRS.find(([a, b]) => ouvert(x + a * 1.5, z + b * 1.5));
+      if (!dehors || !CROIX.every(([a, b]) => couvert(x + a, z + b))) continue;
+      const sol = terrain(x, z), y = monde.hauteur(x, z, sol + 0.6);
+      if (Math.abs(y - sol) > 0.8 || !CROIX.every(([a, b]) => monde.libre(x + a, z + b, y))) continue;
+      const ex = x + dehors[0] * 1.5, ez = z + dehors[1] * 1.5;
+      if (!monde.libre(ex, ez, monde.hauteur(ex, ez, y + 0.3))) continue;
+      trouves.push({ x, z, cap: Math.atan2(dehors[0], dehors[1]) });
+      n++;
+    }
+  }
+  return trouves;
+}
+
+/**
  * Les habitants d'un lieu et la pluie. passants : ceux de balade.js ({ id, etat, … }) ; abris : [{ x, z, cap (vers où il regarde en attendant), qui (ceux à
  * qui elle est réservée, facultatif) }]. maj(dt, il pleut, joueur) à chaque image de jeu.
  * Un habitant à qui on parle s'arrête (avancerPassant) et reprend son chemin après. Si son chemin est bouché plus de six secondes, il revient à son point sûr.
  */
-export function creerRefuges(monde, passants, abris, { hasard = Math.random, portee = 75, presents = () => [] } = {}) {
+export function creerRefuges(monde, passants, abris, { hasard = Math.random, portee = 75, presents = () => [], tous = passants, causeries = false } = {}) {
+  // (tous : tous ceux du lieu, même ceux qui ne s'abritent pas ; un chemin qui passait à travers quelqu'un d'immobile s'y arrêtait pour toujours)
+  const autour = (g, bougent) => tous.filter((p) => p !== g.p && !p.dedans && (bougent || !p.etat.ronde?.length)).map((p) => [p.etat.x, p.etat.z, 0.68]);
   const gens = passants.filter((p) => !p.fixe && !p.dedans && p.assis == null && !p.quand && abris.some((a) => !a.qui || a.qui.includes(p.id)))
-    .map((p) => ({ p, etat: 'libre', delai: 0, abri: null, essais: 0, recherche: null, aller: null, detours: 0, refus: new Set() }));
+    .map((p) => ({ p, etat: 'libre', delai: 0, abri: null, essais: 0, recherche: null, aller: null, detours: 0, refus: new Set(), envie: 12 + 40 * hasard() }));
   const occupe = new Set();
   let cherche = null; // (une seule recherche à la fois, pour toute la troupe)
   const partir = (g, points, vers, vitesse) => {
     g.etat = vers;
     g.p.etat.trajet = { points: points.slice(1), i: 0, vitesse, bloque: 0 };
   };
-  const choisirAbri = (g) => {
+  const choisirAbri = (g, d0 = portee) => {
     const q = g.p.etat;
-    let mieux = null, d0 = portee;
+    let mieux = null;
     for (const a of abris) {
       if (occupe.has(a) || g.refus.has(a) || (a.qui && !a.qui.includes(g.p.id))) continue;
       const d = Math.hypot(a.x - q.x, a.z - q.z) * (a.qui ? 0.5 : 1);
@@ -121,13 +155,27 @@ export function creerRefuges(monde, passants, abris, { hasard = Math.random, por
     }
     return mieux;
   };
+  // (une causerie : celui qui se promène rejoint quelqu'un qui reste là, à moins de 15 m, et se met devant lui, de côté : on peut toujours parler à l'autre ; ils bavardent une
+  // dizaine de secondes, chacun son tour, puis il reprend sa promenade)
+  const choisirCauserie = (g) => {
+    const q = g.p.etat, l = tous.filter((p) => p !== g.p && !p.fixe && !p.dedans && !p.quand && p.assis == null && !p.etat.ronde?.length && !p.etat.avec && !p.etat.trajet && Math.hypot(p.etat.x - q.x, p.etat.z - q.z) < 15);
+    while (l.length) {
+      const [p] = l.splice(Math.floor(hasard() * l.length), 1), e = p.etat;
+      for (const s of hasard() < 0.5 ? [1, -1] : [-1, 1]) {
+        const a = (e.cap0 ?? e.cap) + s * 0.95, x = e.x + Math.sin(a) * 1.35, z = e.z + Math.cos(a) * 1.35;
+        if (monde.libre(x, z, monde.hauteur(x, z, e.y + 0.3), autour(g, true).filter((c) => c[0] !== e.x || c[1] !== e.z))) return { x, z, cap: a + Math.PI, avec: p, duree: 9 + 6 * hasard() };
+      }
+    }
+    return null;
+  };
+  const taire = (g) => { const a = g.p.etat.avec; if (a) { a.avec = null; a.cause = false; } g.p.etat.avec = null; g.p.etat.cause = false; };
   // (on lui barre la route depuis un moment : il cherche un autre chemin, qui contourne ceux qui sont là ; au bout de trois fois, il revient d'où il vient)
   const detour = (g, but) => {
     const q = g.p.etat, T = q.trajet;
     if (cherche && cherche !== g) return;
     if (!g.recherche) {
       cherche = g;
-      g.recherche = chercherChemin(monde, [q.x, q.z], but, q.y, { autres: [...presents(), ...passants.filter((p) => p !== g.p).map((p) => [p.etat.x, p.etat.z, 0.65])] });
+      g.recherche = chercherChemin(monde, [q.x, q.z], but, q.y, { autres: [...presents(), ...autour(g, true)] });
     }
     const P = g.recherche.avancer();
     if (P === null) return;
@@ -140,12 +188,27 @@ export function creerRefuges(monde, passants, abris, { hasard = Math.random, por
   return {
     gens,
     /** Où en est chacun (pour les essais). */
-    etats: () => Object.fromEntries(gens.map((g) => [g.p.id, g.etat])),
-    maj(dt, pleut) {
+    etats: () => Object.fromEntries(gens.map((g) => [g.p.id, g.abri?.avec ? 'cause' : g.repos && g.etat === 'la' ? 'repos' : g.etat])),
+    set causeries(v) { causeries = v; },
+    maj(dt, pleut, soir = false) {
       for (const g of gens) {
         const q = g.p.etat, T = q.trajet;
         if (g.etat === 'libre' || g.etat === 'dehors') {
-          if (!pleut) { g.delai = 0.4 + 3.6 * hasard(); g.refus.clear(); g.essais = 0; g.etat = 'libre'; continue; }
+          if (!pleut) {
+            g.delai = 0.4 + 3.6 * hasard(); g.refus.clear(); g.essais = 0; g.etat = 'libre';
+            if (!causeries || !q.ronde?.length || q.parle || cherche || (g.envie -= dt) > 0) continue;
+            g.envie = 45 + 60 * hasard();
+            // (le soir et la nuit, plus d'une fois sur deux, il va plutôt se reposer un moment sous un toit, à moins de 25 m)
+            const toit = soir && hasard() < 0.6 ? choisirAbri(g, 25) : null, a = toit || choisirCauserie(g);
+            if (!a) continue;
+            if (toit) { occupe.add(toit); g.repos = 30 + 35 * hasard(); }
+            g.abri = a;
+            g.origine = { x: q.x, z: q.z, cap: q.cap };
+            cherche = g;
+            g.recherche = chercherChemin(monde, [q.x, q.z], [a.x, a.z], q.y, { marge: 8, loin: 5000, autres: autour(g, false) });
+            g.etat = 'cherche';
+            continue;
+          }
           if (g.etat === 'dehors') continue;
           if (q.parle || (g.delai -= dt) > 0 || cherche) continue;
           const a = g.essais < 3 ? choisirAbri(g) : null;
@@ -154,20 +217,30 @@ export function creerRefuges(monde, passants, abris, { hasard = Math.random, por
           occupe.add(a);
           g.origine = { x: q.x, z: q.z, cap: q.cap };
           cherche = g;
-          g.recherche = chercherChemin(monde, [q.x, q.z], [a.x, a.z], q.y);
+          g.recherche = chercherChemin(monde, [q.x, q.z], [a.x, a.z], q.y, { autres: autour(g, false) });
           g.etat = 'cherche';
         } else if (g.etat === 'cherche') {
           const P = g.recherche.avancer();
           if (P === null) continue;
           cherche = null;
           g.recherche = null;
-          if (!P.length || !pleut) { occupe.delete(g.abri); g.refus.add(g.abri); g.abri = null; g.essais++; g.delai = 0.2; g.etat = 'libre'; continue; }
+          if (!P.length || (g.abri.avec ? pleut : !pleut && !g.repos)) { occupe.delete(g.abri); g.refus.add(g.abri); g.abri = null; g.repos = 0; g.essais++; g.delai = 0.2; g.etat = 'libre'; continue; }
           // (on lui a parlé pendant ce temps, ou sa ronde l'a porté plus loin : il part de là où il est)
           g.aller = [[q.x, q.z], ...P.slice(1)];
-          partir(g, g.aller, 'va', Math.max(1.5, q.vitesse * 1.5));
+          partir(g, g.aller, 'va', g.abri.avec || (g.repos && !pleut) ? q.vitesse : Math.max(1.5, q.vitesse * 1.5));
         } else if (g.etat === 'va') {
-          if (!T || T.fini) { q.trajet = null; g.etat = 'la'; g.delai = 3 + 7 * hasard(); q.capVoulu = g.abri.cap ?? null; } else if (T.bloque > 2.5) detour(g, [g.abri.x, g.abri.z]);
+          if (!T || T.fini) { q.trajet = null; g.etat = 'la'; g.delai = g.repos || 3 + 7 * hasard(); q.capVoulu = g.abri.cap ?? null; if (g.abri.avec) { q.avec = g.abri.avec.etat; q.avec.avec = q; g.delai = g.abri.duree; } } else if (g.abri.avec && pleut) { partir(g, [[q.x, q.z], ...g.aller.slice(0, T.i + 1).reverse()], 'revient', 1.6 * q.vitesse); } else if (T.bloque > 2.5) detour(g, [g.abri.x, g.abri.z]);
         } else if (g.etat === 'la') {
+          if (g.abri.avec) {
+            // (chacun son tour ; on parle à l'un des deux : ils s'interrompent)
+            const a = g.abri.avec.etat, k = Math.floor((g.delai + 20) / 2.3) % 2;
+            if (a.parle || q.parle) { a.cause = q.cause = false; } else { q.cause = k === 0; a.cause = k === 1; if ((g.delai -= dt) > 0 && !pleut) continue; }
+            if (q.parle || (a.parle && !pleut)) continue;
+            taire(g);
+            q.capVoulu = null;
+            partir(g, [[q.x, q.z], ...g.aller.slice(0, -1).reverse()], 'revient', q.vitesse * (pleut ? 1.6 : 1));
+            continue;
+          }
           if (pleut) { g.delai = Math.max(g.delai, 2 + 5 * hasard() * dt); continue; }
           if (q.parle || (g.delai -= dt) > 0) continue;
           q.capVoulu = null;
@@ -178,6 +251,7 @@ export function creerRefuges(monde, passants, abris, { hasard = Math.random, por
           q.trajet = null;
           if (g.abri) occupe.delete(g.abri);
           g.abri = null;
+          g.repos = 0;
           g.etat = 'libre';
           g.delai = 1 + 3 * hasard();
           if (!q.ronde && q.cap0 == null) q.capVoulu = g.origine.cap; // (il se remet comme il était ; cap0 : le jeu le fait déjà)
@@ -189,8 +263,9 @@ export function creerRefuges(monde, passants, abris, { hasard = Math.random, por
       for (const g of gens) {
         const q = g.p.etat;
         if (g.etat !== 'libre' && g.etat !== 'dehors' && g.origine) Object.assign(q, { x: g.origine.x, z: g.origine.z, cap: g.origine.cap, v: 0 });
+        taire(g);
         q.trajet = null; q.capVoulu = null;
-        Object.assign(g, { etat: 'libre', delai: 1, abri: null, recherche: null, essais: 0 });
+        Object.assign(g, { etat: 'libre', delai: 1, abri: null, recherche: null, essais: 0, repos: 0 });
         g.refus.clear();
       }
       occupe.clear();

@@ -129,7 +129,7 @@ const DOUX = params.get('style') === 'doux' || (params.get('style') !== 'encre' 
 // compagnon attentif, une rencontre rare (vie.js). En essai : en mode développeur, dans le style doux, aux lieux de VIVANTS seulement ; ailleurs, rien n'en
 // est chargé ni dessiné. ?vie=non : sans (pour comparer) ; ?heure= &meteo= &vent= &rencontre= &graine= : pour les essais. Pour le sortir : VIVANT_EN_ESSAI à false.
 const VIVANT_EN_ESSAI = true;
-const VIVANTS = ['nagoro'];
+const VIVANTS = ['itsukushima', 'aogashima', 'gokayama', 'himeji', 'takachiho', 'kinkakuji', 'beppu', 'motonosumi', 'sanjubutsu', 'udo', 'yakushima', 'tottori', 'tsubosaka', 'iiyama', 'dogo', 'isaniwa', 'nagoro'];
 const VIVANT = DOUX && VIVANTS.includes(LIEU) && (!VIVANT_EN_ESSAI || modeDev()) && params.get('vie') !== 'non' && (!PHOTO || params.has('heure') || params.has('meteo'));
 const VIE = VIVANT ? await import('./vie.js').catch((e) => { console.warn('vie.js', e); return null; }) : null;
 /** Les pièces de tenue qu'on voit : sans celles des lieux en essai, pour un visiteur ; les pièces d'hiver du calendrier de l'Avent de
@@ -439,7 +439,7 @@ function construire() {
     return { ...p, perso, etat: etatP, traits, loin: false };
   });
   const daims = lieu.daims.map((d, i) => {
-    const b = creerDaim({ ...ctx, doux: style.doux }, d.male, [0, 0.95, 0.5, 0.25, 0.7][i] ?? i * 0.37);
+    const b = creerDaim({ ...ctx, doux: style.doux, maillageUni: style.doux ? ctxPerso.maillageUni : null }, d.male, [0, 0.95, 0.5, 0.25, 0.7][i] ?? i * 0.37);
     b.objet.position.set(d.x, lieu.monde.hauteur(d.x, d.z), d.z);
     b.objet.rotation.y = d.cap;
     // (taille : les cerfs de Yakushima sont plus petits, 2026-10-31)
@@ -552,9 +552,11 @@ function construire() {
   // qu'on avait choisi reste noté pour les autres lieux)
   if (lieu.saison) changerSaison(lieu.saison, { tout: true, noter: false });
   else if (aAchete('calendrier')) changerSaison(memoire.lire('baladeSaison') || 'ete', { tout: true });
+  // (le temps vivant : la saison du monde, qui passe tous les trois jours joués ; le calendrier magique garde le dernier mot, sauf chez un lieu à saison fixe)
+  if (VIE && !(aAchete('calendrier') && memoire.lire('baladeSaison'))) { const q = VIE.saisonDuMonde(memoire, LIEU); if (q) changerSaison(q, { tout: true, noter: false }); }
   M.hemiBase.intensite = hemi.intensity;
   M.hemiBase.couleur.copy(hemi.color);
-  if (VIE) M.vie = VIE.installerVie(M, { THREE, rendu, scene, camera, cam, etat, renard, params, memoire, panDe, nuit: NUIT, ctxPerso, changerSaison: (q) => changerSaison(q, { tout: true, noter: false }) });
+  if (VIE) M.vie = VIE.installerVie(M, { THREE, rendu, scene, camera, cam, etat, renard, params, memoire, panDe, nuit: NUIT, ctxPerso, lieu: LIEU, changerSaison: (q) => changerSaison(q, { tout: true, noter: false }) });
   // la brume posée au fond de la vallée (Gokayama), de la couleur de la brume (elle suit la nuit)
   if (lieu.brumeVallee) M.finale.vallee(lieu.brumeVallee, scene.fog.color);
   dimensionner();
@@ -2287,16 +2289,17 @@ function creerVapeurs(lieu) {
   g.setAttribute('opa', new THREE.Float32BufferAttribute(opa, 1));
   const mat = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false,
-    uniforms: { temps: { value: 0 }, hauteurEcran: { value: 300 }, couleur: { value: new THREE.Color('#ffffff') }, ombre: { value: new THREE.Color('#cbd5dc') }, nuit: { value: 0 } },
+    uniforms: { temps: { value: 0 }, hauteurEcran: { value: 300 }, couleur: { value: new THREE.Color('#ffffff') }, ombre: { value: new THREE.Color('#cbd5dc') }, nuit: { value: 0 }, souffle: { value: new THREE.Vector2(0.7, 0) } },
     vertexShader: `
       attribute vec4 prm;
       attribute float opa;
+      uniform vec2 souffle; // (où le vent la pousse ; le temps vivant la fait tourner avec lui)
       uniform float temps, hauteurEcran;
       varying float vAlpha;
       void main() {
         float age = fract(temps * 0.2 + prm.x);
         float g = prm.x * 43.7;
-        vec3 p = position + vec3(sin(g + temps * 0.9) * prm.z * age + age * age * 0.7, age * prm.y, cos(g * 1.3 + temps * 0.7) * prm.z * age);
+        vec3 p = position + vec3(sin(g + temps * 0.9) * prm.z * age + age * age * souffle.x, age * prm.y, cos(g * 1.3 + temps * 0.7) * prm.z * age + age * age * souffle.y);
         vec4 mv = viewMatrix * vec4(p, 1.0);
         gl_Position = projectionMatrix * mv;
         gl_PointSize = min(prm.w * mix(0.3, 1.4, sqrt(age)) * projectionMatrix[1][1] * hauteurEcran * 0.5 / max(-mv.z, 0.1), hauteurEcran * 0.3);
@@ -4415,8 +4418,8 @@ function unPas(qui, cote) {
     // dans le sable et dans la neige, on laisse ses pas (dans la neige, ils restent sept minutes) ; ailleurs,
     // seulement des traces mouillées en sortant de l'eau
     const n = normaleDuSol(x, z), y = solDessine(x, z);
-    if (sol === 'neige') E.empreinte(x, y, z, p.cap, n, sorte, { teinte: -1, force: 1, duree: 420 });
-    else if (sol === 'sable') E.empreinte(x, y, z, p.cap, n, sorte, { teinte: 0.58, force: 0.9, duree: M.lieu.dureePas ?? 30 });
+    if (sol === 'neige') E.empreinte(x, y, z, p.cap, n, sorte, { teinte: -1, force: 1, duree: M.vie ? 420 / (1 + 6 * M.vie.E.neige) : 420 });
+    else if (sol === 'sable') E.empreinte(x, y, z, p.cap, n, sorte, { teinte: 0.58, force: 0.9, duree: (M.lieu.dureePas ?? 30) / (M.vie ? Math.max(1, M.vie.E.vent) : 1) });
     else if (sol === 'estran') E.empreinte(x, y, z, p.cap, n, sorte, { teinte: 0.5, force: 1, duree: 26 });
     else if (o.v > 0.12) E.empreinte(x, y, z, p.cap, n, sorte, { teinte: 0.45, force: o.v * (sol === 'herbe' || sol === 'sousBois' ? 0.5 : 1), duree: 7 });
   }
@@ -4427,7 +4430,7 @@ function pasDansLaNeige(q, cote) {
   const lx = Math.cos(q.cap), lz = -Math.sin(q.cap), fx = Math.sin(q.cap), fz = Math.cos(q.cap);
   const x = q.x + lx * cote * 0.085 + fx * 0.12, z = q.z + lz * cote * 0.085 + fz * 0.12;
   if (!dansLaCarte(x, z) || sousLesPieds(x, z, q.y).sol !== 'neige') return;
-  M.effets.empreinte(x, solDessine(x, z), z, q.cap, normaleDuSol(x, z), cote > 0 ? 0 : 1, { teinte: -1, force: 1, duree: 420 });
+  M.effets.empreinte(x, solDessine(x, z), z, q.cap, normaleDuSol(x, z), cote > 0 ? 0 : 1, { teinte: -1, force: 1, duree: M.vie ? 420 / (1 + 6 * M.vie.E.neige) : 420 });
 }
 
 /**
@@ -4557,7 +4560,7 @@ function vivre(dt, temps, pasJoueur, pasKon) {
   M.bruitage.ambiance({
     vent, feuilles, vagues: oreille.mer.vagues, panVagues: oreille.mer.pan, vapeur: Math.min(1, vapeur), panVapeur, nuit: M.nuit.v, oiseau, no,
     panNo: sc ? panDe(sc.x, sc.z) : 0, scene: sc?.son || 'no', eauSon: L.eau?.son || 'vagues', ruisseau, panRuisseau, grenouilles,
-    grenouilleSon: L.sonGrenouilles || 'grenouilles', cascade, panCascade, semi, ...(M.vie ? M.vie.sons(x, z, etat.y, dialogue.ouvert()) : null),
+    grenouilleSon: L.sonGrenouilles || 'grenouilles', cascade, panCascade, semi, ...(M.vie ? M.vie.sons(x, z, etat.y, dialogue.ouvert(), feuilles) : null),
   }, d);
   M.musique.maj(M.nuit.v, 1 - 0.8 * no);
 }
@@ -4633,15 +4636,17 @@ function dessiner(dt, temps) {
     let regard = null;
     const vx = etat.x - p.etat.x, vz = etat.z - p.etat.z;
     if (vx * vx + vz * vz < 9 && !p.fixe) { const a = Math.atan2(Math.sin(Math.atan2(vx, vz) - p.etat.cap), Math.cos(Math.atan2(vx, vz) - p.etat.cap)); if (Math.abs(a) < 1.7) regard = Math.max(-0.95, Math.min(0.95, a)); }
-    const pied = p.perso.animer(dtp, p.etat.v, temps + p.x, { cap: p.etat.cap, regard, parle: p.etat.parle });
+    // (le temps vivant : deux habitants qui bavardent se regardent ; chemins.js)
+    else if (p.etat.avec) { const a = Math.atan2(p.etat.avec.x - p.etat.x, p.etat.avec.z - p.etat.z) - p.etat.cap; regard = Math.max(-0.95, Math.min(0.95, Math.atan2(Math.sin(a), Math.cos(a)))); }
+    const pied = p.perso.animer(dtp, p.etat.v, temps + p.x, { cap: p.etat.cap, regard, parle: p.etat.parle || p.etat.cause });
     // (l'hiver du calendrier : les passants aussi laissent leurs pas dans la neige)
     if (pied && p.etat.v > 0.2 && M.mats.saisons.value.z > 0.5) pasDansLaNeige(p.etat, pied);
   }
   // la nuit, les daims se couchent (chacun à son tour)
   for (const d of M.daims) {
-    const voulu = M.nuit.v > 0.5 ? 1 : 0;
+    const voulu = M.nuit.v > 0.5 && !(d.mouv?.v > 0) ? 1 : 0;
     d.couche += Math.sign(voulu - d.couche) * Math.min(Math.abs(voulu - d.couche), dt * d.vitesseCouche);
-    d.b.animer(dt, temps, lisse(0, 1, d.couche));
+    d.b.animer(dt, temps, lisse(0, 1, d.couche), d.mouv);
   }
   // les mouettes : leurs cris, plus doux de loin (ni pendant le départ, ni sur une image fixe)
   if (M.mouettes) {

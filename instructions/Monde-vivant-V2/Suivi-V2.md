@@ -62,8 +62,8 @@ Vus en plus, à la demande du propriétaire : **meshoptimizer** (installé, à e
 
 ## 3. Le plan
 
-1. **Lot 1, la promenade à Nagoro** : la lumière du soir, l'averse, le vent, l'abri des habitants, Kon sur le pont, le kappa. ← *ici*
-2. **Lot 2, les autres lieux** : le même état du monde partout, les saisons, les routines, la Yuki-onna à Iiyama, le kasa-obake à Beppu.
+1. **Lot 1, la promenade à Nagoro** : la lumière du soir, l'averse, le vent, l'abri des habitants, Kon sur le pont, le kappa. **Fait.**
+2. **Lot 2, les autres lieux** : le même état du monde partout, les saisons, les routines, la Yuki-onna à Iiyama, le kasa-obake à Beppu. **Fait.**
 3. **Lot 3, la fluidité** : les huit optimisations, chacune mesurée avant et après.
 
 ## 4. Lot 1 : la promenade à Nagoro
@@ -129,8 +129,73 @@ Tsubosaka-dera, le lieu le plus coûteux, n'a pas de temps vivant : versions alt
 
 **Prochaine action :** le lot 2, les autres lieux : l'heure et la météo partagées, puis la dame des neiges à Iiyama et l'ombrelle à Beppu.
 
-## 5. Journal
+## 5. Lot 2 : les autres lieux
+
+### Ce qu'on voit
+
+- **Les 17 lieux partagent la même heure et leur météo.** Quitter Nagoro au crépuscule, c'est arriver à Beppu au crépuscule. Chaque lieu a son climat selon la saison. Les abris sont trouvés tout seuls, en regardant le lieu d'en haut : partout, il fait sec sous un toit.
+- **Les saisons du monde.** Tous les trois jours joués, au chargement suivant : cerisiers, verts d'été, rouges d'automne, branches d'hiver. Iiyama garde sa fête de la neige.
+- **Les habitants.** Ils se promènent, travaillent à leur poste, se rejoignent pour bavarder chacun son tour, vont se reposer sous un toit le soir, s'abritent quand il pleut. On peut toujours leur parler.
+- **Les daims d'Itsukushima et de Yakushima.** Au pas, ils nous regardent. Si l'on court vers eux, ils s'écartent, puis reviennent chez eux.
+- **Le vent tourne lentement**, et tout le suit : arbres, herbe, drapeaux, pétales, cheveux, vapeur de Beppu.
+- **Les sons suivent l'heure et la saison** : cigales aux heures chaudes de l'été, grillons la nuit (jamais l'hiver), oiseaux qui se taisent la nuit et reprennent à l'aube.
+- **Les traces.** Dans la neige, elles se comblent sept fois plus vite sous les flocons ; à Tottori, le vent les efface.
+- **La dame des neiges, à Iiyama** : la nuit, sous une faible neige. Une traînée blanche, elle passe, regarde, salue, s'efface.
+- **L'ombrelle à un œil, à Beppu** : au crépuscule, après la pluie. Elle tressaille sous l'auvent, ouvre l'œil, bondit deux fois et disparaît dans la vapeur.
+
+Comme pour le kappa : une chance sur quatre, une seule à la fois, dix minutes jouées avant un nouveau tirage, rien à gagner, rien d'écrit nulle part. Ce sont des scènes imaginées pour le jeu, pas des légendes de ces lieux.
+
+### Les fichiers
+
+| Fichier | Rôle |
+|---|---|
+| `site/balade/vivants.js` | ce que chaque lieu déclare : climat, saison fixe, rencontre |
+| `site/balade/faune.js` | les daims en liberté |
+| `site/balade/rencontres.js` | la dame des neiges et l'ombrelle (chargé seulement là où il sert) |
+| `site/balade/chemins.js` | abris trouvés tout seuls, causeries, repos |
+
+Outils : `temps_lieux.py` (les 17 lieux), `recette_lot2.py` (les tests T, A, S, B, Y et R01), `faune.py`, `rencontre.py`.
+
+Adresses d'essai, en mode développeur : `?lieu=iiyama&heure=21&meteo=neige&rencontre=oui` ; `?lieu=beppu&heure=17&apres=5&rencontre=oui` ; `?lieu=itsukushima&heure=10`.
+
+### Les contrôles
+
+- **Les visiteurs ne voient aucun changement** : 42 vues de 14 lieux, 0 pixel de différence, et aucun des fichiers de la V2 n'est chargé.
+- **Nagoro rejoué en entier** : 50 étapes, 0 défaut. Les tests du lot 1 passent toujours.
+- **Les 17 lieux ouverts** : aucune erreur ; abri et retour vérifiés partout où quelqu'un se promène. À Beppu et à Takachiho, aucun toit n'est assez près : les promeneurs restent dehors.
+- **La grille** : 23 tests conformes sur 33, 10 non testés (l'écoute, le lot 3, les vrais téléphones).
+
+Défauts trouvés et corrigés : deux promeneurs bloqués pour toujours derrière quelqu'un d'immobile ; aucun abri trouvé dans quatre lieux ; la dame des neiges invisible sur la neige ; l'ombrelle trop petite et cachée par un poteau ; les oiseaux muets à l'aube.
+
+### Les mesures
+
+Mêmes conditions que le lot 1 ; « avant » = le lot 1, où ces trois lieux n'avaient pas de temps vivant.
+
+| | Avant | Après |
+|---|---|---|
+| Itsukushima, images par seconde (deux passages) | 179 / 179 | 179 / 179 |
+| Beppu | 175 / 179 | 175 / 179 |
+| Iiyama | 179 / 179 | 175 / 91 |
+| Intervalles de 2 s sous 29 images par seconde, les trois lieux | 0 | 0 |
+| Temps de calcul ajouté par image (versions alternées, processeur ralenti 4 fois) | | + 0,2 à 0,6 ms, sur 33 |
+| Carte graphique par image, temps clair, mode Équilibré : Itsukushima / Beppu / Iiyama | 0,34 / 0,40 / 0,33 ms (réglage automatique) | 0,37 / 0,40 / 0,32 ms |
+| La même sous la pluie ou la neige | | 0,43 / 0,45 / 0,36 ms |
+| La même en mode Économie, sous la pluie ou la neige | | 0,33 / 0,33 / 0,30 ms |
+| Délai avant de pouvoir jouer : Itsukushima / Beppu / Iiyama | 6,0 / 16,0 / 15,8 s | 6,9 / 17,6 / 18,6 s |
+
+Le passage à 91 images par seconde à Iiyama ne s'explique pas par le jeu : son temps de calcul était à 9,4 ms contre 8,1. Sous la neige, 0 à 6 pauses de plus de 100 ms selon le passage ; relevées fonction par fonction, aucune ne vient du temps vivant, et un logiciel de montage occupait le PC. À revérifier sur un téléphone.
+
+### Ce qui reste
+
+- **Le lieu met 1 à 3 secondes de plus à s'ouvrir** sur un processeur ralenti : c'est le premier travail du lot 3.
+- L'écoute des ambiances, à l'oreille, dans les cinq lieux de la grille.
+- Aucun vrai téléphone n'a été essayé.
+
+**Prochaine action :** le lot 3. Première trouvaille : visiter un lieu télécharge aujourd'hui le code des dix-sept.
+
+## 6. Journal
 
 - 2026-12-23 · tri des 15 dépôts (aucune bibliothèque ajoutée), mesures de départ, lot 1 fini à Nagoro en mode développeur. Prochaine étape : le lot 2, les autres lieux.
+- 2026-12-23 (soir) · lot 2 fini dans les 17 lieux, en mode développeur : heure et météo partagées, saisons du monde, causeries et repos, daims, vent qui tourne, sons selon l'heure, dame des neiges, ombrelle. Prochaine étape : le lot 3, la fluidité, en commençant par le chargement.
 
 

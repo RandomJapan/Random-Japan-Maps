@@ -4542,7 +4542,7 @@ export function creerDaim(ctx, male = false, decalage = 0) {
       .fut(genou, [x, 0.04, z + 0.01], 0.026, 0.02, PATTE, 6)
       .ovale(0.03, P.noir, { x, y: 0.025, z: z + 0.02, sy: 0.75, sz: 1.2 }, 6);
   }
-  corps.add(maillage(doux ? doux.corps : c.fin(0, false)));
+  if (!doux || !ctx.maillageUni) corps.add(maillage(doux ? doux.corps : c.fin(0, false)));
   // le cou part de l'épaule, vers l'avant et le haut ; pour brouter, il pivote jusqu'au sol. La tête : le crâne, le
   // museau qui s'affine, la truffe noire et la bouche, la gorge claire ; les yeux sombres et leur reflet ; les grandes
   // oreilles bordées de sombre, claires dedans ; le mâle a des bois à trois pointes (comme les cerfs sika)
@@ -4568,18 +4568,35 @@ export function creerDaim(ctx, male = false, decalage = 0) {
         .fut([s * 0.07, 0.52, 0.35], [s * 0.1, 0.56, 0.45], 0.011, 0.005, B, 5);
     }
   }
-  const cou = pivot(ctx, 0, 0.86, 0.3, maillage(doux ? doux.cou : t.fin(0, false)));
+  // (le style doux, 2026-12-23 : d'un seul maillage, les quatre pattes à part ; il marche, il court)
+  const uni = doux && ctx.maillageUni, cou = pivot(ctx, 0, 0.86, 0.3, ...(uni ? [] : [maillage(doux ? doux.cou : t.fin(0, false))]));
   corps.add(cou);
+  const pattes = uni ? doux.hanches.map(([x, y, z]) => { const g = new THREE.Group(); g.position.set(x, y, z); corps.add(g); return g; }) : [];
+  if (uni) {
+    corps.clear(); corps.add(cou, ...pattes);
+    racine.updateMatrixWorld(true);
+    const os = [corps, cou, ...pattes], un = new THREE.Matrix4();
+    racine.add(ctx.maillageUni([{ geo: doux.tronc.geometrie, matrice: un, os: 0 }, { geo: doux.cou.geometrie, matrice: cou.matrixWorld.clone(), os: 1 }, ...doux.pattes.map((q, i) => ({ geo: q.geometrie, matrice: un, os: 2 + i }))], os, os.map((g) => g.matrixWorld.clone().invert()), racine));
+  }
+  let phase = 0;
   return {
     objet: racine,
     /** couche : 0 debout, 1 couché (la nuit ; il somnole, la tête tournée sur le côté). */
-    animer(dt, temps, couche = 0) {
+    animer(dt, temps, couche = 0, mouv = null) {
+      if (mouv && pattes.length) {
+        // (la foulée suit la vitesse : le pied ne glisse pas ; au trot, les pattes avancent en diagonale ; mouv : faune.js, { v, vers, eveil })
+        const A = mouv.v > 0.05 ? Math.min(0.62, 0.3 + 0.075 * mouv.v) : 0, taille = racine.scale.x;
+        if (A) phase += (mouv.v * dt * 2 * Math.PI) / (4 * 0.72 * Math.sin(A) * taille);
+        pattes.forEach((g, i) => { const vise = A * Math.sin(phase + (i === 0 || i === 3 ? 0 : Math.PI)); g.rotation.x += (vise - g.rotation.x) * Math.min(1, dt * (A ? 24 : 9)); });
+      }
+      const eveil = mouv ? mouv.eveil * (1 - 0.5 * couche) : 0, bond = mouv ? Math.min(1, mouv.v / 4.6) : 0;
       // il broute : le cou descend, reste, remonte ; une oreille qui bouge
       const cycle = (temps * 0.25 + decalage) % 1;
-      const bas = cycle < 0.45 ? Math.min(1, cycle / 0.08) : Math.max(0, 1 - (cycle - 0.45) / 0.1);
-      corps.position.y = -0.57 * couche;
+      const bas = (cycle < 0.45 ? Math.min(1, cycle / 0.08) : Math.max(0, 1 - (cycle - 0.45) / 0.1)) * (1 - eveil);
+      corps.position.y = -0.57 * couche + 0.07 * bond * Math.abs(Math.sin(phase));
       cou.rotation.x = (1.85 * bas + Math.sin(temps * 3 + decalage * 7) * 0.03 * bas) * (1 - couche) + (0.75 + Math.sin(temps * 0.6 + decalage * 4) * 0.04) * couche;
       cou.rotation.y = 0.25 * Math.sin(temps * 0.4 + decalage * 5) * (1 - bas) * (1 - couche) + (decalage > 0.45 ? 0.6 : -0.6) * couche;
+      if (eveil > 0.001) { cou.rotation.y += (mouv.vers - cou.rotation.y) * eveil; cou.rotation.x += (-0.12 - 0.1 * bond - cou.rotation.x) * eveil * (1 - 0.6 * couche); }
     },
   };
 }

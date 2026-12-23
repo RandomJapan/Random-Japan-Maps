@@ -64,6 +64,22 @@ ROULER = """([pts, vise, duree]) => new Promise((fin) => {
   };
   requestAnimationFrame(f); })"""
 TEMOIN = "() => { const m = []; for (let k = 0; k < 9; k++) { const t = performance.now(); let x = 0; for (let i = 0; i < 4e6; i++) x += Math.sqrt(i) * 1e-9; m.push(performance.now() - t + x * 0); } return m.sort((a, b) => a - b)[4]; }"
+PROFIL = '--profil' in ARGS
+def longues(P, r):
+    """--profil : les images de plus de 80 ms du trajet, et les fonctions qui les occupent (« (program) » seul : la carte graphique, une forme de lumière compilée)."""
+    N = {n['id']: n for n in P['nodes']}; pere = {c: n['id'] for n in P['nodes'] for c in n.get('children', [])}; h, inst = P['startTime'], []
+    for s, dt in zip(P['samples'], P['timeDeltas']): h += dt; inst.append(((h - P['startTime']) / 1000, s, dt / 1000))
+    fin = 0
+    for d, m in zip(r['t'], r['mode']):
+        fin += d
+        if d < 80 or fin < 500: continue
+        C = {}
+        for t0, s, dt in inst:
+            if fin - d - 40 <= t0 <= fin + 120:
+                noms, k = [], s
+                while k in N and len(noms) < 6: f = N[k]['callFrame']; noms.append(f"{f['functionName'] or '·'}:{f['url'].split('/')[-1].split('?')[0]}:{f['lineNumber'] + 1}"); k = pere.get(k)
+                if not noms[0].startswith('(idle'): C[' < '.join(noms)] = C.get(' < '.join(noms), 0) + dt
+        print(f'   {d:.0f} ms à {fin / 1000:.1f} s, mode {m}'); [print(f'      {v:6.1f}', q[:260]) for q, v in sorted(C.items(), key=lambda e: -e[1])[:6]]
 AVANT = {}
 if REF:
     git = lambda *q: subprocess.run(['git', '-C', str(DEPOT), *q], capture_output=True).stdout
@@ -91,7 +107,7 @@ with sync_playwright() as pw:
                     if not p.evaluate("document.querySelector('.dialogue').hidden"): p.locator('.bouton-a').dispatch_event('pointerdown')
                 but, vise = BUTS.get(lieu, (None, None)); ch = p.evaluate(CHEMIN, but); p.wait_for_timeout(2000)
                 M = lambda: {m['name']: m['value'] for m in cdp.send('Performance.getMetrics')['metrics']}
-                w0 = p.evaluate(TEMOIN); m0 = M(); r = p.evaluate(ROULER, [ch, vise, DUREE]); m1 = M(); w1 = p.evaluate(TEMOIN)
+                w0 = p.evaluate(TEMOIN); m0 = M(); PROFIL and (cdp.send('Profiler.enable'), cdp.send('Profiler.setSamplingInterval', {'interval': 1000}), cdp.send('Profiler.start')); r = p.evaluate(ROULER, [ch, vise, DUREE]); PROFIL and longues(cdp.send('Profiler.stop')['profile'], r); m1 = M(); w1 = p.evaluate(TEMOIN)
                 t = [x for x, m in zip(r['t'][5:], r['mode'][5:]) if m != 'carte']; tri = sorted(t); N = len(t)
                 # (les périodes de 2 s : dans l'ordre, sans celles où la carte est ouverte)
                 lentes, s, c = 0, 0, 0

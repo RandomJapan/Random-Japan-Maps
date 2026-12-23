@@ -27,13 +27,14 @@ export function creerChutes(THREE, abri) {
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(base, 3));
   geo.setAttribute('prm', new THREE.BufferAttribute(prm, 4));
-  const u = { temps: { value: 0 }, oeil: { value: new THREE.Vector3() }, sorte: { value: 0 }, force: { value: 0 }, focale: { value: 800 }, nuit: { value: 0 }, boite: { value: new THREE.Vector3(...BOITE) }, derive: { value: new THREE.Vector2() }, ...abri };
+  const u = { temps: { value: 0 }, oeil: { value: new THREE.Vector3() }, sorte: { value: 0 }, force: { value: 0 }, focale: { value: 800 }, nuit: { value: 0 }, boite: { value: new THREE.Vector3(...BOITE) }, derive: { value: new THREE.Vector2() }, part: { value: 1 }, ...abri };
   const points = new THREE.Points(geo, new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, uniforms: u,
     vertexShader: `
       attribute vec4 prm;
       uniform float temps, sorte, focale, force;
       uniform vec3 oeil, boite;
+      uniform float part; // (la neige qui tombe plus ou moins fort : la part des flocons)
       uniform vec2 derive; // (le temps vivant : de combien le vent des arbres les a poussés, en plus)
       varying vec4 vPrm;
       varying float vAlpha;
@@ -48,7 +49,7 @@ export function creerChutes(THREE, abri) {
         vec4 mv = viewMatrix * vec4(p, 1.0);
         gl_Position = projectionMatrix * mv;
         float t = sorte > 2.5 ? 0.07 : 0.11;
-        gl_PointSize = force > 0.001 ? clamp(t * prm.z * focale / max(-mv.z, 0.5), 1.0, 40.0) : 0.0;
+        gl_PointSize = force > 0.001 && (sorte < 2.5 || prm.w <= part) ? clamp(t * prm.z * focale / max(-mv.z, 0.5), 1.0, 40.0) : 0.0;
         // ils s'effacent au bord de la boîte (on ne les voit pas apparaître) et tout près de l'œil
         // (l'abri, regardé 40 cm plus bas : sa marge, de 20 à 60 cm, en laissait flotter sous le plafond ; gymnase de Nagoro, 2026-12-16)
         vec3 q = abs(p - oeil) / (boite * 0.5);
@@ -101,6 +102,8 @@ export function creerChutes(THREE, abri) {
     densite(k) { geo.setDrawRange(0, Math.round(N * k)); },
     /** Le vent les pousse de x, z mètres de plus (à chaque image ; la boîte où ils tombent se répète, le compte aussi). */
     pousser(x, z) { const d = u.derive.value; d.set((d.x + x) % BOITE[0], (d.y + z) % BOITE[2]); },
+    /** La part des flocons qui tombent (0 à 1 ; le temps vivant). */
+    neige(k) { u.part.value = k; },
     /** La saison (SAISONS) : ce qui tombe change en fondu. */
     regler(saison) { sorteVoulue = Math.max(0, SAISONS.indexOf(saison)); voulue = sorteVoulue ? 1 : 0; },
     maj(dt, temps, oeil, focale, nuit) {

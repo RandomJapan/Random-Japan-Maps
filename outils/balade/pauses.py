@@ -4,7 +4,7 @@ les fonctions qui les occupent.
 import json
 from commun import Balade, opt, sync_playwright, ARGS, PORT
 LIEU, CPU = ARGS[0], float(opt('--cpu', '4'))
-CAS = {'pluie': ("balade.vie.forcer({ meteo: 'averse', net: false })", 24), 'eclaircie': ("balade.vie.forcer({ meteo: 'clair', net: false })", 8), 'vent': ("balade.vie.forcer({ vent: 1 })", 5), 'soir': ("balade.vie.T.allerA(19.5, 5)", 8), 'rencontre': ("balade.vie.forcer({ heure: 18, apres: 20, rencontre: true })", 8)}
+CAS = {'rien': ("0", 5), 'neige': ("balade.vie.forcer({ meteo: 'neige', net: false })", 24), 'pluie': ("balade.vie.forcer({ meteo: 'averse', net: false })", 24), 'eclaircie': ("balade.vie.forcer({ meteo: 'clair', net: false })", 8), 'vent': ("balade.vie.forcer({ vent: 1 })", 5), 'soir': ("balade.vie.T.allerA(19.5, 5)", 8), 'rencontre': ("balade.vie.forcer({ heure: 18, apres: 20, rencontre: true })", 8)}
 with sync_playwright() as pw:
     b = Balade(pw, lieu=LIEU); p = b.p
     p.goto(f"http://localhost:{PORT}/balade/?lieu={LIEU}&perso=fille&langue=fr&compagnon=kon&qualite=equilibre&heure=15&meteo=clair&graine=7&rencontre=non")

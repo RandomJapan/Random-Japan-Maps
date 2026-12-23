@@ -11,11 +11,13 @@ import { lisse } from './temps-vivant.js';
 const PI = Math.PI, ecartAngle = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
 const groupe = (THREE, p, parent) => { const g = new THREE.Group(); g.position.set(...p); parent.add(g); return g; };
 /** Un seul maillage pour tout le corps, dans une matière à elle qui sait s'effacer grain par grain (comme de la neige, ou de la vapeur). */
-function assembler(ctx, racine, os, morceaux) {
+function assembler(ctx, racine, os, morceaux, eclat = 0) {
   racine.updateMatrixWorld(true);
   const place = (g) => g.matrixWorld.clone(), peau = ctx.maillageUni(morceaux.map(([a, g, k]) => ({ geo: k ? a.fin(0, false).geometrie.scale(k, k, k) : a.fin(0, false).geometrie, matrice: place(g), os: os.indexOf(g) })), os, os.map((g) => place(g).invert()), racine);
   const m = peau.material, n = m.clone();
-  n.onBeforeCompile = m.onBeforeCompile; n.customProgramCacheKey = () => `${m.customProgramCacheKey()}|efface`;
+  // (eclat : une clarté à elle, pour qu'une silhouette blanche se détache de la neige, la nuit)
+  n.onBeforeCompile = (s, rendu) => { m.onBeforeCompile(s, rendu); if (eclat) s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * ${eclat.toFixed(3)};`); };
+  n.customProgramCacheKey = () => `${m.customProgramCacheKey()}|efface${eclat}`;
   n.alphaHash = true;
   peau.material = n; peau.receiveShadow = false;
   racine.add(peau);
@@ -46,19 +48,19 @@ function corpsYuki(ctx) {
   const places = yeuxSur(crane, 0.42, -0.02, 0.8), yeux = places.map((q) => { const g = groupe(THREE, q.p, tete); g.rotation.set(...q.r); return g; }), contents = places.map((q) => { const g = groupe(THREE, q.p, tete); g.rotation.set(...q.r); return g; });
   const manche = (s) => { const a = atelier(); return a.piece(new THREE.SphereGeometry(1, 16, 12), B, { deformer: (x, y, z) => { const b = 0.5 - 0.5 * y; return [x * (0.05 + 0.035 * b), -0.16 + y * 0.19, z * (0.055 + 0.085 * b * b) - 0.03 * b]; }, parSommet: (x, y) => [BL, B, rampe(-0.33, -0.1, y)] }).ovale(0.036, PEAU, { x: s * 0.004, y: -0.335, z: 0.03, sy: 1.1, sz: 0.8 }, 10); };
   const os = [corps, tete, ...bras, ...yeux, ...contents];
-  const F = assembler(ctx, racine, os, [[k, corps], [t, tete], [manche(-1), bras[0]], [manche(1), bras[1]], ...places.map((q, i) => [oeil(atelier(), i ? 1 : -1, { k: q.k, noir: '#33426b' }), yeux[i]]), ...places.map((q, i) => [oeilContent(THREE, atelier()), contents[i], q.k * 0.95])]);
+  const F = assembler(ctx, racine, os, [[k, corps], [t, tete], [manche(-1), bras[0]], [manche(1), bras[1]], ...places.map((q, i) => [oeil(atelier(), i ? 1 : -1, { k: q.k, noir: '#33426b' }), yeux[i]]), ...places.map((q, i) => [oeilContent(THREE, atelier()), contents[i], q.k * 0.95])], 0.42);
   return { racine, corps, tete, bras, yeux, contents, ...F };
 }
 
 // ---------------------------------------------------------------- L'ombrelle à un œil
 /** 1,2 m : une vieille ombrelle de papier huilé à demi fermée, un grand œil, une langue, une jambe et sa geta. */
 function corpsOmbrelle(ctx) {
-  const { THREE, atelier } = ctx, PA = '#b8553f', PAF = '#7f3429', CLAIR = '#ecd9a8', BOIS = '#8a6238', PEAU = '#f3c9a4', N = 12;
+  const { THREE, atelier } = ctx, PA = '#d9532f', PAF = '#93331f', CLAIR = '#f7e6b4', BOIS = '#8a6238', PEAU = '#f3c9a4', N = 12;
   const racine = new THREE.Group(), corps = groupe(THREE, [0, 0, 0], racine), haut = groupe(THREE, [0, 0.42, 0], corps), jambe = groupe(THREE, [0, 0.44, 0], corps), oeilG = groupe(THREE, [0, 0.27, 0.183], haut), paupiere = groupe(THREE, [0, 0.27, 0.183], haut), langue = groupe(THREE, [0, 0.115, 0.232], haut);
   oeilG.rotation.x = paupiere.rotation.x = -0.24;
   // la toile : un cône à douze pans qui gonfle un peu, creusé entre les baleines ; une bande claire au bord
   const rayonA = (h) => 0.012 + 0.245 * (1 - h) ** 0.8 + 0.02 * Math.sin(PI * h), pli = (a) => 1 - 0.075 * (0.5 - 0.5 * Math.cos(a * N)), c = atelier();
-  c.piece(new THREE.CylinderGeometry(1, 1, 1, 72, 14, true), PA, { deformer: (x, y, z) => { const h = y + 0.5, a = Math.atan2(x, z), r = rayonA(h) * pli(a); return [Math.sin(a) * r, 0.02 + h * 0.66, Math.cos(a) * r]; }, parSommet: (x, y) => (y < 0.075 ? [CLAIR, CLAIR, 0] : y > 0.12 && y < 0.15 ? [CLAIR, CLAIR, 0] : [PAF, PA, rampe(0.05, 0.6, y)]) });
+  c.piece(new THREE.CylinderGeometry(1, 1, 1, 72, 14, true), PA, { deformer: (x, y, z) => { const h = y + 0.5, a = Math.atan2(x, z), r = rayonA(h) * pli(a); return [Math.sin(a) * r, 0.02 + h * 0.66, Math.cos(a) * r]; }, parSommet: (x, y) => (y < 0.15 ? [CLAIR, CLAIR, 0] : y > 0.12 && y < 0.15 ? [CLAIR, CLAIR, 0] : [PAF, PA, rampe(0.05, 0.6, y)]) });
   c.piece(new THREE.CircleGeometry(0.25, 36), PAF, { y: 0.035, rx: PI / 2, trait: false });
   for (let i = 0; i < N; i++) { const a = (i / N) * 2 * PI, p = (h) => { const r = rayonA(h) + 0.003; return [Math.sin(a) * r, 0.02 + h * 0.66, Math.cos(a) * r]; }; c.tube([p(0), p(0.3), p(0.65), p(0.97)], 0.005, BOIS, { cotes: 4, pas: 10, trait: false }); }
   c.cylindre(0.02, 0.028, 0.09, 10, BOIS, { y: 0.71 }).cylindre(0.046, 0.03, 0.03, 12, PAF, { y: 0.67 });
@@ -93,7 +95,7 @@ const alleur = (S) => (e) => { S.etape = e; S.t = 0; S.signes = 0; S.journal.pus
  * Une traînée de neige court au ras du sol, derrière la sculpture ; elle en sort, regarde, salue, et la neige l'emporte ; plus vite si l'on court vers elle.
  */
 export function creerYuki(ctx, o) {
-  const F = corpsYuki(ctx), K = o.taille ?? 1.12, objet = new ctx.THREE.Group(), S = etat(), aller = alleur(S), [A, B] = o.chemin;
+  const F = corpsYuki(ctx), K = o.taille ?? 1.4, objet = new ctx.THREE.Group(), S = etat(), aller = alleur(S), [A, B] = o.chemin;
   F.racine.scale.setScalar(K); objet.add(F.racine); objet.visible = false;
   let v = 0, rit = 0, cligne = 0, prochain = 2, vite = 1;
   const favorable = (c) => c.phase === 'nuit' && c.E.neige > 0.05 && c.E.brume < 0.75;

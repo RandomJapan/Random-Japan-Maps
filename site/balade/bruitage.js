@@ -62,7 +62,7 @@ const V = {
   // (Iiyama) la torche du grand tengu qui s'abat, le grand feu qui prend et ceux qui lui répondent (oiseau())
   torche: 0.085, feu: 0.1,
   // (le temps vivant, 2026-12-23) l'averse dehors, l'averse sur un toit ; un clapot dans la rivière (oiseau())
-  pluie: 0.017, pluieToit: 0.015, clapot: 0.12,
+  pluie: 0.017, pluieToit: 0.015, clapot: 0.12, souffle: 0.16, toc: 0.1,
 };
 const lisse = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 
@@ -242,7 +242,7 @@ export function creerBruitage({ oiseaux = [], ambiances = [], betes = [], extras
       regler();
       prochainOiseau -= dt;
       if (prochainOiseau <= 0) {
-        prochainOiseau = 28 + Math.random() * 45;
+        prochainOiseau = (28 + Math.random() * 45) * (actuel.rythme ?? 1);
         if (actuel.oiseau && actuel.nuit < 0.3 && !(actuel.pluie > 0.35)) jouer(`oiseau/${actuel.oiseau}`, { gain: V.oiseau * (0.6 + 0.4 * Math.random()), pan: (Math.random() - 0.5) * 1.4, vitesse: 0.97 + Math.random() * 0.06 });
       }
     },

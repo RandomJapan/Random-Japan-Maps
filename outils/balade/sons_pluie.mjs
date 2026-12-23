@@ -4,7 +4,7 @@ import { fabriquer } from '../../site/balade/bruitage-calcul.js';
 const src = readFileSync(new URL('../../site/balade/bruitage.js', import.meta.url), 'utf8'), vol = (n) => Number(src.match(new RegExp(`\\b${n}: \\[?([0-9.]+)`))?.[1]);  // (ventDoux : [au calme, en rafale] ; au calme)
 const sr = 44100, dB = (x) => (20 * Math.log10(Math.max(1e-9, x))).toFixed(1), rms = (x, a = 0, b = x.length) => { let s = 0; for (let i = a; i < b; i++) s += x[i] * x[i]; return Math.sqrt(s / (b - a)); };
 let defauts = 0;
-for (const [quoi, nom] of [['boucle/riviere', 'riviere'], ['boucle/ventDoux', 'ventDoux'], ['boucle/pluie', 'pluie'], ['boucle/pluieToit', 'pluieToit'], ['oiseau/clapot', 'clapot']]) {
+for (const [quoi, nom] of [['boucle/riviere', 'riviere'], ['boucle/ventDoux', 'ventDoux'], ['boucle/pluie', 'pluie'], ['boucle/pluieToit', 'pluieToit'], ['oiseau/clapot', 'clapot'], ['oiseau/souffle', 'souffle'], ['oiseau/toc', 'toc']]) {
   const t0 = performance.now(), C = fabriquer(quoi, sr), x = C[0], ms = performance.now() - t0, V = vol(nom);
   let pic = 0, saut = 0; for (let i = 0; i < x.length; i++) { pic = Math.max(pic, Math.abs(x[i])); if (i) saut = Math.max(saut, Math.abs(x[i] - x[i - 1])); }
   const boucle = quoi.startsWith('boucle'), couture = Math.abs(x[0] - x[x.length - 1]), n = Math.round(sr * 0.4), debut = rms(x, 0, n), milieu = rms(x, x.length >> 1, (x.length >> 1) + n), fin = rms(x, x.length - n);

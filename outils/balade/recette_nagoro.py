@@ -19,7 +19,7 @@ with sync_playwright() as pw:
             dire('S03 le pont', all(v[1] == 0 and v[2] == 0 and float(v[0]) > 6 for v in r.values()), f'mètres, ronds, gerbes : {r}')
             # (une flaque de la route : la plus profonde ; on la traverse à pied, puis en courant)
             r = J("""() => { const V = balade.vie, M = balade.monde(); let q = null, f = 0; for (let z = -40; z < 0; z += 0.3) for (let x = -12; x < 6; x += 0.3) { const k = M.vie.fond(x, z); if (k > f && M.lieu.monde.libre(x, z + 2.2, 0.3) && M.lieu.monde.libre(x, z - 2.2, 0.3)) { f = k; q = [x, z]; } }
-              const m = { flaque: q && q.map((v) => +v.toFixed(1)), fond: f }; if (!q) return m; for (const [n, codes] of [['marche', ['ArrowUp']], ['course', ['ArrowUp', 'ShiftLeft']]]) { __pose(q[0], q[1] - 1.9, 0); __n.rond = __n.gerbe = 0; __va(n === 'marche' ? 1.2 : 0.65, codes); m[n] = { ...__n }; } return m; }""")
+              const m = { flaque: q && q.map((v) => +v.toFixed(1)), fond: f }; if (!q) return m; for (const [n, codes] of [['marche', ['ArrowUp']], ['course', ['ArrowUp', 'ShiftLeft']]]) { __pose(q[0], q[1] - 1.9, 0); __va(0.5); __n.rond = __n.gerbe = 0; __va(n === 'marche' ? 1.2 : 0.65, codes); m[n] = { ...__n }; } return m; }""")
             dire('S04 la flaque', bool(r.get('marche')) and r['marche']['rond'] > 0 and r['marche']['gerbe'] == 0 and r['course']['gerbe'] > 0, r)
         if t == 'A03':
             aller(p, 'heure=15&meteo=clair&graine=7&gele=oui'); J("() => { __pose(-10, 6, -Math.PI / 2); __va(0.5); balade.vie.forcer({ vent: 1 }); __va(1); const r = balade.renard, e = balade.etat; e.cap = Math.atan2(r.x - e.x, r.z - e.z); __va(0.2); }")

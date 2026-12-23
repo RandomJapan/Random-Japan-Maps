@@ -6,7 +6,9 @@
 // ================================================================
 import { creerTemps, phaseDe, TEMPS, permis, lisse, tirage } from './temps-vivant.js';
 import { creerLumiere, carteFlaques, creerPluie } from './vivant.js';
-import { creerRefuges } from './chemins.js';
+import { creerRefuges, trouverAbris } from './chemins.js';
+import { LIEUX_VIVANTS } from './vivants.js';
+import { creerFaune } from './faune.js';
 import { creerTirage, creerKappa } from './yokai.js';
 import { ABRI_GLSL, rafale, VITESSE_RAFALE } from './styles.js';
 
@@ -14,13 +16,19 @@ const SAISONS_DITES = ['printemps', 'ete', 'automne', 'hiver'];
 // (une rencontre rare ne recommence pas parce qu'on est passé par un autre lieu : le tirage vit autant que la page)
 let TIRAGE = null;
 
+/** La saison du monde : tous les trois jours joués, au chargement d'un lieu : les cerisiers, les verts d'été, les érables rouges, les branches d'hiver. Null : ce lieu garde la sienne. */
+export function saisonDuMonde(memoire, lieu) {
+  if (LIEUX_VIVANTS[lieu]?.fixe) return null;
+  try { return SAISONS_DITES[Math.floor((JSON.parse(memoire.lire('baladeHeure'))?.j || 0) / 3) % 4]; } catch { return SAISONS_DITES[0]; }
+}
+
 /**
  * Rend un lieu vivant. env : { THREE, rendu, scene, camera, cam, etat, renard, params, memoire, panDe, nuit (les couleurs de la nuit du jeu), marche (la vitesse du
  * pas), ctxPerso }. Ce que le lieu déclare, lieu.vivant : { climat, lumiere : { couchant, levant, bas }, gens : [les passants qui s'abritent], abris : [{ x, z, cap,
  * qui }], curiosites : [{ x0, x1, z0, z1, vers : [[x, z]], y, rond }], kappa : { points, y, secteur }, sec(x, z, r) }.
  */
 export function installerVie(M, env) {
-  const { THREE, rendu, camera, scene, cam, etat, renard, params, memoire, panDe } = env, L = M.lieu, D = L.vivant || {}, mats = M.mats;
+  const { THREE, rendu, camera, scene, cam, etat, renard, params, memoire, panDe } = env, L = M.lieu, D = { ...LIEUX_VIVANTS[env.lieu], ...L.vivant }, mats = M.mats;
   const garde = (() => { try { return JSON.parse(memoire.lire('baladeHeure')) || {}; } catch { return {}; } })();
   const graine0 = Number(params.get('graine')) || (Date.now() % 2147483647);
   const T = creerTemps({ graine: graine0, heure: Number.isFinite(garde.h) ? garde.h : 9, jours: garde.j || 0, saison: M.saison, climat: D.climat }), E = T.E;
@@ -31,6 +39,12 @@ export function installerVie(M, env) {
   /** La carte graphique dit, d'après les toits (ABRI_GLSL), ce que la pluie atteint, à la hauteur où l'on marche. */
   function exposer(H, mx, mz, nx, nz, pas) {
     if (!mats.abri.abri.value) return null;
+    // (et ce qui est couvert à hauteur de tête : de vrais toits, sous lesquels on tient debout ; pour les abris trouvés tout seuls)
+    if (!D.abris) couvert.grille = { d: rendreAbri(H.map((h) => h + 1.8), mx, mz, nx, nz, pas), nx, nz, pas };
+    return rendreAbri(H, mx, mz, nx, nz, pas);
+  }
+  const couvert = (x, z) => { const g = couvert.grille; if (!g) return L.monde.abri(x, z, L.monde.hauteur(x, z, L.terrain(x, z) + 0.5) + 1) < Infinity; const i = Math.floor((x - fin.x0) / g.pas), j = Math.floor((z - fin.z0) / g.pas); return i >= 0 && j >= 0 && i < g.nx && j < g.nz && g.d[j * g.nx + i] < 60; };
+  function rendreAbri(H, mx, mz, nx, nz, pas) {
     const h = new THREE.DataTexture(H, mx, mz, THREE.RedFormat, THREE.FloatType), cible = new THREE.WebGLRenderTarget(nx, nz, { depthBuffer: false });
     h.needsUpdate = true;
     const mat = new THREE.ShaderMaterial({
@@ -76,8 +90,14 @@ export function installerVie(M, env) {
 
   // ---------------------------------------------------------------- Les habitants
   const hasardGens = tirage(graine0 ^ 0x5bd1e995), hasardRencontres = tirage(graine0 ^ 0x2545f491);
-  let abris = D.abris || [];
-  const refuges = creerRefuges(L.monde, M.passants.filter((p) => (D.gens || []).includes(p.id)), abris, { hasard: hasardGens, presents: () => [[etat.x, etat.z, 0.65]] });
+  // (sans liste du lieu : ceux qui se promènent, et les bords de toits à découvert près de leur ronde ; les autres restent à leur place, on doit les trouver là)
+  const gens = M.passants.filter((p) => (D.gens ? D.gens.includes(p.id) : p.etat.ronde?.length && !p.fixe)), debutAbris = performance.now();
+  const abris = D.abris || trouverAbris(L.monde, gens, { terrain: L.terrain, couvert, ouvert: (x, z) => flaques.ouvert(x, z) > 0.8, eviter: [...(L.interactions || []), ...(L.tampons || []), ...M.passants.filter((p) => !gens.includes(p)).map((p) => p.etat)].filter((q) => Number.isFinite(q.x) && Number.isFinite(q.z)).map((q) => [q.x, q.z]) });
+  const dureeAbris = performance.now() - debutAbris;
+  const refuges = creerRefuges(L.monde, gens, abris, { hasard: hasardGens, tous: M.passants, presents: () => [[etat.x, etat.z, 0.65]], causeries: params.get('causeries') !== 'non' });
+  // (les bêtes en liberté : les daims d'Itsukushima, les cerfs de Yakushima)
+  const autourBete = (d) => [[etat.x, etat.z, 0.9], [renard.x, renard.z, 0.7], ...M.passants.filter((p) => Math.hypot(p.etat.x - d.x, p.etat.z - d.z) < 12).map((p) => [p.etat.x, p.etat.z, 0.8])];
+  const faune = M.daims.length ? creerFaune(L.monde, M.daims, { hasard: hasardGens, autres: autourBete }) : null;
 
   // ---------------------------------------------------------------- Le compagnon : quelque chose attire son regard
   const eau = [];
@@ -116,7 +136,7 @@ export function installerVie(M, env) {
       const [x, z] = curieux.ou.vers;
       if (regard.t <= 0) curieux.ou = null;
       else if (curieux.ronds < 2 && regard.t < 4.6 - curieux.ronds * 1.3) { curieux.ronds++; M.effets.rond(x, curieux.ou.y + 0.03, z, 1.1, 2.0); if (curieux.ronds === 1) son('clapot', x, z, 0.35); }
-    } else if (q && curieux.lent > 0.9 && curieux.repos <= 0 && regard.t <= 0 && !kappa?.la) {
+    } else if (q && curieux.lent > 0.9 && curieux.repos <= 0 && regard.t <= 0 && !rare?.la) {
       let ici = null, n = 0;
       for (const p of q.vers) { const v = voit(p[0], q.y, p[1]) - 0.01 * Math.hypot(p[0] - renard.x, p[1] - renard.z); if (v > n) { n = v; ici = p; } }
       if (!ici) { curieux.lent = 0; return; }
@@ -127,20 +147,35 @@ export function installerVie(M, env) {
 
   // ---------------------------------------------------------------- Les rencontres rares
   TIRAGE ??= creerTirage(() => hasardRencontres());
-  const kappa = D.kappa && env.ctxPerso.maillageUni ? creerKappa(env.ctxPerso, D.kappa) : null;
-  if (kappa) { M.groupe.add(kappa.objet); kappa.objet.traverse((m) => { m.receiveShadow = false; }); }
+  let rare = null, secteurRare = null;
+  const poserRare = (o, secteur) => { rare = o; secteurRare = secteur; M.groupe.add(o.objet); o.objet.traverse((m) => { m.receiveShadow = false; }); };
+  if (env.ctxPerso.maillageUni) {
+    if (D.kappa) poserRare(creerKappa(env.ctxPerso, D.kappa), D.kappa.secteur);
+    else if (D.yuki || D.ombrelle) {
+      import('./rencontres.js').then((m) => {
+        if (M.vie !== vie) return;
+        const o = { hauteur: (x, z) => L.monde.hauteur(x, z), ...(D.yuki || D.ombrelle) };
+        poserRare(D.yuki ? m.creerYuki(env.ctxPerso, o) : m.creerOmbrelle(env.ctxPerso, o), o.secteur);
+        M.bruitage.sons(D.yuki ? ['oiseau/souffle'] : ['oiseau/toc']);
+      }).catch((e) => console.warn('rencontres.js', e));
+    }
+  }
   const son = (nom, x, z, force = 1) => M.bruitage.oiseau(nom, { pan: panDe(x, z), force: force / (1 + Math.max(0, Math.hypot(x - camera.position.x, z - camera.position.z) - 8) * 0.07) });
   const cr = {
     x: 0, z: 0, v: 0, libre: true, E, phase: 'jour', voit, tirage: TIRAGE, hasard: hasardRencontres, son,
     rond: (x, y, z, r, d) => M.effets.rond(x, y, z, r, d),
     eclabousser: (x, y, z, force) => M.effets.eclabousser(x, y, z, Math.round(10 + 14 * force), { sol: y, force: 0.7 + force, rayon: 0.3 }),
+    nuage: (x, y, z, taille) => M.effets.nuage(x, y, z, taille),
+    neige: (x, y, z, force) => M.effets.nuage(x, y + 0.12, z, 0.55 * force),
     compagnon: (x, z, t) => { Object.assign(regard, { x, z, t }); curieux.ou = null; },
     sourire: (t) => { sourire = t; },
   };
 
   // ---------------------------------------------------------------- Chaque image
   const base = { nuages: M.nuages?.material.uniforms.force.value ?? 0, vent: mats.vent.ventForce.value }, blanc = new THREE.Color('#ffffff'), dore = new THREE.Color('#ffc398'), gris = new THREE.Color('#aab2bd');
-  let finNuit = null, garder = 0, brise = 0, pluieFaite = false;
+  const capVent = { base: Math.atan2(mats.vent.ventDir.value.x, mats.vent.ventDir.value.y), cap: 0, vers: null };
+  capVent.cap = capVent.base;
+  let cigales = false, grillons = false, finNuit = null, garder = 0, brise = 0, pluieFaite = false;
   if (D.kappa || D.curiosites) M.bruitage.sons(['oiseau/clapot']);
   function appliquer() {
     lumiere.maj(E.heure, E.nuages, E.brume);
@@ -174,6 +209,8 @@ export function installerVie(M, env) {
     H.refletBas.value.copy(R.bas);
     H.refletLumiere.value.copy(R.soleil).multiplyScalar(R.force * 0.42);
     mats.vent.ventForce.value = base.vent * E.vent;
+    // (l'hiver : quelques flocons épars par temps clair, tous quand il neige)
+    M.chutes.neige(0.16 + 0.84 * E.neige);
   }
   function maj(dt, temps) {
     const actif = etat.mode === 'jeu' && !document.hidden;
@@ -184,25 +221,35 @@ export function installerVie(M, env) {
     const P = mats.vent.ventPlus.value;
     P.set(temps - (E.secondes - E.bourrasque.t0), Math.abs(E.secondes - E.bourrasque.t0) < 40 ? E.bourrasque.force : 0);
     const V = mats.vent.ventDir.value;
+    // (le vent tourne, lentement : d'un quart de tour au plus en quelques minutes ; capVent.vers, pour un essai : il vire en quarante secondes)
+    {
+      const cap = capVent.vers ?? capVent.base + 0.62 * Math.sin(E.secondes / 83 + 1.3) - 0.62 * Math.sin(1.3) + 0.28 * Math.sin(E.secondes / 37);
+      capVent.cap += Math.max(-0.08 * dt, Math.min(0.08 * dt, Math.atan2(Math.sin(cap - capVent.cap), Math.cos(cap - capVent.cap))));
+      V.set(Math.sin(capVent.cap), Math.cos(capVent.cap));
+    }
     brise = rafale(temps - (etat.x * V.x + etat.z * V.y) / VITESSE_RAFALE, P) * mats.vent.ventForce.value;
+    if (M.vapeurs) { const s = M.vapeurs.material.uniforms.souffle.value, k = 0.5 + 0.45 * mats.vent.ventForce.value + 1.1 * brise; s.x += (V.x * k - s.x) * Math.min(1, dt * 1.6); s.y += (V.y * k - s.y) * Math.min(1, dt * 1.6); }
     // (les pétales suivent la même rafale ; calendrier.js les fait déjà dériver de 0,5 et 0,3 m/s)
     M.chutes.pousser((V.x * brise * 2.4 - 0.5) * dt, (V.y * brise * 2.4 - 0.3) * dt);
     // (les sons de la pluie : fabriqués au premier nuage, une dizaine de secondes avant les gouttes)
     if (!pluieFaite && TEMPS[E.temps].pluie) { pluieFaite = true; M.bruitage.sons(['boucle/pluie', 'boucle/pluieToit']); }
     pluie.maj(dt, E.pluie, brise, camera.position, camera, rendu.domElement.height, R.horizon);
-    if (dt > 0) refuges.maj(dt, E.pluie > 0.1);
+    if (dt > 0) refuges.maj(dt, E.pluie > 0.1, R.nuit > 0.55);
+    if (dt > 0) faune?.maj(dt, etat, actif && !M.cadre);
     attention(dt, actif);
-    if (kappa) {
+    if (rare) {
       Object.assign(cr, { x: etat.x, z: etat.z, v: etat.vitesse, libre: actif && !M.cadre, phase: phaseDe(E.heure) });
-      if (actif) TIRAGE.maj(dt, D.kappa.secteur(etat.x, etat.z));
-      kappa.maj(dt, temps, cr);
+      if (actif) TIRAGE.maj(dt, secteurRare(etat.x, etat.z));
+      rare.maj(dt, temps, cr);
     }
     if (actif && (garder += dt) > 10) { garder = 0; memoire.ecrire('baladeHeure', JSON.stringify(T.memoire())); }
   }
 
   const H2 = { vent: null, sourire: false, regard: null }, RIEN = [0, 0];
   const vie = {
-    T, E, R, flaques, refuges, kappa, pluie, tirage: TIRAGE, regard, maj, appliquer, dureeFlaques,
+    T, E, R, flaques, refuges, faune, abris, couvert, pluie, tirage: TIRAGE, regard, maj, appliquer, dureeFlaques, dureeAbris, capVent,
+    /** La rencontre rare du lieu (ses étapes, pour les essais). */
+    get kappa() { return rare; },
     get brise() { return brise; },
     get sourire() { return sourire > 0; },
     /** Vers où le compagnon regarde : { cap (dans le monde), eveil (0 à 1) }, ou null. */
@@ -215,10 +262,24 @@ export function installerVie(M, env) {
     /** La profondeur de la flaque sous un pied (0 : pas d'eau). */
     fond: (x, z) => (E.flaques > 0.03 ? flaques.fond(x, z, E.flaques) : 0),
     /** Ce que la pluie ajoute à ce qu'on entend, là où l'on est. */
-    sons: (x, z, y, dialogue) => ({ pluie: E.pluie, toit: Math.max(1 - flaques.ouvert(x, z), L.monde.abri(x, z, y + 1) < Infinity ? 1 : 0), parole: dialogue ? 1 : 0 }),
+    sons(x, z, y, dialogue, feuilles = 0) {
+      const h = E.heure, S = E.saison, ete = S === 'ete', nuit = R.nuit;
+      // les cigales aux heures chaudes de l'été, dans les arbres ; les grillons la nuit, sauf l'hiver ; la bouscarle (uguisu) chante au printemps et en été, bien plus à l'aube ; le milan le jour
+      if (ete && !cigales) { cigales = true; M.bruitage.sons(['boucle/semi']); }
+      if (S !== 'hiver' && !grillons && R.lampes > 0.05) { grillons = true; M.bruitage.sons(['boucle/insectes']); }
+      const O = L.oiseaux || [], aube = h > 4.3 && h < 8, chante = O.includes('uguisu') && (ete || S === 'printemps') && feuilles > 0.3;
+      return {
+        ...vie.pluieIci(x, z, y, dialogue),
+        semi: ete ? lisse(8.3, 10.5, h) * (1 - lisse(17.2, 19, h)) * (0.3 + 0.7 * feuilles) * (1 - 0.9 * E.pluie) : 0,
+        nuit: nuit * { printemps: 0.5, ete: 0.9, automne: 1, hiver: 0 }[S] * (aube ? 0.4 : 1), // (à l'aube les grillons se taisent, les oiseaux commencent)
+        oiseau: nuit > 0.5 && !aube ? null : chante && (aube || Math.random() < 0.7) ? 'uguisu' : O.includes('milan') && !aube ? 'milan' : null,
+        rythme: aube && chante ? 0.35 : S === 'hiver' ? 1.8 : 1,
+      };
+    },
+    pluieIci: (x, z, y, dialogue) => ({ pluie: E.pluie, toit: Math.max(1 - flaques.ouvert(x, z), L.monde.abri(x, z, y + 1) < Infinity ? 1 : 0), parole: dialogue ? 1 : 0 }),
     /** Ce que fait le voyageur de tout cela (personnages.js, animerDoux) : le vent dans ses cheveux et ses habits, un sourire, un coup d'œil vers la rivière. */
     heros(temps, cap) {
-      const dedans = E.vent > 0 && L.monde.abri(etat.x, etat.z, etat.y + 1) < Infinity;
+      const dedans = E.vent > 0 && (flaques.ouvert(etat.x, etat.z) < 0.4 || L.monde.abri(etat.x, etat.z, etat.y + 1) < Infinity);
       H2.vent = dedans ? RIEN : vie.ventSur(cap, etat.x, etat.z, temps);
       H2.sourire = sourire > 0;
       H2.regard = sourire > 0 ? Math.atan2(Math.sin(Math.atan2(regard.x - etat.x, regard.z - etat.z) - cap), Math.cos(Math.atan2(regard.x - etat.x, regard.z - etat.z) - cap)) : null;
@@ -240,24 +301,25 @@ export function installerVie(M, env) {
     forcer(o = {}) {
       const refus = [];
       if (o.graine != null) { const g = Number(o.graine); T.semer(g); }
-      if (o.saison != null) { if (SAISONS_DITES.includes(o.saison) && !L.saisonFixe) { env.changerSaison(o.saison); E.saison = o.saison; /* (demandée dans l'adresse, avant que M.vie existe : le temps gardait la saison d'avant) */ } else refus.push(`saison ${o.saison}`); }
+      if (o.saison != null) { if (SAISONS_DITES.includes(o.saison) && !D.fixe) { env.changerSaison(o.saison); E.saison = o.saison; /* (demandée dans l'adresse, avant que M.vie existe : le temps gardait la saison d'avant) */ } else refus.push(`saison ${o.saison}`); }
       if (o.heure != null) { E.heure = Number(o.heure) % 24; E.saut = null; }
       if (o.meteo != null) { if (!TEMPS[o.meteo] || !T.imposer(o.meteo, { net: o.net !== false })) refus.push(`météo ${o.meteo}`); }
       if (o.apres != null) { T.imposer('clair', { net: true }); Object.assign(E, { depuisPluie: Number(o.apres), mouille: 0.8, flaques: 0.9 }); }
       if (o.vent != null) T.souffler(Number(o.vent) || 1);
+      if (o.capvent != null) capVent.vers = (Number(o.capvent) * Math.PI) / 180;
       if (o.gele != null) E.gele = o.gele === true || o.gele === 'oui';
-      if (o.rencontre != null) { kappa?.taire(); TIRAGE.remettre(); TIRAGE.forcer(o.rencontre !== 'non' && o.rencontre !== false); }
+      if (o.rencontre != null) { rare?.taire(); TIRAGE.remettre(); TIRAGE.forcer(o.rencontre !== 'non' && o.rencontre !== false); }
       dernier = { ...dernier, ...o };
       appliquer();
       return refus;
     },
     /** Recommence le dernier essai, avec la même graine. */
-    rejouer() { refuges.remettre(); kappa?.taire(); return vie.forcer({ graine: graine0, ...dernier }); },
+    rejouer() { refuges.remettre(); faune?.remettre(); rare?.taire(); return vie.forcer({ graine: graine0, ...dernier }); },
     /** Tout redevient normal. */
-    normal() { dernier = {}; T.liberer(); E.gele = false; kappa?.taire(); TIRAGE.remettre(); refuges.remettre(); if (L.saison) env.changerSaison(L.saison); },
+    normal() { dernier = {}; capVent.vers = null; T.liberer(); E.gele = false; rare?.taire(); TIRAGE.remettre(); refuges.remettre(); faune?.remettre(); if (L.saison) env.changerSaison(L.saison); },
   };
   let dernier = {};
-  const demande = Object.fromEntries(['heure', 'saison', 'meteo', 'vent', 'rencontre', 'gele', 'apres'].filter((k) => params.get(k) != null).map((k) => [k, params.get(k)]));
+  const demande = Object.fromEntries(['heure', 'saison', 'meteo', 'vent', 'rencontre', 'gele', 'apres', 'capvent'].filter((k) => params.get(k) != null).map((k) => [k, params.get(k)]));
   if (Object.keys(demande).length) { const r = vie.forcer(demande); if (r.length) console.info('refusé :', r.join(', ')); }
   appliquer();
   rendu.compile(pluie.objet, camera, scene);

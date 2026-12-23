@@ -825,6 +825,19 @@ function echo(x, sr) {
 }
 
 const OISEAUX = {
+  // (le temps vivant) la dame des neiges : un souffle clair qui passe, à peine sifflé ; l'ombrelle : ses baleines qui claquent, le bois de sa geta
+  souffle(sr, r) {
+    const n = Math.ceil(1.9 * sr), x = blanc(n, r), y = new Float32Array(n);
+    filtrer(x, sr, 'bande', 1500, 0.8);
+    normaliser([x]);
+    for (let i = 0; i < n; i++) { const t = i / sr, e = Math.sin(Math.PI * Math.min(1, t / 1.9)) ** 2; y[i] = e * (0.16 * x[i] + 0.05 * Math.sin(2 * Math.PI * (1240 * t + 26 * Math.sin(2.1 * t))) * Math.sin(Math.PI * Math.min(1, t / 1.9))); }
+    return cadrer([y], sr, 0.2);
+  },
+  toc(sr, r) {
+    const c = composer(sr, r, 0.36);
+    c.grains(9, { zones: [[0, 0.05, 1]], f: [900, 2600], d: [0.004, 0.014], g: [0.15, 0.5], q: 4 }).grains(3, { zones: [[0.03, 0.06, 1]], f: [330, 520], d: [0.03, 0.06], g: [0.5, 0.8], q: 7 });
+    return cadrer([c.b], sr, 0.2);
+  },
   // (le temps vivant, 2026-12-23) un clapot : quelque chose bouge sous l'eau de la rivière ; « blop », deux bulles, l'eau qui retombe
   clapot(sr, r) {
     const c = composer(sr, r, 1.1);
