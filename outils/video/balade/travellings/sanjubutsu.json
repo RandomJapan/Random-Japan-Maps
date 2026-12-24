@@ -1,0 +1,15 @@
+{
+ "version": 2,
+ "lieu": "sanjubutsu",
+ "sujet": false,
+ "allure": "reguliere",
+ "cible": null,
+ "voulus": [[1.4, 5]],
+ "conditions": {"heure": 10, "meteo": "clair", "graine": 7, "saison": "printemps", "vent": 0.3, "qualite": "eleve"},
+ "cles": [
+  [0, [-0.2, 6.0, 25.6], [0, 6.7, 15.5], 54],
+  [3.6, [0.1, 6.05, 17.4], [0, 9.4, 4], 54],
+  [5, [0, 6.45, 13.4], [0, 12.4, -1], 55],
+  [8, [0, 9.2, 8.2], [0, 17.6, -10], 56]
+ ]
+}

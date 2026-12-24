@@ -1,0 +1,14 @@
+{
+ "version": 2,
+ "lieu": "udo",
+ "sujet": false,
+ "allure": "reguliere",
+ "cible": null,
+ "voulus": [],
+ "conditions": {"heure": 16.5, "meteo": "clair", "graine": 7, "saison": "printemps", "vent": 0.3, "qualite": "eleve"},
+ "cles": [
+  [0, [45, 8.5, -20], [30, 6, -26], 54],
+  [4, [34, 7, -25], [14, 7.4, -32], 56],
+  [8, [27, 6.2, -25], [12.5, 8.4, -33.6], 56]
+ ]
+}

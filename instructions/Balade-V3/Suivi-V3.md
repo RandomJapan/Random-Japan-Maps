@@ -82,9 +82,23 @@ Point de comparaison : 27008e3. Toutes les mesures viennent du PC du propriétai
 - **Prouvé.** Les six compagnons sous la rafale et sous la pluie, sans erreur (Fuwa vole). Dix tenues en pleine course et à l'arrêt : rien ne traverse. Pieds : 0,006 m/s de glissement au plus. Une foulée déclenche d'un coup le son, l'empreinte et le rond dans l'eau : c'est le même appel. Recette de la V2 rejouée : traces, flaques, abris, causeries, saisons, neige, vent qui tourne, rencontres, même graine, onglet caché, sans stockage, détail à distance : aucun défaut. Quatre voyages complets joués avec les vraies touches (Iiyama, Dōgo, Isaniwa, Nagoro : tampons, secrets, activités, marchand, navette et pousse-pousse) : aucun défaut. Style des visiteurs : 15 vues sur 15 sans un pixel de différence.
 - **Sons.** Nouvel outil `outils/balade/sons_en_jeu.py` : il mesure ce qui sort vraiment. Coupé : silence complet et contexte suspendu. Page cachée : pareil, et le son revient. Un seul contexte et un seul calculateur, même après un changement de lieu. Sous l'averse, 27 à 28 dB sous le maximum dehors, à peine moins sous un toit : le timbre change (la pluie sur le toit), pas le silence. **À l'oreille : pas testé**, je n'entends pas.
 
+## Lot 7 : l'atelier de travelling (fait)
+
+`python outils/video/balade/travelling.py <lieu>` ouvre l'atelier dans une fenêtre à part. Rien n'est ajouté au site : les visiteurs ne peuvent pas le voir.
+
+- **Un plan tout prêt par lieu**, dix-sept en tout (`outils/video/balade/travellings/`) : une entrée, une révélation, une fin stable, en 16:9 et en 9:16. À Dōgo et à Iiyama, le 9:16 a ses propres cadres.
+- **Ce que l'atelier sait faire.** Caméra libre et « Capturer ici », annuler et refaire, dupliquer, insérer, voir le premier et le dernier cadre, passer en 9:16, suivre un personnage, vitesse régulière, vérifier le chemin, garder un passage serré voulu. L'heure, la météo, la saison et le vent sont écrits dans le plan. Les anciens plans se lisent toujours.
+- **Avis sur le kit.** Le plan de Himeji finissait avec le donjon caché derrière le toit de la porte : refait, on passe sous la porte et le donjon apparaît. Le contrôle du kit ne voyait que les blocs invisibles du jeu, pas les branches : il est remplacé par une mesure de ce qui est vraiment dessiné autour de la caméra.
+- **Prouvé.** 34 films (17 lieux, deux formats, 30 images par seconde, 1080p) : aucun saut, aucun changement de finesse. Deux plans d'escalier clignotaient (Tottori, Isaniwa) : ralentis, 2,7 % → 0,35 % et 1,0 % → 0,17 % de points. La fenêtre essayée avec de vrais clics et de vraies touches : 27 gestes sur 27, après deux corrections (le bouton 9:16 bloquait l'atelier ; en vitesse régulière, choisir une clé montrait un autre cadre).
+- **Protégé.** Les plans du propriétaire vont dans `plans-travelling/` (jamais dans GitHub, jamais par-dessus un autre). `rushes.py`, `plans.js` et les prises existantes n'ont pas été touchés.
+- **À savoir.** Un film se fabrique image par image : sa cadence n'est pas celle du jeu.
+
+**Ombres, suite du lot 1.** Entrer sous un toit, en sortir, courir et tourner lentement, dans six lieux, avant et après : aucune ombre ne saute ; les seuls à-coups sont la caméra qui se rapproche d'un mur, comme en V2. L'ombre des passants ne disparaît plus à 28 m en style doux : la limite est au-delà du bord de la carte d'ombres (39 à 63 m), 2 points d'écart au pire sur 12 vues.
+
 ## Journal
 
 - 24/12/2026 : lots 1 et 2 faits sur la branche `balade-v3`, rien en ligne. Prochaine étape : Himeji et Gokayama, puis les dix autres lieux.
 - 24/12/2026 : lots 3 et 4 faits sur la branche `balade-v3`, rien en ligne. Prochaine étape : les intersections et les surfaces (lot 5), puis les finitions de la V2.
 - 24/12/2026 : lot 5 fait sur la branche `balade-v3`, rien en ligne. Prochaine étape : les finitions de la V2 (lot 6).
 - 24/12/2026 : lot 6 fait sur la branche `balade-v3`, rien en ligne. Prochaine étape : le travelling (lot 7), puis les mesures et le bilan (lot 8).
+- 24/12/2026 : lot 7 fait sur la branche `balade-v3`, rien en ligne. Prochaine étape : les mesures de fluidité, le nettoyage et le bilan (lot 8).

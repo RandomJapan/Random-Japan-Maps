@@ -1,0 +1,14 @@
+{
+ "version": 2,
+ "lieu": "itsukushima",
+ "sujet": false,
+ "allure": "reguliere",
+ "cible": null,
+ "voulus": [],
+ "conditions": {"heure": 16.5, "meteo": "clair", "graine": 7, "saison": "printemps", "vent": 0.3, "qualite": "eleve"},
+ "cles": [
+  [0, [33.2, 2.0, 6.4], [14, 2.6, -16], 50],
+  [4, [26.4, 3.0, -4.6], [3, 4.5, -60], 47],
+  [8, [18, 4.8, -14], [0, 5.2, -70], 40]
+ ]
+}

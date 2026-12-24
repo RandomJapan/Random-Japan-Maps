@@ -1,0 +1,14 @@
+{
+ "version": 2,
+ "lieu": "yakushima",
+ "sujet": false,
+ "allure": "reguliere",
+ "cible": null,
+ "voulus": [],
+ "conditions": {"heure": 16.5, "meteo": "clair", "graine": 7, "saison": "printemps", "vent": 0.3, "qualite": "eleve"},
+ "cles": [
+  [0, [82, 34, 74], [88, 35, 86], 56],
+  [4, [86, 35, 79], [91, 39, 95], 60],
+  [8, [88, 35.2, 81.5], [91.2, 43, 95], 64]
+ ]
+}

@@ -1,0 +1,14 @@
+{
+ "version": 2,
+ "lieu": "takachiho",
+ "sujet": false,
+ "allure": "reguliere",
+ "cible": null,
+ "voulus": [],
+ "conditions": {"heure": 16.5, "meteo": "clair", "graine": 7, "saison": "printemps", "vent": 0.3, "qualite": "eleve"},
+ "cles": [
+  [0, [0, 3.2, 62], [0, -4, 30], 54],
+  [4, [1, -6, 46], [-4, -11, 12], 56],
+  [8, [2.5, -13, 28], [-7.5, -8.6, 8], 54]
+ ]
+}

@@ -1,0 +1,14 @@
+{
+ "version": 2,
+ "lieu": "beppu",
+ "sujet": false,
+ "allure": "reguliere",
+ "cible": null,
+ "voulus": [],
+ "conditions": {"heure": 16.5, "meteo": "clair", "graine": 7, "saison": "printemps", "vent": 0.3, "qualite": "eleve"},
+ "cles": [
+  [0, [-26.5, 3.6, -15.4], [-31, 2.8, -34], 50],
+  [4, [-27.5, 8, -15.8], [-35, 2.5, -34], 50],
+  [8, [-23, 14.5, -15], [-38, 2.5, -35], 46]
+ ]
+}

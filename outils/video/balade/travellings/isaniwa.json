@@ -1,0 +1,14 @@
+{
+ "version": 2,
+ "lieu": "isaniwa",
+ "sujet": false,
+ "allure": "reguliere",
+ "cible": null,
+ "voulus": [],
+ "conditions": {"heure": 16.5, "meteo": "clair", "graine": 7, "saison": "printemps", "vent": 0.3, "qualite": "eleve"},
+ "cles": [
+  [0, [-20, 17.9, 0.2], [-2, 23.6, 0], 54],
+  [4, [-12, 21.2, 0], [16, 25.4, 0], 54],
+  [8, [-3, 24.3, 0], [24, 25.6, 0], 52]
+ ]
+}

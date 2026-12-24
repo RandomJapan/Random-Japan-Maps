@@ -1,0 +1,14 @@
+{
+ "version": 2,
+ "lieu": "aogashima",
+ "sujet": false,
+ "allure": "reguliere",
+ "cible": null,
+ "voulus": [],
+ "conditions": {"heure": 16.5, "meteo": "clair", "graine": 7, "saison": "printemps", "vent": 0.3, "qualite": "eleve"},
+ "cles": [
+  [0, [14.4, 32.6, -78], [11, 31.4, -62], 50],
+  [3.5, [12, 36, -75.5], [5, 14, -20], 50],
+  [8, [4, 43, -70], [4, 6, 0], 46]
+ ]
+}

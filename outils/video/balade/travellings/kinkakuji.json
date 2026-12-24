@@ -1,0 +1,14 @@
+{
+ "version": 2,
+ "lieu": "kinkakuji",
+ "sujet": false,
+ "allure": "reguliere",
+ "cible": null,
+ "voulus": [],
+ "conditions": {"heure": 16.5, "meteo": "clair", "graine": 7, "saison": "printemps", "vent": 0.3, "qualite": "eleve"},
+ "cles": [
+  [0, [36, 2.6, 50], [16, 1.6, 20], 46],
+  [4, [30, 1.5, 42], [2, 3.6, 0], 44],
+  [8, [24, 1.3, 30], [0, 3.8, 0], 40]
+ ]
+}
