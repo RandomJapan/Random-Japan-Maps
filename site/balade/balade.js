@@ -144,7 +144,7 @@ const MARCHE = 3.4, COURSE = 6.6; // m/s
 // chacun, ce qui compte quand on voit tout un village d'en haut (le belvédère de Gokayama)
 const TRAIT_PASSANT = 60;
 // (ce que voit la caméra, pour animer moins souvent un passant hors de l'écran ; 2,4 m : son ombre, ses bras levés, un objet qu'il porte)
-const CHAMP = new THREE.Frustum(), MAT_CHAMP = new THREE.Matrix4(), BOULE_CHAMP = new THREE.Sphere(new THREE.Vector3(), 2.4);
+const REGARD = new THREE.Vector3(), CHAMP = new THREE.Frustum(), MAT_CHAMP = new THREE.Matrix4(), BOULE_CHAMP = new THREE.Sphere(new THREE.Vector3(), 2.4);
 // de même, le trait d'encre d'un morceau de décor dont la boîte est à plus de TRAIT_DECOR mètres de la caméra : la forêt et
 // les falaises au loin (Takachiho, 2026-10-25 : depuis le pont, en regardant toute la gorge, leurs traits doublaient les
 // triangles de l'image)
@@ -4808,7 +4808,7 @@ function dessiner(dt, temps) {
     if (loin !== p.loin) { p.loin = loin; for (const t of p.traits) t.visible = !loin; }
     // (au-delà de OMBRE_PASSANT, son ombre, petite à cette distance, n'est plus dessinée : six appels de moins dans la carte
     // des ombres)
-    const ombre = d < OMBRE_PASSANT;
+    const ombre = d < (M.ombrePassant ?? OMBRE_PASSANT);
     if (ombre !== p.ombre) { p.ombre = ombre; p.perso.objet.traverse((m) => { if (m.isMesh && m.material !== M.mats.traitPerso) m.castShadow = ombre; }); }
   }
   for (const [t, boite] of M.traitsDecor) t.visible = boite.distanceToPoint(camera.position) < TRAIT_DECOR;
@@ -4833,6 +4833,20 @@ function dessiner(dt, temps) {
   const ax = new THREE.Vector3(0, 1, 0).cross(s).normalize(), ay = new THREE.Vector3().crossVectors(s, ax);
   const texel = (M.soleil.shadow.camera.right - M.soleil.shadow.camera.left) / M.soleil.shadow.mapSize.x;
   const ici = new THREE.Vector3(etat.x, etat.y, etat.z), cale = (v) => Math.round(v / texel) * texel;
+  // (le style doux, la V3, 2026-12-24 : la carte des ombres suit le regard. Un plan cadré, les jumelles, une scène, une prise : le voyageur peut être à l'autre bout du
+  // lieu ; elle couvre le premier plan, et ce qu'on vise s'il est près, ou si le champ est étroit. En promenade, elle s'avance d'un tiers devant lui : les ombres
+  // vont plus loin là où l'on regarde, et l'on n'en calcule pas derrière la caméra)
+  if (DOUX) {
+    const portee = M.soleil.shadow.camera.right;
+    if (M.cadre) {
+      const { de, vers } = M.cadre;
+      ici.lerpVectors(de, vers, Math.min(1, 0.68 * portee * Math.max(1, 34 / camera.fov) ** 2 / Math.max(0.01, de.distanceTo(vers))));
+    } else {
+      camera.getWorldDirection(REGARD);
+      ici.x += REGARD.x * portee * 0.34;
+      ici.z += REGARD.z * portee * 0.34;
+    }
+  }
   const pose = s.clone().multiplyScalar(ici.dot(s)).addScaledVector(ax, cale(ici.dot(ax))).addScaledVector(ay, cale(ici.dot(ay)));
   M.soleil.target.position.copy(pose);
   M.soleil.position.copy(pose).addScaledVector(s, 140);
@@ -4868,7 +4882,10 @@ function dessiner(dt, temps) {
   }
   if (reflet) { rendu.shadowMap.autoUpdate = false; scene.matrixWorldAutoUpdate = false; }
   // (qualite.js : les ombres une image sur deux ; la carte et sa matrice restent celles de l'image d'avant)
-  else if (M.ombresAlternees && (M.tourOmbres = !M.tourOmbres) && M.soleil.shadow.map) rendu.shadowMap.autoUpdate = false;
+  // (sauf dans un plan cadré, et après un grand déplacement — un saut, une bascule de la lumière : la carte d'avant n'y correspond plus)
+  else if (!(DOUX && M.cadre) && M.ombresAlternees && (M.tourOmbres = !M.tourOmbres) && M.soleil.shadow.map) {
+    if (M.soleil.shadow.camera.position.distanceToSquared(M.soleil.position) < 1.5 ** 2) rendu.shadowMap.autoUpdate = false;
+  }
   M.finale.rendre(rendu, scene, camera);
   rendu.shadowMap.autoUpdate = true;
   scene.matrixWorldAutoUpdate = true;
@@ -4992,6 +5009,14 @@ function appliquerQualite(q) {
   Object.assign(o.camera, { left: -q.portee, right: q.portee, top: q.portee, bottom: -q.portee });
   o.camera.updateProjectionMatrix();
   if (o.mapSize.x !== taille) { o.mapSize.setScalar(taille); o.map?.dispose(); o.map = null; }
+  // (ce qui évite qu'une surface se zèbre de sa propre ombre : 2 cm vers le soleil, et, le long de sa normale, une part d'un point de la carte (styles.js, ombreAttachee).
+  // Le signe : quand la profondeur est inversée (rendu, reversedDepthBuffer), three.js r186 compte ce biais à l'envers ; le même nombre creusait les zébrures au lieu de
+  // les ôter, jusqu'à mettre des toits entiers à l'ombre à Beppu. Mesuré contre une carte de 8192 points, outils/balade/biais_ombres.py, 2026-12-24)
+  const point = (2 * q.portee) / taille;
+  o.bias = (rendu.capabilities.reversedDepthBuffer ? 1 : -1) * 0.02 / (o.camera.far - o.camera.near);
+  o.normalBias = point * Math.min(1, 0.4 + 6.5 * point);
+  // (jusqu'où un passant porte son ombre : jusqu'au bord de la carte, où elle s'efface ; à 28 m, elle disparaissait d'un coup)
+  M.ombrePassant = q.portee * 1.34 + 7;
   M.ombresAlternees = q.alterne;
   M.touffes.densite(q.herbe);
   M.chutes.densite(q.particules);

@@ -991,6 +991,13 @@ const OMBRE_BLEUE = (t) => `
         }
         #endif`;
 
+/** Un morceau de three.js changé : s'il n'y est plus (une autre version), on le dit au lieu de perdre l'effet sans bruit. */
+function echanger(source, motif, par) {
+  const n = source.replace(motif, par);
+  if (n === source) console.warn('styles.js : un morceau de three.js a changé, introuvable :', String(motif));
+  return n;
+}
+
 /** Une rampe d'éclairage (gradientMap de MeshToonMaterial) : de l'ombre (bas) à la lumière (haut). */
 function rampe(THREE, bas, haut, debut, fin) {
   const n = 32, d = new Uint8Array(n);
@@ -1020,14 +1027,27 @@ export function matieresStyle(THREE, style, { anisotropie = 4, vivant = false, d
   const aretes = { value: 24 };
   // (le style doux, la refonte du 2026-12-22 : versSoleil, dans le monde, balade.js ; ombreSol3, ombreDecor : ce que garde la lumière du ciel à l'ombre du soleil)
   const versSoleil = { value: new THREE.Vector3(0.5, 0.7, 0.5) };
-  // (le bord des ombres : three.js tourne ses cinq lectures d'un pixel à l'autre, au hasard ; ce semis de points se voyait sur les arbres et les murs à contre-jour.
-  // Le style doux les garde toutes dans le même sens : un bord doux et net)
-  const ombreNette = (s) => { if (doux) s.fragmentShader = s.fragmentShader.replace('#include <shadowmap_pars_fragment>', THREE.ShaderChunk.shadowmap_pars_fragment.replace(/interleavedGradientNoise\(\s*gl_FragCoord\.xy\s*\)/g, '0.1')); };
+  // Les ombres du soleil, pour toutes les matières (le sol, le décor, l'herbe, les personnages, les pancartes : la V3, 2026-12-24) :
+  // - leur bord : three.js tourne ses cinq lectures d'un pixel à l'autre, au hasard ; ce semis de points se voyait sur les arbres et les murs à contre-jour. Le style
+  //   doux les garde toutes dans le même sens : un bord doux et net ;
+  // - la fin de la carte des ombres : elles s'y effacent peu à peu (les derniers 12 % de sa demi-largeur), au lieu d'être coupées d'un trait.
+  if (doux) {
+    const C = THREE.ShaderChunk;
+    C.shadowmap_pars_fragment = echanger(echanger(C.shadowmap_pars_fragment, /interleavedGradientNoise\(\s*gl_FragCoord\.xy\s*\)/g, '0.1'), /bool inFrustum = shadowCoord\.x >= 0\.0/g,
+      `vec2 bordOmbre = abs(2.0 * shadowCoord.xy - 1.0);
+    shadowIntensity *= 1.0 - smoothstep(0.88, 1.0, max(bordOmbre.x, bordOmbre.y));
+    bool inFrustum = shadowCoord.x >= 0.0`);
+  }
+  // (l'ombre lue un peu au-dessus de la surface, le long de sa normale : rien là où le soleil tombe droit, tout là où il rase (× le sinus), pour qu'une surface ne se
+  // zèbre pas de sa propre ombre. Mieux qu'un décalage vers le soleil : l'ombre reste attachée au pied des choses. Le sol, lui, n'est pas dans la carte des ombres :
+  // il la lit sur place ; balade.js, reglerBiais)
+  const ombreAttachee = (s, sol = false) => { if (doux) s.vertexShader = s.vertexShader.replace('#include <shadowmap_vertex>', echanger(THREE.ShaderChunk.shadowmap_vertex,
+    'shadowWorldNormal * directionalLightShadows[ i ].shadowNormalBias', sol ? 'vec3( 0.0 )' : `shadowWorldNormal * directionalLightShadows[ i ].shadowNormalBias * sqrt( max( 0.0, 1.0 - pow2( dot( normalize( shadowWorldNormal ), versSoleil ) ) ) )`)); };
   // (et sur les feuillages, l'ombre portée s'allège, ombreVue : leurs trois tons disent déjà l'ombre et la lumière ; celle des boules voisines y traçait des taches dures)
-  const ombreLegere = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin
-    .replace('directionalLightShadow.shadowIntensity', 'directionalLightShadow.shadowIntensity * ombreVue')
+  const ombreLegere = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_begin>', echanger(echanger(THREE.ShaderChunk.lights_fragment_begin,
+    'directionalLightShadow.shadowIntensity', 'directionalLightShadow.shadowIntensity * ombreVue'),
     // (ailleurs, une face que le soleil rase passe à l'ombre d'un coup, avant que la carte d'ombres n'y trace des dents de scie : deux tons nets)
-    .replace(/(vDirectionalShadowCoord\[ i \] \) : 1\.0;)/, '$1\n\t\tdirectLight.color *= mix( 1.0, smoothstep( 0.0, 0.18, dot( geometryNormal, directLight.direction ) ), step( 0.9, ombreVue ) );')); };
+    /(vDirectionalShadowCoord\[ i \] \) : 1\.0;)/, '$1\n\t\tdirectLight.color *= mix( 1.0, smoothstep( 0.0, 0.18, dot( geometryNormal, directLight.direction ) ), step( 0.9, ombreVue ) );')); };
   const uniformesCoupe = (sphere, marge) => ({ coupeOeil: coupe.oeil, coupeCible: coupe.cible, coupeSphere: { value: sphere }, coupeMarge: { value: marge } });
   const douce = rampe(THREE, ...style.rampe.decor);
   // le vent (balade.js règle le temps, la direction et la force du lieu), commun au décor, à son trait, à ses ombres et à l'herbe
@@ -1054,12 +1074,11 @@ export function matieresStyle(THREE, style, { anisotropie = 4, vivant = false, d
   // le décor : la position et la normale dans le monde (la coupe, les matières), et la matière de chaque sommet
   const corps = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: douce, alphaToCoverage: doux });
   corps.onBeforeCompile = (s) => {
-    ombreNette(s);
-    if (doux) ombreLegere(s);
+    if (doux) { ombreLegere(s); ombreAttachee(s); }
     Object.assign(s.uniforms, uniformesCoupe(0.6, 0), communs, vent, abri, { lueur, saisons, versSoleil, aretes });
     if (vivant) Object.assign(s.uniforms, { humide: humide.humide, allume });
     s.vertexShader = s.vertexShader
-      .replace('#include <common>', `#include <common>\nattribute float matiere;\nattribute vec3 saison;\nattribute vec3 contour;\nuniform vec3 saisons;\nvarying float vMatiere;\nvarying float vLueur;\nvarying vec3 vCoupe;\nvarying vec3 vCoupeN;\nvarying vec3 vLisse;\nvarying vec3 vSaison;\nvarying vec2 vPan;${doux ? '\nattribute float areteA;\nattribute float areteB;\nvarying vec2 vArete;\nvarying vec3 vRepos;\nvarying vec3 vTouffe;' : ''}${VENT_GLSL}${CHUTE_GLSL}`)
+      .replace('#include <common>', `#include <common>\nattribute float matiere;\nattribute vec3 saison;\nattribute vec3 contour;\nuniform vec3 saisons;${doux ? '\nuniform vec3 versSoleil;' : ''}\nvarying float vMatiere;\nvarying float vLueur;\nvarying vec3 vCoupe;\nvarying vec3 vCoupeN;\nvarying vec3 vLisse;\nvarying vec3 vSaison;\nvarying vec2 vPan;${doux ? '\nattribute float areteA;\nattribute float areteB;\nvarying vec2 vArete;\nvarying vec3 vRepos;\nvarying vec3 vTouffe;' : ''}${VENT_GLSL}${CHUTE_GLSL}`)
       // (les tuiles et le chaume : leur normale arrive telle qu'est leur face (balade.js, lisser ne la lisse pas) ; vCoupeN la
       // garde, et la lumière la lisse ici, comme lisser le fait pour le reste : même règle, même rendu. Les autres arrivent déjà
       // lissées : vCoupeN, comme avant. vPan : la direction de son pan pour peindre leurs rangs (modeles3d.js, pansDeRangs)
@@ -1181,7 +1200,7 @@ export function matieresStyle(THREE, style, { anisotropie = 4, vivant = false, d
   // (le sable d'une dune, lieu.dunes : DUNES_GLSL)
   const dunes = { value: new THREE.Vector4(0, 0.7, 0.7, 0) };
   sol.onBeforeCompile = (s) => {
-    ombreNette(s);
+    ombreAttachee(s, true);
     Object.assign(s.uniforms, communs, carte, { saisons });
     eclairerParLampes(s, lampes);
     Object.assign(s.uniforms, canopee, ombreSol, abri, { eauSol, dunes });
