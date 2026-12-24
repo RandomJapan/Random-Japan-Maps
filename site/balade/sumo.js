@@ -234,8 +234,8 @@ export function installerSumo(lieu, ctx, env) {
     a.cylindre(0.028, 0.034, H, 7, '#5a4a32', { y: H / 2 })
       .cylindre(0.016, 0.016, 0.62, 6, '#5a4a32', { x: 0.27, y: H - 0.12, rz: PI / 2 })
       .boite(0.5, 2.3, 0.014, '#f6f1e4', { x: 0.3, y: H - 0.14 - 1.15, trait: false })
-      .boite(0.5, 0.26, 0.018, '#c8402c', { x: 0.3, y: H - 0.14 - 0.13, trait: false })
-      .boite(0.5, 0.16, 0.018, '#2f4a7a', { x: 0.3, y: H - 0.14 - 2.22, trait: false });
+      .boite(0.506, 0.26, 0.018, '#c8402c', { x: 0.3, y: H - 0.14 - 0.13, trait: false })
+      .boite(0.506, 0.16, 0.018, '#2f4a7a', { x: 0.3, y: H - 0.14 - 2.22, trait: false });
     lieu.objets.push({ fin: a.fin(0, ctx.peinture), x: bx, y: yb, z: bz, ry, ombre: true, trait: true });
     // (le mât et sa toile, qui descend plus bas que la tête : on ne passe pas à travers)
     const c = Math.cos(ry), s = Math.sin(ry);

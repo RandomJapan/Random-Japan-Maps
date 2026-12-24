@@ -8,6 +8,7 @@ from PIL import Image, ImageDraw, ImageFont
 sys.stdout.reconfigure(encoding='utf-8')
 ARGS = sys.argv[1:]
 NUIT, TEL = '--nuit' in ARGS, '--tel' in ARGS
+PORT = ARGS[ARGS.index('--port') + 1] if '--port' in ARGS else '8123'
 LIEU = ARGS[ARGS.index('--lieu') + 1] if '--lieu' in ARGS else sys.exit(__doc__)
 SORTIE = Path([a for a in ARGS if not a.startswith('--') and a != LIEU][0])
 ims = []
@@ -16,7 +17,7 @@ with sync_playwright() as pw:
     ctx = nav.new_context(viewport={'width': 390, 'height': 844}, device_scale_factor=2, is_mobile=True, has_touch=True) if TEL else nav.new_context(viewport={'width': 1280, 'height': 720})
     p = ctx.new_page()
     p.on('pageerror', lambda e: print('ERREUR page :', e))
-    url = f'http://localhost:8123/balade/?lieu={LIEU}&perso=garcon&langue=fr&compagnon=kon'
+    url = f'http://localhost:{PORT}/balade/?lieu={LIEU}&perso=garcon&langue=fr&compagnon=kon'
     p.goto(url); p.evaluate("localStorage.clear(); localStorage.setItem('modeDev', 'oui'); localStorage.setItem('baladeYakushima', 'oui')"); p.goto(url)
     p.wait_for_function('window.__pret === true', timeout=180000)
     for _ in range(60):

@@ -4,7 +4,8 @@
 bouge) : le compte est le même d'une fois sur l'autre, on peut comparer deux réglages au pixel près. Une carte de chaleur par vue (en rouge,
 les pixels qui scintillent) dans le dossier.
     python -u outils/balade/scintille.py dossier --lieu gokayama [--images 24] [--pas 0.003] --config "encre=style=encre" --config "doux=style=doux" VUE...
-VUE : nom=x,z,cap (le voyageur posé là, la caméra du jeu derrière lui, puis elle glisse) ; --config nom=paramètres de l'adresse.
+VUE : nom=x,z,cap (le voyageur posé là, la caméra du jeu derrière lui, puis elle glisse), ou nom=ex,ey,ez:x,y,z (l'œil et ce qu'il regarde, en
+mètres du monde : une face signalée par coplanaires.py ; le voyageur est posé à l'écart, sous l'œil) ; --config nom=paramètres de l'adresse.
 (2026-12-01, le style doux : sans l'ombre au creux, avec elle, et le style « encre », dans les mêmes vues.)"""
 import sys, io
 from pathlib import Path
@@ -36,8 +37,11 @@ with sync_playwright() as pw:
         p.wait_for_function('window.__pret === true', timeout=180000)
         p.add_style_tag(content='.aide, .rappel-compagnon, .bulle-action, .dialogue { display: none !important; }')
         for v in VUES:
-            nom, spec = v.split('='); x, z, cap = [float(t) for t in spec.split(',')]
+            nom, spec = v.split('='); oeil = None
+            if ':' in spec: oeil, cible = [[float(t) for t in q.split(',')] for q in spec.split(':')]; x, z, cap = oeil[0], oeil[2], 0
+            else: x, z, cap = [float(t) for t in spec.split(',')]
             p.evaluate(f"balade.jeu.cadrer(null); balade.jeu.placer({x}, {z}, {cap}); balade.jeu.cameraDerriere(0); for (let i = 0; i < 40; i++) window.__pas(1 / 60); void 0")
+            if oeil: p.evaluate(f"balade.jeu.cacherVoyageur(true); balade.jeu.cadrer({{ de: {oeil}, vers: {cible}, champ: 45, entier: true }}); window.__pas(0); window.__pas(0); void 0")
             c = p.evaluate("""(() => { const c = balade.camera, d = new (c.position.constructor)(); c.getWorldDirection(d); const r = d.clone().cross(c.up).normalize();
               return { p: c.position.toArray(), d: d.toArray(), r: r.toArray(), champ: c.fov }; })()""")
             ims = []

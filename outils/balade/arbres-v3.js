@@ -1,7 +1,8 @@
 // Exécuté par arbres-v3.py dans une page isolée. Aucun import depuis le site vers cet outil.
 // Le test recherche des traversées de triangles, pas de simple contact. Il n'examine que les générateurs
 // listés ci-dessous, le décor statique avant déformation, dans le niveau de détail demandé.
-async ({ lieu, palier = 'pres' }) => {
+// vent : les arbres décalés d'autant de mètres dans quatre directions (le plus grand souffle), contre les couvertures seulement.
+async ({ lieu, palier = 'pres', vent = 0 }) => {
   const T = await import('https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.module.min.js');
   const { ateliers } = await import('/modeles3d.js');
   const { creerStyle } = await import('/balade/styles.js');
@@ -104,6 +105,13 @@ async ({ lieu, palier = 'pres' }) => {
   const id = a => a.nom + '@' + a.ligne;
   const classer = (type, a, b, xyz) => { if (xyz) alertes.push({ type, a: id(a), b: id(b), xyz }); };
   arbres.sort((a,b) => a.boite.min.x - b.boite.min.x);
+  if (vent) {
+    for (const [dx, dz] of [[vent, 0], [-vent, 0], [0, vent], [0, -vent]]) for (const a of arbres) {
+      const d = new T.Matrix4().makeTranslation(dx, 0, dz), b = { ...a, m: d.multiply(a.m), boite: a.boite.clone().translate(new T.Vector3(dx, 0, dz)) };
+      for (const t of toits) classer('vent-toit', a, t, croisement(b, t, true) || croisement(b, t, false));
+    }
+    return { lieu, palier, arbres: arbres.length, toits: toits.length, alertes };
+  }
   for (let i = 0; i < arbres.length; i++) {
     const a = arbres[i];
     for (const b of toits) {

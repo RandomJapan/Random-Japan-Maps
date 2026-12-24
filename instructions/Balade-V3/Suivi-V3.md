@@ -53,6 +53,17 @@ Point de comparaison : 27008e3. Toutes les mesures viennent du PC du propriétai
 - **Coût.** Carte graphique de ce PC, écran de téléphone : Dōgo ×1,10 (la place) et ×0,96 (la rue), Isaniwa ×1,01, Udo ×1,02, Himeji ×0,98, Gokayama ×1,09 ; en Économie, 19 à 33 % de moins que la V2 en Élevé. Dōgo était à ×1,13 avant l'allègement.
 - **Les onze accès du kit.** Tous rejoués dans leur vrai état avec le nouvel outil `outils/balade/acces.py` : 11 sur 11 atteints. À Tottori, il fallait des mailles de 15 cm pour trouver l'entrée de la cuisine.
 
+## Lot 5 : raccords, surfaces, accès (fait)
+
+- **Nouvel outil `outils/balade/raccords.py`** (style doux, tous les lieux). Il cherche ce que `toits.py` et `arbres-v3.py` ne voient pas : pied de poteau ou coin de socle dans le vide, bout de rampe ou de poutre libre, pan de toit qui ne touche rien, tronc ou branche dans un mur, un toit ou un plancher.
+- **Arbres.** Aucun contact entre un arbre et une couverture : dans les dix-sept lieux, aux trois distances. (Tottori et les Trente Bouddhas ont leurs propres arbres, sans le générateur commun : vus à l'œil.) Avec le vent au plus fort (`--vent 0.35` : chaque arbre décalé de 35 cm dans quatre directions), six feuillages effleurent un bord de toit : gardés, c'est le mouvement naturel d'une branche. Les saisons ne changent que les couleurs ou font tomber des feuilles : jamais plus de volume. Aucun tronc dans un mur, un toit ou un plancher. Les arbres qui se touchent entre eux sont laissés : c'est une forêt.
+- **Toits.** `toits.py --doux` : 0 toit qui flotte dans les dix-sept lieux. Aucun pan isolé.
+- **Pieds et coins.** 23 endroits signalés et regardés de près, sous trois angles chacun : tous posés. Ce qui sonnait à tort : les véhicules sur leurs roues, les pieux dans l'eau, les manches des kimonos, le plancher des passerelles de Beppu.
+- **Surfaces superposées.** Quinze lieux entiers et quinze zones de Gokayama et de Tottori. Les grands signaux sont des fenêtres de jour et de nuit, jamais affichées ensemble, ou des dessous cachés. Filmés au ralenti (caméra qui glisse de 3 mm par image, 13 vues) : aucun ne scintille. Corrigés : le liseré des étals d'Iiyama et les bandes des fanions de l'arène (28 et 34 cm²).
+- **Tsubosaka, (−35.38, 24.7, 48.6).** Propriétaire : le dessous du socle du grand Bouddha couché. La caméra ne le voit que depuis l'intérieur de la colline. Géométrie laissée.
+- **Déplacements.** Accès du kit : 11 sur 11. Bancs de Himeji, Gokayama et Udo : tous utilisables. Caméra : mêmes chiffres que la V2. Rondes de Dōgo, chemins de Himeji et de Nagoro (le trajet vers l'abri et retour sous la pluie) : personne de bloqué.
+- **Contacts gardés, avec leur raison.** À Gokayama, trois coins de socle frôlent la semelle à 3 cm : élargir le bloc invisible gênerait plus que ce contact.
+
 ## Journal
 
 - 24/12/2026 : lots 1 et 2 faits sur la branche `balade-v3`, rien en ligne. Prochaine étape : Himeji et Gokayama, puis les dix autres lieux.

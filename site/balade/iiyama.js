@@ -1995,7 +1995,7 @@ function tente(o, a, R, y, T, ecrire) {
   // le comptoir : deux tables bout à bout sous une nappe. (Jusqu'au 2026-11-20, la nappe montait 1,5 cm plus haut que le bas du plateau et
   // passait devant lui : un fil rouge entre le plateau et le liseré blanc, qui scintillait — « en dessous des échoppes ». Maintenant le plateau
   // déborde un peu devant, et la nappe, ses côtés et son liseré s'arrêtent dessous.)
-  a.boite(L - 0.3, 0.05, 0.78, '#d8d2c4', R(0, y + 0.76, D / 2 - 0.39)).boite(L - 0.28, 0.68, 0.03, T.bande, R(0, y + 0.39, D / 2 - 0.035, { nuance: 0.02 })).boite(L - 0.28, 0.11, 0.035, BACHE, R(0, y + 0.677, D / 2 - 0.03, { trait: false }));
+  a.boite(L - 0.3, 0.05, 0.78, '#d8d2c4', R(0, y + 0.76, D / 2 - 0.39)).boite(L - 0.28, 0.68, 0.03, T.bande, R(0, y + 0.39, D / 2 - 0.035, { nuance: 0.02 })).boite(L - (o.doux ? 0.272 : 0.28), 0.11, 0.035, BACHE, R(0, y + 0.677, D / 2 - 0.03, { trait: false }));
   for (const sx of [-1, 1]) a.boite(0.03, 0.66, 0.72, T.bande, R(sx * (L / 2 - 0.16), y + 0.39, D / 2 - 0.4, { nuance: 0.02 }));
   // l'enseigne, dressée sur le bord du toit
   a.boite(2.7, 0.56, 0.05, T.bande, R(0, y + H + 0.36, D / 2 + 0.1));

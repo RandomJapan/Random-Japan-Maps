@@ -12,6 +12,7 @@ def main():
     ap.add_argument('--port',type=int,default=8123)
     ap.add_argument('--lieux',type=str,default='')
     ap.add_argument('--paliers',type=str,default='pres')
+    ap.add_argument('--vent',type=float,default=0,help='en mètres : les arbres décalés par le vent, contre les couvertures (0,35 : le plus fort)')
     ap.add_argument('--navigateur')
     args=ap.parse_args()
     source=(ICI.parents[1]/'site/balade/lieux-infos.js').read_text(encoding='utf-8')
@@ -30,7 +31,7 @@ def main():
                 try:
                     p.goto(f'http://127.0.0.1:{args.port}/balade/balade.css')
                     p.evaluate("localStorage.setItem('modeDev','oui')")
-                    r=p.evaluate(js,{'lieu':lieu,'palier':palier})
+                    r=p.evaluate(js,{'lieu':lieu,'palier':palier,'vent':args.vent})
                     with (args.sortie/f'{lieu}-{palier}.json').open('x',encoding='utf-8') as f:json.dump(r,f,ensure_ascii=False,indent=2)
                     print(lieu,palier,r['arbres'],'arbres,',r['toits'],'couvertures,',len(r['alertes']),'contacts dont',sum('toit' in a['type'] for a in r['alertes']),'avec une couverture',flush=True)
                 finally:p.close()
