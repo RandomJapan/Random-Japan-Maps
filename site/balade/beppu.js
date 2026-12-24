@@ -271,10 +271,15 @@ function aLaPlace(p, x, z) {
   const q = Math.hypot(u / (p.rx || 1), v / (p.rz || 1));
   return p.rect ? Math.max(Math.abs(u) - p.lx, Math.abs(v) - p.lz) : q < 1e-6 ? -Math.min(p.rx, p.rz) : ((q - 1) * q) / Math.hypot(u / (p.rx * p.rx), v / (p.rz * p.rz));
 }
+/** Le bord de la place p est-il, à coup sûr, à plus de e mètres (e ≥ 0) ? D'après la seule distance à son milieu : demandé des centaines de milliers de fois pendant que le lieu se fait. */
+function loinDeLaPlace(p, x, z, e) {
+  const dx = x - p.x, dz = z - p.z, d = Math.sqrt(dx * dx + dz * dz), M = p.rect ? Math.max(p.lx, p.lz) : Math.max(p.rx, p.rz);
+  return p.rect ? d * Math.SQRT1_2 - M > e + 1e-6 : d > M * (e / Math.min(p.rx, p.rz) + 1) + 1e-6;
+}
 /** Dans les places : la distance au bord de la plus proche, en mètres, négative dedans. */
 function surPlaces(x, z) {
   let mieux = Infinity;
-  for (const p of PLACES) mieux = Math.min(mieux, aLaPlace(p, x, z));
+  for (const p of PLACES) if (!loinDeLaPlace(p, x, z, Math.max(0, mieux))) mieux = Math.min(mieux, aLaPlace(p, x, z));
   return mieux;
 }
 /** Où est x, z dans le bassin b : 1 à son bord (qui ondule un peu), 0 au milieu. */
@@ -426,6 +431,8 @@ export function construire(ctx) {
   const objets = [], batis = BATIS.map((b) => b.slice()), emprises = [];
   const dansEmprise = (e, x, z, m = 0) => {
     if (e.r) return Math.hypot(x - e.x, z - e.z) < e.r + m;
+    // (au-delà du cercle qui l'entoure : non, sans plus de calcul)
+    if ((x - e.x) ** 2 + (z - e.z) ** 2 > (e.l / 2 + m) ** 2 + (e.p / 2 + m) ** 2 + 1e-6) return false;
     const c = Math.cos(e.ry || 0), s = Math.sin(e.ry || 0), u = (x - e.x) * c - (z - e.z) * s, v = (x - e.x) * s + (z - e.z) * c;
     return Math.abs(u) < e.l / 2 + m && Math.abs(v) < e.p / 2 + m;
   };
@@ -1844,7 +1851,7 @@ export function construire(ctx) {
     // (la clôture d'une place ne s'arrête pas contre sa propre place : entre deux de ses points, à 90 cm l'un de l'autre, elle
     // passe en corde, jusqu'à 8 cm plus près d'elle au bout d'une petite place, et s'y coupait — au coin du grand érable de
     // l'étang blanc, en trois morceaux : 2026-10-28, la quatrième liste)
-    const auBordDuJardin = (x, z, sauf = null) => horsDesAllees(x, z) && PLACES.every((p) => p === sauf || aLaPlace(p, x, z) > 0.33) && !pres(x, z, 0.62) && surLaLigne(RUE, x, z).d > HAIE + 0.27
+    const auBordDuJardin = (x, z, sauf = null) => horsDesAllees(x, z) && PLACES.every((p) => p === sauf || loinDeLaPlace(p, x, z, 0.33) || aLaPlace(p, x, z) > 0.33) && !pres(x, z, 0.62) && surLaLigne(RUE, x, z).d > HAIE + 0.27
       && !emprises.some((e) => dansEmprise(e, x, z, 0.1))
       && !BATIS_CLOTURE.some(([a0, a1, b0, b1]) => x > a0 + 0.4 && x < a1 - 0.4 && z > b0 + 0.4 && z < b1 - 0.4)
       && !MARCHES.some((es) => surLaLigne(es.ligne, x, z).d < es.demi + 0.6)

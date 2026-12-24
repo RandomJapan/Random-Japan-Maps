@@ -1354,10 +1354,10 @@ export function construire(ctx) {
     monde.bloc(HUTTE.x - 1.45, HUTTE.x + 1.45, HUTTE.z - 0.95, HUTTE.z + 0.95, y - 1, YF + 0.2);
     poser(a.fin(), 0, 0, { y: 0 });
     // le plumage qui manque : les rangs 3, 4 et 5, chacun de chaque côté (le devant d'ouest en est, puis le derrière d'est en
-    // ouest) ; tous les morceaux ont le même nombre de sommets : une plume = PAR sommets
+    // ouest) ; tous les morceaux ont le même nombre de sommets : une plume = un 150e de la liste
     const b = atelier();
     for (const k of [3, 4, 5]) { plumes(b, k, 1, 1); plumes(b, k, -1, -1); }
-    const fb = b.fin(0, false), mb = ctx.maillage(fb), geo = fb.geometrie, PAR = geo.attributes.position.count / 150;
+    const fb = b.fin(0, false), mb = ctx.maillage(fb), geo = fb.geometrie;
     const objet = new THREE.Group();
     objet.add(mb);
     // l'éclat de la hutte au moment où le toit se finit (une lampe de lueurs.js, rangée sous le sol le reste du temps)
@@ -1365,8 +1365,9 @@ export function construire(ctx) {
     lumieres.push(eclat);
     let montre = secretTrouve('plumes') ? 3 : 0, cible = montre, brille = 0;
     // (rien à dessiner : caché, ombre comprise)
-    const dessiner = (n) => { geo.setDrawRange(0, Math.round(n * 50) * PAR); mb.visible = n > 0; };
-    dessiner(montre);
+    // (sur la liste des triangles : dans le style doux, les sommets communs n'y sont gardés qu'une fois ; comptées sur les sommets, les dernières plumes manquaient, 2026-12-24)
+    const dessiner = (n) => { geo.setDrawRange(0, (Math.round(n * 50) * (geo.index ? geo.index.count : geo.attributes.position.count)) / 150); mb.visible = n > 0; };
+    ctx.apres(() => dessiner(montre));
     return {
       objet,
       // le haut du toit, pour y faire voler les plumes : le milieu du rang k (3 à 5), devant ; le faîte

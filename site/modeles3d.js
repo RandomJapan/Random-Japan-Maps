@@ -328,14 +328,16 @@ function bouquetDe(THREE, sorte, finesse) {
  * sortes : { couleur → sorte (SORTES) } en plus de SORTE_COULEUR (la balade 3D : ce qui s'allume la nuit dans un lieu).
  * charpente { bois, bout } : (le style doux de la balade, 2026-12-24) sous l'avant-toit de chaque toitJapon qui a ses murs, la planche de rive et les
  * chevrons, de ces couleurs (voir toitJapon, chevrons).
+ * sansCouleur : (la balade, 2026-12-24) la couleur d'une pièce à qui l'on n'en donne pas. Sans elle, une telle pièce prend la dernière couleur lue, donc une autre dès que l'ordre
+ * du travail change ; or plusieurs ouvriers se le partagent (site/balade/chantier.js).
  */
-export function ateliers(THREE, repeindre = null, matieres = null, sortes = null, { doux = false, charpente = null } = {}) {
+export function ateliers(THREE, repeindre = null, matieres = null, sortes = null, { doux = false, charpente = null, sansCouleur } = {}) {
   const couleur = new THREE.Color();
   const PI = Math.PI;
   const teintes = new Map(), degrades = new Map(); // « #rrggbb » → [r, g, b], lu une seule fois ; les deux verts d'un cèdre (verts)
   const rvb = (c) => {
     let v = teintes.get(c);
-    if (!v) { couleur.set(repeindre?.[c] ?? c); v = [couleur.r, couleur.g, couleur.b]; teintes.set(c, v); }
+    if (!v) { couleur.set(repeindre?.[c] ?? c ?? sansCouleur); v = [couleur.r, couleur.g, couleur.b]; teintes.set(c, v); }
     return v;
   };
   // (les formes simples déjà faites, 2026-12-23 : les cent épouvantails, les lanternes, les poteaux redemandent les mêmes ; on n'en garde que les points)

@@ -23,13 +23,54 @@
     } catch { /* le jeu s'en charge */ }
     // Tout le code demandé d'un coup, le moteur et le lieu choisi : chaque fichier en appelle d'autres, et ils arrivaient en cascade (une seconde de perdue au
     // retour, 2026-12-23). La ligne qui suit est écrite par outils/balade/infos_lieux.mjs.
-    const CODE = {'moteur':['https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.module.min.js','https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.core.min.js','balade.js','../modeles3d.js','nuages.js','mini-carte.js','textures.js','carnet.js','qualite.js','vivant-glsl.js','styles.js','personnages.js','animaux.js','allures.js','formes.js','compagnons.js','postures.js','monde.js','etiquettes.js','sumo.js','role.js','concours.js','talents.js','textes.js','dialogue.js','son.js','bruitage.js','bruitage-calcul.js','mouettes.js','betes.js','musique.js','effets.js','lueurs.js','tenues.js','tresors.js','feux.js','calendrier.js','photo.js','../commun.js','traversee.js','inkami.js','../config.js','lieux-infos.js'],'avec':{'itsukushima':['itsukushima.js','decor.js','corbeaux.js','assemblages.js'],'aogashima':['aogashima.js','decor.js'],'gokayama':['gokayama.js','decor.js','assemblages.js'],'himeji':['himeji.js','decor.js','carpes.js','assemblages.js'],'takachiho':['takachiho.js','decor.js','carpes.js'],'kinkakuji':['kinkakuji.js','decor.js','carpes.js'],'beppu':['beppu.js','assemblages.js','decor.js'],'motonosumi':['motonosumi.js','decor.js','assemblages.js'],'sanjubutsu':['sanjubutsu.js','decor.js'],'udo':['udo.js','decor.js','assemblages.js'],'yakushima':['yakushima.js','decor.js','assemblages.js','esprits.js'],'tottori':['tottori.js','decor.js'],'tsubosaka':['tsubosaka.js','decor.js','sanjubutsu.js'],'iiyama':['iiyama.js'],'dogo':['dogo.js','assemblages.js'],'isaniwa':['isaniwa.js','dogo.js','assemblages.js'],'nagoro':['nagoro.js','dogo.js','assemblages.js']}};
+    const CODE = {'moteur':['https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.module.min.js','https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.core.min.js','balade.js','../modeles3d.js','chantier.js','textures.js','nuages.js','mini-carte.js','carnet.js','qualite.js','vivant-glsl.js','styles.js','personnages.js','animaux.js','allures.js','formes.js','compagnons.js','postures.js','monde.js','etiquettes.js','sumo.js','role.js','concours.js','talents.js','textes.js','dialogue.js','son.js','bruitage.js','bruitage-calcul.js','mouettes.js','betes.js','musique.js','effets.js','lueurs.js','tenues.js','tresors.js','feux.js','calendrier.js','photo.js','../commun.js','traversee.js','inkami.js','../config.js','lieux-infos.js'],'avec':{'itsukushima':['itsukushima.js','decor.js','corbeaux.js','assemblages.js'],'aogashima':['aogashima.js','decor.js'],'gokayama':['gokayama.js','decor.js','assemblages.js'],'himeji':['himeji.js','decor.js','carpes.js','assemblages.js'],'takachiho':['takachiho.js','decor.js','carpes.js'],'kinkakuji':['kinkakuji.js','decor.js','carpes.js'],'beppu':['beppu.js','assemblages.js','decor.js'],'motonosumi':['motonosumi.js','decor.js','assemblages.js'],'sanjubutsu':['sanjubutsu.js','decor.js'],'udo':['udo.js','decor.js','assemblages.js'],'yakushima':['yakushima.js','decor.js','assemblages.js','esprits.js'],'tottori':['tottori.js','decor.js'],'tsubosaka':['tsubosaka.js','decor.js','sanjubutsu.js'],'iiyama':['iiyama.js'],'dogo':['dogo.js','assemblages.js'],'isaniwa':['isaniwa.js','dogo.js','assemblages.js'],'nagoro':['nagoro.js','dogo.js','assemblages.js']},'empreintes':{'itsukushima':'12bc1539df85','aogashima':'0090eecb18ba','gokayama':'9a2a2602c73b','himeji':'9f2047f76e2e','takachiho':'8ae7f6e8a7d9','kinkakuji':'3feef5ae2529','beppu':'16b88da80012','motonosumi':'b1c952e55430','sanjubutsu':'c3ee8f763e33','udo':'cefffaa3e24c','yakushima':'4bf83ca5e99d','tottori':'3ee27492cc6c','tsubosaka':'3d6edba5e720','iiyama':'7b4540c0aae6','dogo':'576afb3400fd','isaniwa':'5e3dca829ed1','nagoro':'92c2af9ea089'}};
     {
       const lieu = new URLSearchParams(location.search).get('lieu');
       CODE.fichiers = [...CODE.moteur, ...(CODE.avec[lieu] || CODE.avec.itsukushima)];
       window.CODE_LIEUX = CODE.avec;
-      for (const f of CODE.fichiers) document.head.append(Object.assign(document.createElement('link'), { rel: 'modulepreload', href: f, crossOrigin: f.startsWith('http') ? '' : null }));
     }
+    // Les ouvriers du chantier (chantier.js, 2026-12-24) : ils fabriquent le décor à côté du jeu, ou relisent celui de la dernière visite, pendant que le jeu arrive. balade.js
+    // reprend l'équipe (embaucher : la même, si c'est bien pour ce lieu et ce style). ?chantier=direct : sans eux, comme avant ; ?ouvriers=2 ; ?garde=oui : en local aussi,
+    // garder le décor d'une visite à l'autre (sinon, en travaillant sur un lieu, on reverrait l'ancien). En ?demo (les films, les contrôles), tout se fait sur place : l'ordre
+    // du travail, et les tirages au hasard qui le suivent, y sont toujours les mêmes ; ?demo&chantier=oui : avec les ouvriers.
+    window.embaucher = (lieu, doux, role, sansPeintre = false) => {
+      const pour = [lieu, doux, role, sansPeintre].join();
+      if (window.chantier?.pour === pour) return window.chantier;
+      window.chantier?.renvoyer();
+      window.chantier = null;
+      try {
+        const P = new URLSearchParams(location.search), empreinte = CODE.empreintes?.[lieu];
+        if (!empreinte || P.get('chantier') === 'direct' || (P.has('demo') && P.get('chantier') !== 'oui') || sessionStorage.getItem('chantierDirect')) return null;
+        const parts = +P.get('ouvriers') || Math.min(3, Math.max(1, (navigator.hardwareConcurrency || 4) - 1)), garder = P.has('garde') || !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
+        const equipe = [], H = { pour, cartes: null, relu: false, renvoyer: () => equipe.forEach((w) => w.terminate()), garder: (cartes) => equipe[0].postMessage({ cartes: H.cartes ? null : cartes }) };
+        const memoire = { ...localStorage };
+        // (un ouvrier dont on n'a plus de nouvelles pendant 20 s — depuis son dernier signe de vie, ou depuis que la page l'attend, guetter — : le téléphone l'a arrêté)
+        const guets = [];
+        H.guetter = () => guets.forEach((f) => f());
+        H.livraison = Promise.all(Array.from({ length: parts }, (_, part) => new Promise((bon, non) => {
+          const w = new Worker('chantier-ouvrier.js', { type: 'module' });
+          let guet = 0, fini = false;
+          const veiller = () => { clearTimeout(guet); if (!fini) guet = setTimeout(() => non(new Error('un ouvrier ne répond plus')), 20000); };
+          equipe.push(w);
+          guets.push(veiller);
+          w.onmessage = ({ data }) => {
+            fini = !data.vivant;
+            veiller();
+            if (data.panne) non(new Error(data.panne)); else if (fini) bon(data);
+          };
+          w.onerror = (e) => non(new Error(e.message || 'un ouvrier ne démarre pas'));
+          w.postMessage({ faire: { lieu, doux, role, sansPeintre, part, parts, empreinte, garder, memoire, adresse: location.search } });
+        }))).then((q) => { H.arrivee = true; H.cartes = q[0].cartes; H.relu = q.every((r) => r.relu); H.temps = q.map((r) => r.temps); return q; });
+        H.livraison.catch(() => { /* balade.js s'en charge */ });
+        return (window.chantier = H);
+      } catch { return null; }
+    };
+    try {
+      const P = new URLSearchParams(location.search), dev = localStorage.getItem('modeDev') === 'oui';
+      embaucher(P.get('lieu') || 'itsukushima', P.get('style') === 'doux' || (P.get('style') !== 'encre' && dev), dev);
+    } catch { /* le jeu fera sans */ }
+    // (demandés après les ouvriers : leur petit fichier passait après tous ceux-ci, une seconde de perdue ; ils prennent ensuite les mêmes, déjà en route)
+    for (const f of CODE.fichiers) document.head.append(Object.assign(document.createElement('link'), { rel: 'modulepreload', href: f, crossOrigin: f.startsWith('http') ? '' : null }));
   </script>
 </head>
 <body>

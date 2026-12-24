@@ -1,0 +1,137 @@
+// ================================================================
+//  Un ouvrier du chantier (chantier.js) : il fabrique sa part du décor d'un lieu à côté du jeu, ou relit celle qu'il a gardée la dernière fois.
+//  La page lui envoie { faire: { lieu, doux, role, sansPeintre, part, parts, empreinte, garder, adresse, memoire } } ; il répond { plan, colis, cartes }
+//  (chantier.js, emballer ; cartes : celles que la page a calculées la dernière fois, une fois le décor complet, et lui a données à garder : { cartes }).
+//  Gardé (IndexedDB) par lieu et par empreinte du code (index.html, CODE) : un lieu dont le code change est refait. Au plus GARDES lieux, les derniers visités.
+// ================================================================
+const GARDES = 3, PATIENCE = 1500;
+const debut = performance.now();
+let MEMOIRE = {}, lus = new Map(), garde = null, base = '', ordre = null, ecrit = null, pret = 0;
+// ce que le code d'un lieu demande à la page : la mémoire du voyageur (celle du moment ; rien ne s'y écrit d'ici), et une toile où dessiner, dans le vide
+const rien = new Proxy(function () {}, { get: (_, k) => (k === Symbol.toPrimitive ? () => 0 : k === 'then' ? undefined : rien), set: () => true, apply: () => rien, construct: () => rien });
+Object.defineProperty(self, 'localStorage', { value: { getItem(cle) { const v = MEMOIRE[cle] ?? null; lus.set(cle, v); return v; }, setItem() {}, removeItem() {} }, configurable: true });
+self.document = rien;
+self.window = self;
+
+// ---------------------------------------------------------------- Ce qu'on garde d'une visite à l'autre
+const fini = (q) => new Promise((bon, non) => { q.onsuccess = () => bon(q.result); q.onerror = () => non(q.error); });
+function ouvrirGarde() {
+  const q = indexedDB.open('balade-chantier', 1);
+  q.onupgradeneeded = () => { q.result.createObjectStore('parts'); q.result.createObjectStore('visites'); };
+  return fini(q);
+}
+const cle = () => `${base}|${ordre.part}/${ordre.parts}`;
+async function relire() {
+  // (Safari, parfois, n'ouvre jamais cette réserve : passé ce délai, on refait le décor)
+  garde = await Promise.race([ouvrirGarde(), new Promise((bon, non) => setTimeout(non, PATIENCE))]);
+  const s = garde.transaction('parts').objectStore('parts'), [v, cartes] = await Promise.all([fini(s.get(cle())), ordre.part ? null : fini(s.get(`${base}|cartes`))]);
+  // (le code du lieu lit parfois la mémoire du voyageur — un record, un secret déjà trouvé — : il doit y trouver la même chose)
+  if (!v || v.empreinte !== ordre.empreinte || !v.lus.every(([k, x]) => (ordre.memoire[k] ?? null) === x)) return null;
+  return { plan: v.plan, colis: detasser(v), cartes: cartes?.empreinte === ordre.empreinte ? cartes.cartes : null };
+}
+/** Une visite de plus : les lieux les plus anciens laissent leur place. */
+async function noter() {
+  if (ordre.part) return;
+  const t = garde.transaction(['parts', 'visites'], 'readwrite'), V = t.objectStore('visites'), P = t.objectStore('parts');
+  V.put(Date.now(), base);
+  const [noms, dates] = await Promise.all([fini(V.getAllKeys()), fini(V.getAll())]);
+  const vieux = noms.map((n, i) => [n, dates[i]]).sort((a, b) => b[1] - a[1]).slice(GARDES);
+  for (const [n] of vieux) { V.delete(n); P.delete(IDBKeyRange.bound(`${n}|`, `${n}|\uffff`)); }
+}
+/** Y a-t-il largement la place ? (un téléphone presque plein : on ne garde rien) */
+const deLaPlace = async (octets) => { try { const { quota, usage } = await navigator.storage.estimate(); return quota - usage > octets * 8; } catch { return true; } };
+const garder = (nom, v) => { try { return fini(garde.transaction('parts', 'readwrite').objectStore('parts').put({ empreinte: ordre.empreinte, ...v }, nom)); } catch (e) { return Promise.reject(e); } };
+
+/**
+ * Tasser ce qu'on garde, sans rien perdre : jusqu'à 280 Mo sinon, à Tsubosaka. Les sommets d'un modèle répètent les mêmes valeurs (une normale par face, une couleur par
+ * pièce…) : chaque suite s'écrit une seule fois, puis un numéro par sommet. blocs : [tableau, où il va dans le colis, octets par sommet] ; un bloc qui n'y gagne rien reste tel quel.
+ */
+function tasser(blocs, taille) {
+  const sortie = [], blocsTasses = [], grand = Math.max(1, ...blocs.map(([t, , pas]) => (pas ? t.byteLength / pas : 0)));
+  const table = new Int32Array(2 << (32 - Math.clz32(grand))), numeros = new Uint32Array(grand);
+  let n = 0;
+  const poser = (t) => { const ou = n; sortie.push([t, n]); n += (t.byteLength + 7) & ~7; return ou; };
+  for (const [t, ou, pas] of blocs) {
+    const octets = t.byteLength, m = pas >> 2, k = pas && !(pas & 3) && !(octets % pas) && !(t.byteOffset & 3) ? octets / pas : 0;
+    if (k > 32) {
+      const u = new Uint32Array(t.buffer, t.byteOffset, octets >> 2), masque = (2 << (32 - Math.clz32(k))) - 1;
+      let uniques = new Uint32Array(Math.min(u.length, 4096 * m)), nu = 0;
+      table.fill(0, 0, masque + 1);
+      for (let i = 0; i < k; i++) {
+        let h = 0;
+        for (let j = 0, p = i * m; j < m; j++) h = Math.imul(h ^ u[p + j], 0x9e3779b1) ^ (h >>> 15);
+        h ^= h >>> 13;
+        for (h &= masque; ; h = (h + 1) & masque) {
+          const q = table[h];
+          if (!q) {
+            if ((nu + 1) * m > uniques.length) { const plus = new Uint32Array(Math.min(u.length, uniques.length * 2)); plus.set(uniques); uniques = plus; }
+            for (let j = 0; j < m; j++) uniques[nu * m + j] = u[i * m + j];
+            table[h] = ++nu; numeros[i] = nu - 1;
+            break;
+          }
+          let j = 0;
+          while (j < m && uniques[(q - 1) * m + j] === u[i * m + j]) j++;
+          if (j === m) { numeros[i] = q - 1; break; }
+        }
+      }
+      const T = nu <= 256 ? Uint8Array : nu <= 65536 ? Uint16Array : Uint32Array;
+      if (nu * pas + k * T.BYTES_PER_ELEMENT < octets * 0.85) { blocsTasses.push(ou, octets, m, poser(uniques.slice(0, nu * m)), nu, poser(new T(numeros.subarray(0, k)))); continue; }
+    }
+    blocsTasses.push(ou, octets, 0, poser(new Uint8Array(t.buffer, t.byteOffset, octets)), 0, 0);
+  }
+  const tasse = new Uint8Array(n);
+  for (const [t, ou] of sortie) tasse.set(new Uint8Array(t.buffer, t.byteOffset, t.byteLength), ou);
+  return { taille, tasse: tasse.buffer, blocs: new Uint32Array(blocsTasses) };
+}
+function detasser({ taille, tasse, blocs }) {
+  const colis = new ArrayBuffer(taille), tout = new Uint8Array(colis);
+  for (let b = 0; b < blocs.length; b += 6) {
+    const [ou, octets, m, a, nu, i0] = blocs.subarray(b, b + 6);
+    if (!m) { tout.set(new Uint8Array(tasse, a, octets), ou); continue; }
+    const u = new Uint32Array(tasse, a, nu * m), v = new Uint32Array(colis, ou, octets >> 2), k = v.length / m, q = new (nu <= 256 ? Uint8Array : nu <= 65536 ? Uint16Array : Uint32Array)(tasse, i0, k);
+    if (m === 3) for (let i = 0, p = 0; i < k; i++, p += 3) { const s = q[i] * 3; v[p] = u[s]; v[p + 1] = u[s + 1]; v[p + 2] = u[s + 2]; }
+    else if (m === 1) for (let i = 0; i < k; i++) v[i] = u[q[i]];
+    else for (let i = 0, p = 0; i < k; i++) for (let j = 0, s = q[i] * m; j < m; j++) v[p++] = u[s + j];
+  }
+  return colis;
+}
+
+// ---------------------------------------------------------------- Le travail
+async function fabriquer() {
+  const [COEUR, { ateliers }, { creerStyle }, { fondre }, P, { creerBetes }, { installerInkami }, chantier, { POIDS }, module, ...R3] = await Promise.all([
+    import('https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.core.min.js'), import('../modeles3d.js'), import('./styles.js'), import('./allures.js'), import('./personnages.js'), import('./betes.js'), import('./inkami.js'),
+    import('./chantier.js'), import('./chantier-poids.js'), import(`./${ordre.lieu}.js`), ...(ordre.role ? [import('./sumo.js'), import('./concours.js'), import('./talents.js')] : []),
+  ]);
+  // (le cœur de three.js, sans son moteur d'image : ce que certains lieux lui demandent pour leurs matières ne sert à rien ici)
+  pret = performance.now();
+  chantier.outiller({ ...COEUR, UniformsLib: rien, UniformsUtils: rien, ShaderChunk: rien, ShaderLib: rien });
+  const R = chantier.creerRegistre({ mode: 'ouvrier', part: ordre.part, parts: ordre.parts, poids: POIDS[ordre.lieu]?.[ordre.doux ? 'doux' : 'encre'] });
+  // (un signe de vie, au plus un par seconde : un téléphone à court de mémoire arrête un ouvrier sans prévenir personne ; index.html, embaucher)
+  let signe = 0;
+  const { aMoi } = R, vivre = () => { const t = performance.now(); if (t - signe > 1000) { signe = t; self.postMessage({ vivant: true }); } };
+  R.aMoi = (...q) => { vivre(); return aMoi(...q); };
+  chantier.jouerLieu({
+    ateliers, creerStyle, fondre, P, creerBetes, installerInkami, module, R, params: new URLSearchParams(ordre.adresse), doux: ordre.doux, sansPeintre: ordre.sansPeintre,
+    roles: ordre.role ? { sumo: R3[0].installerSumo, concours: R3[1].installerConcours, talents: R3[2].installerTalents } : null,
+  });
+  return chantier.emballer(R);
+}
+
+self.onmessage = async ({ data }) => {
+  // (le décor est complet : les cartes à garder, ou rien ; puis cet ouvrier a fini)
+  if ('cartes' in data) { if (garde && data.cartes) await garder(`${base}|cartes`, { cartes: data.cartes }).catch(() => {}); await ecrit; self.close(); return; }
+  ordre = data.faire;
+  MEMOIRE = ordre.memoire;
+  const q = new URLSearchParams(ordre.adresse), reglages = ['ciel', 'peintre', 'photo', 'demo'].map((n) => (q.has(n) ? `${n}=${q.get(n)}` : '')).join('');
+  base = [ordre.lieu, ordre.doux ? 'doux' : 'encre', ordre.role ? 'role' : '', ordre.sansPeintre ? 'sans' : '', reglages].join(',');
+  let v = ordre.garder ? await relire().catch(() => null) : null;
+  const relu = !!v;
+  try { v ||= await fabriquer(); } catch (e) { self.postMessage({ panne: String(e?.stack || e) }); return; }
+  // (les temps, en ms depuis l'ouverture de la page : ouvrier là, code lu, travail fini)
+  const temps = [debut, pret, performance.now()].map((q) => Math.round(performance.timeOrigin + q));
+  const taille = v.colis.byteLength;
+  self.postMessage({ plan: v.plan, colis: v.colis, cartes: v.cartes || null, relu, temps }, [v.colis]);
+  // (garder ensuite, d'après les tableaux d'origine, encore ici : la page n'attend pas ; pas de place, navigation privée : la prochaine visite refera)
+  if (garde) ecrit = (async () => { if (!relu && await deLaPlace(taille)) await garder(cle(), { plan: v.plan, lus: [...lus], ...tasser(v.blocs, taille) }); await noter(); })().catch(() => {});
+  if (ordre.part) { await ecrit; self.close(); }
+};

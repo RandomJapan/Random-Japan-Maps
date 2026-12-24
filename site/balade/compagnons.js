@@ -15,7 +15,7 @@ const borner = (v, a, b) => Math.min(b, Math.max(a, v));
 export const bosse = (d, r) => { const t = Math.max(0, 1 - (d * d) / (r * r)); return t * t; };
 
 /** Une forme ronde d'un seul tenant : chaque point (x, y, z) d'une boule de rayon 1 va où dit place. */
-export const rond = (THREE, a, couleur, place, o = {}, w = 22, h = 16) => a.piece(new THREE.SphereGeometry(1, w, h), couleur, { ...o, deformer: place });
+export const rond = (THREE, a, couleur, place, o = {}, w = 22, h = 16) => (a.muet ? a : a.piece(new THREE.SphereGeometry(1, w, h), couleur, { ...o, deformer: place }));
 
 /**
  * Une queue : un boudin le long de points [x, y, z, rayon], ses touffes en spirale ; elle suit ses trois os (numeros). os : les hauteurs (0 à 1 le long de la
@@ -49,6 +49,7 @@ export function queueTouffue(THREE, points, { cotes = 14, pas = 26, touffes = 5,
  * lat : où elle est (radians, 0 : droit devant) ; l, h : ses demi-largeurs (radians) ; o.tourne : son inclinaison ; o.pointe : effilée vers un bout ; o.c2 : la couleur du bord ; o.n, o.m : sa finesse (anneaux, tours).
  */
 export function tache(THREE, a, surface, lon, lat, l, h, c, o = {}) {
+  if (a.muet) return a;
   const n = o.n || 10, m = o.m || 24, C = Math.cos(o.tourne || 0), S = Math.sin(o.tourne || 0), e = o.e ?? 0.0012, pos = [], bord = [];
   const point = (k, q) => {
     const r = k / n, t = (q / m) * 2 * PI, u0 = Math.cos(t) * r, v0 = Math.sin(t) * r * (1 - (o.pointe || 0) * Math.max(0, u0)), x = u0 * l, y = v0 * h;

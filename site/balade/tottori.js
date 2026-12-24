@@ -3264,7 +3264,7 @@ function creerCaravane(ctx, { zCrete, grains, DIR_LUNE, comp, monde, poser, atel
   const groupe = new THREE.Group(), bete = [];
   for (let k = 0; k < N; k++) {
     const m = matiere();
-    const o = creerChameau(ctx.perso, { sable: true, grelot: k === 0, monte: (f) => { const q = new THREE.Mesh(f.geometrie, m); q.frustumCulled = false; return q; } });
+    const o = creerChameau(ctx.perso, { sable: true, grelot: k === 0, monte: (f) => { const q = new THREE.Mesh(ctx.perso.brute(f), m); q.frustumCulled = false; return q; } });
     o.objet.scale.setScalar(k === 0 ? 1.06 : 0.97 - 0.03 * k);
     groupe.add(o.objet);
     bete.push({ o, m, d: 0, cap: 0, sableV: 0 });

@@ -7,6 +7,7 @@
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import path from 'node:path';
+import { createHash } from 'node:crypto';
 const B = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../site/balade'), F = path.join(B, 'lieux-infos.js');
 const LIEUX = ['itsukushima', 'aogashima', 'gokayama', 'himeji', 'takachiho', 'kinkakuji', 'beppu', 'motonosumi', 'sanjubutsu', 'udo', 'yakushima', 'tottori', 'tsubosaka', 'iiyama', 'dogo', 'isaniwa', 'nagoro'];
 const o = {};
@@ -31,7 +32,15 @@ const avec = Object.fromEntries(LIEUX.map((id) => [id, [...appels(path.join(B, i
 // (le cœur de three.js : three.module.min.js demande three.core.js, 1,4 Mo ; la page lui donne three.core.min.js, le même en réduit — vérifié pour la 0.186.1 : les 447 mêmes noms ; à
 // revérifier en changeant de version)
 const COEUR = trois.replace('three.module.min.js', 'three.core.min.js'), carte = `<script type="importmap">${JSON.stringify({ imports: { [trois.replace('three.module.min.js', 'three.core.js')]: COEUR } })}</script>`;
-const PAGE = path.join(B, 'index.html'), page = readFileSync(PAGE, 'utf8'), ligne = `const CODE = ${JSON.stringify({ moteur: [trois, COEUR, ...moteur], avec }).replaceAll('"', "'")};`;
+// L'empreinte du code qui fabrique le décor de chaque lieu (chantier-ouvrier.js garde ce décor d'une visite à l'autre) : elle change dès qu'un de ses fichiers change, et le décor gardé est refait
+const OUVRIER = [...readFileSync(path.join(B, 'chantier-ouvrier.js'), 'utf8').matchAll(/import\('(\.[^']+)'\)/g)].map(([, f]) => path.resolve(B, f));
+const empreintes = Object.fromEntries(LIEUX.map((id) => {
+  const vus = new Set([path.join(B, 'chantier-ouvrier.js')]), h = createHash('sha256').update(trois);
+  for (const f of [...OUVRIER, path.join(B, id + '.js')]) appels(f, vus);
+  for (const f of [...vus].sort()) h.update(court(f)).update(readFileSync(f, 'utf8').replace(/\r\n/g, '\n'));
+  return [id, h.digest('hex').slice(0, 12)];
+}));
+const PAGE = path.join(B, 'index.html'), page = readFileSync(PAGE, 'utf8'), ligne = `const CODE = ${JSON.stringify({ moteur: [trois, COEUR, ...moteur], avec, empreintes }).replaceAll('"', "'")};`;
 const pageNeuve = page.replace(/const CODE = \{.*\};/, () => ligne).replace(/<script type="importmap">.*<\/script>/, () => carte), pageBonne = page === pageNeuve;
 const texte = `// Fabriqué par outils/balade/infos_lieux.mjs : ne pas modifier à la main. Ce que le carnet demande aux lieux où l'on n'est pas (leur nom, leurs tampons) ;
 // le code d'un lieu n'est chargé que lorsqu'on y va (balade.js).

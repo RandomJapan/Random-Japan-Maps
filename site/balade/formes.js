@@ -50,12 +50,14 @@ export function coussin(THREE, l, h, p, r, n = 4) {
  * l'oreille) ; raie : l'angle vers lequel les mèches de devant se rassemblent en haut ; volume : l'épaisseur ; clair : la couleur des reflets.
  */
 export function chevelure(THREE, a, { meches, haut, raie = 0, volume = 0.021, colonnes = 60, rangs = 11, c, clair, reflet = 0.9, creux = 0.016, y0 = CY, taches = true }) {
+  if (a.muet) return a;
   const ecart = (x) => Math.atan2(Math.sin(x), Math.cos(x));
   // les mèches vues de l'angle th, au rang t (0 : le sommet, 1 : la pointe) : le bas de la plus longue, et le creux qui la sépare de sa voisine
+  const M = meches.map(([c0, l, bas, h = 0.11]) => [c0, l, bas, h, (Math.abs(c0) < 1.3 ? 1 : 0) * ecart(raie - c0) * 0.55]);
   const lire = (th, t) => {
     let e1 = 9, e2 = 9;
-    for (const [c0, l, bas, h = 0.11] of meches) {
-      const devant = Math.abs(c0) < 1.3 ? 1 : 0, ci = c0 + devant * ecart(raie - c0) * 0.55 * (1 - t);
+    for (const [c0, l, bas, h, vers] of M) {
+      const ci = c0 + vers * (1 - t);
       const e = bas + (Math.abs(ecart(th - ci)) / l) ** 1.8 * h;
       if (e < e1) { e2 = e1; e1 = e; } else if (e < e2) e2 = e;
     }

@@ -1772,6 +1772,7 @@ function poupee(k, a, x, y, z, cap, T = {}) {
   const tete = buste.clone().multiply(m4([0, 0.83, 0], tx, ty, tz));
   /** Une pièce : sa forme, son repère (racine, buste ou tête), sa pose dans ce repère, sa couleur ou son motif. */
   const mettre = (R, geo, c, o = {}) => {
+    if (a.muet) return;
     const q = geo.index ? geo.toNonIndexed() : geo, p = q.attributes.position;
     if (o.deformer) for (let i = 0; i < p.count; i++) p.setXYZ(i, ...o.deformer(p.getX(i), p.getY(i), p.getZ(i)));
     let couleurs = null;
@@ -1784,9 +1785,10 @@ function poupee(k, a, x, y, z, cap, T = {}) {
     a.piece(q, couleurs ? couleurs[0] : c, { couleurs: couleurs || undefined, trait: o.trait, nuance: o.nuance ?? 0.045 });
   };
   const vers = (R, q) => V(q).applyMatrix4(R).toArray();
-  const ovale = (R, r, c, o, n = 10) => mettre(R, new THREE.SphereGeometry(r, N(doux ? n + 3 : n), Math.max(leger ? 3 : 4, Math.round(N(doux ? n + 3 : n) * 0.7))), c, o);
-  const boite = (R, l, h, p, c, o) => mettre(R, new THREE.BoxGeometry(l, h, p), c, o);
-  const cyl = (R, rh, rb, h, n, c, o, ny = 1) => mettre(R, new THREE.CylinderGeometry(rh, rb, h, N(n), ny), c, o);
+  // (un atelier muet, chantier.js : rien à tailler, seulement où sont ses mains et sa tête)
+  const M = !!a.muet, ovale = (R, r, c, o, n = 10) => M || mettre(R, new THREE.SphereGeometry(r, N(doux ? n + 3 : n), Math.max(leger ? 3 : 4, Math.round(N(doux ? n + 3 : n) * 0.7))), c, o);
+  const boite = (R, l, h, p, c, o) => M || mettre(R, new THREE.BoxGeometry(l, h, p), c, o);
+  const cyl = (R, rh, rb, h, n, c, o, ny = 1) => M || mettre(R, new THREE.CylinderGeometry(rh, rb, h, N(n), ny), c, o);
   const baton = (R, p, q, r, c, n = 5, trait = true) => a.baton(vers(R, p), vers(R, q), r * t, c, n, { trait });
   const peau = TOILE[Math.floor(g * 97) % TOILE.length], haut = T.haut ?? '#8a9ab0', bas = T.bas ?? '#4a4e5a', cb = unie(bas), ch = unie(haut);
   const chaussures = T.chaussures ?? '#3a3a40', kimono = !!T.yukata;

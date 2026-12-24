@@ -139,11 +139,17 @@ const LAMPION = { x: -50.2, z: 55.6 };
 
 // ---------------------------------------------------------------- Le sol
 const TALUS = 1.3;
+// les deux chemins, et le rectangle hors duquel ils ne changent rien au sol (x0, x1, z0, z1)
+const CHEMINS_DU_SOL = [[LIEN.map(([px, pz]) => [px, pz, HAUT.y]), DEMI_LIEN + 0.4, 2.4], [SENTIER, DEMI_SENTIER + 0.35, 6.5]].map(([pts, demi, talus]) => {
+  const X = pts.map((p) => p[0]), Z = pts.map((p) => p[1]), m = demi + talus;
+  return { pts, demi, talus, x0: Math.min(...X) - m, x1: Math.max(...X) + m, z0: Math.min(...Z) - m, z1: Math.max(...Z) + m };
+});
 /** Le sol, calculé (lent) : le relief, les terrasses à plat et leurs talus, sous les escaliers, les chemins. */
 function solBrut(x, z) {
   let h = naturel(x, z);
   // les chemins (posés sur le relief, en déblai ou en remblai, puis le talus : large le long du sentier, il ne passe pas dans une tranchée)
-  for (const [pts, demi, talus] of [[LIEN.map(([px, pz]) => [px, pz, HAUT.y]), DEMI_LIEN + 0.4, 2.4], [SENTIER, DEMI_SENTIER + 0.35, 6.5]]) {
+  for (const { pts, demi, talus, x0, x1, z0, z1 } of CHEMINS_DU_SOL) {
+    if (x < x0 || x > x1 || z < z0 || z > z1) continue;
     const q = surLaLigne(pts, x, z);
     if (q.d < demi + talus) h = melange(q.h, h, lisse(demi, demi + talus, q.d) ** 1.4);
   }
@@ -243,10 +249,15 @@ function dansLeCadre(x, z) {
   for (const E of ESCALIERS) if (x > E.x0 && x < E.x1 && z > E.z0 + BORD_ESC && z < E.z1 - BORD_ESC && E.axe === 'x') return true;
   if (x > ESC3.x0 + BORD_ESC && x < ESC3.x1 - BORD_ESC && z > ESC3.z0 && z < ESC3.z1) return true;
   for (const O of OUVERTURES) if (x > O.x0 && x < O.x1 && z > O.z0 && z < O.z1) return true;
-  if (surLaLigne(LIEN, x, z).d < DEMI_LIEN - MARGE && x < HAUT.x0 + OUV && x > NEHAN.x1 - OUV) return true;
-  if (surLaLigne(SENTIER, x, z).d < DEMI_SENTIER - MARGE && x > HAUT.x1 - OUV) return true;
+  if (x < HAUT.x0 + OUV && x > NEHAN.x1 - OUV && surLaLigne(LIEN, x, z).d < DEMI_LIEN - MARGE) return true;
+  if (x > HAUT.x1 - OUV && surLaLigne(SENTIER, x, z).d < DEMI_SENTIER - MARGE) return true;
   return Math.hypot(x - CLAIRIERE.x, z - CLAIRIERE.z) < CLAIRIERE.r - MARGE;
 }
+/** Le rectangle où tient tout ce cadre (au-delà, dansLeCadre dit toujours non). */
+const CADRE = (() => {
+  const R = [...TERRASSES, ...ESCALIERS, ...OUVERTURES, ...[...LIEN, ...SENTIER].map(([x, z]) => ({ x0: x - 2, x1: x + 2, z0: z - 2, z1: z + 2 })), { x0: CLAIRIERE.x - CLAIRIERE.r, x1: CLAIRIERE.x + CLAIRIERE.r, z0: CLAIRIERE.z - CLAIRIERE.r, z1: CLAIRIERE.z + CLAIRIERE.r }];
+  return { x0: Math.min(...R.map((r) => r.x0)), x1: Math.max(...R.map((r) => r.x1)), z0: Math.min(...R.map((r) => r.z0)), z1: Math.max(...R.map((r) => r.z1)) };
+})();
 const dansLeCadreLarge = (x, z) => x > -172 && x < 110 && z > -90 && z < 100;
 /**
  * Dans la grotte de pierre, peut-on être là ? Son porche, sa porte, sa salle et son abside, à 30 cm de leurs murs (le cadre du monde : dansLeCadre ou
@@ -2415,6 +2426,7 @@ export function construire(ctx) {
    */
   const feuillageGene = (x, z, y, h, cedreQ) => {
     const bas = y + h * (cedreQ ? 0.27 : 0.38), r = h * (cedreQ ? 0.24 : 0.58);
+    if (x + r < CADRE.x0 || x - r > CADRE.x1 || z + r < CADRE.z0 || z - r > CADRE.z1) return false;
     for (let k = 0; k <= 16; k++) for (const f of [1, 0.55]) {
       const t = (k / 16) * 2 * PI, d = k === 16 ? 0 : r * f, px = x + Math.sin(t) * d, pz = z + Math.cos(t) * d;
       if (dansLeCadre(px, pz) && bas < terrain(px, pz) + 2.4) return true;
