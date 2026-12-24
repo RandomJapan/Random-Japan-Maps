@@ -351,8 +351,7 @@ async function construire() {
   // (sur un téléphone, une carte d'ombres moins fine : deux fois moins de travail ; les bords adoucis le cachent)
   soleil.shadow.mapSize.setScalar(tactile ? 1024 : 2048);
   Object.assign(soleil.shadow.camera, { left: -42, right: 42, top: 42, bottom: -42, near: 1, far: 300 });
-  soleil.shadow.bias = -0.0005;
-  soleil.shadow.normalBias = 0.05;
+  reglerBiais(soleil.shadow); // (le style doux le règle de nouveau à chaque qualité)
   soleil.shadow.radius = 2;
   groupe.add(soleil, soleil.target);
 
@@ -4508,6 +4507,18 @@ window.balade = { miniCarte, scene, rendu, camera, monde: () => M, etat, cam, re
  * peu moins fine.
  */
 const qualite = { base: rendu.getPixelRatio(), niveau: 0, ecarts: [], debut: performance.now() };
+/**
+ * Ce qui évite qu'une surface se zèbre de sa propre ombre : 2 cm vers le soleil, et, le long de sa normale, une part d'un point de la carte (styles.js, ombreAttachee).
+ * Le signe : quand la profondeur est inversée (rendu, reversedDepthBuffer), three.js r186 compte ce biais à l'envers ; le même nombre creusait les zébrures au lieu de
+ * les ôter, jusqu'à mettre des toits entiers à l'ombre à Beppu. Mesuré contre une carte de 8192 points, outils/balade/biais_ombres.py, 2026-12-24.
+ * Les deux styles (V3.1) : plus court, les murs que le soleil rase se rayent ; plus long, l'ombre se décolle sous les avant-toits.
+ * o : l'ombre du soleil, sa carte et sa caméra déjà réglées.
+ */
+function reglerBiais(o) {
+  const point = (o.camera.right - o.camera.left) / o.mapSize.x;
+  o.bias = (rendu.capabilities.reversedDepthBuffer ? 1 : -1) * 0.02 / (o.camera.far - o.camera.near);
+  o.normalBias = point * Math.min(1, 0.4 + 6.5 * point);
+}
 /** Le style doux : la qualité par paliers (qualite.js), au menu ou automatique. ?qualite=auto|eco|equilibre|eleve : pour les essais. */
 function appliquerQualite(q) {
   rendu.setPixelRatio(qualite.base * q.pixels);
@@ -4515,12 +4526,7 @@ function appliquerQualite(q) {
   Object.assign(o.camera, { left: -q.portee, right: q.portee, top: q.portee, bottom: -q.portee });
   o.camera.updateProjectionMatrix();
   if (o.mapSize.x !== taille) { o.mapSize.setScalar(taille); o.map?.dispose(); o.map = null; }
-  // (ce qui évite qu'une surface se zèbre de sa propre ombre : 2 cm vers le soleil, et, le long de sa normale, une part d'un point de la carte (styles.js, ombreAttachee).
-  // Le signe : quand la profondeur est inversée (rendu, reversedDepthBuffer), three.js r186 compte ce biais à l'envers ; le même nombre creusait les zébrures au lieu de
-  // les ôter, jusqu'à mettre des toits entiers à l'ombre à Beppu. Mesuré contre une carte de 8192 points, outils/balade/biais_ombres.py, 2026-12-24)
-  const point = (2 * q.portee) / taille;
-  o.bias = (rendu.capabilities.reversedDepthBuffer ? 1 : -1) * 0.02 / (o.camera.far - o.camera.near);
-  o.normalBias = point * Math.min(1, 0.4 + 6.5 * point);
+  reglerBiais(o);
   // (jusqu'où un passant porte son ombre : jusqu'au bord de la carte, où elle s'efface ; à 28 m, elle disparaissait d'un coup)
   M.ombrePassant = q.portee * 1.34 + 7;
   M.ombresAlternees = q.alterne;
