@@ -9,7 +9,7 @@ Point de comparaison : 27008e3. Toutes les mesures viennent du PC du propriétai
 - **Prouvé.** Le décalage des ombres (le « biais ») jouait à l'envers depuis le 1er novembre : three.js r186 l'ajoute sans tenir compte de la profondeur inversée. Part de l'image faussement dans l'ombre, sur 12 scènes : 8,85 % → 0,32 % (Élevé), 11,27 % → 1,26 % (Économie). Ombres manquantes : 1,13 % → 1,22 % (Élevé), 2,48 % → 3,16 % (Économie).
 - **Prouvé.** Le saut dans la cour de Nagoro et la caméra lointaine retrouvent leurs ombres dès la première image (`ombres-v3.py` : 5 positions sur 5).
 - **Avis sur le kit.** Le correctif 03 n'agit pas dans le vrai jeu (la variable qu'il lit n'y est jamais posée) et garde le biais dans le mauvais sens : principe repris, code refait.
-- **Limite.** Les barreaux de bois lointains de la rue de Beppu grésillent plus qu'avant (3 103 points contre 798) : ils ne sont plus faussement noyés dans l'ombre, donc on les voit.
+- **Limite, levée au lot 8.** Les barreaux de bois de la rue de Beppu grésillaient plus qu'avant : ils n'étaient plus faussement noyés dans l'ombre, donc on les voyait.
 - **Proposition restante.** Le style des visiteurs (« encre ») a le même défaut ; il n'a pas été touché.
 
 ## Lot 2 : les bâtiments du pilote et les arbres (fait)
@@ -26,7 +26,7 @@ Point de comparaison : 27008e3. Toutes les mesures viennent du PC du propriétai
 - **Prouvé.** Arbres dans un toit : 0 à Itsukushima, Nagoro, Isaniwa et Tsubosaka. Faces superposées visibles : aucune nouvelle dans les 17 lieux (Gokayama : autour du seul toit modifié ; Tottori : aucun objet changé). Style des visiteurs : 16 lieux identiques objet par objet, sol et barrières compris ; seul Nagoro change. Modèles de la carte : identiques.
 - **Coût.** 1 à 3 % de carte graphique en plus par image (six vues, avant l'allègement). Triangles ajoutés de près : Itsukushima 16 000, Nagoro 7 000, Isaniwa 5 000, Tsubosaka 21 000, Dōgo 70 000, Beppu 122 000 (+7 %, le plus lourd).
 - **Fausse alerte du kit.** Le grand groupe de faces de Tsubosaka (−35,38 ; 24,7 ; 48,6) est le dessous du socle du Bouddha couché, posé au sol : personne ne peut le voir.
-- **Reste.** Assemblages des poutres rouges et retraits verts d'Isaniwa ; conduites et vapeur de Beppu ; tablier du pont de Nagoro.
+- **Regardés au lot 8, sains.** Assemblages des poutres rouges et retraits verts d'Isaniwa ; conduites et vapeur de Beppu ; tablier du pont de Nagoro.
 
 ## Lot 3 : Himeji et Gokayama (fait, 4f888b3)
 
@@ -95,6 +95,77 @@ Point de comparaison : 27008e3. Toutes les mesures viennent du PC du propriétai
 
 **Ombres, suite du lot 1.** Entrer sous un toit, en sortir, courir et tourner lentement, dans six lieux, avant et après : aucune ombre ne saute ; les seuls à-coups sont la caméra qui se rapproche d'un mur, comme en V2. L'ombre des passants ne disparaît plus à 28 m en style doux : la limite est au-delà du bord de la carte d'ombres (39 à 63 m), 2 points d'écart au pire sur 12 vues.
 
+## Lot 8 : dernières retouches, mesures, nettoyage, bilan (fait)
+
+**Retouches.**
+
+- **Beppu.** Les barreaux des façades sont plus larges, plus espacés et plus plats. Un seul panneau faisait l'essentiel du grésillement : 3 609 → 1 dans la vue de la rue (V2 : 67). Vue entière : 5 450 → 2 758 (V2 : 1 173) dans un sens de la rue, 5 098 → 5 518 dans l'autre (V2 : 8 568).
+- **Dōgo et rue d'Isaniwa.** Les vides des claires-voies sont plus étroits : 2 544 → 1 963 et 2 460 → 1 630 dans deux vues.
+- **Isaniwa.** Le socle des lanternes descend dans le talus au lieu de pendre dans le vide.
+- **Tsubosaka.** On ne voit plus le dessous des marches, en dents de scie, sous la bordure du grand escalier.
+
+**Fluidité : simulation, pas un vrai téléphone** (écran de téléphone, processeur divisé par 4, mais la carte graphique de ce PC, bien plus rapide que celle d'un téléphone).
+
+| Mesure | V2 | V3 |
+|---|---|---|
+| Première visite, prêt à jouer : Itsukushima | 6,2 s | 6,2 s |
+| … Himeji | 9,0 s | 9,3 s |
+| … Dōgo | 11,7 s | 12,1 s |
+| … Nagoro | 12,4 s | 13,2 s |
+| Retour : Itsukushima, Himeji, Dōgo, Nagoro | 4,8 / 7,6 / 10,2 / 11,0 s | 4,8 / 7,9 / 10,8 / 11,4 s |
+| Marche de 60 s, Élevé, Himeji et Nagoro (3 passages chacun) : images par seconde (médiane), 95e centile | 179 ; 11,1 et 11,3 ms | 179 ; 11,2 et 11,2 ms |
+| La même en Économie (plafonnée à 36) | 36 ; 27,9 ms | 36 ; 27,9 ms |
+| Travail du processeur par image, Élevé : Himeji, Nagoro | 5,97 et 7,65 ms | 6,67 et 7,76 ms |
+| Marche de 20 s dans les 17 lieux : médiane des lieux | 151,5 | 151,5 |
+| Pauses de plus de 100 ms, passages qui en ont une | 7 sur 29 | 8 sur 29 |
+
+| Dix minutes sans arrêt (V3 seule) | Images par seconde | 95e / 99e centile | Images de plus de 33 ms | Pauses > 100 ms | Finesse | Mémoire |
+|---|---|---|---|---|---|---|
+| Himeji | 179 | 11,2 / 16,7 ms | 0,03 % | 3 | inchangée | 36 Mo |
+| Tsubosaka | 90 | 16,7 / 22,3 ms | 0,05 % | 2 | inchangée | 40 Mo |
+| Yakushima | 90 | 16,8 / 22,3 ms | 0,07 % | 2 | inchangée | 63 Mo |
+
+- **Le prix de la V3.** L'ouverture est plus longue de 0 à 0,8 s (3 à 6 % dans les lieux chargés). En jeu, aucune différence de cadence mesurable.
+- **Les pauses** viennent surtout du navigateur d'essai : une page presque vide en a autant.
+- **Scintillement au départ des 17 lieux, devant et derrière (V2 contre V3)** : pareil dans 13 lieux. Un peu plus à Beppu, à Isaniwa et à Yakushima (bords des tuiles et des chevrons ajoutés là où il y avait des murs nus), un peu plus à Udo.
+
+**Contrôles de fin.** Toits qui flottent : 0 dans les 17 lieux. Arbres dans un toit : 0, aux trois distances. Accès du kit : 11 sur 11. Faces superposées visibles à Beppu, Isaniwa et Dōgo : 0. Ombres du saut et du travelling : 5 positions sur 5. Les 17 plans de caméra : chemin libre, cible visible. Carte graphique et processeur surchargés exprès (`recette_lot3.py O08`) : aucun défaut. Textes, sons, pas, qualité, noms des lieux : sans défaut. Achat complet chez Bunbuku sur téléphone simulé : gardé après rechargement.
+
+**Les visiteurs.** 51 vues sur 51 sans un pixel de différence. 16 lieux identiques objet par objet, sol et barrières compris ; à Nagoro, pas encore ouvert, seule la dalle de l'horloge change. Modèles de la carte : identiques.
+
+**Suppressions : aucune.** Chaque fichier de `site/balade/` est utilisé, chaque fonction partagée aussi. Rien n'a été retiré pour faire semblant de nettoyer.
+
+## Bilan par lieu
+
+| Lieu | Ce qui change | État |
+|---|---|---|
+| Nagoro | Vieille maison, porche et horloge de l'école, fenêtres, deux cerisiers, rivière | Fait ; ouverture la plus longue |
+| Itsukushima | Pin déplacé, quatre devantures, avant-toits | Fait |
+| Beppu | Pierres au pied, chevrons, auvents, barreaux, kasa-obake | Fait ; bords de toits un peu plus vifs |
+| Isaniwa | Camphrier, rue refaite, socle des lanternes | Fait |
+| Tsubosaka | Trois arbres, dessous de l'escalier | Fait |
+| Himeji | Tuiles de rive, ferrures, petit toit de porte remis droit, battants solides | Fait |
+| Gokayama | Chaume au bord et aux pignons, fenêtres, pierres | Fait ; trois coins de socle à 3 cm de la semelle |
+| Dōgo | Rue refaite travée par travée | Fait |
+| Udo, Motonosumi, Yakushima | Pignons des boutiques ; torii de Motonosumi | Fait |
+| Aogashima | Bords des sentiers clairs, réflecteurs la nuit | Fait |
+| Trente Bouddhas | Pierre plus claire, dalle sous les gardiens | Fait |
+| Iiyama | Dragon, éclats de neige, étals, place de Yuki-onna | Fait |
+| Tottori | Gare du télésiège, poème | Fait |
+| Takachiho, Kinkaku-ji | Rien, à part les ombres et les avant-toits communs | Sains |
+
+**Constats prouvés** : ceux marqués « Prouvé » dans chaque lot, et les tableaux ci-dessus.
+
+**Choix artistiques, à juger par le propriétaire** : les devantures et leurs couleurs, la rue de Dōgo, l'épaisseur des avant-toits, les barreaux larges de Beppu, le chaume par mèches, la pierre claire des Trente Bouddhas, les pétales sous les arbres, les 17 plans de caméra.
+
+**Propositions restantes** (rien n'est fait) :
+
+1. Corriger les ombres du style des visiteurs : même défaut, même remède, mais l'image des visiteurs changerait.
+2. Remettre droit le petit toit de la porte de Himeji chez les visiteurs aussi.
+3. Raccourcir l'ouverture de Nagoro, la plus longue des dix-sept.
+
+**Pas testé** : aucun vrai téléphone (ni Android modeste, ni iPhone avec Safari), donc ni batterie, ni chaleur, ni cadence réelle ; les sons à l'oreille.
+
 ## Journal
 
 - 24/12/2026 : lots 1 et 2 faits sur la branche `balade-v3`, rien en ligne. Prochaine étape : Himeji et Gokayama, puis les dix autres lieux.
@@ -102,3 +173,4 @@ Point de comparaison : 27008e3. Toutes les mesures viennent du PC du propriétai
 - 24/12/2026 : lot 5 fait sur la branche `balade-v3`, rien en ligne. Prochaine étape : les finitions de la V2 (lot 6).
 - 24/12/2026 : lot 6 fait sur la branche `balade-v3`, rien en ligne. Prochaine étape : le travelling (lot 7), puis les mesures et le bilan (lot 8).
 - 24/12/2026 : lot 7 fait sur la branche `balade-v3`, rien en ligne. Prochaine étape : les mesures de fluidité, le nettoyage et le bilan (lot 8).
+- 24/12/2026 : lot 8 fait sur la branche `balade-v3`, rien en ligne : la V3 est terminée côté code. Prochaine étape : l'essai du propriétaire sur son téléphone, puis son feu vert ou ses retouches.

@@ -319,7 +319,9 @@ export function facadeImmeuble(k, a, F, B, vers, etages, n, moderne, graine) {
         // (la claire-voie : le papier derrière, des barreaux serrés, une lisse en bas et en haut)
         a.boite(b, 1.35, 0.03, P.shoji, F(u, 1.52, 0.04, { trait: false }));
         a.boite(b, 0.1, 0.12, cadre, F(u, 2.25, 0.06)).boite(b, 0.1, 0.11, cadre, F(u, 0.8, 0.055));
-        a.niveau(1, () => { for (let i = 0, m = Math.round(b / 0.15); i <= m; i++) a.boite(0.055, 1.4, 0.05, cadre, F(u - b / 2 + 0.03 + (i * (b - 0.06)) / m, 1.52, 0.082, { trait: false })); });
+        // (une rue est un grand morceau, dessiné « de près » jusqu'à 40 m : des vides étroits, que les barreaux bouchent quand on longe la rue ; plus larges, le papier
+        // blanc y faisait des lignes d'un point d'écran, qui grésillaient)
+        a.niveau(1, () => { for (let i = 0, m = Math.round(b / 0.2); i < m; i++) a.boite((0.6 * b) / m, 1.4, 0.06, cadre, F(u - b / 2 + (b * (i + 0.5)) / m, 1.52, 0.077, { trait: false })); });
         a.niveau(2, () => { for (let i = 0, m = Math.max(3, Math.round(b / 0.36)); i < m; i++) a.boite((0.4 * b) / m, 1.4, 0.05, cadre, F(u - b / 2 + (b * (i + 0.5)) / m, 1.52, 0.082, { trait: false })); });
       } else if (g < (moderne ? 0.62 : 0.68)) {
         // (la vitrine : la glace, son cadre, sa tablette)
