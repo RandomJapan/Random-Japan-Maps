@@ -106,13 +106,20 @@ Point de comparaison : 27008e3. Toutes les mesures viennent du PC du propriétai
 
 **Fluidité : simulation, pas un vrai téléphone** (écran de téléphone, processeur divisé par 4, mais la carte graphique de ce PC, bien plus rapide que celle d'un téléphone).
 
-| Mesure | V2 | V3 |
+| Ouverture (médiane de 3) | Première visite, V2 → V3 | Retour, V2 → V3 |
 |---|---|---|
-| Première visite, prêt à jouer : Itsukushima | 6,2 s | 6,2 s |
-| … Himeji | 9,0 s | 9,3 s |
-| … Dōgo | 11,7 s | 12,1 s |
-| … Nagoro | 12,4 s | 13,2 s |
-| Retour : Itsukushima, Himeji, Dōgo, Nagoro | 4,8 / 7,6 / 10,2 / 11,0 s | 4,8 / 7,9 / 10,8 / 11,4 s |
+| Itsukushima | 6,2 → 6,2 s | 4,8 → 4,8 s |
+| Himeji | 9,0 → 9,3 s | 7,6 → 7,9 s |
+| Isaniwa | 9,2 → 9,1 s | 7,6 → 7,5 s |
+| Dōgo | 11,7 → 12,1 s | 10,2 → 10,8 s |
+| Nagoro | 12,4 → 13,2 s | 11,0 → 11,4 s |
+| Udo | 13,3 → 13,5 s | 12,0 → 12,2 s |
+| Gokayama | 13,8 → 14,0 s | 12,9 → 12,6 s |
+| Beppu | 14,6 → 15,0 s | 13,2 → 13,3 s |
+| Tsubosaka | 17,3 → 17,3 s | 15,6 → 15,9 s |
+
+| Promenade | V2 | V3 |
+|---|---|---|
 | Marche de 60 s, Élevé, Himeji et Nagoro (3 passages chacun) : images par seconde (médiane), 95e centile | 179 ; 11,1 et 11,3 ms | 179 ; 11,2 et 11,2 ms |
 | La même en Économie (plafonnée à 36) | 36 ; 27,9 ms | 36 ; 27,9 ms |
 | Travail du processeur par image, Élevé : Himeji, Nagoro | 5,97 et 7,65 ms | 6,67 et 7,76 ms |
@@ -125,7 +132,7 @@ Point de comparaison : 27008e3. Toutes les mesures viennent du PC du propriétai
 | Tsubosaka | 90 | 16,7 / 22,3 ms | 0,05 % | 2 | inchangée | 40 Mo |
 | Yakushima | 90 | 16,8 / 22,3 ms | 0,07 % | 2 | inchangée | 63 Mo |
 
-- **Le prix de la V3.** L'ouverture est plus longue de 0 à 0,8 s (3 à 6 % dans les lieux chargés). En jeu, aucune différence de cadence mesurable.
+- **Le prix de la V3.** Sur neuf lieux, l'ouverture s'allonge de 0,8 s au pire (Nagoro), de 0,2 s le plus souvent. En jeu, aucune différence de cadence mesurable ; à Himeji, un peu plus de travail du processeur.
 - **Les pauses** viennent surtout du navigateur d'essai : une page presque vide en a autant.
 - **Scintillement au départ des 17 lieux, devant et derrière (V2 contre V3)** : pareil dans 13 lieux. Un peu plus à Beppu, à Isaniwa et à Yakushima (bords des tuiles et des chevrons ajoutés là où il y avait des murs nus), un peu plus à Udo.
 
@@ -139,7 +146,7 @@ Point de comparaison : 27008e3. Toutes les mesures viennent du PC du propriétai
 
 | Lieu | Ce qui change | État |
 |---|---|---|
-| Nagoro | Vieille maison, porche et horloge de l'école, fenêtres, deux cerisiers, rivière | Fait ; ouverture la plus longue |
+| Nagoro | Vieille maison, porche et horloge de l'école, fenêtres, deux cerisiers, rivière | Fait ; 0,8 s de plus à l'ouverture |
 | Itsukushima | Pin déplacé, quatre devantures, avant-toits | Fait |
 | Beppu | Pierres au pied, chevrons, auvents, barreaux, kasa-obake | Fait ; bords de toits un peu plus vifs |
 | Isaniwa | Camphrier, rue refaite, socle des lanternes | Fait |
@@ -162,7 +169,7 @@ Point de comparaison : 27008e3. Toutes les mesures viennent du PC du propriétai
 
 1. Corriger les ombres du style des visiteurs : même défaut, même remède, mais l'image des visiteurs changerait.
 2. Remettre droit le petit toit de la porte de Himeji chez les visiteurs aussi.
-3. Raccourcir l'ouverture de Nagoro, la plus longue des dix-sept.
+3. Raccourcir l'ouverture des lieux lourds, d'abord Tsubosaka (17 s sur le téléphone simulé, déjà avant la V3), puis Beppu et Gokayama.
 
 **Pas testé** : aucun vrai téléphone (ni Android modeste, ni iPhone avec Safari), donc ni batterie, ni chaleur, ni cadence réelle ; les sons à l'oreille.
 
