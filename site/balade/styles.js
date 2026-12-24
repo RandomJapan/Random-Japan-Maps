@@ -1077,8 +1077,9 @@ export function matieresStyle(THREE, style, { anisotropie = 4, vivant = false, d
    * couleur moyenne ; de près, rien ne change. L'écart vu, en points d'écran (8 : net ; 4 : fondu) : pas mètres à cette distance, raccourci quand on regarde le motif en enfilade (il se répète à l'horizontale, le long de son fond).
    */
   const focale = { value: 600 };
-  const MOTIF_ATTRIBUTS = '\nattribute vec4 motifN;\nattribute vec4 motifC;\nuniform float focale;';
+  const MOTIF_ATTRIBUTS = '\nattribute vec4 motifN;\nattribute vec4 motifC;\nuniform float focale;\nvarying float vMotif;';
   const MOTIF_GLSL = `
+    vMotif = 0.0;
     if (dot(motifN.xyz, motifN.xyz) > 0.25) {
       vec3 mf = mat3(modelMatrix) * motifN.xyz, mo = cameraPosition - (modelMatrix * vec4(transformed, 1.0)).xyz, ml = vec3(mf.z, 0.0, -mf.x);
       float md = max(length(mo), 0.01), mc = dot(mo, ml) / (md * max(length(ml), 0.001));
@@ -1086,6 +1087,7 @@ export function matieresStyle(THREE, style, { anisotropie = 4, vivant = false, d
       vu = 1.0 - smoothstep(4.0, 8.0, vu);
       transformed -= motifN.xyz * (motifN.w * 0.254 * vu);
       vColor.rgb = mix(vColor.rgb, motifC.rgb * motifC.rgb, vu);
+      vMotif = vu;
     }`;
 
   // le décor : la position et la normale dans le monde (la coupe, les matières), et la matière de chaque sommet
@@ -1119,7 +1121,7 @@ export function matieresStyle(THREE, style, { anisotropie = 4, vivant = false, d
     eclairerParLampes(s, lampes);
     const li = vivant ? 'lueurIci' : 'lueur';
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying float vMatiere;\nvarying float vLueur;\nvarying vec3 vLisse;\nvarying vec3 vSaison;\nvarying vec2 vPan;\nuniform float lueur;${COUPE_GLSL}${PEINDRE_GLSL}${SAISONS_GLSL}${ABRI_GLSL}${doux ? `\nvarying vec3 vRepos;${FEUILLES_GLSL}${ARETES_GLSL}` : ''}${vivant ? GROUPES_GLSL + DECOR_MOUILLE_GLSL : ''}`)
+      .replace('#include <common>', `#include <common>\nvarying float vMatiere;\nvarying float vLueur;\nvarying vec3 vLisse;\nvarying vec3 vSaison;\nvarying vec2 vPan;\nuniform float lueur;${COUPE_GLSL}${PEINDRE_GLSL}${SAISONS_GLSL}${ABRI_GLSL}${doux ? `\nvarying vec3 vRepos;\nvarying float vMotif;${FEUILLES_GLSL}${ARETES_GLSL}` : ''}${vivant ? GROUPES_GLSL + DECOR_MOUILLE_GLSL : ''}`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>${doux ? '\nif (dot(areteVue, areteVue) > 0.0) normal = normalize(normal + (viewMatrix * vec4(areteVue, 0.0)).xyz);' : ''}`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         // (les croisillons des shōji, la nuit : de loin, ils prennent un peu de la lumière du papier, la fenêtre devient
@@ -1146,7 +1148,7 @@ export function matieresStyle(THREE, style, { anisotropie = 4, vivant = false, d
           // (la roche : le dessus clair, un peu chaud, les flancs plus froids ; le relief se lit de loin)
           if (couche == ${MATIERES.roche}.0) peint *= mix(vec3(0.84, 0.85, 0.94), vec3(1.2, 1.16, 1.1), smoothstep(-0.15, 0.9, nf.y));
           peint *= adoucir(nf);` : 'vec3 peint = peindre(diffuseColor.rgb, couche, vCoupe, nf, vPan);'}
-          diffuseColor.rgb = neigeFeuillage(peint, vSaison.x, nf, vLisse, vCoupe, saisons.z > 0.001 ? abrite(vCoupe) : 0.0);
+          diffuseColor.rgb = neigeFeuillage(peint, vSaison.x, nf, vLisse, vCoupe, saisons.z > 0.001 ? ${doux ? '/* (un toit fondu : les flancs nus de ses rangs manquent, un peu moins de blanc) */ max(abrite(vCoupe), 0.7 * vMotif)' : 'abrite(vCoupe)'} : 0.0);
           ${vivant ? `diffuseColor.rgb = decorMouille(diffuseColor.rgb, vSaison.x > 20.5 ? floor(vSaison.x + 0.5) - 20.0 : floor(vSaison.x + 0.5), vCoupe, nf);` : ''}
           ${doux ? 'if (partVue < 0.12) discard;\n          diffuseColor.a = partVue;' : ''}
         }`);

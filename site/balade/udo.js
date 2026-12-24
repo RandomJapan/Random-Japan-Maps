@@ -2316,9 +2316,9 @@ export function construire(ctx) {
           a.boite(l + 0.02, 1.95, 0.14, PLATRE, R(xm, F + 0.975, D / 2 - 0.1, { nuance: 0.03 })).boite(l + 0.02, 0.9, 0.02, KOSHI, R(xm, F + 0.45, D / 2 - 0.02, { nuance: 0.05 }));
         } else {
           a.boite(l + 0.02, 0.9, 0.14, PLATRE, R(xm, F + 0.45, D / 2 - 0.1)).boite(l + 0.02, 0.9, 0.02, KOSHI, R(xm, F + 0.45, D / 2 - 0.02, { nuance: 0.05 }));
-          const grille = (haut) => ({ axe: 'z', haut, pas: 0.075 * 2, c: [P.boisFonce, VITRE, 1 / 3] });
-          a.boite(l + 0.02, 1.02, 0.02, VITRE, R(xm, F + 1.44, D / 2 - 0.13, { trait: false, fondu: grille(0) })).boite(l + 0.02, 0.06, 0.08, P.boisFonce, R(xm, F + 0.93, D / 2 - 0.08));
-          for (let k = 0, n = Math.round(l / 0.075); k <= n; k++) a.boite(0.025, 1.0, 0.03, P.boisFonce, R(x0 + (k / n) * l, F + 1.44, D / 2 - 0.1, { trait: false, fondu: grille(0.042) }));
+          const grille = { axe: 'z', haut: 0, pas: 0.075 * 2, c: [P.boisFonce, VITRE, 0.85] }; // (vus de la rue, en enfilade, les barreaux cachent la vitre : au loin, c'est elle qui prend leur couleur)
+          a.boite(l + 0.02, 1.02, 0.02, VITRE, R(xm, F + 1.44, D / 2 - 0.13, { trait: false, fondu: grille })).boite(l + 0.02, 0.06, 0.08, P.boisFonce, R(xm, F + 0.93, D / 2 - 0.08));
+          for (let k = 0, n = Math.round(l / 0.075); k <= n; k++) a.boite(0.025, 1.0, 0.03, P.boisFonce, R(x0 + (k / n) * l, F + 1.44, D / 2 - 0.1, { trait: false, fondu: grille }));
         }
       }
       // le toit à deux pans : le faîte le long de la façade, 75 cm d'avant-toit devant et derrière, 35 cm sur les pignons ; les
@@ -2327,7 +2327,7 @@ export function construire(ctx) {
       const ang = Math.atan2(RH, D / 2), co = Math.cos(ang), si = Math.sin(ang), Lp = (D / 2 + EV) / co, larg = W + 2 * VG;
       const yb = (z) => F + HW + RH * (1 - Math.abs(z) / (D / 2));
       for (const sens of [1, -1]) {
-        const zc = (sens * (D / 2 + EV)) / 2, yc = yb(zc) + EP / (2 * co), q = { rx: sens * ang }, rangs = (haut) => ({ axe: 'y', haut, pas: 0.3, c: [TUILE2, TUILE, 1 / 3] });
+        const zc = (sens * (D / 2 + EV)) / 2, yc = yb(zc) + EP / (2 * co), q = { rx: sens * ang }, rangs = (haut) => ({ axe: 'y', haut, pas: 0.3, c: ['#616676', '#616676', 1] }); // (la teinte moyenne des rangs avec leur ombre, mesurée à l'écran)
         a.boite(larg, EP, Lp, TUILE, R(0, yc, zc, { ...q, nuance: 0.04, fondu: rangs(0) }));
         // (les rangs : sur le dessus du pan, 2 cm de relief)
         const dy = (EP / 2 + 0.02) * co, dz = sens * (EP / 2 + 0.02) * si;
