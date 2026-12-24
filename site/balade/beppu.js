@@ -515,10 +515,14 @@ export function construire(ctx) {
     // la façade : le treillis de bois sur un fond sombre, la porte et son noren au milieu
     const pl = l - 0.6, porte = Math.min(1.8, l * 0.25);
     a.boite(pl, h1 - 0.6, 0.04, '#3a2c22', R(0, y + 0.2 + (h1 - 0.6) / 2 + 0.1, p / 2 + 0.01));
-    for (let lx = -pl / 2 + 0.06; lx <= pl / 2 - 0.05; lx += 0.13) {
-      if (Math.abs(lx) < porte / 2 + 0.05) continue;
-      a.boite(0.045, h1 - 0.62, 0.05, P.bois2, R(lx, y + 0.2 + (h1 - 0.6) / 2 + 0.1, p / 2 + 0.045, { trait: false }));
-    }
+    const barreaux = (pas, large) => {
+      for (let lx = -pl / 2 + 0.06; lx <= pl / 2 - 0.05; lx += pas) {
+        if (Math.abs(lx) < porte / 2 + 0.05) continue;
+        a.boite(large, h1 - 0.62, 0.05, P.bois2, R(lx, y + 0.2 + (h1 - 0.6) / 2 + 0.1, p / 2 + 0.045, { trait: false }));
+      }
+    };
+    // (le style doux, au-delà d'une dizaine de mètres : moitié moins de barreaux, plus larges ; les fins n'avaient plus qu'un point d'écran, et la façade grésillait)
+    if (DX) { a.niveau(1, () => barreaux(0.13, 0.045)); a.niveau(2, () => barreaux(0.26, 0.12)); } else barreaux(0.13, 0.045);
     a.boite(porte, h1 - 0.7, 0.05, '#2a201a', R(0, y + 0.2 + (h1 - 0.7) / 2, p / 2 + 0.03, { trait: false }));
     // le noren : trois pans de tissu, fendus
     for (let k = 0; k < 3; k++) a.boite(porte / 3 - 0.03, 0.7, 0.02, noren, R(-porte / 3 + (k * porte) / 3, y + 0.2 + h1 - 0.95, p / 2 + 0.1, { nuance: 0.03 }));

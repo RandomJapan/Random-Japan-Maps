@@ -339,7 +339,8 @@ export function construire(ctx) {
    */
   const ratelier = (a, x, z, y, ry, n, l) => {
     const R = repere(x, z, ry), LANT = '#f8f4ea';
-    a.boite(l + 0.5, 0.6, 0.9, PIERRE_F, R(0, y, 0, { nuance: 0.04 }));
+    // (le style doux : le socle descend dans le talus ; du côté du bas, son coin pendait à 40 cm de l'herbe, 2026-12-24)
+    if (o.doux) a.boite(l + 0.5, 1.7, 0.9, PIERRE_F, R(0, y - 0.55, 0, { nuance: 0.04 })); else a.boite(l + 0.5, 0.6, 0.9, PIERRE_F, R(0, y, 0, { nuance: 0.04 }));
     for (const u of [-1, 1]) a.boite(0.14, 2.3, 0.14, BOIS_SOMBRE, R(u * (l / 2 + 0.05), y + 1.3, 0));
     a.boite(l + 0.3, 0.1, 0.12, BOIS_SOMBRE, R(0, y + 2.1, 0)).pignon(l + 0.9, 0.34, 1.1, o.CUIVRE, R(0, y + 2.42, 0, { nuance: 0.03 })).boite(l + 0.94, 0.07, 1.14, o.CUIVRE_F, R(0, y + 2.4, 0));
     for (let i = 0; i < n; i++) {

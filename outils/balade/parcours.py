@@ -4,7 +4,8 @@ caméra) entre des endroits du lieu, toujours le même ; on note chaque image. U
     python -X utf8 -u outils/balade/parcours.py nagoro,tsubosaka [--duree 60] [--passes 3] [--styles doux] [--cpu 4] [--port 8127] [--json sortie.json] [--profil]
     --avant : chaque passe deux fois, à tour de rôle : le dernier commit, puis les fichiers d'ici (la comparaison reste juste même si le PC fait autre chose).
     --profil : les fonctions qui coûtent le plus de temps de processeur (leur temps propre), à la fin de chaque passe.
-Par passe : images par seconde (médiane), temps entre deux images (médiane, p95, le pire), temps de processeur par image, part des images de plus de 33,3 ms.
+Par passe : images par seconde (médiane), temps entre deux images (médiane, p95, le pire), temps de processeur par image, part des images de plus de 33,3 ms, pauses de plus de 100 ms, blocages (le jeu lui-même
+occupe plus de 50 ms d'affilée : les seules lenteurs à lui, une page vide fait ici autant de pauses), changements de qualité, mémoire. REF=<commit> (variable) : la version « avant » n'est plus le dernier commit mais celui-là.
 Rien d'autre ne doit tourner en même temps. La carte graphique d'un téléphone est bien plus lente que celle-ci : ses chutes à elle ne se voient pas ici."""
 import sys, json, statistics, subprocess
 from pathlib import Path
@@ -29,10 +30,14 @@ CHEMIN = """() => {
   return { pts: [...aller, ...aller.slice().reverse()], cases: file.length };
 }"""
 ROULER = """([pts, duree]) => new Promise((fin) => {
-  const e = balade.etat, t = [], T0 = performance.now(); let d = T0, k = 0, tour = 0, bloque = 0, px = e.x, pz = e.z, dist = 0;
+  const e = balade.etat, t = [], T0 = performance.now(); const paliers = [], palier = () => balade.rendu.domElement.width + '×' + balade.rendu.domElement.height;
+  let d = T0, k = 0, tour = 0, bloque = 0, px = e.x, pz = e.z, dist = 0;
   const touche = (type, code) => dispatchEvent(new KeyboardEvent(type, { code, bubbles: true }));
   touche('keydown', 'KeyW'); let court = false;
+  // (le temps où le jeu lui-même bloque plus de 50 ms : une page vide fait ici autant de pauses que le jeu, elles viennent du navigateur sans écran ; 2026-12-24)
+  const longues = [], oeil = new PerformanceObserver((l) => { for (const x of l.getEntries()) longues.push(Math.round(x.duration)); }); oeil.observe({ type: 'longtask' });
   const f = (n) => {
+    if (paliers.at(-1) !== palier()) paliers.push(palier());
     t.push(n - d); const dt = (n - d) / 1000; d = n; const s = (n - T0) / 1000;
     while (k < pts.length - 1 && Math.hypot(pts[k][0] - e.x, pts[k][1] - e.z) < 1.0) k++;
     if (k >= pts.length - 1) k = 0;
@@ -41,7 +46,7 @@ ROULER = """([pts, duree]) => new Promise((fin) => {
     const veut = Math.floor(s / 6) % 2 === 1; if (veut !== court) { court = veut; touche(court ? 'keydown' : 'keyup', 'ShiftLeft'); }
     const pas = Math.hypot(e.x - px, e.z - pz); dist += pas; bloque = pas < 0.002 ? bloque + dt : 0; px = e.x; pz = e.z;
     if (bloque > 1) { k = Math.min(pts.length - 1, k + 2); e.x = pts[k][0]; e.z = pts[k][1]; bloque = 0; tour++; }
-    if (s < duree) requestAnimationFrame(f); else { touche('keyup', 'KeyW'); touche('keyup', 'ShiftLeft'); fin({ t: t.slice(5), dist, tour }); }
+    if (s < duree) requestAnimationFrame(f); else { touche('keyup', 'KeyW'); touche('keyup', 'ShiftLeft'); oeil.disconnect(); fin({ t: t.slice(5), dist, tour, paliers, longues }); }
   };
   requestAnimationFrame(f); })"""
 DEPOT = Path(__file__).resolve().parents[2]
@@ -83,7 +88,7 @@ with sync_playwright() as pw:
                     for k, d in sorted(qui.items(), key=lambda x: -x[1])[:34]: print(f"   {d / 1000 / len(r['t']):6.3f} ms/image  {k}")
                 t = sorted(r['t']); N = len(t)
                 L = dict(lieu=lieu, style=style, version=version, passe=n + 1, images=N, ips=round(1000 / statistics.median(t), 1), mediane=round(statistics.median(t), 1), p95=round(t[int(N * .95)], 1), p99=round(t[int(N * .99)], 1), pire=round(t[-1], 1),
-                         processeur=round(1000 * (m1['TaskDuration'] - m0['TaskDuration']) / N, 2), script=round(1000 * (m1['ScriptDuration'] - m0['ScriptDuration']) / N, 2), lentes=round(100 * sum(x > 33.4 for x in t) / N, 2), metres=round(r['dist']), sauts=r['tour'],
+                         processeur=round(1000 * (m1['TaskDuration'] - m0['TaskDuration']) / N, 2), script=round(1000 * (m1['ScriptDuration'] - m0['ScriptDuration']) / N, 2), lentes=round(100 * sum(x > 33.4 for x in t) / N, 2), pauses=sum(x > 100 for x in t), blocages=r['longues'], paliers=r['paliers'], metres=round(r['dist']), sauts=r['tour'],
                          memoire=round(m1['JSHeapUsedSize'] / 1e6, 1), ratio=p.evaluate('balade.rendu.getPixelRatio()'), temoin=[round(w0, 1), round(w1, 1)])
                 sortie.append(L); print(json.dumps(L, ensure_ascii=False), flush=True)
                 ctx.close()

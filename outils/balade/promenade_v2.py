@@ -80,8 +80,9 @@ def longues(P, r):
             if fin - d - 40 <= t0 <= fin + 120:
                 noms, k = [], s
                 while k in N and len(noms) < 6: f = N[k]['callFrame']; noms.append(f"{f['functionName'] or '·'}:{f['url'].split('/')[-1].split('?')[0]}:{f['lineNumber'] + 1}"); k = pere.get(k)
-                if not noms[0].startswith('(idle'): C[' < '.join(noms)] = C.get(' < '.join(noms), 0) + dt
-        print(f'   {d:.0f} ms à {fin / 1000:.1f} s, mode {m}'); [print(f'      {v:6.1f}', q[:260]) for q, v in sorted(C.items(), key=lambda e: -e[1])[:6]]
+                C[' < '.join(noms)] = C.get(' < '.join(noms), 0) + dt
+        repos = sum(v for q, v in C.items() if q.startswith('(idle')); C = {q: v for q, v in C.items() if not q.startswith('(idle')}
+        print(f'   {d:.0f} ms à {fin / 1000:.1f} s, mode {m}, dont {repos:.0f} ms où le jeu n’avait rien à faire (il attendait l’écran ou la carte graphique)'); [print(f'      {v:6.1f}', q[:260]) for q, v in sorted(C.items(), key=lambda e: -e[1])[:6]]
 AVANT = {}
 if REF:
     git = lambda *q: subprocess.run(['git', '-C', str(DEPOT), *q], capture_output=True).stdout

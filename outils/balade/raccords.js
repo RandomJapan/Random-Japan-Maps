@@ -107,7 +107,7 @@ async ({ LIEU, MARGE = 0.03 }) => {
       const b = q.b; let pire = 0, pp = null;
       for (const i of [0, 1]) for (const j of [0, 1]) {
         v.set(b[i] + (i ? -1 : 1) * 0.03 / q.ech[0], b[2], b[4 + j] + (j ? -1 : 1) * 0.03 / q.ech[2]).applyMatrix4(q.m); const p = [v.x, v.y, v.z], h = p[1] - terrain(p[0], p[2]);
-        if (h > 0.07 && h < 0.8 && h > pire && !tenu(q, p[0], p[1] - 0.03, p[2])) { pire = h; pp = p; }
+        if (h > 0.07 && h < 1.8 && h > pire && !tenu(q, p[0], p[1] - 0.03, p[2])) { pire = h; pp = p; }
       }
       if (pp) ajoute('coin', q, pp, pire);
     }

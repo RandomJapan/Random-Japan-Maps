@@ -997,8 +997,10 @@ export function construire(ctx) {
       const ang = Math.atan2(E.h1 - E.h0, E.long), L = Math.hypot(E.long + 0.4, E.h1 - E.h0), ym = (E.h0 + E.h1) / 2 + 0.25;
       for (const s of [-1, 1]) {
         const off = mid + s * (demi + 0.15);
-        if (E.axe === 'x') a.boite(L, 0.9, 0.3, PIERRE_F, { x: (E.x0 + E.x1) / 2, y: ym, z: off, rz: ang, nuance: 0.04 });
-        else a.boite(0.3, 0.9, L, PIERRE_F, { x: off, y: ym, z: (E.z0 + E.z1) / 2, rx: -ang, nuance: 0.04 });
+        // (le style doux : 60 cm de plus vers le bas ; là où le talus s'écarte, on voyait dessous le bas des marches, en dents de scie, 2026-12-24)
+        const bas = DX ? 0.3 : 0, dl = Math.sin(ang) * bas, dy = Math.cos(ang) * bas;
+        if (E.axe === 'x') a.boite(L, 0.9 + 2 * bas, 0.3, PIERRE_F, { x: (E.x0 + E.x1) / 2 + dl, y: ym - dy, z: off, rz: ang, nuance: 0.04 });
+        else a.boite(0.3, 0.9 + 2 * bas, L, PIERRE_F, { x: off, y: ym - dy, z: (E.z0 + E.z1) / 2 + dl, rx: -ang, nuance: 0.04 });
         // (0,57 : le corps du voyageur reste hors de la bordure ; à 0,17, il y entrait à mi-corps, et la caméra voyait au travers : 2026-11-10)
         if (E.axe === 'x') monde.mur(E.x0, off, E.x1, off, 0.57); else monde.mur(off, E.z0, off, E.z1, 0.57);
       }
