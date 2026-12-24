@@ -162,7 +162,7 @@ export function installerVie(M, env) {
   }
   const son = (nom, x, z, force = 1) => M.bruitage.oiseau(nom, { pan: panDe(x, z), force: force / (1 + Math.max(0, Math.hypot(x - camera.position.x, z - camera.position.z) - 8) * 0.07) });
   const cr = {
-    x: 0, z: 0, v: 0, libre: true, E, phase: 'jour', voit, tirage: TIRAGE, hasard: hasardRencontres, son,
+    x: 0, z: 0, v: 0, libre: true, E, phase: 'jour', voit, oeil: camera.position, tirage: TIRAGE, hasard: hasardRencontres, son,
     rond: (x, y, z, r, d) => M.effets.rond(x, y, z, r, d),
     eclabousser: (x, y, z, force) => M.effets.eclabousser(x, y, z, Math.round(10 + 14 * force), { sol: y, force: 0.7 + force, rayon: 0.3 }),
     nuage: (x, y, z, taille) => M.effets.nuage(x, y, z, taille),
@@ -232,6 +232,7 @@ export function installerVie(M, env) {
     if (M.vapeurs) { const s = M.vapeurs.material.uniforms.souffle.value, k = 0.5 + 0.45 * mats.vent.ventForce.value + 1.1 * brise; s.x += (V.x * k - s.x) * Math.min(1, dt * 1.6); s.y += (V.y * k - s.y) * Math.min(1, dt * 1.6); }
     // (les pétales suivent la même rafale ; calendrier.js les fait déjà dériver de 0,5 et 0,3 m/s)
     M.chutes.pousser((V.x * brise * 2.4 - 0.5) * dt, (V.y * brise * 2.4 - 0.3) * dt);
+    { const k = 0.35 + 0.45 * mats.vent.ventForce.value + 0.5 * brise; M.chutes.souffler(V.x * k, V.y * k); }
     // (les sons de la pluie : fabriqués au premier nuage, une dizaine de secondes avant les gouttes)
     if (!pluieFaite && TEMPS[E.temps].pluie) { pluieFaite = true; M.bruitage.sons(['boucle/pluie', 'boucle/pluieToit']); }
     pluie.maj(dt, E.pluie, brise, camera.position, camera, rendu.domElement.height, R.horizon);

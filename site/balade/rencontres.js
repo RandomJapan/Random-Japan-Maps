@@ -88,14 +88,31 @@ function entree(S, c, dedans, favorable, gagne) {
   if (r) { S.fois++; gagne(); }
 }
 const etat = () => ({ etape: 'rien', t: 0, x: 0, z: 0, cap: 0, entre: false, fois: 0, journal: [], signes: 0 });
+/**
+ * Parmi ces points [x, z], celui qu'on voit le mieux, de la tête (y) au bas du corps (c.voit, vie.js : ni derrière le voyageur, son chapeau ou le compagnon, ni sous la
+ * mini-carte), et plutôt à côté du voyageur que dans l'alignement de la caméra (c.oeil), où sa tête touche le chapeau ; loin de lui d'au moins ecart.
+ */
+function mieuxVu(c, points, y, ecart = 0) {
+  const moi = Math.atan2(c.x - c.oeil.x, c.z - c.oeil.z);
+  let m = points[0], n = -1;
+  for (const p of points) {
+    if (Math.hypot(p[0] - c.x, p[1] - c.z) < ecart) continue;
+    const cote = Math.abs(ecartAngle(Math.atan2(p[0] - c.oeil.x, p[1] - c.oeil.z), moi)), k = Math.min(c.voit(p[0], y, p[1]), c.voit(p[0], y - 0.75, p[1])) - 0.8 * (1 - rampe(0.05, 0.17, cote));
+    if (k > n) { n = k; m = p; }
+  }
+  return m;
+}
 const alleur = (S) => (e) => { S.etape = e; S.t = 0; S.signes = 0; S.journal.push(e); if (S.journal.length > 24) S.journal.shift(); };
 
 /**
- * La dame des neiges. o : { chemin : [[x, z] (derrière la sculpture), [x, z] (là où elle s'arrête)], secteur(x, z), hauteur(x, z) }. La nuit, sous une neige légère.
+ * La dame des neiges. o : { chemin : [[x, z] (derrière la sculpture), [x, z] (là où elle s'arrête)], arrets : [[x, z]…] (d'autres arrêts : elle prend celui qu'on voit
+ * le mieux ; arrêtée toujours au même point, le chapeau du voyageur la cachait, 2026-12-24), secteur(x, z), hauteur(x, z) }. La nuit, sous une neige légère.
  * Une traînée de neige court au ras du sol, derrière la sculpture ; elle en sort, regarde, salue, et la neige l'emporte ; plus vite si l'on court vers elle.
  */
 export function creerYuki(ctx, o) {
-  const F = corpsYuki(ctx), K = o.taille ?? 1.4, objet = new ctx.THREE.Group(), S = etat(), aller = alleur(S), [A, B] = o.chemin;
+  const F = corpsYuki(ctx), K = o.taille ?? 1.4, objet = new ctx.THREE.Group(), S = etat(), aller = alleur(S), A = o.chemin[0], arrets = [o.chemin[1], ...(o.arrets || [])];
+  let B = o.chemin[1];
+  const placer = (c) => { B = mieuxVu(c, arrets, o.hauteur(...B) + 1.1); };
   F.racine.scale.setScalar(K); objet.add(F.racine); objet.visible = false;
   let v = 0, rit = 0, cligne = 0, prochain = 2, vite = 1;
   const favorable = (c) => c.phase === 'nuit' && c.E.neige > 0.05 && c.E.brume < 0.75;
@@ -104,7 +121,7 @@ export function creerYuki(ctx, o) {
     objet, S, favorable, get la() { return S.etape !== 'rien'; }, taire() { aller('rien'); v = 0; objet.visible = false; S.entre = false; },
     maj(dt, temps, c) {
       const dedans = o.secteur(c.x, c.z);
-      entree(S, c, dedans, favorable, () => { aller('indice'); });
+      entree(S, c, dedans, favorable, () => { placer(c); aller('indice'); });
       if (S.etape === 'rien') { objet.visible = false; v = 0; return; }
       S.t += dt;
       const d = Math.hypot(c.x - S.x, c.z - S.z);
@@ -114,7 +131,7 @@ export function creerYuki(ctx, o) {
         while (S.signes <= n) { const f = S.signes++ / 9, x = A[0] + (B[0] - A[0]) * f, z = A[1] + (B[1] - A[1]) * f; c.neige(x, o.hauteur(x, z), z, 0.6 + 0.5 * f); if (S.signes === 1) c.son('souffle', x, z, 0.8); }
         if (S.t < dt * 1.5) c.compagnon(B[0], B[1], 3);
         if (!c.libre || !dedans) partir();
-        else if (S.t > 1.5) { [S.x, S.z] = A; S.cap = Math.atan2(B[0] - A[0], B[1] - A[1]); aller('passe'); c.compagnon(B[0], B[1], 7); }
+        else if (S.t > 1.5) { placer(c); [S.x, S.z] = A; S.cap = Math.atan2(B[0] - A[0], B[1] - A[1]); aller('passe'); c.compagnon(B[0], B[1], 7); }
       } else if (S.etape !== 'efface' && (!c.libre || !dedans)) partir(1.4);
       else if (S.etape !== 'efface' && c.v > 4.2 && d < 11) partir(2.6);
       if (S.etape === 'passe') { const f = lisse(0, 1.8, S.t); S.x = A[0] + (B[0] - A[0]) * f; S.z = A[1] + (B[1] - A[1]) * f; if (S.t > 1.8) aller('regarde'); }
@@ -150,35 +167,39 @@ export function creerYuki(ctx, o) {
 }
 
 /**
- * L'ombrelle à un œil. o : { x, z, cap (sous l'auvent, appuyée là), bonds : [[x, z], [x, z]] (deux petits bonds de côté), vapeur : [x, z] (là où elle disparaît), secteur, hauteur }.
- * À la fin de l'averse : une vieille ombrelle qui n'était pas là tressaille ; elle ouvre l'œil, bondit deux fois, et rejoint la vapeur.
+ * L'ombrelle à un œil. o : { places : [[x, z]…] (devant le comptoir, entre deux colonnes de vapeur), cap, bonds : [[x, z]…] (là où elle peut retomber), vapeurs : [[x, z]…] (là où
+ * elle disparaît), secteur, hauteur }. Chaque fois, l'endroit qu'on voit le mieux. À la fin de l'averse : deux bouffées de vapeur, et entre elles une vieille ombrelle qui n'était pas là ; elle tressaille ; elle ouvre l'œil, bondit deux fois, et rejoint la vapeur.
  */
 export function creerOmbrelle(ctx, o) {
   const F = corpsOmbrelle(ctx), K = o.taille ?? 1.05, objet = new ctx.THREE.Group(), S = etat(), aller = alleur(S);
   F.racine.scale.setScalar(K); objet.add(F.racine); objet.visible = false;
-  let v = 0, ouvert = 0, cligne = 0, ecrase = 0, saut = null;
+  let v = 0, ouvert = 0, cligne = 0, ecrase = 0, saut = null, vapeur = o.vapeurs[0];
+  // (un bond de 0,9 à 2,4 m, vers là où on la verra ; la vapeur la plus proche, pour s'en aller)
+  const versBond = (c) => { const l = o.bonds.filter((p) => { const d = Math.hypot(p[0] - S.x, p[1] - S.z); return d > 0.9 && d < 2.4; }); return mieuxVu(c, l.length ? l : o.bonds, o.hauteur(S.x, S.z) + 0.95, 1.4); };
+  const versVapeur = () => { vapeur = o.vapeurs.reduce((m, p) => (Math.hypot(p[0] - S.x, p[1] - S.z) < Math.hypot(m[0] - S.x, m[1] - S.z) ? p : m)); return vapeur; };
   const favorable = (c) => (c.E.pluie > 0.02 && c.E.pluie < 0.45 && c.E.temps !== 'averse') || (c.E.pluie <= 0.02 && c.E.depuisPluie < 60);
-  const partir = () => { if (S.etape === 'rien' || S.etape === 'efface' || S.etape === 'fuit') return; if (S.etape === 'indice' && v < 0.05) { aller('rien'); return; } aller('fuit'); sauter(o.vapeur, 0.5, 0.75); };
+  const partir = () => { if (S.etape === 'rien' || S.etape === 'efface' || S.etape === 'fuit') return; if (S.etape === 'indice' && v < 0.05) { aller('rien'); return; } aller('fuit'); sauter(versVapeur(), 0.5, 0.75); };
   const sauter = (vers, duree, haut) => { saut = { de: [S.x, S.z], vers, t: 0, duree, haut }; };
   return {
     objet, S, favorable, get la() { return S.etape !== 'rien'; }, taire() { aller('rien'); v = 0; saut = null; objet.visible = false; S.entre = false; },
     maj(dt, temps, c) {
       const dedans = o.secteur(c.x, c.z);
-      entree(S, c, dedans, favorable, () => { aller('indice'); Object.assign(S, { x: o.x, z: o.z, cap: o.cap }); v = ouvert = 0; saut = null; });
+      entree(S, c, dedans, favorable, () => { aller('indice'); const p = mieuxVu(c, o.places, o.hauteur(...o.places[0]) + 0.95, 1.4); Object.assign(S, { x: p[0], z: p[1], cap: o.cap }); v = ouvert = 0; saut = null; });
       if (S.etape === 'rien') { objet.visible = false; return; }
       S.t += dt;
       const y0 = o.hauteur(S.x, S.z);
       if (S.etape === 'indice') {
-        // une bouffée de vapeur sous l'auvent ; l'ombrelle est là, l'œil fermé ; elle tressaille deux fois, et ses baleines claquent
-        if (!S.signes) { S.signes = 1; c.nuage(S.x, y0 + 0.2, S.z, 1.3); c.compagnon(S.x, S.z, 3); }
-        v = lisse(0.15, 0.55, S.t);
-        if (S.signes < 3 && S.t > (S.signes === 1 ? 1.0 : 2.0)) { S.signes++; c.son('toc', S.x, S.z, 0.7); }
-        if (S.t > 2.9) { aller('regarde'); c.compagnon(S.x, S.z, 7); c.sourire(4); }
+        // une bouffée de vapeur à gauche, une autre à droite ; elles s'écartent : l'ombrelle est là, entre les deux, l'œil fermé ; elle tressaille deux fois, et ses baleines claquent
+        if (!S.signes) { S.signes = 1; c.nuage(S.x - 0.62, y0 + 0.25, S.z, 1.35); c.compagnon(S.x, S.z, 3.2); }
+        if (S.signes === 1 && S.t > 0.32) { S.signes = 2; c.nuage(S.x + 0.62, y0 + 0.25, S.z, 1.35); }
+        v = lisse(0.45, 0.95, S.t);
+        if (S.signes > 1 && S.signes < 4 && S.t > (S.signes === 2 ? 1.2 : 2.1)) { S.signes++; c.son('toc', S.x, S.z, 0.7); }
+        if (S.t > 3.0) { aller('regarde'); c.compagnon(S.x, S.z, 7); c.sourire(4); }
       } else if (S.etape !== 'efface' && S.etape !== 'fuit' && (!c.libre || !dedans || (c.v > 4.2 && Math.hypot(c.x - S.x, c.z - S.z) < 6))) partir();
-      if (S.etape === 'regarde' && S.t > 1.5) { aller('bond1'); sauter(o.bonds[0], 0.42, 0.42); }
-      else if (S.etape === 'bond1' && S.t > 0.85) { aller('bond2'); sauter(o.bonds[1], 0.42, 0.42); }
-      else if (S.etape === 'bond2' && S.t > 1.25) { aller('fuit'); sauter(o.vapeur, 0.55, 0.8); }
-      if (S.etape === 'fuit' && S.t > 0.42) { if (!S.signes) { S.signes = 1; c.nuage(o.vapeur[0], o.hauteur(...o.vapeur) + 0.3, o.vapeur[1], 1.9); } if (S.t > 0.6) aller('efface'); }
+      if (S.etape === 'regarde' && S.t > 1.5) { aller('bond1'); sauter(versBond(c), 0.42, 0.42); }
+      else if (S.etape === 'bond1' && S.t > 0.85) { aller('bond2'); sauter(versBond(c), 0.42, 0.42); }
+      else if (S.etape === 'bond2' && S.t > 1.25) { aller('fuit'); sauter(versVapeur(), 0.55, 0.8); }
+      if (S.etape === 'fuit' && S.t > 0.42) { if (!S.signes) { S.signes = 1; c.nuage(vapeur[0], o.hauteur(...vapeur) + 0.3, vapeur[1], 1.9); } if (S.t > 0.6) aller('efface'); }
       if (S.etape === 'efface') { v = Math.min(v, 1 - lisse(0, 0.35, S.t)); if (S.t > 0.4) { aller('rien'); objet.visible = false; return; } }
       let h = 0;
       if (saut) {
@@ -194,7 +215,7 @@ export function creerOmbrelle(ctx, o) {
       objet.position.set(S.x, o.hauteur(S.x, S.z) + h, S.z);
       const eveil = S.etape !== 'indice';
       if (eveil) S.cap += ecartAngle(Math.atan2(c.x - S.x, c.z - S.z), S.cap) * Math.min(1, dt * 6);
-      const frisson = S.etape === 'indice' ? Math.max(Math.exp(-6 * Math.max(0, S.t - 1.0)) * (S.t > 1.0), Math.exp(-6 * Math.max(0, S.t - 2.0)) * (S.t > 2.0)) : 0;
+      const frisson = S.etape === 'indice' ? Math.max(Math.exp(-6 * Math.max(0, S.t - 1.2)) * (S.t > 1.2), Math.exp(-6 * Math.max(0, S.t - 2.1)) * (S.t > 2.1)) : 0;
       ouvert = amorti(ouvert, eveil ? 1 : 0, 14, dt);
       const etire = h > 0 ? 0.1 : -0.2 * ecrase;
       F.racine.rotation.set(0, S.cap, 0.09 * frisson * Math.sin(temps * 46) + 0.05 * Math.sin(temps * 2.3) * ouvert);

@@ -153,7 +153,8 @@ export const BRAS = { haut: 0.15, bas: 0.12 };
  */
 export function creerMarcheur({ k = 1 } = {}) {
   const J = JAMBE, L1 = J.cuisse, L2 = J.tibia;
-  let phase = Math.random(), v = 0, acc = 0, capAvant = null, virage = 0, long = 0;
+  let phase = Math.random(), v = 0, acc = 0, capAvant = null, virage = 0, long = 0, incline = 0;
+  const elanBuste = creerRessort(95, 13);
   const etat = {
     jambes: [{ hanche: 0, genou: 0, pied: 0, sol: true, z: 0, y: 0 }, { hanche: 0, genou: 0, pied: 0, sol: true, z: 0, y: 0 }],
     bras: [{ epaule: 0, coude: 0, ecart: 0 }, { epaule: 0, coude: 0, ecart: 0 }],
@@ -240,12 +241,15 @@ export function creerMarcheur({ k = 1 } = {}) {
       }
       etat.torsion = va * mele(0.07 * m, 0.17, c) * (long ? 0.6 : 1);
       etat.roulis = Math.max(-0.16, Math.min(0.16, -virage * v * 0.006)) + mele(0.018 * m, 0.03, c) * Math.sin(2 * Math.PI * ph);
-      etat.penche = 0.035 * m + 0.17 * c + Math.max(-0.16, Math.min(0.2, acc * 0.011));
+      // (le buste a son poids : il part et s'arrête un peu après les jambes, revient d'un rien en arrière, puis se pose ; il claquait de 20 degrés en un dixième de
+      // seconde à l'arrêt d'une course, 2026-12-24)
+      incline = amorti(incline, 0.035 * m + 0.17 * c, 11, dt);
+      etat.penche = incline + elanBuste.maj(dt, Math.max(-0.12, Math.min(0.15, acc * 0.0085)));
       Object.assign(etat, { cadence: 2 * f, course: c, elan: m, phase: ph, vitesse: v, acceleration: acc, virage });
       return etat;
     },
     /** D'un coup à l'arrêt (un autre lieu, un siège). */
-    arreter() { v = acc = virage = 0; capAvant = null; },
+    arreter() { v = acc = virage = incline = 0; elanBuste.poser(0); capAvant = null; },
   });
 }
 

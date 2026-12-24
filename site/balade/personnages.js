@@ -1327,6 +1327,8 @@ export function creerHeros(ctx, sorte = 'garcon') {
   jupe?.pans.haut.children.unshift(jupe.pans.haut.children.pop());
   const mBas = jupe ? jupe.pans.haut : maillage(bas.fin(0, false)), mHaut = maillage(haut.fin(0, false)), mSac = maillage(b.fin(0, false));
   corps.add(mBas, mHaut, maillage(cou.fin(0, false)), mSac);
+  // (le style doux : le sac balance un peu après les épaules, et rebondit à peine)
+  const rSac = D ? [creerRessort(85, 6.5), creerRessort(150, 9)] : null;
   // (le foulard de la fille : on ne le voit qu'avec son chemisier, et sans rien au cou : le collier le remplace, sinon
   // il se perdait entre le nœud rouge et le col blanc, 2026-10-25)
   const mFoulard = fille ? maillage(foulard.fin(0, false)) : null;
@@ -2515,6 +2517,12 @@ export function creerHeros(ctx, sorte = 'garcon') {
         b.g.rotation.x = b.avant.maj(dt, (o.vent ? 0.75 * o.vent[0] : 0) + 0.95 * vent * vent + 0.12 * vent + corps.rotation.x * 0.3 - tete.rotation.x * 0.5 + 0.22 * deux * elan * (0.4 + 0.6 * m.course) + 0.012 * m.acceleration);
         b.g.rotation.z = b.cote.maj(dt, (o.vent ? 0.55 * o.vent[1] : 0) + b.s * (0.05 + 0.2 * vent) + m.virage * 0.05 + 0.02 * poids);
       }
+    }
+    if (mSac.visible) {
+      // (autour des épaules, à 0,8 m : les bretelles glissent sur la poitrine, sans y entrer)
+      const a = rSac[0].maj(dt, 0.05 * Math.sin(2 * PI * m.phase - 0.5) * elan * (0.45 + 0.55 * m.course) + 0.014 * m.virage), h = rSac[1].maj(dt, 0.005 * (1 + Math.sin(4 * PI * m.phase - 1.1)) * elan * (0.25 + 0.75 * m.course));
+      mSac.rotation.z = a;
+      mSac.position.set(0.8 * Math.sin(a), 0.8 * (1 - Math.cos(a)) + Math.max(-0.003, h), 0);
     }
     if (jupe && mBas.visible) {
       mBas.rotation.set(-corps.rotation.x * 0.45 + jupe.avant.maj(dt, (o.vent ? 0.1 * o.vent[0] : 0) + 0.1 * vent + 0.007 * m.acceleration), 0, -corps.rotation.z * 0.6 + jupe.cote.maj(dt, 0.035 * Math.sin(2 * PI * m.phase) * elan + m.virage * 0.015));

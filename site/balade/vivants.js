@@ -22,8 +22,8 @@ export const LIEUX_VIVANTS = {
   // (l'averse y revient plus souvent : la pluie et les fumées des bains vont ensemble)
   beppu: {
     climat: { ...PLUIE_DOUCE, automne: { clair: 4, nuageux: 2, averse: 2.5, bruine: 1, vent: 1.5 } },
-    // sous l'auvent de l'atelier de cuisine à la vapeur (地獄蒸し工房) : appuyée au bout du comptoir, deux bonds devant, puis dans la vapeur des fours
-    ombrelle: { x: 39.1, z: 7.85, cap: PI, taille: 1.35, bonds: [[40.3, 6.3], [42.2, 6.1]], vapeur: [43.2, 8.3], secteur: (x, z) => x > 33 && x < 52 && z > -5 && z < 8.6 },
+    // devant le comptoir de l'atelier de cuisine à la vapeur (地獄蒸し工房) : entre deux fours qui fument, deux bonds, puis dans la vapeur d'un four
+    ombrelle: { places: [[41.8, 7.45], [44.0, 7.45], [46.2, 7.45], [39.3, 7.3]], cap: PI, taille: 1.35, bonds: [[39.6, 6.2], [40.9, 6.0], [42.3, 6.0], [43.7, 6.0], [45.1, 6.0], [46.5, 6.0]], vapeurs: [[40.7, 8.2], [42.9, 8.2], [45.1, 8.2], [47.3, 8.2]], secteur: (x, z) => x > 33 && x < 52 && z > -5 && z < 8.6 },
   },
   motonosumi: { climat: MER, lumiere: { couchant: [-1, -0.1] } },
   sanjubutsu: { climat: MONTAGNE },
@@ -37,7 +37,7 @@ export const LIEUX_VIVANTS = {
     fixe: true,
     climat: { hiver: { clair: 3, nuageux: 1.5, neige: 5, brume: 0.6, vent: 0.8 } },
     // elle sort de derrière les six Jizō, et s'arrête dans l'intervalle, de l'autre côté de la corde
-    yuki: { chemin: [[18.0, -52.6], [14.2, -49.3]], secteur: (x, z) => x > 3 && x < 28 && z > -46.9 && z < -36 },
+    yuki: { chemin: [[18.0, -52.6], [14.2, -49.3]], arrets: [[12.3, -49.4], [13.2, -49.4], [15.0, -49.3], [15.8, -49.4]], secteur: (x, z) => x > 3 && x < 28 && z > -46.9 && z < -36 },
   },
   dogo: { climat: PLUIE_DOUCE },
   isaniwa: { climat: PLUIE_DOUCE },

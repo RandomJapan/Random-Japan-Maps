@@ -520,7 +520,7 @@ function construire() {
   // les feux d'artifice ; ce qui tombe du ciel selon la saison (le calendrier magique)
   const feux = creerFeux(THREE);
   groupe.add(feux.groupe);
-  const chutes = creerChutes(THREE, mats.abri);
+  const chutes = creerChutes(THREE, mats.abri, DOUX ? mats.canopee : null);
   groupe.add(chutes.groupe);
   scene.add(groupe);
   // (la scène et son groupe ne bougent pas : sinon, leur matrice recalculée à chaque image forçait celles de tous les objets,
@@ -3048,6 +3048,16 @@ async function commencerGeste(c) {
 }
 
 let cible = null;
+/** Un regard avant l'action (la V3, 2026-12-24) : devant une chose à faire, la tête se tourne vers ce que montre la bulle, sans que le corps bouge. */
+function regardeAvant(o) {
+  if (!DOUX || o.regard != null || !cible || cible.lever || etat.mode !== 'jeu') return o;
+  const [x, z] = cible.p || cible.kon || !cible.vers ? [cible.x, cible.z] : cible.vers, dx = x - etat.x, dz = z - etat.z;
+  if (dx * dx + dz * dz < 0.04) return o;
+  const a = Math.atan2(dx, dz) - o.cap, ecart = Math.atan2(Math.sin(a), Math.cos(a));
+  // (dans son dos : il ne se tord pas le cou)
+  if (Math.abs(ecart) < 2) o.regard = ecart;
+  return o;
+}
 async function agir() {
   const c = cible;
   if (!c || etat.mode !== 'jeu') return;
@@ -4590,7 +4600,7 @@ function dessiner(dt, temps) {
   joueur.objet.rotation.y = vuDe.cap;
   // (siege.roulis : le siège se balance, le voyageur avec lui : un chameau au pas)
   joueur.objet.rotation.z = siege?.roulis || 0;
-  const pasJoueur = joueur.animer(dt, etat.vitesse, temps, M.vie ? { cap: etat.cap, ...M.vie.heros(temps, vuDe.cap) } : { cap: etat.cap });
+  const pasJoueur = joueur.animer(dt, etat.vitesse, temps, M.vie ? regardeAvant({ cap: etat.cap, ...M.vie.heros(temps, vuDe.cap) }) : regardeAvant({ cap: etat.cap }));
   // (le shamisen de Sawaichi, Tsubosaka : à l'arrêt, le voyageur en joue, une note à chaque coup de plectre ; ses sons faits la première fois)
   joueur.permettreShamisen(etat.mode === 'jeu' || etat.mode === 'tenue');
   if (joueur.aShamisen) {

@@ -64,7 +64,27 @@ Point de comparaison : 27008e3. Toutes les mesures viennent du PC du propriétai
 - **Déplacements.** Accès du kit : 11 sur 11. Bancs de Himeji, Gokayama et Udo : tous utilisables. Caméra : mêmes chiffres que la V2. Rondes de Dōgo, chemins de Himeji et de Nagoro (le trajet vers l'abri et retour sous la pluie) : personne de bloqué.
 - **Contacts gardés, avec leur raison.** À Gokayama, trois coins de socle frôlent la semelle à 3 cm : élargir le bloc invisible gênerait plus que ce contact.
 
+## Lot 6 : finition de la V2 (fait)
+
+| Sujet | Changement ou constat |
+|---|---|
+| Yuki-onna, Iiyama | Elle choisit l'endroit d'où on la voit le mieux, de la tête aux pieds, entre plusieurs places de son chemin : le chapeau et les sculptures ne la cachent plus |
+| Kasa-obake, Beppu | Deux bouffées de vapeur, à gauche puis à droite ; il sort entre les deux. Lui aussi choisit une place visible |
+| Kappa, Nagoro | **Rien à changer** : une ride sur l'eau le précédait déjà |
+| Course | Le buste revient avec un petit ressort au lieu de s'arrêter net : vitesse de rotation la plus forte à l'arrêt 9,7 → 1,6 radian par seconde ; balancement en arrière réduit de moitié. Le sac suit les pas avec un temps de retard |
+| Regard | Avant d'agir, le voyageur tourne la tête vers ce que la bulle propose |
+| Pétales | Ils tombent sous les arbres qui les perdent, et sous le vent de ces arbres ; taille, prise au vent et tournoiement différents pour chacun. Un sur vingt seulement ailleurs |
+| Poème d'Arishima, Tottori | Coupé comme un tanka (5-7-5 puis 7-7), dans les trois langues. En japonais il a sa page à lui : elle n'est jamais vide |
+| Rivière de Nagoro | Longs contours blancs déjà rompus au lot 2 |
+| Nuit | Itsukushima, Gokayama et Kinkaku-ji vus à 21 h 30 : horizon, torii, lanternes et compagnon lisibles, **rien à changer**. Aogashima : traité au lot 4 |
+
+- **Essai refusé.** Grouper les pétales sans en ajouter laissait les scènes presque vides. Il y en a trois fois plus, mais seulement sous les arbres. Coût : ×1,02 (Élevé) à Nagoro par grand vent.
+- **Prouvé.** Les six compagnons sous la rafale et sous la pluie, sans erreur (Fuwa vole). Dix tenues en pleine course et à l'arrêt : rien ne traverse. Pieds : 0,006 m/s de glissement au plus. Une foulée déclenche d'un coup le son, l'empreinte et le rond dans l'eau : c'est le même appel. Recette de la V2 rejouée : traces, flaques, abris, causeries, saisons, neige, vent qui tourne, rencontres, même graine, onglet caché, sans stockage, détail à distance : aucun défaut. Quatre voyages complets joués avec les vraies touches (Iiyama, Dōgo, Isaniwa, Nagoro : tampons, secrets, activités, marchand, navette et pousse-pousse) : aucun défaut. Style des visiteurs : 15 vues sur 15 sans un pixel de différence.
+- **Sons.** Nouvel outil `outils/balade/sons_en_jeu.py` : il mesure ce qui sort vraiment. Coupé : silence complet et contexte suspendu. Page cachée : pareil, et le son revient. Un seul contexte et un seul calculateur, même après un changement de lieu. Sous l'averse, 27 à 28 dB sous le maximum dehors, à peine moins sous un toit : le timbre change (la pluie sur le toit), pas le silence. **À l'oreille : pas testé**, je n'entends pas.
+
 ## Journal
 
 - 24/12/2026 : lots 1 et 2 faits sur la branche `balade-v3`, rien en ligne. Prochaine étape : Himeji et Gokayama, puis les dix autres lieux.
 - 24/12/2026 : lots 3 et 4 faits sur la branche `balade-v3`, rien en ligne. Prochaine étape : les intersections et les surfaces (lot 5), puis les finitions de la V2.
+- 24/12/2026 : lot 5 fait sur la branche `balade-v3`, rien en ligne. Prochaine étape : les finitions de la V2 (lot 6).
+- 24/12/2026 : lot 6 fait sur la branche `balade-v3`, rien en ligne. Prochaine étape : le travelling (lot 7), puis les mesures et le bilan (lot 8).
