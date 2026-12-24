@@ -4410,7 +4410,7 @@ function dimensionner() {
     M.mats.epaisseurs.perso.value = M.style.trait.perso * echelle * pr;
   }
   M.etoiles.material.uniforms.echelle.value = pr;
-  M.focale = th / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2));
+  M.mats.focale.value = M.focale = th / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2));
   if (M.vapeurs) M.vapeurs.material.uniforms.hauteurEcran.value = th;
 }
 addEventListener('resize', () => {

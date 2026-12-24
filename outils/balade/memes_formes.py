@@ -25,9 +25,9 @@ JS = r"""async () => {
         const style = creerStyle({ doux }), P = style.palette, at = V[v].ateliers(THREE, style.repeindre, style.matieres, M.sortesNuit?.(P), { doux }), F = []; L[v] = [];
         const atelier = () => { const a = at(), fin = a.fin; a.fin = (...q) => { const r = fin(...q); F.push(r.geometrie); return r; }; return a; };
         const pose = ({ geometrie }) => { const g = new THREE.Group(); g.add(new THREE.Mesh(geometrie)); return g; };
-        const ctx = { THREE, atelier, P, peinture: style.peinture, maillage: pose }, t = performance.now();
+        const ctx = { THREE, atelier, P, peinture: style.peinture, maillage: pose, apres: (f) => f() }, t = performance.now();
         let suite = ''; Math.random = (() => { let s = 7; return () => (s = (s * 16807) % 2147483647) / 2147483647; })();
-        try { M.construire({ ...ctx, perso: { ...ctx, doux, maillagePliant: pose, maillageUni: () => new THREE.Mesh() } }); } catch (e) { suite = ' ' + e; }
+        try { M.construire({ ...ctx, perso: { ...ctx, doux, maillagePliant: pose, maillageUni: () => new THREE.Mesh(), brute: ({ geometrie }) => geometrie } }); } catch (e) { suite = ' ' + e; }
         ms[v] = Math.min(ms[v], performance.now() - t); L[v] = F.map(signer); if (suite) L[v].push('0/0/' + suite);
       }
       bilan(id + (doux ? ' (doux)' : ' (encre)') + (L.apres.at(-1)?.startsWith('0/0/') ? ' ' + L.apres.at(-1).slice(4, 90) : ''), L, ms);

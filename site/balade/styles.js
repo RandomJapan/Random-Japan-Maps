@@ -1071,15 +1071,32 @@ export function matieresStyle(THREE, style, { anisotropie = 4, vivant = false, d
     lampesZone: { value: new THREE.Vector4() },
   };
 
+  /**
+   * Les motifs serrés (doux ; la balade V3.1, 2026-12-24) : des barreaux devant leur panneau, des rangs de tuiles en relief. Quand leur écart ne fait plus que quelques points
+   * d'écran, chacun tombait tantôt sur un point, tantôt entre deux, et la façade grésillait dès qu'on bougeait. Alors, peu à peu, leurs reliefs rentrent dans leur fond et tout prend la
+   * couleur moyenne ; de près, rien ne change. L'écart vu, en points d'écran (8 : net ; 4 : fondu) : pas mètres à cette distance, raccourci quand on regarde le motif en enfilade (il se répète à l'horizontale, le long de son fond).
+   */
+  const focale = { value: 600 };
+  const MOTIF_ATTRIBUTS = '\nattribute vec4 motifN;\nattribute vec4 motifC;\nuniform float focale;';
+  const MOTIF_GLSL = `
+    if (dot(motifN.xyz, motifN.xyz) > 0.25) {
+      vec3 mf = mat3(modelMatrix) * motifN.xyz, mo = cameraPosition - (modelMatrix * vec4(transformed, 1.0)).xyz, ml = vec3(mf.z, 0.0, -mf.x);
+      float md = max(length(mo), 0.01), mc = dot(mo, ml) / (md * max(length(ml), 0.001));
+      float vu = motifC.w * 2.55 * focale / md * sqrt(max(0.0, 1.0 - mc * mc));
+      vu = 1.0 - smoothstep(4.0, 8.0, vu);
+      transformed -= motifN.xyz * (motifN.w * 0.254 * vu);
+      vColor.rgb = mix(vColor.rgb, motifC.rgb * motifC.rgb, vu);
+    }`;
+
   // le décor : la position et la normale dans le monde (la coupe, les matières), et la matière de chaque sommet
   const corps = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: douce, alphaToCoverage: doux });
   corps.onBeforeCompile = (s) => {
     if (doux) ombreLegere(s);
     ombreAttachee(s);
-    Object.assign(s.uniforms, uniformesCoupe(0.6, 0), communs, vent, abri, { lueur, saisons, versSoleil, aretes });
+    Object.assign(s.uniforms, uniformesCoupe(0.6, 0), communs, vent, abri, { lueur, saisons, versSoleil, aretes, focale });
     if (vivant) Object.assign(s.uniforms, { humide: humide.humide, allume });
     s.vertexShader = s.vertexShader
-      .replace('#include <common>', `#include <common>\nattribute float matiere;\nattribute vec3 saison;\nattribute vec3 contour;\nuniform vec3 saisons;\nuniform vec3 versSoleil;\nvarying float vMatiere;\nvarying float vLueur;\nvarying vec3 vCoupe;\nvarying vec3 vCoupeN;\nvarying vec3 vLisse;\nvarying vec3 vSaison;\nvarying vec2 vPan;${doux ? '\nattribute float areteA;\nattribute float areteB;\nvarying vec2 vArete;\nvarying vec3 vRepos;\nvarying vec3 vTouffe;' : ''}${VENT_GLSL}${CHUTE_GLSL}`)
+      .replace('#include <common>', `#include <common>\nattribute float matiere;\nattribute vec3 saison;\nattribute vec3 contour;\nuniform vec3 saisons;\nuniform vec3 versSoleil;\nvarying float vMatiere;\nvarying float vLueur;\nvarying vec3 vCoupe;\nvarying vec3 vCoupeN;\nvarying vec3 vLisse;\nvarying vec3 vSaison;\nvarying vec2 vPan;${doux ? '\nattribute float areteA;\nattribute float areteB;\nvarying vec2 vArete;\nvarying vec3 vRepos;\nvarying vec3 vTouffe;' + MOTIF_ATTRIBUTS : ''}${VENT_GLSL}${CHUTE_GLSL}`)
       // (les tuiles et le chaume : leur normale arrive telle qu'est leur face (balade.js, lisser ne la lisse pas) ; vCoupeN la
       // garde, et la lumière la lisse ici, comme lisser le fait pour le reste : même règle, même rendu. Les autres arrivent déjà
       // lissées : vCoupeN, comme avant. vPan : la direction de son pan pour peindre leurs rangs (modeles3d.js, pansDeRangs)
@@ -1097,7 +1114,7 @@ export function matieresStyle(THREE, style, { anisotropie = 4, vivant = false, d
           }
         }`)
       // (doux : vRepos, la place du sommet dans le monde sans le vent ; les feuilles peintes y tiennent, elles ne glissent pas sur l'arbre qui bouge)
-      .replace('#include <begin_vertex>', `#include <begin_vertex>${doux ? '\nvRepos = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvArete = vec2(areteA, areteB);' : ''}\ntransformed += souffleObjet(transformed, saison);\nif (tombee(saison)) transformed = vec3(0.0);`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>${doux ? '\nvRepos = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvArete = vec2(areteA, areteB);' + MOTIF_GLSL : ''}\ntransformed += souffleObjet(transformed, saison);\nif (tombee(saison)) transformed = vec3(0.0);`)
       .replace('#include <project_vertex>', '#include <project_vertex>\nvLisse = mat3(modelMatrix) * contour;\nvSaison = saison;\nvMatiere = matiere;\nvLueur = abs(saison.x - 8.0) < 0.5 ? 1.0 : abs(saison.x - 9.0) < 0.5 ? 2.0 : abs(saison.x - 10.0) < 0.5 ? 3.0 : abs(saison.x - 14.0) < 0.5 ? 4.0 : 0.0;\nvCoupe = (modelMatrix * vec4(transformed, 1.0)).xyz;');
     eclairerParLampes(s, lampes);
     const li = vivant ? 'lueurIci' : 'lueur';
@@ -1151,7 +1168,9 @@ export function matieresStyle(THREE, style, { anisotropie = 4, vivant = false, d
     profondeur.onBeforeCompile = (s) => {
       sansTrou(s);
       s.vertexShader = s.vertexShader
-        .replace('#include <common>', '#include <common>\nvarying vec3 vTrou;')
+        // (les reliefs des motifs serrés, plus fins qu'un point de la carte d'ombre, n'en jettent pas : elle ne pouvait qu'en faire des pointillés)
+        .replace('#include <common>', '#include <common>\nvarying vec3 vTrou;\nattribute vec4 motifN;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nif (dot(motifN.xyz, motifN.xyz) > 0.25) transformed -= motifN.xyz * (motifN.w * 0.254);')
         .replace('#include <project_vertex>', `#include <project_vertex>
           {
             float so = floor(saison.x + 0.5);
@@ -1365,7 +1384,7 @@ export function matieresStyle(THREE, style, { anisotropie = 4, vivant = false, d
   };
   return {
     versSoleil,
-    aretes,
+    aretes, focale,
     corps, corpsPerso, corpsPersoPlie, sol, trait: creerTrait(true, epaisseurs.decor), traitPerso: creerTrait(false, epaisseurs.perso),
     vivant, humide, allume,
     brume, coupe, ecran, epaisseurs, carte, canopee, ombreSol, abri, eauSol, dunes, details, vent, profondeur, persoMouille, lueur, lampes, saisons,
