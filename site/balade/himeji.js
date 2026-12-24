@@ -421,16 +421,17 @@ export function construire(ctx) {
    * du passage.
    */
   function koraimon(a, x, z, y, ry, l = 4.0) {
-    const R = repere(x, z, ry), H = 4.2, w2 = l / 2, hr = H - (DX ? 0.92 : 1.2);
+    const R = repere(x, z, ry), H = 4.2, w2 = l / 2, hr = H - 0.92;
     for (const s of [-1, 1]) {
       a.boite(0.42, H, 0.5, '#4a3a2e', R(s * (w2 + 0.21), y + H / 2, 0))
         .boite(0.26, hr, 0.26, '#4a3a2e', R(s * (w2 + 0.2), y + hr / 2, -1.7))
         .boite(0.16, 0.16, 1.7, '#4a3a2e', R(s * (w2 + 0.2), y + hr - 0.4, -0.85));
-      // (V3 : le petit toit couvre le battant ouvert, le faîte dans son sens ; il était en travers, et le battant passait au travers)
+      // (V3 : le petit toit couvre le battant ouvert, le faîte dans son sens ; il était en travers, et le battant passait au travers ; V3.1 : chez les visiteurs aussi)
+      a.pignon(1.9, 0.3, 1.0, P.tuileShiro, R(s * (w2 + 0.1), y + hr, -1.0, { ry: PI / 2 }));
       if (DX) {
-        a.pignon(1.9, 0.3, 1.0, P.tuileShiro, R(s * (w2 + 0.1), y + hr, -1.0, { ry: PI / 2 })).boite(1.92, 0.08, 0.13, P.mortier, R(s * (w2 + 0.1), y + hr + 0.31, -1.0, { ry: PI / 2, trait: false }));
+        a.boite(1.92, 0.08, 0.13, P.mortier, R(s * (w2 + 0.1), y + hr + 0.31, -1.0, { ry: PI / 2, trait: false }));
         rangsPignon(THREE, a, 1.86, 0.3, 1.0, R(s * (w2 + 0.1), y + hr, -1.0, { ry: PI / 2, c: P.tuileShiroClaire, bout: '#a9aeb4' }));
-      } else a.pignon(0.9, 0.3, 1.9, P.tuileShiro, R(s * (w2 + 0.2), y + hr, -1.0, { ry: PI / 2 }));
+      }
       a
         // le battant ouvert, contre le côté, ses bandes de fer
         .boite(0.12, H - 1.0, w2 - 0.05, DX ? '#765a44' : '#5a4636', R(s * (w2 - 0.12), y + (H - 1.0) / 2 + 0.05, -w2 / 2 - 0.3));
