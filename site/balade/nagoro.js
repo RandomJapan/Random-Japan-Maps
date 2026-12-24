@@ -18,6 +18,7 @@ import { creerMonde, interactionsBancs, lisse, hasard, bruitDoux } from './monde
 import { MATIERES as M } from './textures.js';
 import { indiceVu, secretTrouve } from './tresors.js';
 import { colombage, faceDe } from './dogo.js';
+import { chevronsPans, fenetreCreuse, piedPierre, soubassement } from './assemblages.js';
 
 const PI = Math.PI;
 const melange = (a, b, t) => a + (b - a) * t;
@@ -615,12 +616,15 @@ export function construire(ctx) {
     colombage(k, O, -4.5, 5.0, y + 0.45, y + H - 0.55, 5, 'shoji'); colombage(k, O, 5.0, 7, y + 0.45, y + H - 0.55, 1, 'planches');
     for (const F of [N, S]) { colombage(k, F, -F.l / 2, F.l / 2, y + 0.35, y + 1.4, 5, 'planches'); colombage(k, F, -F.l / 2, F.l / 2, y + 1.4, y + H - 0.1, 5, 'platre'); }
     colombage(k, E, -7, 7, y + 0.35, y + 1.4, 7, 'planches'); colombage(k, E, -7, 7, y + 1.4, y + H - 0.1, 7, 'platre');
-    fenetre({ P }, a, S, 1.6, y + 1.95, 1.7, 0.8, { vitre: P.shoji, e: 0.03 }); fenetre({ P }, a, N, -1.6, y + 1.95, 1.7, 0.8, { vitre: P.shoji, e: 0.03 });
+    fenetre({ P, doux: DX }, a, S, 2, y + 1.98, 1.45, 0.8, { vitre: P.shoji, e: 0.03 }); fenetre({ P, doux: DX }, a, N, -2, y + 1.98, 1.45, 0.8, { vitre: P.shoji, e: 0.03 });   // (au milieu d'une travée : un poteau passait devant)
+    // (le style doux : le rang de pierres sous les murs, un dé de pierre sous chaque poteau de la véranda)
+    if (DX) soubassement(a, [x0 - 0.1, x1 + 0.1, z0 - 0.1, z1 + 0.1], y - 0.1, 0.44, [PIERRE, PIERRE_F, PIERRE, '#b9b3a3', MOUSSE], { cotes: 'nse', avance: 0.09 });
     // la véranda : ses lames, ses pilotis, la pierre où l'on quitte ses chaussures (et les socques posées dessus)
     const [vx0, vx1, vz0, vz1] = ENGAWA, vc = (vz0 + vz1) / 2;
     for (let i = 0; i < 5; i++) a.boite((vx1 - vx0) / 5 - 0.012, 0.06, vz1 - vz0, i % 2 ? PLANCHER : PLANCHER2, { x: vx0 + ((i + 0.5) * (vx1 - vx0)) / 5, y: YV - 0.03, z: vc });
     a.boite(0.07, 0.12, vz1 - vz0, BOIS_F, { x: vx0 + 0.05, y: YV - 0.12, z: vc });
     for (let z = vz0 + 0.3; z < vz1; z += 1.8) a.boite(0.1, 0.4, 0.1, BOIS_F, { x: vx0 + 0.1, y: y + 0.18, z }).cylindre(0.13, 0.16, 0.08, 8, PIERRE, { x: vx0 + 0.1, y: y + 0.03, z });
+    if (DX) for (let z = vz0 + 0.3; z < vz1; z += 1.8) piedPierre(a, vx0 + 0.1, y - 0.02, z, 0.18, PIERRE, { h: 0.17 });
     for (const z of [vz0 + 0.1, -34.55, -32.4, -30.15, -28.02, -25.9, vz1 - 0.1]) a.boite(0.13, H - 0.62, 0.13, BOIS_F, { x: vx0 + 0.14, y: YV + (H - 0.62) / 2 - 0.02, z });   // (jamais devant quelqu'un, ni devant la place libre)
     a.boite(0.15, 0.18, vz1 - vz0 + 0.2, BOIS_F, { x: vx0 + 0.14, y: YV + H - 0.62, z: vc });
     a.boite(0.62, 0.2, 1.5, PIERRE, { x: vx0 - 0.38, y: y + 0.08, z: PLACE_V.z - 0.1, nuance: 0.07 });
@@ -669,9 +673,9 @@ export function construire(ctx) {
     const mur = (f, u0, u1, ya, yb) => pan(a, f, u0, u1, ya, yb, e0, 0, CREME, CREME2, { pas: 0.17 });
     mur(F, -L2, ud - 1, y - 0.05, y + H); mur(F, ud + 1, L2, y - 0.05, y + H); mur(F, ud - 1, ud + 1, y + 2.3, y + H);
     for (const [, f] of Fi) mur(f, -f.l / 2, f.l / 2, y - 0.05, y + H);
-    for (const u of [ud - 2.5, ud + 2.5]) fenetre({ P }, a, F, u, y + 1.55, 2.0, 1.25, { c: BLANC, e: 0.02, appui: BLANC, n: 2 });
-    fenetre({ P }, a, Fi[2][1], -2.4, y + 1.55, 3.0, 1.2, { c: BLANC, e: 0.02, appui: BLANC }); fenetre({ P }, a, Fi[2][1], 2.4, y + 1.55, 3.0, 1.2, { c: BLANC, e: 0.02, appui: BLANC });
-    fenetre({ P }, a, Fi[1][1], 0, y + 1.55, 3.6, 1.2, { c: BLANC, e: 0.02, appui: BLANC });
+    for (const u of [ud - 2.5, ud + 2.5]) fenetre({ P, doux: DX }, a, F, u, y + 1.55, 2.0, 1.25, { c: BLANC, e: 0.02, appui: BLANC, n: 2 });
+    fenetre({ P, doux: DX }, a, Fi[2][1], -2.4, y + 1.55, 3.0, 1.2, { c: BLANC, e: 0.02, appui: BLANC }); fenetre({ P, doux: DX }, a, Fi[2][1], 2.4, y + 1.55, 3.0, 1.2, { c: BLANC, e: 0.02, appui: BLANC });
+    fenetre({ P, doux: DX }, a, Fi[1][1], 0, y + 1.55, 3.6, 1.2, { c: BLANC, e: 0.02, appui: BLANC });
     // la porte : son cadre, ses deux vantaux ouverts contre le mur
     for (const s of [-1, 1]) a.boite(0.12, 2.36, 0.3, BLANC, F(ud + s * 1.02, y + 1.16, -0.08)).boite(0.95, 2.2, 0.05, LC, F(ud + s * 1.56, y + 1.12, 0.08)).boite(0.7, 0.9, 0.03, P.vitreVille, F(ud + s * 1.56, y + 1.6, 0.11, { trait: false }));
     a.boite(2.2, 0.14, 0.3, BLANC, F(ud, y + 2.36, -0.08));
@@ -692,7 +696,7 @@ export function construire(ctx) {
     monde.rampe(vx0 - 0.78, vx0 + 0.02, PORTE_A.z - 1.25, PORTE_A.z + 1.25, 'x', 0, y, { sol: 'pierre' });
     monde.surface(vx0, vx1 + 0.25, z0, z1, y, { sol: 'bois' });
     // le toit de tôle verte à deux pans, et celui de la véranda
-    toitPans({ a, THREE }, [x0, x1, z0, z1], y + H, 2.3, { axe: 'z', deb: 0.35, debP: 0.6, c: LC, c2: '#56907c', bord: '#3f7364', pignon: CREME });
+    toitPans({ a, THREE, P, doux: DX }, [x0, x1, z0, z1], y + H, 2.3, { axe: 'z', deb: 0.35, debP: 0.6, c: LC, c2: '#56907c', bord: '#3f7364', pignon: CREME });
     { const g = new THREE.BoxGeometry(vx1 - vx0 + 0.75, 0.08, z1 - z0 + 1.0, 1, 1, 26); a.piece(g, LC, { x: (vx0 + vx1) / 2 - 0.2, y: y + 2.92, z: um, rz: 0.17, nuance: 0.04, teinte: (px, py, pz) => (Math.floor((pz + 99) / 0.42) % 2 ? LC : '#56907c') }); }
     // l'enseigne : une planche, accrochée sous le bord du toit de la véranda
     a.boite(0.06, 0.62, 2.6, BOIS_N, { x: vx0 - 0.02, y: y + 2.28, z: PORTE_A.z }); ecrire('かかし工房', vx0 - 0.055, y + 2.28, PORTE_A.z, -PI / 2, 2.4, 0.5, { fond: null, encre: '#f6efe0' });
@@ -789,9 +793,10 @@ export function construire(ctx) {
     a.boite(x1 - x0 + 0.12, 0.3, z1 - z0 + 0.12, BETON_F, { x: cx, y: 0.12, z: cz, nuance: 0.04 });
     // le bandeau épais du toit plat, l'auvent entre les étages, les piliers en relief
     a.boite(x1 - x0 + 0.9, 0.75, z1 - z0 + 0.9, BETON2, { x: cx, y: H + 0.37, z: cz, nuance: 0.025 }).boite(x1 - x0 + 0.5, 0.1, z1 - z0 + 0.5, BETON_F, { x: cx, y: H + 0.8, z: cz });
-    a.boite(0.55, 0.16, z1 - z0 - 0.06, BETON2, E(0, 3.62, 0.26, { ry: 0 }));
+    // (couché le long de la façade : tourné, il traversait l'école et sortait de 15 m au-dessus de la cour, devant l'horloge ; 2026-12-24)
+    a.boite(z1 - z0 - 0.06, 0.16, 0.55, BETON2, E(0, 3.62, 0.26));
     for (let i = 0; i <= 10; i++) { const u = -15 + i * 3; if (Math.abs(u) < 1.6) continue; a.boite(0.34, H - 0.3, 0.16, BETON2, E(u + (i === 0 ? 0.2 : i === 10 ? -0.2 : 0), (H + 0.3) / 2, 0.07)); }
-    const fen = (F, u, y, l, q = {}) => fenetre({ P }, a, F, u, y, l, q.h ?? 1.35, { c: VERT_F, vitre: '#9cc0cc', e: 0.01, appui: BETON2, n: q.n ?? 3 });
+    const fen = (F, u, y, l, q = {}) => fenetre({ P, doux: DX }, a, F, u, y, l, q.h ?? 1.35, { c: VERT_F, vitre: '#9cc0cc', e: 0.01, appui: BETON2, n: q.n ?? 3 });
     for (let i = 0; i < 10; i++) { const u = -13.5 + i * 3; fen(E, u, 5.35, 2.35); if (Math.abs(u) > 2) fen(E, u, YE + 1.75, 2.35); }
     for (let i = 0; i < 5; i++) for (const y of [YE + 1.75, 5.35]) fen(O, -12 + i * 6, y, 3.2);
     for (const F of [N, S]) for (const u of [-2.6, 2.6]) for (const y of [YE + 1.75, 5.35]) if (!(F === S && y < 3)) fen(F, u, y, 2.6);
@@ -799,6 +804,11 @@ export function construire(ctx) {
     { const [px0, px1, pz0, pz1] = PORCHE, pz = (pz0 + pz1) / 2;
       a.boite(px1 - px0 + 0.3, 0.42, pz1 - pz0 + 0.5, ORANGE, { x: (px0 + px1) / 2 + 0.1, y: 3.35, z: pz, nuance: 0.03 });
       for (const z of [pz0 + 0.2, pz1 - 0.2]) { a.boite(0.42, 3.2, 0.42, ORANGE, { x: px1 - 0.25, y: 1.6, z, nuance: 0.03 }); a.boite(0.2, 3.2, 0.42, ORANGE, { x: px0 + 0.1, y: 1.6, z, nuance: 0.03 }); monde.cercle(px1 - 0.25, z, 0.5); }
+      if (DX) {
+        const xm = (px0 + px1) / 2 + 0.1;
+        a.boite(px1 - px0 + 0.5, 0.09, pz1 - pz0 + 0.7, VERT_F, { x: xm, y: 3.6, z: pz }).boite(0.14, 0.13, pz1 - pz0 - 0.5, '#b8522e', { x: px1 - 0.05, y: 3.09, z: pz });
+        for (const z of [pz0 + 0.2, pz1 - 0.2]) { piedPierre(a, px1 - 0.25, YE - 0.02, z, 0.42, BETON_F, { h: 0.3, large: 1.42 }); a.boite(0.54, 0.12, 0.54, '#b8522e', { x: px1 - 0.25, y: 3.09, z }); }
+      }
       a.boite(px1 - px0, YE, pz1 - pz0, BETON2, { x: (px0 + px1) / 2, y: YE / 2 - 0.005, z: pz, nuance: 0.03 });
       for (let i = 0; i < 2; i++) a.boite(0.36, YE - 0.15 * (i + 1), pz1 - pz0, BETON, { x: px1 + 0.18 + i * 0.36, y: (YE - 0.15 * (i + 1)) / 2, z: pz, nuance: 0.03 });
       monde.rampe(px1 - 0.02, px1 + 0.98, pz0, pz1, 'x', YE, 0, { sol: 'pierre' });
@@ -912,7 +922,7 @@ export function construire(ctx) {
     ABSENTE.ardoise = { texte: secretTrouve('absente') ? '全員出席' : '本日の欠席　一名', x: T.x + 1.95, y: T.y + 0.2, z: T.z - 0.066, ry: PI, l: 1.15, h: 0.24, fond: null, encre: '#cfcdc2', lumineux: true };   // (la craie, claire : lisible aussi la nuit)
     etiquettes.push(ABSENTE.ardoise);
     // le couloir vitré entre l'école et le gymnase
-    { const l = [x0 + 2, x1 - 0.35, GYM[3], z0], b = morceau(cx, cz, 60), c = (l[2] + l[3]) / 2, F = faceDe(l, 'e'), LB = '#eef0ec'; b.boite(l[1] - l[0], 3.3, l[3] - l[2], LB, { x: (l[0] + l[1]) / 2, y: 1.65, z: c, nuance: 0.02 }).boite(l[1] - l[0] + 0.5, 0.22, l[3] - l[2] - 0.02, BETON2, { x: (l[0] + l[1]) / 2 + 0.05, y: 3.4, z: c }); for (const u of [-1.5, 0, 1.5]) fenetre({ P }, b, F, u, 1.6, 1.25, 2.3, { c: BLANC, vitre: '#9cc0cc', n: 2 }); monde.mur(l[1], l[2], l[1], l[3], 0.3); monde.bloc(l[0], l[1], l[2], l[3], 0, 3.5); }
+    { const l = [x0 + 2, x1 - 0.35, GYM[3], z0], b = morceau(cx, cz, 60), c = (l[2] + l[3]) / 2, F = faceDe(l, 'e'), LB = '#eef0ec'; b.boite(l[1] - l[0], 3.3, l[3] - l[2], LB, { x: (l[0] + l[1]) / 2, y: 1.65, z: c, nuance: 0.02 }).boite(l[1] - l[0] + 0.5, 0.22, l[3] - l[2] - 0.02, BETON2, { x: (l[0] + l[1]) / 2 + 0.05, y: 3.4, z: c }); for (const u of [-1.5, 0, 1.5]) fenetre({ P, doux: DX }, b, F, u, 1.6, 1.25, 2.3, { c: BLANC, vitre: '#9cc0cc', n: 2 }); monde.mur(l[1], l[2], l[1], l[3], 0.3); monde.bloc(l[0], l[1], l[2], l[3], 0, 3.5); }
   }
 
   // ================================================================ LE GYMNASE : la fête du sport, le cercle de l'Awa Odori, la mariée sur l'estrade
@@ -924,8 +934,8 @@ export function construire(ctx) {
     boite(x0, x1, z0, z0 + e, 0, H); boite(x0, x1, z1 - e, z1, 0, H); boite(x0, x0 + e, z0 + e, z1 - e, 0, H);
     boite(x1 - e, x1, z0 + e, PORTE_G[0], 0, H); boite(x1 - e, x1, PORTE_G[1], z1 - e, 0, H); boite(x1 - e, x1, PORTE_G[0], PORTE_G[1], YE + 2.7, H);
     a.boite(x1 - x0 + 0.1, 0.5, z1 - z0 + 0.1, BETON_F, { x: cx, y: 0.06, z: cz, nuance: 0.04 });
-    toitPans({ a, THREE }, [x0, x1, z0, z1], H, 2.3, { axe: 'x', deb: 0.7, debP: 0.5, c: '#5f8f96', c2: '#57858c', bord: '#3f666c', pignon: CG2, onde: 0.6 });
-    for (const F of [E, N, S]) for (let i = 0; i < 4; i++) { const u = -F.l / 2 + ((i + 0.5) * F.l) / 4; fenetre({ P }, a, F, u, 4.35, 3.1, 1.3, { c: VERT_F, vitre: '#9cc0cc', e: 0.01, n: 4 }); }
+    toitPans({ a, THREE, P, doux: DX }, [x0, x1, z0, z1], H, 2.3, { axe: 'x', deb: 0.7, debP: 0.5, c: '#5f8f96', c2: '#57858c', bord: '#3f666c', pignon: CG2, onde: 0.6 });
+    for (const F of [E, N, S]) for (let i = 0; i < 4; i++) { const u = -F.l / 2 + ((i + 0.5) * F.l) / 4; fenetre({ P, doux: DX }, a, F, u, 4.35, 3.1, 1.3, { c: VERT_F, vitre: '#9cc0cc', e: 0.01, n: 4 }); }
     for (const F of [E, N, S, O]) for (let i = 0; i <= 4; i++) { const u = -F.l / 2 + (i * F.l) / 4, b = i === 0 ? 0.2 : i === 4 ? -0.2 : 0; a.boite(0.4, H - 0.2, 0.18, CG2, F(u + b, H / 2, 0.08)); }
     // la porte : ses deux vantaux coulissés, son auvent, ses trois marches ; la banderole
     for (const s of [-1, 1]) a.boite(0.07, 2.6, lp / 2, VERT_F, { x: x1 + 0.12, y: YE + 1.3, z: zp + s * (lp * 0.75 + 0.06) }).boite(0.03, 1.0, lp / 2 - 0.4, '#c6dde2', { x: x1 + 0.162, y: YE + 1.75, z: zp + s * (lp * 0.75 + 0.06), trait: false });
@@ -1133,11 +1143,11 @@ export function construire(ctx) {
     const [x0, x1, z0, z1] = MAISON2, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, a = morceau(cx, cz), H = 4.6, O = faceDe(MAISON2, 'o'), N = faceDe(MAISON2, 'n'), S = faceDe(MAISON2, 's'), E = faceDe(MAISON2, 'e');
     a.boite(x1 - x0, H, z1 - z0, TOLE_B, { x: cx, y: H / 2, z: cz, nuance: 0.03 }).boite(x1 - x0 + 0.12, 0.5, z1 - z0 + 0.12, BETON_F, { x: cx, y: 0.12, z: cz, nuance: 0.04 });
     for (const F of [O, N, S, E]) { for (let u = -F.l / 2 + 0.2; u < F.l / 2; u += 0.4) a.boite(0.2, H - 0.42, 0.03, TOLE_B2, F(u, H / 2 + 0.19, 0.01, { trait: false, nuance: 0.05 })); for (const s of [-1, 1]) a.boite(0.2, H - 0.3, 0.1, BLANC, F(s * (F.l / 2 - 0.06), H / 2 + 0.1, 0.02)); }
-    for (const [u, y, l, h] of [[-2.6, 1.5, 2.0, 1.2], [2.9, 1.5, 1.6, 1.0], [-2.6, 3.65, 1.8, 0.9], [2.4, 3.65, 1.8, 0.9]]) fenetre({ P }, a, O, u, y, l, h, { c: '#8a8f94', vitre: P.vitreVille, e: 0.04, n: 2, traverse: false });
-    fenetre({ P }, a, N, 0, 2.0, 2.4, 1.1, { c: '#8a8f94', e: 0.04, n: 2 }); fenetre({ P }, a, S, 0, 2.0, 2.4, 1.1, { c: '#8a8f94', e: 0.04, n: 2 });
+    for (const [u, y, l, h] of [[-2.6, 1.5, 2.0, 1.2], [2.9, 1.5, 1.6, 1.0], [-2.6, 3.65, 1.8, 0.9], [2.4, 3.65, 1.8, 0.9]]) fenetre({ P, doux: DX }, a, O, u, y, l, h, { c: '#8a8f94', vitre: P.vitreVille, e: 0.04, n: 2, traverse: false });
+    fenetre({ P, doux: DX }, a, N, 0, 2.0, 2.4, 1.1, { c: '#8a8f94', e: 0.04, n: 2 }); fenetre({ P, doux: DX }, a, S, 0, 2.0, 2.4, 1.1, { c: '#8a8f94', e: 0.04, n: 2 });
     a.boite(1.62, 2.1, 0.08, '#c9b48c', O(0.35, 1.3, 0.05)).boite(0.7, 1.5, 0.04, '#e8e4d4', O(-0.05, 1.45, 0.1, { trait: false })).boite(0.7, 1.5, 0.04, '#e8e4d4', O(0.75, 1.45, 0.1, { trait: false })).boite(2.2, 0.1, 1.0, ROUILLE, O(0.35, 2.62, 0.5, { rx: 0.14 })).boite(1.8, 0.2, 0.7, PIERRE, O(0.35, 0.1, 0.4));
     { const q = O(1.5, 1.9, 0.08); a.boite(0.2, 0.34, 0.12, '#c8302c', q); }
-    toitPans({ a, THREE }, MAISON2, H, 2.2, { axe: 'z', deb: 0.7, debP: 0.6, c: ROUILLE, c2: ROUILLE2, bord: ROUILLE_B, pignon: TOLE_B });
+    toitPans({ a, THREE, P, doux: DX }, MAISON2, H, 2.2, { axe: 'z', deb: 0.7, debP: 0.6, c: ROUILLE, c2: ROUILLE2, bord: ROUILLE_B, pignon: TOLE_B });
     murRect(cx, cz, (x1 - x0) / 2 + 0.06, (z1 - z0) / 2 + 0.06); monde.mur(x0 - 0.35, cz + 0.35 - 0.8, x0 - 0.35, cz + 0.35 + 0.8, 0.5); monde.bloc(x0, x1, z0, z1, 0, H + 2.2);
     for (let i = 0; i < 6; i++) for (let j = 0; j < 12; j++) a.cylindre(0.1, 0.1, 0.5, 7, hasard(i, j + 3) > 0.5 ? '#b08a5c' : '#9a7448', { x: x0 - 0.3, y: 0.11 + i * 0.185, z: z1 - 2.75 + j * 0.205 + (i % 2) * 0.1, rz: PI / 2, nuance: 0.08 });
     murRect(x0 - 0.3, z1 - 1.6, 0.26, 1.25);
@@ -1177,12 +1187,14 @@ export function construire(ctx) {
   const ROSES = ['#6f9a4c', '#7aa654', '#668f46'], TRONC_C = ctx.perso?.doux ? '#7a5140' : '#5a4334';
   const cerisier = (x, z, h, o = {}) => {
     const y = o.y ?? terrain(x, z);
-    morceau(x, z).arbreTouffu(x, z, h, ROSES, { y, bas: y - 0.4, sorte: 'houppierCerisier', caduc: true, graine: hasard(x, z), tronc: TRONC_C, large: 1.28 });
+    morceau(x, z).arbreTouffu(x, z, h, ROSES, { y, bas: y - 0.4, sorte: 'houppierCerisier', caduc: true, graine: hasard(x, z), tronc: TRONC_C, large: o.large ?? 1.28 });
     ARBRES_SOL.push([x, z, 0.8]);
     if (o.arrete !== false) monde.cercle(x, z, 0.061 * h + 0.2);
   };
   // (dans la cour de l'école ; sur la place ; dans la cour de la vieille maison)
-  for (const [x, z, h] of [[-35.6, 18.6, 6.4], [-33.2, 26.6, 6.8], [-30.8, 33.6, 6.2], [-51.8, 25.6, 6.6], [-43.2, -14.2, 6.6], [-42.6, -32.6, 6.0], [-52.6, 33.8, 5.8], [20.3, -38.6, 5.2], [3.9, -38.4, 5.2], [21.4, 7.3, 5.4]]) cerisier(x, z, h, { y: dans(COUR_M, x, z, 0.5) ? YT : 0 });
+  for (const [x, z, h] of [[-35.6, 18.6, 6.4], [-33.2, 26.6, 6.8], [-30.8, 33.6, 6.2], [-51.8, 25.6, 6.6], [-43.2, -14.2, 6.6], [-42.6, -32.6, 6.0], [-52.6, 33.8, 5.8], [21.4, 7.3, 5.4]]) cerisier(x, z, h, { y: dans(COUR_M, x, z, 0.5) ? YT : 0 });
+  // (la vieille maison : au coin de la cour et au bout du chemin, à l'écart du toit, dont leurs branches traversaient l'avant-toit ; 2026-12-24)
+  cerisier(3.3, -40.2, 5.2, { y: YT, large: 1.02 }); cerisier(23.1, -41.2, 5.6, { large: 1.15 });
   // (hors des chemins : sur les berges, sur les talus)
   for (const [x, z, h] of [[-19.5, -52, 6.4], [-16.6, -40, 6.8], [-14.8, -28.5, 6.2], [-12.2, -15, 6.6], [-9.8, -4.6, 6.0], [-5.6, 17.2, 6.2], [0.4, 29.6, 6.0], [-1.2, -70.5, 7.0], [1.2, -77.5, 6.6], [24.4, -44, 6.6], [26.2, -30, 6.2], [-42.8, 41.4, 7.2], [-30, 42.6, 6.8], [30.4, 27.2, 7.0], [22.6, 28.8, 6.2], [-20.6, -90.5, 6.4], [40.5, 37.5, 6.6], [-68.6, 26, 7], [27.6, 8.6, 6.4]]) cerisier(x, z, h, { arrete: false });
 
@@ -1992,6 +2004,7 @@ function toitPans(k, B, y, h, o = {}) {
   }
   a.boite(L + 0.06, 0.12, 0.34, o.faite ?? o.bord, R(0, y + h + ep / Math.cos(ang) + 0.01, 0));
   if (o.pignon) for (const s of [-1, 1]) a.pignon(0.14, h - 0.04, 2 * p - 0.06, o.pignon, R(s * ((enX ? x1 - x0 : z1 - z0) / 2 - 0.08), y, 0));
+  if (k.doux && k.P) chevronsPans(a, R, L, p, deb, ang, y, o.chevron ?? k.P.boisFonce, k.P.mortier);
   return R;
 }
 /** Un pan de mur sur la face F, de u0 à u1, de y0 à y1, de e0 à e1 (vers dehors), en lames c / c2 : couchées (l'épaisseur pas), ou debout (o.debout). */
@@ -2009,6 +2022,7 @@ function pan(a, F, u0, u1, y0, y1, e0, e1, c, c2 = c, o = {}) {
 /** Une fenêtre sur la face F : son cadre, ses vitres, ses croisillons (nu travées), l'appui. (y : son milieu ; e : le nu du mur.) */
 function fenetre(k, a, F, u, y, l, h, o = {}) {
   const { P } = k, c = o.c ?? P.shojiCadre, e = o.e ?? 0, n = o.n ?? Math.max(2, Math.round(l / 0.95)), v = o.vitre ?? P.vitreVille;
+  if (k.doux) { fenetreCreuse(a, F, u, y, l, h, { ...o, c, e, n, vitre: v }); return; }
   a.boite(l, h, 0.05, v, F(u, y, e + 0.02, { trait: false }));
   for (const s of [-1, 1]) a.boite(0.09, h + 0.18, 0.1, c, F(u + s * (l / 2 + 0.045), y, e + 0.03)).boite(l, 0.09, 0.1, c, F(u, y + s * (h / 2 + 0.045), e + 0.03));
   for (let i = 1; i < n; i++) a.boite(0.055, h, 0.05, c, F(u - l / 2 + (i * l) / n, y, e + 0.05, { trait: false }));

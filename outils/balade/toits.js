@@ -5,14 +5,14 @@
 // côté, la médiane des lignes. Un côté dont le vide dépasse 12 cm : le toit flotte de ce côté.
 // Une fonction lancée dans une page du site par toits.py (elle prend three.js et les modules au site, comme la balade) ;
 // avant le 2026-11-25, c'était toits.mjs, lancé par Node avec une copie de three.js dans un dossier temporaire, effacée depuis.
-async ({ LIEU, TOUT }) => {
+async ({ LIEU, TOUT, DOUX = false }) => {
   const THREE = await import('https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.module.min.js');
   const { ateliers } = await import('/modeles3d.js');
   const { creerStyle } = await import('/balade/styles.js');
   const module = await import(`/balade/${LIEU}.js`);
   const lignes = [];
-  const style = creerStyle(), P = style.palette;
-  const base = ateliers(THREE, style.repeindre, style.matieres, module.sortesNuit?.(P));
+  const style = creerStyle({ doux: DOUX }), P = style.palette;
+  const base = ateliers(THREE, style.repeindre, style.matieres, module.sortesNuit?.(P), { doux: DOUX });
   const FICHIER = `${LIEU}.js`, re = new RegExp(`${LIEU}\\.js:(\\d+)`);
   const parFin = new Map(), toits = [];
   let enToit = null;
@@ -24,7 +24,12 @@ async ({ LIEU, TOUT }) => {
         new THREE.Quaternion().setFromEuler(new THREE.Euler(o.rx || 0, o.ry || 0, o.rz || 0, o.ordre || 'XYZ')),
         new THREE.Vector3(o.sx ?? o.s ?? 1, o.sy ?? o.s ?? 1, o.sz ?? o.s ?? 1),
       );
-      const g = geo.index ? geo.toNonIndexed() : geo.clone();
+      // Les primitives de forme() sont des tableaux partagés depuis la V2.
+      // Reconstruire uniquement les positions et les indices dans une copie de contrôle.
+      const source = new THREE.BufferGeometry();
+      source.setAttribute('position', new THREE.BufferAttribute(geo.attributes.position.array.slice(), 3));
+      if (geo.index) source.setIndex(new THREE.BufferAttribute(geo.index.array, 1));
+      const g = source.index ? source.toNonIndexed() : source;
       if (o.deformer) { const p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setXYZ(i, ...o.deformer(p.getX(i), p.getY(i), p.getZ(i))); }
       g.applyMatrix4(m);
       const pile = new Error().stack.split('\n').filter((l) => l.includes(FICHIER));
@@ -43,7 +48,7 @@ async ({ LIEU, TOUT }) => {
     return a;
   };
   const ctx = { THREE, atelier, P, peinture: true, maillage: () => new THREE.Group() };
-  ctx.perso = ctx;
+  ctx.perso = { ...ctx, doux: DOUX, maillagePliant: ctx.maillage, maillageUni: () => new THREE.Mesh() };
   const L = module.construire(ctx);
   // les pièces dans le monde (posées comme leur objet) ; le repère de chaque toit
   const tris = [];

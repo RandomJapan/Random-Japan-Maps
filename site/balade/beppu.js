@@ -20,6 +20,7 @@
 //  Repère : x vers l'est, z vers le sud, y vers le haut, en mètres ; la ville descend vers l'est, vers la baie de Beppu ;
 //  Shibaseki, au nord-ouest, 5 m plus haut. ctx : { THREE, atelier, P (palette), peinture, perso, maillage }.
 // ================================================================
+import { fenetreCreuse, soubassement } from './assemblages.js';
 import { creerMonde, interactionsBancs, lisse, hasard, bruitDoux, surLaLigne } from './monde.js';
 import { panneau, PAPIER_PANNEAU } from './decor.js';
 import { MATIERES as M } from './textures.js';
@@ -436,6 +437,7 @@ export function construire(ctx) {
     etiquettes.push({ ...e, x: o.x + e.x * c + e.z * sn, y: o.y + e.y, z: o.z - e.x * sn + e.z * c, ry: (o.ry || 0) + (e.ry || 0) });
   };
   /** Un repère tourné : la pose (x, y, z, ry) d'une pièce donnée dans le repère d'un objet posé en x0, z0, tourné de ry0. */
+  const DX = !!ctx.perso?.doux; // (le style doux : les bâtiments de près, 2026-12-24)
   const repere = (x0, z0, ry0) => {
     const c = Math.cos(ry0), s = Math.sin(ry0);
     return (lx, y, lz, o = {}) => ({ ...o, x: x0 + lx * c + lz * s, y, z: z0 - lx * s + lz * c, ry: ry0 + (o.ry || 0) });
@@ -505,6 +507,8 @@ export function construire(ctx) {
     const y = o.y ?? solSous(x, z, ry, l, p), R = repere(x, z, ry), B = P.boisNoir;
     a.boite(l + 0.3, 1.3, p + 0.3, P.pierreFonce, R(0, y - 0.45, 0, { nuance: 0.08 }));
     a.boite(l, h1, p, P.crepi, R(0, y + 0.2 + h1 / 2, 0));
+    // (le style doux, 2026-12-24 : le pied des façades en rangs de pierres, sauf au seuil)
+    if (DX) soubassement(a, [-l / 2 - 0.15, l / 2 + 0.15, -p / 2 - 0.15, p / 2 + 0.15], y - 0.3, 0.485, [P.pierre, P.pierreFonce, '#c4beb0', P.pierreFonce], { R, avance: 0.06, graine: x, sauf: (c, u) => c === 's' && Math.abs(u) < Math.min(1.8, l * 0.25) / 2 + 0.25 });
     // les poteaux, la poutre au-dessus du rez-de-chaussée
     for (const u of [-1, 1]) for (const v of [-1, 1]) a.boite(0.22, h1 + 0.02, 0.22, B, R((u * (l - 0.2)) / 2, y + 0.2 + h1 / 2, (v * (p - 0.2)) / 2));
     a.boite(l + 0.04, 0.25, p + 0.04, B, R(0, y + 0.2 + h1 - 0.135, 0));
@@ -527,6 +531,12 @@ export function construire(ctx) {
     if (etages > 1) {
       a.boite(l + 0.4, 0.08, 1.5, P.tuileShiro, R(0, y + 0.2 + h1 + 0.2, p / 2 + 0.2, { rx: 0.36, ordre: 'YXZ' }))
         .boite(l + 0.44, 0.1, 0.1, '#4a4a4e', R(0, y + 0.2 + h1 - 0.05, p / 2 + 0.93));
+      // (le style doux : ses chevrons, une équerre à chaque bout, la planche qui le ferme sur les côtés)
+      if (DX) a.niveau(3, () => {
+        const n = Math.round(l / 0.62);
+        for (let i = 0; i <= n; i++) { const lx = -l / 2 + 0.1 + (i * (l - 0.2)) / n; a.boite(0.075, 0.09, 0.8, B, R(lx, y + 0.2 + h1 + 0.03, p / 2 + 0.47, { rx: 0.36, ordre: 'YXZ' })).boite(0.064, 0.078, 0.012, P.mortier, R(lx, y + 0.2 + h1 - 0.112, p / 2 + 0.848, { rx: 0.36, ordre: 'YXZ', trait: false })); }
+        for (const u of [-1, 1]) a.boite(0.06, 0.17, 1.46, B, R(u * (l / 2 + 0.155), y + 0.2 + h1 + 0.13, p / 2 + 0.21, { rx: 0.36, ordre: 'YXZ' }));
+      });
     }
     let yt = y + 0.2 + h1;
     if (etages > 1) {
@@ -584,7 +594,7 @@ export function construire(ctx) {
       for (const u of [-1, 1]) bande(u * ml, z0 - mp + 0.12, u * ml, z0 + mp - 0.12, u, 0);
     }
     a.boite(l * 0.72, 0.9, p * 0.62, P.crepi, R(0, yt + 0.4, -0.1));
-    a.toitJapon(l + 1.3, p + 1.1, 1.7, 0.42, { ...R(0, yt - 0.02, -0.1), tuile: P.tuileShiro, tuile2: P.tuileShiroClaire, bord: '#4a4a4e', rangs: Math.round(l * 2) });
+    a.toitJapon(l + 1.3, p + 1.1, 1.7, 0.42, { ...R(0, yt - 0.02, -0.1), tuile: P.tuileShiro, tuile2: P.tuileShiroClaire, bord: '#4a4a4e', rangs: Math.round(l * 2), chevrons: { l: etages > 1 ? (l - 0.4) / 2 : l / 2, p: etages > 1 ? (p - 0.4) / 2 : p / 2, bois: B } });
     if (o.cheminee) {
       // la cheminée de vapeur : un tuyau qui sort du toit, coudé au bout (la vapeur des sources de la maison)
       const [cx, cz] = o.cheminee, q = R(cx, 0, cz), y0 = yt + 0.6;
@@ -771,7 +781,7 @@ export function construire(ctx) {
     // sur ses bords)
     for (const v of [-1, 1]) a.boite(4.8, 0.18, 0.16, P.boisNoir, R(0, y + 2.55, v * 1.45));
     for (const u of [-1, 1]) a.boite(0.16, 0.2, 2.74, P.boisNoir, R(u * 2.3, y + 2.54, 0));
-    a.toitJapon(5.6, 3.9, 0.9, 0.35, { ...R(0, y + 2.62, 0), tuile: P.tuileShiro, tuile2: P.tuileShiroClaire, bord: '#4a4a4e', rangs: 12 });
+    a.toitJapon(5.6, 3.9, 0.9, 0.35, { ...R(0, y + 2.62, 0), tuile: P.tuileShiro, tuile2: P.tuileShiroClaire, bord: '#4a4a4e', rangs: 12, chevrons: { l: 2.36, p: 1.52, bois: P.boisNoir } });
     a.boite(3.0, 0.3, 1.6, P.boisNoir, R(0, y + 2.75, 0));
     vapeurs.push({ x: A.x, z: A.z, y: y + 0.2, n: 10, haut: 1.8, large: 1.0, taille: 1.4, opacite: 0.4 });
     // (le banc sud, tourné vers la rue : la grand-mère et son petit-fils, qu'on voit en arrivant ; le banc nord, pour le voyageur)
@@ -1588,6 +1598,7 @@ export function construire(ctx) {
     const maisonVille = (a, x, z, ry, l, p, etages, loin) => {
       const y = solSous(x, z, ry, l, p), R = repere(x, z, ry), mur = MURS[Math.floor(hasard(x * 7, z) * MURS.length)], bois = mur === P.planche || mur === P.plancheFonce;
       const h = etages * 2.7, g = hasard(x * 1.3 + 4, z * 0.7);
+      if (DX && !loin) soubassement(a, [-l / 2 - 0.06, l / 2 + 0.06, -p / 2 - 0.06, p / 2 + 0.06], y - 0.4, 0.485, [P.pierre, P.pierreFonce, '#c4beb0', P.pierreFonce], { R, avance: 0.06, graine: x, sauf: (c, u) => c === 's' && Math.abs(u) < 0.9 });
       a.boite(l + 0.12, 1.0, p + 0.12, P.pierreFonce, R(0, y - 0.4, 0, { nuance: 0.08 }));
       a.boite(l, h, p, mur, R(0, y + 0.1 + h / 2, 0));
       if (!bois) for (const u of [-1, 1]) for (const v of [-1, 1]) a.boite(0.16, h, 0.16, P.boisNoir, R(u * (l / 2 - 0.05), y + 0.1 + h / 2, v * (p / 2 - 0.05)));
@@ -1596,6 +1607,8 @@ export function construire(ctx) {
       const fenetre = (lf, pf, rf, u, yb, w, hh) => {
         const Rf = (uu, yy, out) => R(uu * Math.cos(rf) + (pf / 2 + out) * Math.sin(rf), yy, -uu * Math.sin(rf) + (pf / 2 + out) * Math.cos(rf), { ry: rf });
         const papier = hasard(x + u * 3.1 + rf, z + yb) < 0.45;
+        // (le style doux, près des allées : en retrait dans leur cadre, avec leur appui)
+        if (DX && !loin) { fenetreCreuse(a, (uu, yy, out, q = {}) => ({ ...Rf(uu, yy, out), ordre: 'YXZ', ...q }), u, y + yb + hh / 2, w - 0.16, hh - 0.16, { c: papier ? P.shojiCadre : '#5a4a3e', vitre: papier ? P.shoji : '#9fb0b6', n: 2, traverse: false, creux: 0.08, cadre: 0.09 }); return; }
         a.boite(w, hh, 0.06, papier ? P.shojiCadre : '#4a4642', Rf(u, y + yb + hh / 2, 0.02))
           .boite(w - 0.12, hh - 0.12, 0.02, papier ? P.shoji : '#9fb0b6', Rf(u, y + yb + hh / 2, 0.05, { trait: false }))
           .boite(0.04, hh - 0.12, 0.02, papier ? P.shojiCadre : '#4a4642', Rf(u, y + yb + hh / 2, 0.07, { trait: false }));
@@ -1619,7 +1632,9 @@ export function construire(ctx) {
       if (g < 0.35) a.boite(0.75, 0.55, 0.28, '#e6e4dc', R(l / 2 - 1.0, y + 0.45, -p / 2 - 0.16));
       a.boite(l * 0.7, 0.8, p * 0.6, mur, R(0, y + 0.1 + h + 0.35, 0));
       // (loin des allées, un toit moins fin : 4 rangs de tuiles par pan au lieu de 9)
-      a.toitJapon(l + 1.0, p + 1.0, 1.35, 0.42, { ...R(0, y + 0.1 + h - 0.02, 0), tuile: P.tuileShiro, tuile2: P.tuileShiroClaire, bord: '#4a4a4e', rangs: loin ? 4 : Math.round(l * 1.4) });
+      a.toitJapon(l + 1.0, p + 1.0, 1.35, 0.42, { ...R(0, y + 0.1 + h - 0.02, 0), tuile: P.tuileShiro, tuile2: P.tuileShiroClaire, bord: '#4a4a4e', rangs: loin ? 4 : Math.round(l * 1.4),
+        // (le style doux : le bandeau de bois sombre qui relie le haut des murs au toit ; des chevrons près des allées)
+        ...(DX && !loin ? { murs: { l: l / 2 + 0.03, p: p / 2 + 0.03, y: 0.0, c: P.boisNoir, plafond: 0.24, cp: '#6a5a4e' }, chevrons: { pas: 0.5 } } : {}) });
       if (g > 0.66) {
         const q = R(l * 0.25, 0, -p * 0.1);
         a.cylindre(0.13, 0.13, 3, 8, '#8a8784', { x: q.x, y: y + h + 1.2, z: q.z });

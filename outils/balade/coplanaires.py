@@ -8,7 +8,8 @@ boutiques, sous une poutre, dans le creux d'un bâtiment). Depuis le milieu de c
 dessine : gardé si le premier obstacle le long de la normale n'est ni le dos d'une face (on est dans un volume) ni à moins de 4 cm (une
 chose posée dessus), et si un œil au moins le voit, à 6° ou plus de la face — les yeux : là où l'on marche (monde.libre, depuis le départ
 et --departs "x,z;x,z" : l'autre partie d'un lieu, une salle où une scène vous pose), à 1,3 m et à 4 m du sol ; et --yeux "x,y,z;x,y,z"
-(la caméra posée d'une scène)."""
+(la caméra posée d'une scène).
+--zone "x,z,rayon" : seulement autour d'un point (Gokayama entier fait planter la page, Tottori dépasse deux minutes : 2026-12-24)."""
 import sys, json
 from playwright.sync_api import sync_playwright
 sys.stdout.reconfigure(encoding='utf-8')
@@ -18,7 +19,7 @@ points = lambda n: [[float(v) for v in q.split(',')] for q in (opt(n) or '').spl
 LIEU, TOL, AIRE, TOUT, VISIBLE = (opt('--lieu') or sys.exit(__doc__)), float(opt('--tol', '0.0015')), float(opt('--aire', '0.0004')), '--tout' in ARGS, '--visible' in ARGS
 
 JS = r"""
-({ TOL, AIRE, TOUT, VISIBLE, DEPARTS, YEUX }) => {
+({ TOL, AIRE, TOUT, VISIBLE, DEPARTS, YEUX, ZONE }) => {
   const scene = balade.scene;
   scene.updateMatrixWorld(true);
   const meshes = [];
@@ -46,6 +47,7 @@ JS = r"""
       for (let t = 0; t + 2 < nb; t += 3) {
         const i0 = I ? I.getX(t) : t, i1 = I ? I.getX(t + 1) : t + 1, i2 = I ? I.getX(t + 2) : t + 2;
         const a = app(e, P.getX(i0), P.getY(i0), P.getZ(i0)), b = app(e, P.getX(i1), P.getY(i1), P.getZ(i1)), c = app(e, P.getX(i2), P.getY(i2), P.getZ(i2));
+        if (ZONE && Math.hypot(a[0] - ZONE[0], a[2] - ZONE[1]) > ZONE[2]) continue;
         const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
         let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
         const l = Math.hypot(nx, ny, nz);
@@ -238,10 +240,10 @@ with sync_playwright() as pw:
     nav = pw.chromium.launch(channel='msedge', headless=True, args=['--enable-gpu', '--use-angle=d3d11', '--ignore-gpu-blocklist'])
     p = nav.new_context(viewport={'width': 1280, 'height': 720}).new_page()
     p.on('pageerror', lambda e: print('ERREUR page :', e))
-    url = f'http://localhost:8123/balade/?lieu={LIEU}&perso=garcon&langue=fr&compagnon=kon'
+    url = f"http://localhost:{opt('--port', '8123')}/balade/?lieu={LIEU}&perso=garcon&langue=fr&compagnon=kon"
     p.goto(url); p.evaluate("localStorage.clear(); localStorage.setItem('modeDev', 'oui'); localStorage.setItem('baladeYakushima', 'oui')"); p.goto(url)
     p.wait_for_function('window.__pret === true', timeout=180000)
-    r = p.evaluate(JS, {'TOL': TOL, 'AIRE': AIRE, 'TOUT': TOUT, 'VISIBLE': VISIBLE, 'DEPARTS': points('--departs'), 'YEUX': points('--yeux')})
+    r = p.evaluate(JS, {'TOL': TOL, 'AIRE': AIRE, 'TOUT': TOUT, 'VISIBLE': VISIBLE, 'DEPARTS': points('--departs'), 'YEUX': points('--yeux'), 'ZONE': (points('--zone') or [None])[0]})
     print(f"{r['objets']} objets, {r['triangles']} triangles, {r['paires']} paires dans le même plan ; {len(r['endroits'])} endroits" + (f" ({r['caches']} recouvrements cachés, écartés)" if VISIBLE else ''))
     DIFF = float(opt('--diff', '0'))
     liste = [e for e in r['endroits'] if not (abs(e['m'][0]) < 2 and abs(e['m'][2]) < 2) and sum(abs(a - b) for a, b in zip(e['c1'], e['c2'])) >= DIFF]

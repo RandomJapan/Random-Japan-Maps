@@ -1266,7 +1266,7 @@ export function construire(ctx) {
       if (i < 6) for (let k = 0; k < 2; k++) a.boite(MAISON.lz / 12 - 0.08, 1.75, 0.04, P.shoji, R(u + (MAISON.lz / 12) * (k + 0.5), yP + 0.95, lz - 1.17));
     }
     a.boite(MAISON.lz + 0.1, 0.14, 0.13, BOIS, R(0, yP + 1.95, lz - 1.15)).boite(MAISON.lz + 0.1, 0.12, 0.11, BOIS, R(0, sousAuvent(lz - 0.05) - 0.05, lz - 0.05));
-    a.toitJapon(2 * TOIT.L, 2 * TOIT.P, TOIT.h, TOIT.r, { ...R(0, yToit, zM), tuile: '#5f6468', tuile2: '#6b7075', bord: '#43474a', rangs: 14 });
+    a.toitJapon(2 * TOIT.L, 2 * TOIT.P, TOIT.h, TOIT.r, { ...R(0, yToit, zM), tuile: '#5f6468', tuile2: '#6b7075', bord: '#43474a', rangs: 14, chevrons: { l: lx, p: lz } });
     murRect(R, lx + 0.15, lz + 0.15, 0.27);
     // la véranda : la grand-mère y tresse des sandales de paille ; des bottes de paille, un panier, des sandales finies
     bancs.push({ de: [Mx + lz - 0.15, Mz - 3.4], a: [Mx + lz - 0.15, Mz - 0.4], y: yP, cap: PI / 2 });

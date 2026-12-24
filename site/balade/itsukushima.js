@@ -15,6 +15,7 @@ import { panneau, trepied, PAPIER_PANNEAU } from './decor.js';
 import { MATIERES as M } from './textures.js';
 import { creerCorbeaux } from './corbeaux.js';
 import { secretTrouve } from './tresors.js';
+import { piedPierre, soubassement } from './assemblages.js';
 
 const PLANCHER = 1.72; // les planchers du sanctuaire (au-dessus de la mer haute)
 const BORD = 0.35; // on marche à cette distance des garde-corps
@@ -112,7 +113,7 @@ export const infos = {
 
 export function construire(ctx) {
   const { THREE, atelier, P, peinture } = ctx;
-  const PI = Math.PI;
+  const PI = Math.PI, DX = !!ctx.perso?.doux;
   const objets = []; // { fin, x, y, z, ry, ombre }
   const bancs = []; // où l'on s'assoit (monde.js : pointDuBanc)
   const lumieres = []; // les lanternes allumées la nuit : leur halo, leur lumière au sol (lueurs.js)
@@ -605,7 +606,8 @@ export function construire(ctx) {
     monde.cercle(x, z, 0.55);
     lumieres.push({ x, y: terrain(x, z) + 1.64, z, halo: 0.55, sol: terrain(x, z), r: 2.5 });
   }
-  for (const [x, z, s, sens] of [[16, 3, 17, -1], [30, 5, 18, 1], [44, 4.5, 17, -1], [61, 2, 19, 1], [-40, 20, 19, 1], [-28, 24, 17, -1], [-14, 23, 18, 1], [4, 24, 16, -1], [24, 22, 19, 1], [-48, 14, 18, -1]]) {
+  // (le style doux : celui de la rue, au bout de la boutique de gâteaux ; à (61, 2), son tronc sortait de la boutique et ses plateaux, du toit ; 2026-12-24)
+  for (const [x, z, s, sens] of [[16, 3, 17, -1], [30, 5, 18, 1], [44, 4.5, 17, -1], DX ? [67, 1.2, 18, 1] : [61, 2, 19, 1], [-40, 20, 19, 1], [-28, 24, 17, -1], [-14, 23, 18, 1], [4, 24, 16, -1], [24, 22, 19, 1], [-48, 14, 18, -1]]) {
     // (2026-10-24 : taillés en nuages, un tronc qui ondule, des plateaux d'aiguilles sombres dessous)
     poser(atelier().pinNuages(0, 0, s, sens).fin(0, peinture), x, z);
     monde.cercle(x + 0.05 * s * sens, z, 0.5);
@@ -657,17 +659,65 @@ export function construire(ctx) {
     poser(a.fin(0, peinture), 0, 0, { y: 0, ombre: false });
   }
 
+  // (le style doux, 2026-12-24 : le propriétaire voulait des bâtiments « que l'on peut regarder de près » : les quatre boutiques sortaient du même moule.
+  // Chacune sa façade, à 50 cm devant la sienne au plus : le mur du monde est à 45 cm d'elle ; construites face au nord, −z)
+  function devanture(a, v) {
+    const BN = '#4a3428', PAILLE = '#d8b878', PAPIER = '#f6ecd4';
+    // toutes : le rang de pierres, un dé sous chaque poteau, les chevrons de l'avant-toit de la rue
+    soubassement(a, [-3, 3, -1.9, 3.1], -0.1, 0.36, [P.pierre, P.pierreFonce, '#c7c0af'], { cotes: 'seo', avance: 0.08 });
+    for (const s of [-1, 1]) piedPierre(a, s * 2.9, -0.08, -1.9, 0.25, P.pierre, { h: 0.24, large: 1.6 });
+    a.niveau(3, () => { for (let i = 0; i < 10; i++) a.boite(0.09, 0.1, 0.5, BN, { x: -2.97 + i * 0.66, y: 2.795, z: -3.08 }).boite(0.077, 0.087, 0.012, PAPIER, { x: -2.97 + i * 0.66, y: 2.795, z: -3.336, trait: false }); });
+    if (v === 0) {
+      // les gâteaux : trois paniers vapeur empilés au bout du comptoir, les lanternes de papier sous l'avant-toit
+      for (let i = 0; i < 3; i++) a.cylindre(0.25, 0.25, 0.13, 14, i % 2 ? '#c99a5c' : PAILLE, { x: 1.98, y: 0.975 + i * 0.14, z: -3.0 }).cylindre(0.262, 0.262, 0.025, 14, '#a87a44', { x: 1.98, y: 1.03 + i * 0.14, z: -3.0 });
+      a.cone(0.25, 0.09, 14, PAILLE, { x: 1.98, y: 1.36, z: -3.0 });
+      for (const x of [-2.55, 2.55]) a.chochin(x, 2.42, -2.62, 6, P.vermillon);
+    } else if (v === 1) {
+      // les spatules à riz : la spatule géante contre le mur (l'île a la sienne, longue de 7,7 m), un râtelier de spatules de bois ; une claire-voie à l'étage
+      a.boite(0.2, 1.35, 0.07, P.bois, { x: 2.25, y: 0.68, z: -2.16, rx: 0.05 }).cylindre(0.4, 0.4, 0.075, 20, P.bois, { x: 2.25, y: 1.72, z: -2.1, rx: PI / 2 + 0.05, sz: 1.25 });
+      a.boite(3.3, 0.5, 0.4, BN, { x: -0.75, y: 0.25, z: -2.2 }).boite(3.36, 0.05, 0.46, P.bois, { x: -0.75, y: 0.525, z: -2.2 }).boite(3.3, 0.06, 0.06, BN, { x: -0.75, y: 1.02, z: -2.02 });
+      for (let i = 0; i < 9; i++) { const x = -2.2 + i * 0.362, h = 0.44 + 0.07 * (i % 3); a.boite(0.055, h, 0.025, i % 2 ? PAILLE : P.bois, { x, y: 0.55 + h / 2, z: -2.12, rx: 0.2, trait: false }).cylindre(0.1, 0.1, 0.028, 12, i % 2 ? PAILLE : P.bois, { x, y: 0.6 + h, z: -2.03, rx: PI / 2 + 0.2, sz: 1.3 }); }
+      a.boite(4.7, 0.86, 0.05, PAPIER, { y: 4.47, z: -1.42 });
+      for (let i = 0; i < 20; i++) a.boite(0.06, 0.92, 0.08, '#3a2c24', { x: -2.28 + i * 0.24, y: 4.47, z: -1.5, trait: false });
+      for (const y of [4.02, 4.92]) a.boite(4.9, 0.09, 0.14, BN, { y, z: -1.47 });
+    } else if (v === 2) {
+      // le riz au congre : la vitrine et ses boîtes laquées, une lanterne haute, le garde-corps de l'étage devant ses panneaux de papier
+      a.boite(2.7, 0.72, 0.42, BN, { x: 1.05, y: 0.36, z: -2.2 }).boite(2.78, 0.06, 0.5, P.bois, { x: 1.05, y: 0.75, z: -2.2 });
+      for (let i = 0; i < 5; i++) a.boite(0.4, 0.09, 0.28, '#7c2420', { x: 0.05 + i * 0.5, y: 0.83, z: -2.2 }).boite(0.33, 0.03, 0.21, '#f3ead2', { x: 0.05 + i * 0.5, y: 0.875, z: -2.2, trait: false }).boite(0.28, 0.022, 0.13, '#a5623a', { x: 0.05 + i * 0.5, y: 0.899, z: -2.2, trait: false });
+      a.chochin(-2.3, 2.2, -2.42, 7.5, PAPIER);
+      a.boite(4.6, 0.78, 0.05, PAPIER, { y: 4.42, z: -1.42 });
+      for (let i = 0; i <= 8; i++) a.boite(i % 2 ? 0.045 : 0.09, 0.82, 0.05, BN, { x: -2.3 + i * 0.575, y: 4.42, z: -1.455, trait: false });
+      a.boite(5.5, 0.07, 0.1, BN, { y: 4.42, z: -1.74 }).boite(5.5, 0.06, 0.08, BN, { y: 4.14, z: -1.74 });
+      for (let i = 0; i <= 8; i++) a.boite(0.07, 0.5, 0.07, BN, { x: -2.7 + i * 0.675, y: 4.2, z: -1.74 });
+      for (const x of [-2.7, 2.7]) a.boite(0.09, 0.09, 0.36, BN, { x, y: 4.0, z: -1.57 });
+    } else {
+      // les souvenirs : trois gradins de boîtes et de poupées, les éventails ronds sous le rideau, les stores de roseau à l'étage
+      for (let k = 0; k < 3; k++) a.boite(3.9 - 0.03 * k, 0.34 * (k + 1), 0.17, k % 2 ? P.bois : BN, { x: 0.4, y: 0.17 * (k + 1), z: -2.38 + k * 0.165 });
+      const T = ['#d8452e', '#3f7ab8', '#f2b63a', '#5f9a6a', '#e58aa8', '#7a58a8'];
+      for (let k = 0; k < 3; k++) for (let i = 0; i < 9; i++) {
+        const x = -1.32 + i * 0.43, y = 0.34 * (k + 1), z = -2.385 + k * 0.165, c = T[(i * 2 + k * 5) % 6];
+        if ((i + k) % 3 === 0) a.cylindre(0.055, 0.075, 0.13, 9, c, { x, y: y + 0.065, z }).boule(0.062, '#f3dcc0', { x, y: y + 0.17, z }, 1);
+        else a.boite(0.24, 0.1 + 0.05 * ((i + k) % 2), 0.13, c, { x, y: y + 0.05 + 0.025 * ((i + k) % 2), z, ry: 0.06 * ((i % 3) - 1) });
+      }
+      for (let i = 0; i < 4; i++) a.cylindre(0.17, 0.17, 0.014, 16, T[(i * 5 + 1) % 6], { x: -2.45 + (i % 2) * 0.42, y: 1.72 - Math.floor(i / 2) * 0.5, z: -2.0, rx: PI / 2 }).boite(0.03, 0.17, 0.02, PAILLE, { x: -2.45 + (i % 2) * 0.42, y: 1.47 - Math.floor(i / 2) * 0.5, z: -2.0, trait: false });
+      for (const x of [-1.35, 1.35]) {
+        a.boite(2.0, 0.84, 0.05, P.fenetre, { x, y: 4.42, z: -1.42 });
+        for (let i = 0; i < 9; i++) a.boite(1.9, 0.052, 0.035, i % 2 ? PAILLE : '#c8a564', { x, y: 4.86 - i * 0.066, z: -1.49, trait: false });
+        a.boite(2.12, 0.08, 0.12, BN, { x, y: 4.9, z: -1.47 }).boite(2.12, 0.08, 0.12, BN, { x, y: 3.97, z: -1.47 });
+      }
+    }
+  }
   // la rue des boutiques (à l'est) et ses maisons de bois : murs blancs, étage sombre, avant-toit, noren
   // (rideau fendu à l'entrée), enseigne. Construites face au nord (−z), puis tournées.
-  function boutique({ noren, enseigne, auvent = null, etalage = null, ecrit = false }) {
-    const a = atelier();
-    a.boite(6, 3, 5, P.blanc, { y: 1.5, z: 0.6 })
+  function boutique({ noren, enseigne, auvent = null, etalage = null, ecrit = false, modele = 0 }) {
+    const a = atelier(), M2 = DX ? modele : 0, bas = M2 === 2 ? 0.4 : 0;
+    a.boite(6, 3, 5, M2 === 1 ? '#ecd9ae' : M2 === 3 ? '#f3dcc4' : P.blanc, { y: 1.5, z: 0.6 })
       .boite(6.2, 0.25, 5.2, P.boisFonce, { y: 3.05, z: 0.6 })
-      .boite(6, 2.2, 4.4, P.boisFonce, { y: 4.3, z: 0.8 })
-      .toitJapon(7.2, 6.4, 1.6, 0.3, { y: 5.35, z: 0.8, releve: 0.25, rangs: 12, epaisseur: 0.14, tuile: P.toitBord, tuile2: '#6a5e58', murs: { l: 3.0, p: 2.2, y: 0.05, c: P.boisFonce } })
+      .boite(6, 2.2 - bas, 4.4, P.boisFonce, { y: 4.3 - bas / 2, z: 0.8 })
+      .toitJapon(7.2, 6.4, 1.6, 0.3, { y: 5.35 - bas, z: 0.8, releve: 0.25, rangs: 12, epaisseur: 0.14, tuile: P.toitBord, tuile2: '#6a5e58', murs: { l: 3.0, p: 2.2, y: 0.05, c: P.boisFonce } })
       .boite(0.25, 2.6, 0.25, P.boisFonce, { x: -2.9, y: 1.3, z: -1.9 })
       .boite(0.25, 2.6, 0.25, P.boisFonce, { x: 2.9, y: 1.3, z: -1.9 })
-      .boite(5.4, 2.4, 0.1, P.fenetre, { y: 1.3, z: -1.88, trait: false }) // 3 cm devant le mur (dans son plan, les deux scintillaient)
+      .boite(DX ? 5.66 : 5.4, 2.4, 0.1, P.fenetre, { y: 1.3, /* (doux : jusque dans les poteaux, sans le filet de plâtre entre eux) */ z: -1.88, trait: false }) // 3 cm devant le mur (dans son plan, les deux scintillaient)
       .pignon(6.6, 0.5, 1.6, P.toit, { y: 2.85, z: -2.6 });
     for (let i = 0; i < 4; i++) a.boite(1.05, 0.9, 0.04, noren, { x: -1.6 + i * 1.07, y: 2.2, z: -2.15 });
     a.boite(2.6, 0.75, 0.12, P.bois, { y: 3.6, z: -1.62 });
@@ -677,9 +727,12 @@ export function construire(ctx) {
       for (const z of [-0.85, 0.65, 2.15]) a.boite(0.08, 2.97, 0.14, P.boisFonce, { x: sx * 3.045, y: 1.455, z });
       a.boite(0.07, 0.12, 5.0, P.boisFonce, { x: sx * 3.045, y: 1.25, z: 0.6 });
     }
-    a.boite(2.9, 0.78, 0.05, P.blanc, { y: 4.45, z: -1.43 });
-    for (let i = 0; i < 11; i++) a.boite(0.07, 0.7, 0.06, '#3a2c24', { x: -1.3 + i * 0.26, y: 4.45, z: -1.48, trait: i === 0 || i === 10 });
-    a.boite(3.0, 0.08, 0.1, P.boisFonce, { y: 4.86, z: -1.46 }).boite(3.0, 0.08, 0.1, P.boisFonce, { y: 4.04, z: -1.46 });
+    if (!M2) {
+      a.boite(2.9, 0.78, 0.05, P.blanc, { y: 4.45, z: -1.43 });
+      for (let i = 0; i < 11; i++) a.boite(0.07, 0.7, 0.06, '#3a2c24', { x: -1.3 + i * 0.26, y: 4.45, z: -1.48, trait: i === 0 || i === 10 });
+      a.boite(3.0, 0.08, 0.1, P.boisFonce, { y: 4.86, z: -1.46 }).boite(3.0, 0.08, 0.1, P.boisFonce, { y: 4.04, z: -1.46 });
+    }
+    if (DX) devanture(a, M2);
     if (!ecrit) for (let i = 0; i < 3; i++) a.boite(0.4, 0.42, 0.03, enseigne, { x: -0.8 + i * 0.8, y: 3.6, z: -1.7, trait: false });
     etalage?.(a);
     auvent?.(a);
@@ -698,9 +751,9 @@ export function construire(ctx) {
     // tournées d'un quart de tour vers la rue (façade à l'ouest ou à l'est)
     const yRue = (x, z) => terrain(x, z) - 0.05;
     poser(mo.fin(0, peinture), 59, 4, { ry: PI / 2, y: yRue(59, 4) });
-    poser(boutique({ noren: '#b8422b', enseigne: P.vermillon, ecrit: true }).fin(0, peinture), 59, 11.5, { ry: PI / 2, y: yRue(59, 11.5) });
-    poser(boutique({ noren: '#3f6a4a', enseigne: P.noir, ecrit: true }).fin(0, peinture), 59, 19, { ry: PI / 2, y: yRue(59, 19) });
-    poser(boutique({ noren: '#6a3a7a', enseigne: P.noir, ecrit: true }).fin(0, peinture), 43, 11.5, { ry: -PI / 2, y: yRue(43, 11.5) });
+    poser(boutique({ noren: '#b8422b', enseigne: P.vermillon, ecrit: true, modele: 1 }).fin(0, peinture), 59, 11.5, { ry: PI / 2, y: yRue(59, 11.5) });
+    poser(boutique({ noren: '#3f6a4a', enseigne: P.noir, ecrit: true, modele: 2 }).fin(0, peinture), 59, 19, { ry: PI / 2, y: yRue(59, 19) });
+    poser(boutique({ noren: '#6a3a7a', enseigne: P.noir, ecrit: true, modele: 3 }).fin(0, peinture), 43, 11.5, { ry: -PI / 2, y: yRue(43, 11.5) });
     // leurs enseignes : les gâteaux en feuille d'érable, les spatules à riz de l'île (shamoji), le riz au congre
     // (anago-meshi), les souvenirs
     for (const [x, z, ry, texte, fond, encre] of [[59, 4, PI / 2, 'もみじ饅頭', '#f1e3c4', '#2a2420'], [59, 11.5, PI / 2, 'しゃもじ', P.vermillon, '#fff8e8'], [59, 19, PI / 2, 'あなごめし', '#f1e3c4', '#2a2420'], [43, 11.5, -PI / 2, 'お土産', '#f1e3c4', '#4a2a5a']]) {

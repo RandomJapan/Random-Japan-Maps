@@ -251,7 +251,7 @@ export function construire(ctx) {
       if (x + l / 2 > 0 && x - l / 2 < 118 && z + p / 2 > 18 && z - p / 2 < 142) continue;
       const a = morceau(x, z, 120), mur = CREPIS[i % CREPIS.length];
       a.boite(l, h, p, mur, { x, y: h / 2, z, nuance: 0.02 });
-      if (i % 3) a.toitJapon(l + 1.2, p + 1.2, 2.2, 0.35, { x, y: h + 0.3, z, tuile: TUILE, tuile2: TUILE2, bord: TUILE_B, rangs: 8, releve: 0.08, epaisseur: 0.07, murs: { l: l / 2, p: p / 2, y: -0.3, c: mur } });
+      if (i % 3) a.toitJapon(l + 1.2, p + 1.2, 2.2, 0.35, { x, y: h + 0.3, z, tuile: TUILE, tuile2: TUILE2, bord: TUILE_B, rangs: 8, releve: 0.08, epaisseur: 0.07, murs: { l: l / 2, p: p / 2, y: -0.3, c: mur }, chevrons: false });
       else a.boite(l + 0.3, 0.5, p + 0.3, '#b9b4a8', { x, y: h + 0.25, z, nuance: 0.02 });
     }
   }
@@ -1458,7 +1458,7 @@ export function construire(ctx) {
       a.boite(w, h, d, cm, { x: cx, y: h / 2, z: cz, nuance: 0.03, trait: false });
       // (tourné d'un quart de tour, le toit échange sa largeur et sa profondeur : sinon il dépasse d'un côté et laisse un jour de l'autre)
       const tourne = h3(i, j, 71) > 0.5, lt = tourne ? d : w, pt = tourne ? w : d;
-      a.toitJapon(lt + 1.2, pt + 1.2, 1.5 + h3(i, j, 69) * 0.6, h3(i, j, 70) > 0.5 ? 0.45 : 0, { x: cx, y: h + 0.3, z: cz, ry: tourne ? PI / 2 : 0, tuile: ct, tuile2: ct, bord: TUILE_B, rangs: 6, releve: 0.1, epaisseur: 0.1, murs: { l: lt / 2, p: pt / 2, y: -0.3, c: cm } });
+      a.toitJapon(lt + 1.2, pt + 1.2, 1.5 + h3(i, j, 69) * 0.6, h3(i, j, 70) > 0.5 ? 0.45 : 0, { x: cx, y: h + 0.3, z: cz, ry: tourne ? PI / 2 : 0, tuile: ct, tuile2: ct, bord: TUILE_B, rangs: 6, releve: 0.1, epaisseur: 0.1, murs: { l: lt / 2, p: pt / 2, y: -0.3, c: cm }, chevrons: false });
       occupe.push([cx - w / 2, cx + w / 2, cz - d / 2, cz + d / 2]);
       n++;
     }
@@ -2089,9 +2089,9 @@ export function poussePousse(k, x, z, cap) {
 
 /**
  * Un immeuble de la ville (un ryokan, un hôtel, une maison de commerce) : son emprise, sa hauteur ; vers : la face qu'on voit de la
- * rue ('n', 's', 'e', 'o'), qui porte les fenêtres et l'auvent. Un toit de tuiles posé sur ses murs, ou une terrasse à acrotère.
+ * rue ('n', 's', 'e', 'o'), qui porte les fenêtres et l'auvent ; loin : on n'y va pas (pas de chevrons). Un toit de tuiles posé sur ses murs, ou une terrasse à acrotère.
  */
-export function immeuble(o, a, x0, x1, z0, z1, h, graine, vers) {
+export function immeuble(o, a, x0, x1, z0, z1, h, graine, vers, loin = false) {
   const { P, hasard, CREPIS, BOIS, TUILE, TUILE2, TUILE_B, NOIR } = o;
   const l = x1 - x0, p = z1 - z0, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
   const mur = CREPIS[Math.floor(hasard(graine, 3) * CREPIS.length)], moderne = hasard(graine, 5) > 0.55;
@@ -2101,7 +2101,7 @@ export function immeuble(o, a, x0, x1, z0, z1, h, graine, vers) {
     a.boite(l + 0.3, 0.5, p + 0.3, '#b9b4a8', { x: cx, y: h + 0.25, z: cz, nuance: 0.02 });
     a.boite(Math.min(4, l * 0.3), 1.6, Math.min(3, p * 0.3), '#c9c5ba', { x: cx + l * 0.18, y: h + 1.3, z: cz, nuance: 0.02 });
   } else {
-    a.toitJapon(l + 1.3, p + 1.3, Math.min(3.2, 1.6 + 0.12 * Math.min(l, p)), 0.38, { x: cx, y: h + 0.3, z: cz, tuile: TUILE, tuile2: TUILE2, bord: TUILE_B, rangs: 12, releve: 0.1, epaisseur: 0.07, murs: { l: l / 2, p: p / 2, y: -0.3, c: mur } });
+    a.toitJapon(l + 1.3, p + 1.3, Math.min(3.2, 1.6 + 0.12 * Math.min(l, p)), 0.38, { x: cx, y: h + 0.3, z: cz, tuile: TUILE, tuile2: TUILE2, bord: TUILE_B, rangs: 12, releve: 0.1, epaisseur: 0.07, murs: { l: l / 2, p: p / 2, y: -0.3, c: mur }, chevrons: loin ? false : { pas: 0.62 } });
   }
   // la face de la rue : des rangs de fenêtres, un auvent au rez-de-chaussée
   const F = faceDe([x0, x1, z0, z1], vers), large = F.l, etages = Math.max(1, Math.floor((h - 3.2) / 2.9)), n = Math.max(2, Math.floor(large / 3.1));

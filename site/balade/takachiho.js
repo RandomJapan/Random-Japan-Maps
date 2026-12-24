@@ -1048,7 +1048,7 @@ export function construire(ctx) {
       a.boite(1.72, 0.66, 0.04, '#2e2a26', Rk(0, yp + 1.37, 0.88, { trait: false }))
         .boite(0.84, 0.62, 0.02, '#cfe6ee', Rk(-0.4, yp + 1.37, 0.95, { trait: false })).boite(0.88, 0.04, 0.04, P.boisFonce, Rk(-0.4, yp + 1.7, 0.96))
         .boite(1.9, 0.05, 0.42, P.bois2, Rk(0, yp + 1.04, 1.12));
-      a.toitJapon(2.5, 2.7, 0.55, 0.12, { ...Rk(0, yp + 2.18, 0), releve: 0.06 });
+      a.toitJapon(2.5, 2.7, 0.55, 0.12, { ...Rk(0, yp + 2.18, 0), releve: 0.06, chevrons: { l: 0.93, p: 1.02 } });
       ecrire(Rk(0, yp, 1.0), { texte: '貸しボート', sous: 'BOAT', fond: '#2f6fb0', encre: '#ffffff', x: 0, y: 1.96, z: 0.01, l: 1.3, h: 0.38 });
       ecrire(Rk(0.9, yp, 0.45, { ry: PI / 2 }), { texte: '30分 2000円', sous: '30 min', fond: '#f4ecd8', encre: '#2a2420', x: 0, y: 1.35, z: 0.01, l: 0.62, h: 0.34, cadre: true });
       for (let k = 0; k < 3; k++) a.boite(0.36, 0.48, 0.1, '#e8742e', Rk(-0.95, yp + 1.35 - (k % 2) * 0.05, -0.5 + k * 0.42, { trait: false })).boite(0.3, 0.06, 0.11, '#3a3a40', Rk(-0.95, yp + 1.33, -0.5 + k * 0.42, { trait: false }));

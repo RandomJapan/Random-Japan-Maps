@@ -326,8 +326,10 @@ function bouquetDe(THREE, sorte, finesse) {
  * matieres : { couleur (repeinte) → numéro de matière } (la balade 3D : l'attribut `matiere`, le bois, les tuiles…), et
  * matieres.rangs, les deux matières peintes par rangs le long de leurs pans (pansDeRangs) ;
  * sortes : { couleur → sorte (SORTES) } en plus de SORTE_COULEUR (la balade 3D : ce qui s'allume la nuit dans un lieu).
+ * charpente { bois, bout } : (le style doux de la balade, 2026-12-24) sous l'avant-toit de chaque toitJapon qui a ses murs, la planche de rive et les
+ * chevrons, de ces couleurs (voir toitJapon, chevrons).
  */
-export function ateliers(THREE, repeindre = null, matieres = null, sortes = null, { doux = false } = {}) {
+export function ateliers(THREE, repeindre = null, matieres = null, sortes = null, { doux = false, charpente = null } = {}) {
   const couleur = new THREE.Color();
   const PI = Math.PI;
   const teintes = new Map(), degrades = new Map(); // « #rrggbb » → [r, g, b], lu une seule fois ; les deux verts d'un cèdre (verts)
@@ -428,6 +430,9 @@ export function ateliers(THREE, repeindre = null, matieres = null, sortes = null
        *   2026-12-06 : sur une aile longue, un haut « ratioHaut fois plus petit » couchait les pans des deux bouts, trois fois
        *   plus longs que ceux des côtés ; avec un retrait, les quatre pans ont la même pente, et le haut porte un pignon à
        *   chaque bout, comme un toit à croupes et pignons, 入母屋).
+       * - chevrons : (avec la charpente de l'atelier : le style doux de la balade) la planche de rive et les chevrons sous l'avant-toit, faits d'office pour
+       *   un toit de plus de 2 m qui a ses murs ; false : aucun (le lieu a déjà les siens) ; { l, p, y } : la ligne des murs d'un toit sans `murs` ;
+       *   { bois, bout, pas, k } : leur couleur, celle de leur bout, leur écart, leur grosseur (1 : 10 cm).
        */
       toitJapon(largeur, profondeur, h, ratioHaut, o = {}) {
         // (avant : la couleur du bandeau du bord, entre le dessus et le dessous ; celle du dessous par défaut)
@@ -477,7 +482,8 @@ export function ateliers(THREE, repeindre = null, matieres = null, sortes = null
         const g = new THREE.BufferGeometry();
         g.setAttribute('position', new THREE.Float32BufferAttribute(tri.flat(), 3));
         a.piece(g, tuile, { ...o, couleurs });
-        if (murs) {
+        let sousface = null; // (le dessous que l'on voit, plafond compris : les chevrons y sont pendus)
+        const dessousDe = () => {
           // le dessous du toit en (x, z) depuis son milieu : le pan où tombe le point, puis v (0 au bord, 1 en haut) là où ce
           // pan passe au-dessus de lui (les coins relevés avancent un peu : 1 + 0,06 e (1 − v)) ; au milieu, le dessous du haut
           // (rT, rL : le haut du pan, en travers et le long de son bord ; différents avec un retrait : le long du bord, où l'on
@@ -506,8 +512,12 @@ export function ateliers(THREE, repeindre = null, matieres = null, sortes = null
             }
             return h - epaisseur;
           };
+          return dessous;
+        };
+        if (murs) {
+          const dessous = dessousDe();
           // (le plafond au moins 2 cm au-dessus du dessous des coins relevés : sous eux, il ne dépasse pas)
-          const { l, p, y: y0 = 0, c = bord, cp = bord, e = 0.12 } = murs, pos = [], cols = [];
+          const { l, p, y: y0 = 0, c = bord, cp = bord, e = 0.12 } = murs, pos = [], cols = [], plafonds = [];
           const plafond = murs.plafond === false ? false : Math.max(murs.plafond ?? y0 + 0.35, releve - epaisseur + 0.02);
           // (un quadrilatère tourné vers n)
           const quad = (A, B, Cc, D, n, cq = c) => {
@@ -538,6 +548,7 @@ export function ateliers(THREE, repeindre = null, matieres = null, sortes = null
             // et tout près, il scintillait ; le bandeau monte jusqu'au toit)
             const ecarts = plafond === false ? [] : Array.from({ length: n + 1 }, (_, i) => dessous(...ligne(i / n, 1)) - plafond).sort((q1, q2) => q1 - q2);
             const ts = Array.from({ length: n + 1 }, (_, i) => (plafond === false || ecarts[Math.floor(n / 2)] < 0.08 ? null : debut(i / n)));
+            plafonds.push(ts[Math.floor(n / 2)] === null ? false : plafond);
             // (le haut du bandeau dehors, au point i des murs : le plafond, ou juste sous le toit, ou, sans plafond voulu, dans
             // l'épaisseur du toit)
             const haut = (i) => { const [x, z] = ligne(i / n, 1); return Math.max(y0, ts[i] !== null ? plafond : dessous(x, z) + (plafond === false ? epaisseur * 0.6 : -0.004)); };
@@ -572,11 +583,53 @@ export function ateliers(THREE, repeindre = null, matieres = null, sortes = null
               quad([xa, plafond, za], [xb, plafond, zb], [xc, plafond, zc], [xd, plafond, zd], [0, -1, 0], cp);
             }
           }
+          sousface = plafonds.every((v) => v === false) ? dessous : (x, z) => Math.min(dessous(x, z), plafond);
           const gm = new THREE.BufferGeometry();
           gm.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
           a.piece(gm, c, { x: o.x, y: o.y, z: o.z, rx: o.rx, ry: o.ry, rz: o.rz, ordre: o.ordre, s: o.s, sx: o.sx, sy: o.sy, sz: o.sz, couleurs: cols, nuance: 0.03 });
         }
+        if (charpente && niveau === 0 && o.chevrons !== false && (murs || o.chevrons) && Math.min(largeur, profondeur) > 2) {
+          a.niveau(3, () => a.avantToit(L, P, sousface ?? dessousDe(), { ...murs, ...o.chevrons }, o));
+        }
         return a;
+      },
+      /**
+       * La charpente d'un avant-toit (le style doux de la balade, 2026-12-24 : « une maquette japonaise fabriquée à la main » ; les toits n'étaient que des
+       * nappes minces posées sur des murs) : au bord, sous les tuiles, la planche de rive ; dessous, les chevrons, de la ligne des murs (m.l, m.p : ses
+       * demi-côtés) jusqu'à elle, leur bout clair. L, P : les demi-côtés du toit ; sous(x, z) : la hauteur de son dessous ; o : sa pose.
+       */
+      avantToit(L, P, sous, m, o) {
+        const deb = Math.min(L - m.l, P - m.p); if (deb < 0.28) return a;
+        const k = m.k ?? Math.max(0.62, Math.min(1.15, deb / 0.95)), l = 0.1 * k, hc = 0.115 * k, pas = m.pas ?? 0.46 * k;
+        // (des murs de plâtre : le bois de la charpente ; des poutres peintes ou de bois : leur couleur)
+        const clair = m.c && new THREE.Color(m.c).getHSL({}).l > 0.66, bois = m.bois ?? (m.c && !clair ? m.c : charpente.bois), bout = m.bout ?? charpente.bout, pos = [], cols = [];
+        const face = (A, B, Cc, D, c) => { pos.push(...A, ...B, ...Cc, ...A, ...Cc, ...D); cols.push(c, c); };
+        for (const [ax, S, T, s0, t0] of [[0, L, P, m.l, m.p], [1, P, L, m.p, m.l]]) for (const sens of [1, -1]) {
+          // un côté : s le long de lui, t vers dehors ; un repère qui garde les faces tournées vers dehors des deux côtés
+          const V = (s, y, t) => (ax === 0 ? [s * sens, y, t * sens] : [t * sens, y, -s * sens]), Y = (s, t) => { const [x, , z] = V(s, 0, t); return sous(x, z); };
+          const fl = (s) => 1 + 0.06 * Math.min(1, Math.abs(s / S)) ** 4, bord = (s) => T * fl(s);
+          // la planche de rive : 5 cm sous le bord, en onglet aux coins
+          const n = Math.max(6, Math.round(S / 0.7)), r0 = 0.05 * k, r1 = 0.17 * k, hr = 0.055 * k, P0 = [];
+          for (let i = 0; i <= n; i++) {
+            // (les points plus serrés vers les coins, qui se relèvent)
+            const q = (2 * i) / n - 1, u = Math.sign(q) * (1 - (1 - Math.abs(q)) ** 1.35), s = u * S, f = fl(s), e = (s * f) / (S * 1.06), dehors = T * f - r0, dedans = T * f - r1;
+            const sd = s * f - r0 * Math.sign(s) * Math.abs(e) ** 8, si = s * f - r1 * Math.sign(s) * Math.abs(e) ** 8, y = Y(s * 0.995, T * f - r0);
+            P0.push([V(sd, y + 0.012, dehors), V(sd, y - hr, dehors), V(si, y - hr, dedans), V(si, Y(si * 0.995, dedans) + 0.012, dedans)]);
+          }
+          for (let i = 0; i < n; i++) { const A = P0[i], B = P0[i + 1]; face(A[1], B[1], B[0], A[0], bois); face(A[2], B[2], B[1], A[1], bois); face(A[3], B[3], B[2], A[2], bois); }
+          // les chevrons, parallèles ; au-delà du coin des murs, ils partent de l'arêtier
+          const nc = Math.max(2, Math.round((2 * S * 0.985) / pas));
+          for (let i = 0; i < nc; i++) {
+            const s = ((i + 0.5) / nc - 0.5) * 2 * S * 0.985, au = Math.max(0, (Math.abs(s) - s0) / (S - s0)), tm = t0 - 0.03 + (T - t0) * au, tb = bord(s) - 0.105 * k;
+            if (tb - tm < 0.16) continue;
+            const Q = (tb - tm > 0.9 ? [tm, tm + (tb - tm) * 0.55, tb] : [tm, tb]).map((t) => { const y = Y(s, t); return [V(s - l / 2, y + 0.01, t), V(s + l / 2, y + 0.01, t), V(s + l / 2, y - hc, t), V(s - l / 2, y - hc, t)]; });
+            for (let j = 0; j + 1 < Q.length; j++) { const A = Q[j], B = Q[j + 1]; face(A[2], A[3], B[3], B[2], bois); face(A[3], A[0], B[0], B[3], bois); face(A[1], A[2], B[2], B[1], bois); }
+            const B = Q[Q.length - 1]; face(B[3], B[2], B[1], B[0], bout);
+          }
+        }
+        const g = new THREE.BufferGeometry();
+        g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+        return a.piece(g, bois, { x: o.x, y: o.y, z: o.z, rx: o.rx, ry: o.ry, rz: o.rz, ordre: o.ordre, s: o.s, sx: o.sx, sy: o.sy, sz: o.sz, couleurs: cols, nuance: 0.03, trait: false });
       },
       /**
        * Un socle de pierre (ishigaki) : tronc de pyramide de largeur × profondeur en bas, rapetissé de `retrait`

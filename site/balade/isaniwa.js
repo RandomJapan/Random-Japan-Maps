@@ -205,7 +205,7 @@ export function construire(ctx) {
   // (chacune : son emprise [x0, x1, z0, z1], sa hauteur, sa graine, la face qui porte les fenêtres ; un bloc pour la caméra, sauf au loin)
   const facades = (liste) => {
     for (const [x0, x1, z0, z1, h, graine, vers, plein] of liste) {
-      immeuble(oVille, morceau((x0 + x1) / 2, (z0 + z1) / 2), x0, x1, z0, z1, h, graine, vers);
+      immeuble(oVille, morceau((x0 + x1) / 2, (z0 + z1) / 2), x0, x1, z0, z1, h, graine, vers, plein === false);
       if (plein !== false) monde.bloc(x0, x1, z0, z1, -1, h + 3);
     }
   };
@@ -225,7 +225,7 @@ export function construire(ctx) {
     const toit = (i, x, z) => {
       const l = 9 + hasard(i, 3.3) * 12, p = 8 + hasard(i, 4.4) * 10, h = 5.5 + hasard(i, 5.5) * 7, a = morceau(x, z, 120), mur = CREPIS[i % CREPIS.length];
       a.boite(l, h, p, mur, { x, y: h / 2, z, nuance: 0.02 });
-      if (i % 3) a.toitJapon(l + 1.2, p + 1.2, 2.2, 0.35, { x, y: h + 0.3, z, tuile: TUILE, tuile2: TUILE2, bord: TUILE_B, rangs: 8, releve: 0.08, epaisseur: 0.07, murs: { l: l / 2, p: p / 2, y: -0.3, c: mur } });
+      if (i % 3) a.toitJapon(l + 1.2, p + 1.2, 2.2, 0.35, { x, y: h + 0.3, z, tuile: TUILE, tuile2: TUILE2, bord: TUILE_B, rangs: 8, releve: 0.08, epaisseur: 0.07, murs: { l: l / 2, p: p / 2, y: -0.3, c: mur }, chevrons: false });
       else a.boite(l + 0.3, 0.5, p + 0.3, '#b9b4a8', { x, y: h + 0.25, z, nuance: 0.02 });
     };
     for (let i = 0; i < 150; i++) {
@@ -442,7 +442,8 @@ export function construire(ctx) {
     {
       const { x, z } = CAMPHRIER;
       a.cylindre(1.7, 1.75, 0.36, 14, GRANIT_F, { x, y: Y + 0.18, z }).cylindre(1.5, 1.5, 0.06, 14, '#5a6a3e', { x, y: Y + 0.37, z, trait: false });
-      a.arbreTouffu(x, z, 13.5, ['#3f7a45', '#4f8a4a', '#356f44'], { y: Y + 0.36, rTronc: 0.62, large: 1.5, graine: 0.31 });
+      // (le style doux : plus haut et moins étalé ; ses branches traversaient le grand toit de la porte ; 2026-12-24)
+      a.arbreTouffu(x, z, ctx.perso?.doux ? 14.6 : 13.5, ['#3f7a45', '#4f8a4a', '#356f44'], { y: Y + 0.36, rTronc: 0.62, large: ctx.perso?.doux ? 1.12 : 1.5, graine: 0.31 });
       const corde = []; for (let i = 0; i <= 12; i++) { const t = (i / 12) * 2 * PI; corde.push([x + Math.cos(t) * 0.72, Y + 1.75 + 0.03 * Math.sin(t * 3), z + Math.sin(t) * 0.72]); }
       a.shimenawa(corde, 0.05, [0, 2, 4, 6, 8, 10].map((i) => { const t = (i / 12) * 2 * PI; return [x + Math.cos(t) * 0.8, Y + 1.66, z + Math.sin(t) * 0.8]; }));
       monde.cercle(x, z, 2.0);

@@ -283,7 +283,7 @@ function construire() {
   const maillageUni = maillageUniDe(mats.corpsPersoPlie);
   const maillage = maillageDe(mats.corps, mats.trait, mats.profondeur, true, style.doux);
   // (sortesNuit : les couleurs du lieu qui s'allument ou s'illuminent la nuit, styles.js)
-  const ctx = { THREE, atelier: ateliers(THREE, style.repeindre, style.matieres, LIEUX[LIEU].sortesNuit?.(P), { doux: style.doux }), P, peinture: style.peinture, maillage };
+  const ctx = { THREE, atelier: ateliers(THREE, style.repeindre, style.matieres, LIEUX[LIEU].sortesNuit?.(P), { doux: style.doux, charpente: style.doux ? { bois: P.boisFonce, bout: P.mortier } : null }), P, peinture: style.peinture, maillage };
   const ctxPerso = { ...ctx, doux: style.doux, maillage: maillageDe(mats.corpsPerso, mats.traitPerso), maillagePliant: maillagePliantDe(mats.corpsPersoPlie), maillageUni };
   // le joueur et son compagnon se mouillent dans l'eau : chacun sa matière (les passants restent secs)
   const mouilleJoueur = mats.persoMouille(P.peau), mouilleKon = mats.persoMouille();
@@ -1586,7 +1586,9 @@ function creerEauCourante(geo, P, lampes, lieu, ciel) {
           float clair = mix(1.0, 0.35, nuit);
           c = mix(c, vec3(0.05, 0.62, 0.86) * clair, 0.45 * (1.0 - murets));
           c = mix(c, vec3(0.3, 0.83, 0.96) * clair, smoothstep(0.62, 0.7 + l, a) * 0.7);
-          c = mix(c, ecume * clair, max(smoothstep(0.9, 0.94 + l, a), smoothstep(0.93, 0.96 + l, b)) * 0.85);
+          c = mix(c, ecume * clair, max(smoothstep(0.9, 0.94 + l, a), smoothstep(0.93, 0.96 + l, b))
+            // (par plaques qui descendent le courant : d'un seul tenant, les rubans blancs cernaient toute la rivière ; 2026-12-24)
+            * mix(0.1, 0.85, smoothstep(0.4, 0.68, bruitE(vec2(s * 0.23 - temps * 0.42, w * 0.38 + 41.0)).x)));
         } else if (vif > 0.5) {
           float f = bruitE(vec2(s * 6.0 - temps * 5.0, w * 30.0)).x * 0.6 + bruitE(vec2(s * 13.0 - temps * 7.5, w * 60.0 + 3.0)).x * 0.4;
           c = mix(c, ecume * mix(1.0, 0.45, nuit), smoothstep(0.42, 0.82, f) * 0.75);

@@ -1088,7 +1088,7 @@ export function construire(ctx) {
     cote(murs.o || 'shoji', -L2, -P2, -L2, P2, m);
     // le toit : à quatre pans, puis le pignon du haut
     const lt = l + 2 * debord, pt = p + 2 * debord, yT = h + 0.12;
-    a.toitJapon(lt, pt, hToit * 0.55, ratio, { ...tuiles, creux: 1.6, releve: 0.32, epaisseur: 0.16, rangs: 26, ...R(0, yT, 0) });
+    a.toitJapon(lt, pt, hToit * 0.55, ratio, { ...tuiles, creux: 1.6, releve: 0.32, epaisseur: 0.16, rangs: 26, ...R(0, yT, 0), chevrons: { l: l / 2 + 0.12, p: p / 2 + 0.12 } });
     const lh = lt * ratio, ph = pt * ratio, yH = yT + hToit * 0.55;
     a.pignon(lh + 0.5, hToit * 0.45, ph + 0.5, tuiles.tuile, R(0, yH - 0.02, 0));
     // les triangles des pignons (bois sombre), le faîtage et ses tuiles d'ornement
@@ -1251,7 +1251,7 @@ export function construire(ctx) {
     // (les traverses dans les deux sens, à 3 cm l'une de l'autre en hauteur : leurs dessus ne se confondent pas aux coins)
     for (const s of [-1, 1]) a.boite(3.5, 0.18, 0.14, BOIS, R(0, y + 4.05, s * 1.5)).boite(0.14, 0.18, 3.5, BOIS, R(s * 1.5, y + 4.02, 0));
     a.boite(3.7, 0.3, 0.3, BOIS, R(0, y + 4.5, 0)).boite(0.3, 0.3, 3.7, BOIS, R(0, y + 4.5, 0));
-    a.toitJapon(5.6, 5.6, 1.6, 0.3, { ...TUILES, rangs: 14, ...R(0, y + 4.66, 0) });
+    a.toitJapon(5.6, 5.6, 1.6, 0.3, { ...TUILES, rangs: 14, ...R(0, y + 4.66, 0), chevrons: { l: 1.6, p: 1.6 } });
     a.pignon(1.9, 0.7, 1.9, P.tuileShiro, R(0, y + 6.22, 0));
     // (au-dessus des poteaux, la bande des consoles qui porte le toit : il ne flotte plus au-dessus des poutres)
     frise(a, R, [-1.71, 1.71, -1.71, 1.71], y + 4.55, { x: 0, z: 0, y: y + 4.66, L: 2.8, P: 2.8, h: 1.6, r: 0.3, creux: 1.7, releve: 0.05, ep: 0.022 }, BOIS, 0.2);
@@ -1321,7 +1321,7 @@ export function construire(ctx) {
     const a = atelier(), U = UKETSUKE, y = terrain(U.x, U.z), R = repere(U.x, U.z, PI);
     guichet(a, R, y, { l: 4.2, p: 3.0, h: 2.55, fl: 2.6, f0: 1.05, f1: 2.05 });
     for (const x of [-0.65, 0.65]) a.boite(0.05, 1.0, 0.05, '#4a3a2e', R(x, y + 1.55, 1.44, { trait: false }));
-    a.toitJapon(5.4, 4.4, 0.9, 0.25, { ...TUILES, rangs: 12, ...R(0, y + 2.75, 0) });
+    a.toitJapon(5.4, 4.4, 0.9, 0.25, { ...TUILES, rangs: 12, ...R(0, y + 2.75, 0), chevrons: { l: 2.15, p: 1.55 } });
     frise(a, R, [-2.15, 2.15, -1.55, 1.55], y + 2.7, { x: 0, z: 0, y: y + 2.75, L: 2.7, P: 2.2, h: 0.9, r: 0.25, creux: 1.7, releve: 0.05, ep: 0.022 }, P.platre, 0.1);
     a.boite(0.5, 1.4, 0.06, '#f4efe2', R(-1.75, y + 1.6, 1.54));
     // dedans : un plancher surélevé (le moine voit par la fenêtre), la table des billets, les rouleaux de billets
@@ -1801,7 +1801,7 @@ export function construire(ctx) {
     for (const lx of [-2.7, 2.7]) a.boite(0.1, 2.5, 3.0, '#8a6a4e', R(lx, y + 1.25, -0.1));
     a.boite(4.8, 0.9, 0.6, '#6a5040', R(0, y + 0.45, 0.6)).boite(5.0, 0.06, 0.8, '#c9b48a', R(0, y + 0.92, 0.6));
     a.cylindre(0.28, 0.24, 0.32, 12, '#3a3632', R(-1.6, y + 1.1, 0.5)).cylindre(0.1, 0.12, 0.08, 10, '#5f9a3e', R(0.4, y + 0.98, 0.65)).cylindre(0.1, 0.12, 0.08, 10, '#c8b88a', R(0.9, y + 0.98, 0.6));
-    a.toitJapon(7.2, 4.6, 1.1, 0.24, { ...TUILES, rangs: 14, ...R(0, y + 2.62, -0.1) });
+    a.toitJapon(7.2, 4.6, 1.1, 0.24, { ...TUILES, rangs: 14, ...R(0, y + 2.62, -0.1), chevrons: { l: 2.78, p: 1.62 } });
     // (le bandeau de planches au-dessus des poteaux, jusqu'au toit ; devant, les noren y pendent)
     frise(a, R, [-2.76, 2.76, -1.69, 1.46], y + 2.45, { x: 0, z: -0.1, y: y + 2.62, L: 3.6, P: 2.3, h: 1.1, r: 0.24, creux: 1.7, releve: 0.05, ep: 0.022 }, '#7a5c42', 0.1);
     // les noren (抹茶) et l'enseigne
@@ -1831,7 +1831,7 @@ export function construire(ctx) {
   {
     const a = atelier(), S = SHUIN, y = terrain(S.x, S.z), R = repere(S.x, S.z, -0.3);
     guichet(a, R, y, { l: 4.4, p: 3.2, h: 2.5, fl: 3.0, f0: 1.0, f1: 2.1 });
-    a.toitJapon(6.0, 4.8, 1.0, 0.24, { ...TUILES, rangs: 12, ...R(0, y + 2.74, 0) });
+    a.toitJapon(6.0, 4.8, 1.0, 0.24, { ...TUILES, rangs: 12, ...R(0, y + 2.74, 0), chevrons: { l: 2.25, p: 1.65 } });
     frise(a, R, [-2.25, 2.25, -1.65, 1.65], y + 2.65, { x: 0, z: 0, y: y + 2.74, L: 3.0, P: 2.4, h: 1.0, r: 0.24, creux: 1.7, releve: 0.05, ep: 0.022 }, P.platre, 0.1);
     a.boite(0.5, 1.5, 0.05, '#f4efe2', R(-1.95, y + 1.4, 1.64));
     // dedans : le plancher de tatamis où le moine est assis, sa table basse et sa pierre à encre ; au mur du fond, les
@@ -1880,7 +1880,7 @@ export function construire(ctx) {
     // le grand toit (à quatre pans, et en haut le pignon et ses triangles de bois, le faîte), posé sur les murs : entre la
     // sablière et son dessous, le plâtre monte jusqu'à lui (frise)
     const T = { x: 0, z: -0.6, y: y + 3.3, L: 6.3, P: 5.1, h: 2.2, r: 0.32, creux: 1.6, releve: 0.25, ep: 0.12 };
-    a.toitJapon(2 * T.L, 2 * T.P, T.h, T.r, { ...TUILES, creux: T.creux, releve: T.releve, epaisseur: T.ep, rangs: 22, ...R(T.x, T.y, T.z) });
+    a.toitJapon(2 * T.L, 2 * T.P, T.h, T.r, { ...TUILES, creux: T.creux, releve: T.releve, epaisseur: T.ep, rangs: 22, ...R(T.x, T.y, T.z), chevrons: { l: 4.1, p: 3.0 } });
     const lh = 2 * T.L * T.r, ph = 2 * T.P * T.r, yH = T.y + T.h;
     a.pignon(lh + 0.4, 1.45, ph + 0.4, P.tuileShiro, R(0, yH - 0.02, T.z));
     for (const s of [-1, 1]) {

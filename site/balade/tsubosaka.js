@@ -819,6 +819,7 @@ function tri(pos, A, B, C, n) {
 
 export function construire(ctx) {
   const { THREE, atelier, P } = ctx;
+  const DX = !!ctx.perso?.doux; // (le style doux)
   rakanTrouves.clear();
   const objets = [], bancs = [], lumieres = [], animes = [], etiquettes = [], vapeurs = [];
   // (la grotte de pierre : on marche sous la colline, sur son sol à elle ; 2026-11-12)
@@ -1149,7 +1150,7 @@ export function construire(ctx) {
     cote(murs.o || 'platre', -L2, -P2, -L2, P2, m);
     // le toit : à quatre pans, puis le pignon du haut
     const lt = l + 2 * debord, pt = p + 2 * debord, yT = h + 0.12;
-    a.toitJapon(lt, pt, hToit * 0.55, ratio, { ...tuiles, creux: 1.6, releve: 0.32, epaisseur: 0.16, rangs: 26, ...R(0, yT, 0) });
+    a.toitJapon(lt, pt, hToit * 0.55, ratio, { ...tuiles, creux: 1.6, releve: 0.32, epaisseur: 0.16, rangs: 26, ...R(0, yT, 0), chevrons: { l: l / 2 + 0.12, p: p / 2 + 0.12 } });
     const lh = lt * ratio, ph = pt * ratio, yH = yT + hToit * 0.55;
     a.pignon(lh + 0.5, hToit * 0.45, ph + 0.5, tuiles.tuile, R(0, yH - 0.02, 0));
     for (const s of [-1, 1]) {
@@ -1524,7 +1525,7 @@ export function construire(ctx) {
         for (const sx of [-1, 1]) a.boite(t - 0.24, hp, 0.04, BLANC, pose(sx * t, y + 0.2 + hp / 2, l2 + 0.025));
       }
       const lt = l + 0.24 * k, hT = 0.06 * k, releve = 0.04 * k, ep = 0.018 * k, yT = y + h + 0.02 * k;
-      a.toitJapon(lt, lt, hT, RATIO, { ...TUILES, y: yT, releve, rangs: 9, epaisseur: ep, ...W(0, yT, 0) });
+      a.toitJapon(lt, lt, hT, RATIO, { ...TUILES, y: yT, releve, rangs: 9, epaisseur: ep, ...W(0, yT, 0), chevrons: { l: l2 + 0.17, p: l2 + 0.17, bois: VERMF } });
       const vMur = Math.min(1, (lt / 2 - l2) / (lt / 2 - (lt / 2) * RATIO));
       const yDessous = pointToit(lt, hT, releve, ep, yT, 0, 0.5, vMur, true)[1];
       for (let c = 0; c < 4; c++) {
@@ -2448,9 +2449,10 @@ export function construire(ctx) {
       monde.cercle(x, z, 0.061 * h + 0.15);
     }
     const ERABLES = [[-2.5, -40], [-3, -12], [47, -30], [47, -48], [-46, -24], [-22, -56], [-66, -46], [-66, -18], [-94, -42]];
-    for (const [x, z] of ERABLES) {
-      const y = terrain(x, z), h = 5.5 + 2 * hasard(x, z);
-      a.arbreTouffu(x, z, h, ['#5f9a3e', '#6aa846', '#78b250'], { y, sorte: 'houppierErable', caduc: true, graine: hasard(z, x), large: 1.2 });
+    for (const [x, z0] of ERABLES) {
+      const garde = DX && x === -46 && z0 === -24, z = garde ? -22.7 : z0, y = terrain(x, z), h = 5.5 + 2 * hasard(x, z0);
+      // (celui de la porte des gardiens, dans le style doux : plus étroit et un pas plus loin, ses branches entraient sous l'avant-toit ; 2026-12-24)
+      a.arbreTouffu(x, z, h, ['#5f9a3e', '#6aa846', '#78b250'], { y, sorte: 'houppierErable', caduc: true, graine: hasard(z0, x), large: garde ? 0.72 : 1.2 });
       monde.cercle(x, z, 0.061 * h + 0.15);
     }
     poser(a.fin(), 0, 0, { y: 0 });
@@ -2610,8 +2612,8 @@ export function construire(ctx) {
   // les allées et les massifs (sol.js), le parking et ses voitures, l'abribus, les distributeurs, le guichet, les bannières, le tronc d'ablutions,
   // les arbres, les statues, le couloir des hortensias (あじさい回廊)
   const VERTS_ERABLE = ['#5f9a3e', '#6aa846', '#78b250'];
-  const cerisier = (a, x, z, y, h, g) => { a.arbreTouffu(x, z, h, VERTS_CERISIER, { y, sorte: 'houppierCerisier', caduc: true, graine: g, tronc: '#5a4334', large: 1.3 }); monde.cercle(x, z, 0.061 * h + 0.15); };
-  const erable = (a, x, z, y, h, g) => { a.arbreTouffu(x, z, h, VERTS_ERABLE, { y, sorte: 'houppierErable', caduc: true, graine: g, large: 1.2 }); monde.cercle(x, z, 0.061 * h + 0.15); };
+  const cerisier = (a, x, z, y, h, g, large = 1.3) => { a.arbreTouffu(x, z, h, VERTS_CERISIER, { y, sorte: 'houppierCerisier', caduc: true, graine: g, tronc: '#5a4334', large }); monde.cercle(x, z, 0.061 * h + 0.15); };
+  const erable = (a, x, z, y, h, g, large = 1.2) => { a.arbreTouffu(x, z, h, VERTS_ERABLE, { y, sorte: 'houppierErable', caduc: true, graine: g, large }); monde.cercle(x, z, 0.061 * h + 0.15); };
   const rocher = (a, x, z, y, r, g) => {
     const sx = 1.05 + g * 0.5, sz = 0.85 + (1 - g) * 0.3, ry = g * 6;
     a.ovale(r, g < 0.5 ? '#8a877e' : '#7c7970', { x, y: y + r * 0.28, z, sx, sy: 0.62 + g * 0.3, sz, ry, nuance: 0.05 }, 7);
@@ -2788,10 +2790,12 @@ export function construire(ctx) {
       const a = morceau(J.x, J.z), y = terrain(J.x, J.z), long = J.rx > J.rz, n = Math.max(1, Math.round((J.rx * J.rz) / 13));
       for (let k = 0; k < n; k++) {
         const g = hasard(i * 3.1 + 1, k * 1.7 + 2), f = (k + 0.5) / n - 0.5 + (g - 0.5) * (0.5 / n);
-        const x = J.x + (long ? f * 1.6 * J.rx : (g - 0.5) * 0.9 * J.rx), z = J.z + (long ? (g - 0.5) * 0.9 * J.rz : f * 1.6 * J.rz);
+        let x = J.x + (long ? f * 1.6 * J.rx : (g - 0.5) * 0.9 * J.rx); const z = J.z + (long ? (g - 0.5) * 0.9 * J.rz : f * 1.6 * J.rz);
         const e = (k + i) % 3;
-        if (e === 0) cerisier(a, x, z, y, 6.5 + 2.2 * g, g);
-        else if (e === 1) erable(a, x, z, y, 5.6 + 1.8 * g, g);
+        // (le style doux, 2026-12-24 : les deux arbres dont les branches entraient dans un toit (la pagode, le pavillon de l'est) : plus étroits, un pas de côté dans leur massif)
+        const pres = DX && ((J.x === -24.6 && z < -8) || (J.x === -1.2 && z > -46)); if (pres) x += J.x === -24.6 ? 1.1 : -1.1;
+        if (e === 0) cerisier(a, x, z, y, 6.5 + 2.2 * g, g, pres ? 0.85 : 1.3);
+        else if (e === 1) erable(a, x, z, y, 5.6 + 1.8 * g, g, pres ? 0.8 : 1.2);
         else { const s = 16 + 3 * g, sens = g < 0.5 ? -1 : 1; a.pinNuages(x, z, s, sens, { y }); monde.cercle(x + 0.2 * sens, z, 0.026 * s + 0.3); }
       }
       // le bord du massif : de petites pierres plates, jointives (le contour du sol est en dents de scie : elles le cachent, et dessinent l'allée)
