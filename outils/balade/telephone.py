@@ -1,0 +1,156 @@
+# -*- coding: utf-8 -*-
+"""Essayer et mesurer la balade sur un vrai téléphone, par le Wi-Fi de la maison (V3.1, 2026-12-24). Rien n'est mis en ligne, rien n'est ajouté au site : ce petit serveur
+glisse les mesures dans la page au moment de l'envoyer au téléphone. Les résultats reviennent tout seuls sur le PC (outils/balade/essais-telephone/, hors de git).
+  python outils/balade/telephone.py                 donne l'adresse à ouvrir sur le téléphone ; Ctrl + C pour arrêter
+  python outils/balade/telephone.py --bilan         le tableau de tout ce qui est revenu
+  [--port 8150] [--ref AUTRE/site]                  la version de comparaison (par défaut la V3, .claude/worktrees/balade-v3/site, si elle est là)
+  [--ici]                                           ce PC seulement (pour essayer l'outil : le téléphone ne le verrait pas)
+Trois essais : l'ouverture (première visite puis retour, V3 puis V3.1, tout s'enchaîne), dix minutes de marche automatique (toujours le même chemin, celui de parcours.py),
+la marche libre. En haut de l'écran : images par seconde, 95e et 99e centiles, part des images de plus de 33,3 ms, pauses de plus de 100 ms, points vraiment dessinés.
+« Première visite » : des adresses neuves et le décor gardé effacé ; seul three.js (pris sur un autre site) peut rester en mémoire d'une fois sur l'autre."""
+import gzip, hashlib, json, mimetypes, re, socket, sys, threading, time
+from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
+from pathlib import Path
+sys.stdout.reconfigure(encoding='utf-8'); mimetypes.add_type('text/javascript', '.js')
+ARGS = sys.argv[1:]; opt = lambda n, d=None: ARGS[ARGS.index(n) + 1] if n in ARGS else d
+if '--help' in ARGS or '-h' in ARGS: sys.exit(__doc__)
+ICI = Path(__file__).resolve().parent; RACINE = ICI.parents[1]; SORTIE = ICI / 'essais-telephone'; PORT = int(opt('--port', '8150'))
+AUTRE = Path(opt('--ref')) if opt('--ref') else RACINE.parent / 'balade-v3' / 'site'
+SITES = {'v31': RACINE / 'site'} | ({'v3': AUTRE} if (AUTRE / 'balade/index.html').is_file() else {})
+NOMS = {'v31': 'V3.1', 'v3': 'V3'}; GENRES = {'ouverture': 'première visite', 'retour': 'retour', 'marche': 'marche seule', 'libre': 'marche libre'}
+morceau = lambda fichier, nom: re.search(nom + r' = """(.*?)"""', (ICI / fichier).read_text(encoding='utf-8'), re.S).group(1)
+MESURE = r"""(() => {
+  const Q = new URLSearchParams(location.search), genre = Q.get('mesure'); if (!genre) return;
+  try { if (Q.get('style') === 'doux') localStorage.setItem('modeDev', 'oui'); else localStorage.removeItem('modeDev'); localStorage.setItem('baladeYakushima', 'oui'); } catch {}
+  const version = location.pathname.split('/')[1].split('-')[0], minutes = +Q.get('minutes') || 10, numero = Date.now();
+  const J = { numero, version, genre, lieu: Q.get('lieu'), style: Q.get('style'), qualite: Q.get('qualite') || 'auto', ecran: [screen.width, screen.height, devicePixelRatio], coeurs: navigator.hardwareConcurrency, appareil: navigator.userAgent, pret: null, marche: null, tranches: [], cachee: 0, erreurs: [], fini: false, chaleur: null };
+  const envoyer = () => { const t = JSON.stringify(J); if (!navigator.sendBeacon?.('/mesures', t)) fetch('/mesures', { method: 'POST', body: t, keepalive: true }).catch(() => {}); };
+  addEventListener('error', (e) => J.erreurs.push(String(e.message).slice(0, 200))); addEventListener('unhandledrejection', (e) => J.erreurs.push(String(e.reason).slice(0, 200)));
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { J.cachee++; envoyer(); } });
+  const bande = document.createElement('div'); bande.style.cssText = 'position:fixed;z-index:99999;left:50%;top:env(safe-area-inset-top,0);transform:translateX(-50%);padding:3px 8px;border-radius:0 0 8px 8px;background:#000b;color:#fff;font:11px/1.35 ui-monospace,Menlo,Consolas,monospace;pointer-events:none;white-space:pre;text-align:center';
+  addEventListener('DOMContentLoaded', () => document.body.append(bande));
+  const c = (L, q) => L[Math.min(L.length - 1, Math.floor(L.length * q))], a1 = (v) => Math.round(v * 10) / 10;
+  const resumer = (T) => { const L = [...T].sort((a, b) => a - b), s = L.reduce((a, b) => a + b, 0); return { images: L.length, ips: a1((L.length * 1000) / s), mediane: a1(c(L, 0.5)), p95: a1(c(L, 0.95)), p99: a1(c(L, 0.99)), plus33: a1((100 * L.filter((x) => x > 33.4).length) / L.length), plus50: a1((100 * L.filter((x) => x > 50).length) / L.length), pauses: L.filter((x) => x > 100).length, pire: a1(L.at(-1)), points: toile() }; };
+  const toile = () => { const e = window.balade?.rendu.domElement; return e ? e.width + '×' + e.height : ''; };
+  const mots = (r) => `${r.ips} i/s   95e ${r.p95}   99e ${r.p99} ms\n>33 ms : ${r.plus33} %   pauses : ${r.pauses}   ${r.points}`;
+  const suivant = () => { let S = []; try { S = JSON.parse(localStorage.getItem('essaiSuite') || '[]'); } catch {} const u = S.shift(); localStorage.setItem('essaiSuite', JSON.stringify(S)); location.href = u || '/'; };
+  let avant = 0, debut = 0, T = [], tout = [], derniers = [], T0 = 0, vu = 0;
+  const finir = () => {
+    J.fini = true; J.total = resumer(tout); envoyer(); arreter();
+    const f = document.createElement('div'); f.style.cssText = 'position:fixed;z-index:99999;inset:0;background:#000d;color:#fff;font:17px/1.5 system-ui;display:grid;place-content:center;text-align:center;gap:12px;padding:20px';
+    f.innerHTML = '<b>C’est fini, merci.</b><div style="white-space:pre;font:12px/1.5 ui-monospace,monospace"></div><div>Au dos, le téléphone est…</div>'; f.children[1].textContent = mots(J.total);
+    for (const q of ['froid', 'tiède', 'chaud', 'brûlant']) { const b = document.createElement('button'); b.textContent = q; b.style.cssText = 'font:inherit;padding:12px 28px;border:0;border-radius:10px;background:#fff;color:#111'; b.onclick = () => { J.chaleur = q; envoyer(); setTimeout(suivant, 400); }; f.append(b); }
+    document.body.append(f);
+  };
+  // la marche automatique : le chemin de parcours.py, marche et course par tranches de six secondes, un dialogue passé dès qu'il s'ouvre
+  const touche = (type, code) => dispatchEvent(new KeyboardEvent(type, { code, key: code, bubbles: true, cancelable: true }));
+  let pts = null, k = 0, court = false, bloque = 0, px = 0, pz = 0, marche = false; const arreter = () => { if (marche) { touche('keyup', 'KeyW'); touche('keyup', 'ShiftLeft'); marche = false; } };
+  const guider = (dt, s) => {
+    const e = balade.etat; if (!marche) { marche = true; touche('keydown', 'KeyW'); }
+    const boite = document.querySelector('.dialogue'), choix = document.querySelector('.dialogue-choix'); if ((boite && !boite.hidden) || (choix && !choix.hidden)) { if (Math.floor(s * 4) !== vu) { vu = Math.floor(s * 4); touche('keydown', 'Enter'); touche('keyup', 'Enter'); } return; }
+    while (k < pts.length - 1 && Math.hypot(pts[k][0] - e.x, pts[k][1] - e.z) < 1) k++;
+    if (k >= pts.length - 1) k = 0;
+    const [x, z] = pts[Math.min(pts.length - 1, k + 1)], v = Math.atan2(x - e.x, z - e.z) + Math.PI, a = Math.atan2(Math.sin(v - balade.cam.lacet), Math.cos(v - balade.cam.lacet)); balade.cam.lacet += a * Math.min(1, dt * 6);
+    const veut = Math.floor(s / 6) % 2 === 1; if (veut !== court) { court = veut; touche(court ? 'keydown' : 'keyup', 'ShiftLeft'); }
+    bloque = Math.hypot(e.x - px, e.z - pz) < 0.002 ? bloque + dt : 0; px = e.x; pz = e.z; if (bloque > 1) { k = Math.min(pts.length - 1, k + 2); [e.x, e.z] = pts[k]; bloque = 0; }
+  };
+  const image = (t) => {
+    requestAnimationFrame(image);
+    if (J.fini) return;
+    if (!J.pret && window.__pret) J.pret = Math.round(performance.now());
+    const R = window.__robot;
+    if (genre !== 'libre') { if (!R?.marche) { bande.textContent = J.pret ? 'ouvert en ' + (J.pret / 1000).toFixed(1) + ' s' : 'ouverture… ' + (performance.now() / 1000).toFixed(0) + ' s'; return; } J.marche ??= Math.round(R.marche); }
+    else if (!J.pret) return;
+    if (genre === 'ouverture' || genre === 'retour') { if (!R.fini) return; J.dix = resumer(R.ecarts.slice(1)); J.fini = true; envoyer(); setTimeout(suivant, 900); return; }
+    if (!T0) { if (genre === 'marche') { if (!R.fini) return; if (!pts) { touche('keyup', 'ArrowUp'); pts = (CHEMIN)().pts; return; } } T0 = debut = avant = t; return; }
+    const dt = t - avant; avant = t;
+    if (document.hidden || dt > 3000) { debut += dt; T0 += dt; return; } // (l'écran éteint, une autre appli : cette attente ne compte pas)
+    T.push(dt); tout.push(dt); derniers.push(dt); if (derniers.length > 120) derniers.shift();
+    const s = (t - T0) / 1000; if (genre === 'marche') guider(dt / 1000, s);
+    if (tout.length % 30 === 0) bande.textContent = mots(resumer(derniers)) + `\n${Math.floor(s / 60)} min ${String(Math.floor(s % 60)).padStart(2, '0')} sur ${minutes}`;
+    if (t - debut >= 60000) { J.tranches.push(resumer(T)); T = []; debut = t; envoyer(); if (J.tranches.length >= minutes) finir(); }
+  };
+  requestAnimationFrame(image);
+})();"""
+def glisser(page):
+    robot = morceau('jalons.py', 'ROBOT'); mesure = MESURE.replace('(CHEMIN)()', '(' + morceau('parcours.py', 'CHEMIN') + ')()')
+    # (la marche libre : le robot ne touche à rien)
+    return page.replace('<head>', "<head><script>if (new URLSearchParams(location.search).get('mesure') && new URLSearchParams(location.search).get('mesure') !== 'libre') " + robot + ';\n' + mesure + '</script>', 1)
+MEM, DITS = {}, {}
+def corps(version, chemin):
+    cle = (version, chemin)
+    if cle not in MEM:
+        base = SITES[version].resolve(); f = (base / chemin).resolve()
+        if base not in f.parents or not f.is_file(): return None
+        b = f.read_bytes(); texte = f.suffix in ('.js', '.css', '.html', '.json', '.csv', '.svg')
+        if chemin == 'balade/index.html': b = glisser(b.decode('utf-8')).encode('utf-8')
+        MEM[cle] = (gzip.compress(b, 6) if texte else b, texte, '"' + hashlib.md5(b).hexdigest() + '"')
+    return MEM[cle]
+def lire(): return sorted((json.loads(f.read_text(encoding='utf-8')) for f in SORTIE.glob('*.json')), key=lambda q: q['numero']) if SORTIE.is_dir() else []
+def appareil(q):
+    u = q['appareil']; return ('iPhone' if 'iPhone' in u else 'iPad' if 'iPad' in u else (re.search(r'Android [\d.]+(; [^);]+)?', u) or [u[:24]])[0])
+def ligne(q):
+    s = lambda v: '–' if v is None else f'{v / 1000:.1f} s'; r = q.get('total') or (q['tranches'][-1] if q['tranches'] else q.get('dix')); T = q['tranches']
+    etat = 'fini' if q['fini'] else f"interrompu après {len(T)} min"; evolution = f"{T[0]['ips']} → {T[-1]['ips']}" if len(T) > 1 else '–'
+    return [time.strftime('%d/%m %H:%M', time.localtime(q['numero'] / 1000)), appareil(q), NOMS.get(q['version'], q['version']), q['lieu'], 'visiteurs' if q['style'] == 'encre' else 'doux', q['qualite'], GENRES.get(q['genre'], q['genre']), etat, s(q['pret']), s(q['marche'])] + ([str(r[k]) for k in ('ips', 'p95', 'p99', 'plus33', 'pauses', 'points')] if r else ['–'] * 6) + [evolution, q['chaleur'] or '–', str(len(q['erreurs']))]
+TITRES = ['Quand', 'Appareil', 'Version', 'Lieu', 'Style', 'Qualité', 'Essai', 'État', 'Ouvert', '1er pas', 'Images/s', '95e (ms)', '99e (ms)', '> 33,3 ms (%)', 'Pauses > 100 ms', 'Points dessinés', 'Images/s, 1re → dernière minute', 'Au dos', 'Erreurs']
+ACCUEIL = r"""<!DOCTYPE html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Essai de la balade</title>
+<style>body{font:17px/1.45 system-ui;margin:0;padding:18px;color:#1d2a36;background:#f5f1e8}h1{font-size:22px;margin:0 0 4px}label{display:block;margin:12px 0 4px;font-weight:600}select,button{font:inherit;width:100%;padding:13px;border-radius:10px;border:1px solid #b9b2a2;background:#fff}button{margin-top:12px;border:0;background:#1f4e6b;color:#fff;font-weight:600}button.b{background:#fff;color:#1f4e6b;border:1px solid #1f4e6b}small{color:#5c6670}table{border-collapse:collapse;font-size:12px;margin-top:8px}td,th{border:1px solid #cfc8b8;padding:4px 6px;white-space:nowrap}div.t{overflow-x:auto}</style>
+<h1>Essai de la balade 3D</h1><small>Avant de commencer : batterie au-dessus de 50 %, pas en charge, mode économie d’énergie coupé, écran réglé pour ne pas s’éteindre.</small>
+<label>Lieu</label><select id="lieu">LIEUX</select><label>Style</label><select id="style"><option value="encre">celui des visiteurs</option><option value="doux">le nouveau, doux (mode développeur)</option></select>
+<label>Qualité</label><select id="qualite"><option value="auto">automatique</option><option value="eco">Économie</option><option value="eleve">Élevé</option></select>
+<button data-e="ouverture">1 · Ouverture (3 minutes, tout s’enchaîne)</button><button data-e="marche">2 · Dix minutes de marche automatique</button><button class="b" data-e="libre">3 · Marche libre, mesures à l’écran</button><button class="b" data-e="jouer">Jouer, sans mesure</button>
+<h1 style="margin-top:26px">Résultats déjà revenus</h1><div class="t">TABLEAU</div>
+<script>
+const $ = (i) => document.getElementById(i), VERSIONS = AVEC; for (const i of ['lieu', 'style', 'qualite']) { const v = localStorage.getItem('essai-' + i); if (v) $(i).value = v; $(i).onchange = () => localStorage.setItem('essai-' + i, $(i).value); }
+localStorage.removeItem('essaiSuite');
+const adresse = (v, n, plus) => `/${v}-${n}/balade/?lieu=${$('lieu').value}&perso=fille&langue=fr&compagnon=kon&style=${$('style').value}` + ($('style').value === 'doux' && $('qualite').value !== 'auto' ? '&qualite=' + $('qualite').value : '') + plus;
+for (const b of document.querySelectorAll('button')) b.onclick = async () => {
+  const n = Date.now().toString(36), e = b.dataset.e;
+  try { localStorage.setItem('modeDev', $('style').value === 'doux' ? 'oui' : 'non'); } catch {}
+  if (e === 'ouverture') await new Promise((r) => { try { const q = indexedDB.deleteDatabase('balade-chantier'); q.onsuccess = q.onerror = q.onblocked = r; setTimeout(r, 1500); } catch { r(); } });
+  const S = e === 'ouverture' ? VERSIONS.flatMap((v) => [adresse(v, n, '&mesure=ouverture'), adresse(v, n, '&mesure=retour')]) : [adresse('v31', 'essai', e === 'jouer' ? '' : '&mesure=' + e)];
+  const u = S.shift(); localStorage.setItem('essaiSuite', JSON.stringify(S)); location.href = u;
+};
+</script>"""
+class S(BaseHTTPRequestHandler):
+    protocol_version = 'HTTP/1.1'
+    def log_message(self, *a): pass
+    def rendre(self, code, b=b'', sorte='text/html; charset=utf-8', **q):
+        self.send_response(code); self.send_header('Content-Type', sorte); self.send_header('Content-Length', str(len(b)))
+        for n, v in q.items(): self.send_header(n.replace('_', '-'), v)
+        self.end_headers(); self.wfile.write(b)
+    def do_GET(self):
+        c = self.path.split('?')[0].lstrip('/')
+        if not c:
+            lieux = re.findall(r'^  (\w+): \{', (SITES['v31'] / 'balade/lieux-infos.js').read_text(encoding='utf-8'), re.M); premiers = ['beppu', 'tsubosaka', 'gokayama', 'itsukushima']; lieux = premiers + [l for l in lieux if l not in premiers]
+            t = '<table><tr>' + ''.join(f'<th>{x}</th>' for x in TITRES) + '</tr>' + ''.join('<tr>' + ''.join('<td>' + x.replace('&', '&amp;').replace('<', '&lt;') + '</td>' for x in ligne(q)) + '</tr>' for q in lire()[::-1]) + '</table>'
+            return self.rendre(200, ACCUEIL.replace('LIEUX', ''.join(f'<option>{l}</option>' for l in lieux)).replace('TABLEAU', t).replace('AVEC', json.dumps([v for v in ('v3', 'v31') if v in SITES])).encode('utf-8'), Cache_Control='no-store')
+        v, _, reste = c.partition('/'); v = v.split('-')[0]; reste = reste + 'index.html' if reste == '' or reste.endswith('/') else reste; q = corps(v, reste) if v in SITES else None
+        if not q: return self.rendre(404)
+        b, gz, tag = q; garder = dict(ETag=tag, Cache_Control='max-age=600', Last_Modified='Tue, 01 Dec 2026 08:00:00 GMT')
+        if self.headers.get('If-None-Match') == tag: self.send_response(304); [self.send_header(n.replace('_', '-'), x) for n, x in garder.items()]; self.send_header('Content-Length', '0'); return self.end_headers()
+        self.rendre(200, b, mimetypes.guess_type(reste)[0] or 'application/octet-stream', **garder, **({'Content_Encoding': 'gzip'} if gz else {}))
+    def do_POST(self):
+        n = int(self.headers.get('Content-Length') or 0)
+        if self.path != '/mesures' or not 0 < n < 200000: return self.rendre(400)
+        try: q = json.loads(self.rfile.read(n)); q['numero'] = int(q['numero']); ligne(q)
+        except Exception: return self.rendre(400)
+        SORTIE.mkdir(exist_ok=True); nom = '-'.join(re.sub(r'\W', '', str(q[k])) for k in ('numero', 'version', 'lieu', 'style', 'genre')); (SORTIE / f'{nom[:90]}.json').write_text(json.dumps(q, ensure_ascii=False, indent=1), encoding='utf-8')
+        self.rendre(204)
+        if DITS.get(q['numero']) != ligne(q): DITS[q['numero']] = ligne(q); print('  '.join(ligne(q)), flush=True)
+def bilan():
+    L = lire()
+    print('| ' + ' | '.join(TITRES) + ' |\n|' + '---|' * len(TITRES)); [print('| ' + ' | '.join(ligne(q)) + ' |') for q in L]
+    print(f'\n{len(L)} essais, dans {SORTIE}' if L else 'rien n’est encore revenu')
+def adresse_locale():
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try: s.connect(('192.0.2.1', 9)); return s.getsockname()[0]  # (rien n'est envoyé : on demande seulement par quelle carte réseau on sortirait)
+    except OSError: return '127.0.0.1'
+    finally: s.close()
+if __name__ == '__main__':
+    if '--bilan' in ARGS: bilan(); sys.exit()
+    srv = ThreadingHTTPServer(('127.0.0.1' if '--ici' in ARGS else '0.0.0.0', PORT), S); srv.daemon_threads = True
+    print(f"Sur le téléphone, dans le même Wi-Fi que ce PC, ouvrir :\n\n    http://{adresse_locale()}:{PORT}/\n\nVersions servies : {', '.join(NOMS[v] for v in SITES)}. Si Windows le demande, autoriser Python sur les réseaux privés. Ctrl + C pour arrêter.\nLes résultats s'affichent ici dès qu'ils arrivent :", flush=True)
+    try: srv.serve_forever()
+    except KeyboardInterrupt: print('\narrêté')

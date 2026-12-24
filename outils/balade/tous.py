@@ -4,7 +4,7 @@ Pour chacun : le lieu chargé, le temps, les erreurs de la page et de la console
 échouée), le peintre Sumi et son tableau, ce que l'image dessine (appels, triangles), une photo du départ ; sur une planche, pour voir
 d'un coup d'œil qu'un changement du moteur n'a rien abîmé ailleurs. À la fin : les tableaux de Sumi (TABLEAUX, inkami.js), un par un.
 En simple visiteur par défaut (rien dans le navigateur) ; --dev : en mode développeur. Yakushima est ouverte (comme après la barque d'Udo).
-    python -u outils/balade/tous.py dossier [--site] [--nuit] [--dev] [--seul a,b]"""
+    python -u outils/balade/tous.py dossier [--site] [--nuit] [--dev] [--seul a,b] [--port 8123]"""
 import re, sys, time, math
 from pathlib import Path
 from playwright.sync_api import sync_playwright
@@ -12,9 +12,9 @@ from PIL import Image, ImageDraw, ImageFont
 sys.stdout.reconfigure(encoding='utf-8')
 ARGS = sys.argv[1:]
 opt = lambda n, d=None: ARGS[ARGS.index(n) + 1] if n in ARGS else d
-U = 'https://map.randomjapanplace.com' if '--site' in ARGS else 'http://localhost:8123'
+U = 'https://map.randomjapanplace.com' if '--site' in ARGS else 'http://localhost:' + (ARGS[ARGS.index('--port') + 1] if '--port' in ARGS else '8123')
 NUIT, DEV = '--nuit' in ARGS, '--dev' in ARGS
-libres = [a for i, a in enumerate(ARGS) if not a.startswith('--') and not (i and ARGS[i - 1] == '--seul')]
+libres = [a for i, a in enumerate(ARGS) if not a.startswith('--') and not (i and ARGS[i - 1] in ('--seul', '--port'))]
 if not libres: sys.exit(__doc__)
 D = Path(libres[0]); D.mkdir(parents=True, exist_ok=True)
 SITE = Path(__file__).resolve().parents[2] / 'site' / 'balade'

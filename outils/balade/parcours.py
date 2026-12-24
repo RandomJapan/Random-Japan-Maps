@@ -6,7 +6,7 @@ caméra) entre des endroits du lieu, toujours le même ; on note chaque image. U
     --profil : les fonctions qui coûtent le plus de temps de processeur (leur temps propre), à la fin de chaque passe.
 Par passe : images par seconde (médiane), temps entre deux images (médiane, p95, le pire), temps de processeur par image, part des images de plus de 33,3 ms, pauses de plus de 100 ms, blocages (le jeu lui-même
 occupe plus de 50 ms d'affilée : les seules lenteurs à lui, une page vide fait ici autant de pauses), changements de qualité, mémoire. REF=<commit> (variable) : la version « avant » n'est plus le dernier commit mais celui-là.
-Rien d'autre ne doit tourner en même temps. La carte graphique d'un téléphone est bien plus lente que celle-ci : ses chutes à elle ne se voient pas ici."""
+Marche de trois minutes ou plus : aussi la première minute contre la dernière (« debut », « fin »), et le moment de chaque pause (« quand », en secondes). Rien d'autre ne doit tourner en même temps. La carte graphique d'un téléphone est bien plus lente que celle-ci : ses chutes à elle ne se voient pas ici."""
 import sys, json, statistics, subprocess
 from pathlib import Path
 from playwright.sync_api import sync_playwright
@@ -90,6 +90,11 @@ with sync_playwright() as pw:
                 L = dict(lieu=lieu, style=style, version=version, passe=n + 1, images=N, ips=round(1000 / statistics.median(t), 1), mediane=round(statistics.median(t), 1), p95=round(t[int(N * .95)], 1), p99=round(t[int(N * .99)], 1), pire=round(t[-1], 1),
                          processeur=round(1000 * (m1['TaskDuration'] - m0['TaskDuration']) / N, 2), script=round(1000 * (m1['ScriptDuration'] - m0['ScriptDuration']) / N, 2), lentes=round(100 * sum(x > 33.4 for x in t) / N, 2), pauses=sum(x > 100 for x in t), blocages=r['longues'], paliers=r['paliers'], metres=round(r['dist']), sauts=r['tour'],
                          memoire=round(m1['JSHeapUsedSize'] / 1e6, 1), ratio=p.evaluate('balade.rendu.getPixelRatio()'), temoin=[round(w0, 1), round(w1, 1)])
+                if DUREE >= 180:  # (l'évolution : la première minute, puis la dernière)
+                    fil, s = [], 0
+                    for x in r['t']: s += x / 1000; fil.append((s, x))
+                    bout = lambda a, b: (lambda q: dict(mediane=round(statistics.median(q), 1), p95=round(q[int(len(q) * .95)], 1), p99=round(q[int(len(q) * .99)], 1), pire=round(q[-1], 1), lentes=sum(x > 33.4 for x in q)))(sorted(x for y, x in fil if a <= y < b))
+                    L.update(debut=bout(0, 60), fin=bout(s - 60, s + 1), quand=[round(y) for y, x in fil if x > 100])
                 sortie.append(L); print(json.dumps(L, ensure_ascii=False), flush=True)
                 ctx.close()
     nav.close()

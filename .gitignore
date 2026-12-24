@@ -11,6 +11,9 @@ videos/
 # Les plans composés dans l'atelier de travelling (outils/video/balade/travelling.py) : personnels
 plans-travelling/
 
+# Les mesures revenues d'un téléphone (outils/balade/telephone.py)
+outils/balade/essais-telephone/
+
 # Pages des lieux : fabriquées à chaque mise en ligne par outils/fabriquer_pages.py (GitHub Action)
 site/en/
 site/fr/
