@@ -464,6 +464,54 @@ export function carteDuSol(lieu, f, pas = 0.5) {
 export const lisible = (c) => ({ ...c, lire: (i, j) => { const k = (j * c.nx + i) * 4; return [(c.d[k] << 16) | (c.d[k + 1] << 8) | c.d[k + 2], c.d[k + 3]]; } });
 
 /**
+ * Les feuillages autour d'un point (0 à 1), pour le bruit des feuilles : les triangles des feuillages des
+ * modèles (l'attribut `saison` : feuillus, érables, cerisiers, conifères) comptés par carrés de 4 m sur
+ * l'étendue fine, pesés jusqu'à une quinzaine de mètres. Un arbre tout près : environ 0,35 ; la forêt : 1. (Une fois
+ * le décor complet : sur des coquilles encore vides, plus une feuille ne bruisse.)
+ */
+function densiteFeuillage(lieu, doux) {
+  const e = lieu.etendue.fin, pas = 4, nx = Math.ceil((e.x1 - e.x0) / pas) + 1, nz = Math.ceil((e.z1 - e.z0) / pas) + 1;
+  const n = new Float32Array(nx * nz), d = new Float32Array(nx * nz);
+  for (const o of lieu.objets) {
+    const g = o.fin.geometrie, p = g.attributes.position.array, sa = g.attributes.saison, idx = g.index?.array, nb = idx ? idx.length : p.length / 3;
+    if (!sa) continue;
+    const c = Math.cos(o.ry), si = Math.sin(o.ry);
+    // (le style doux : ses arbres ont trois niveaux de détail, et des bouquets de petites boules ; on n'en compte que le plus léger, pesé pour que la forêt s'entende comme avant)
+    const [t0, nt] = (doux && g.userData.paliers?.loin) || [0, nb], poids = doux ? 0.5 : 1;
+    for (let t = t0; t < t0 + nt; t += 3) {
+      const i0 = idx ? idx[t] : t, k = i0 * 3;
+      // (les feuillus, érables, cerisiers, conifères ; les buissons, la forêt persistante ; les houppiers qui tombent l'hiver)
+      const sorte = Math.round(sa.getX(i0));
+      if (!((sorte >= 1 && sorte <= 4) || sorte === 11 || sorte === 12 || (sorte >= 21 && sorte <= 23))) continue;
+      const i = Math.floor((o.x + p[k] * c + p[k + 2] * si - e.x0) / pas), j = Math.floor((o.z - p[k] * si + p[k + 2] * c - e.z0) / pas);
+      if (i >= 0 && j >= 0 && i < nx && j < nz) n[j * nx + i] += poids;
+    }
+  }
+  const R = 4;
+  for (let j = 0; j < nz; j++) {
+    for (let i = 0; i < nx; i++) {
+      let s = 0;
+      for (let dj = -R; dj <= R; dj++) {
+        for (let di = -R; di <= R; di++) {
+          const a = i + di, b = j + dj;
+          if (a >= 0 && b >= 0 && a < nx && b < nz) s += n[b * nx + a] / (1 + ((di * di + dj * dj) * pas * pas) / 36);
+        }
+      }
+      d[j * nx + i] = 1 - Math.exp(-s / 900);
+    }
+  }
+  return { d, nx, nz, x0: e.x0, z0: e.z0, pas };
+}
+/** De quoi lire cette carte : la densité des feuillages autour d'un point (x, z). */
+export function feuillageAutour({ d, nx, nz, x0, z0, pas }) {
+  return (x, z) => {
+    const u = (x - x0) / pas - 0.5, v = (z - z0) / pas - 0.5, i = Math.floor(u), j = Math.floor(v), fu = u - i, fv = v - j;
+    const lire = (a, b) => (a >= 0 && b >= 0 && a < nx && b < nz ? d[b * nx + a] : 0);
+    return (lire(i, j) * (1 - fu) + lire(i + 1, j) * fu) * (1 - fv) + (lire(i, j + 1) * (1 - fu) + lire(i + 1, j + 1) * fu) * fv;
+  };
+}
+
+/**
  * Trois cartes lues sur les triangles du décor posé (decor : [{ geometry, matrixWorld }], de près : la première tranche de chacun) :
  *  - canopee : les arbres à feuilles caduques (sortes 1 à 3 et 21 à 23 des modèles), vus d'en haut, au mètre, sur l'étendue fine du lieu : leur densité (r), la
  *    part d'arbres qui fleurissent en cerisiers au printemps (g : comme feuillageSaison, styles.js, selon la graine de l'arbre) et la teinte de leur automne
@@ -473,9 +521,10 @@ export const lisible = (c) => ({ ...c, lire: (i, j) => { const k = (j * c.nx + i
  *    mètre et demi : le sol s'assombrit doucement à leur pied (styles.js, lireOmbreSol). 255 : rien, jusqu'à 0,6 au pied d'un mur ;
  *  - contact : ce qui sort de l'eau (les pieds du torii, les poteaux des galeries, la barque, les rochers), là où les faces du décor traversent son niveau, au
  *    quart de mètre ; puis la distance à ces points (une transformée de chanfrein, deux passes), jusqu'à 2 m (255). null s'il n'y a rien.
- * (Les trois en un seul passage, chaque sommet placé une seule fois ; les mêmes nombres que quand chacune relisait tout le décor, 2026-12-24 : trois fois plus vite.)
+ *  - et feuillage : la densité des feuillages (densiteFeuillage).
+ * (Les trois premières en un seul passage, chaque sommet placé une seule fois ; les mêmes nombres que quand chacune relisait tout le décor, 2026-12-24 : trois fois plus vite.)
  */
-export function cartesDuDecor(decor, lieu) {
+export function cartesDuDecor(decor, lieu, doux = false) {
   const f = lieu.etendue.fin, boite = new THREE.Box3();
   // -- la canopée
   const CP = 1, cnx = Math.round((f.x1 - f.x0) / CP) + 1, cnz = Math.round((f.z1 - f.z0) / CP) + 1, cn = cnx * cnz;
@@ -616,7 +665,7 @@ export function cartesDuDecor(decor, lieu) {
     for (let k = 0; k < d.length; k++) d[k] = Math.round(Math.min(1, (dist[k] * EP) / 2) * 255);
     contact = { d, nx, nz, x0: f.x0, z0: f.z0, pas: EP };
   }
-  return { canopee: { d: dc, nx: cnx, nz: cnz, x0: f.x0, z0: f.z0, pas: CP }, ombre: { d: ds, nx: onx, nz: onz, x0: f.x0, z0: f.z0, pas: OP }, contact };
+  return { canopee: { d: dc, nx: cnx, nz: cnz, x0: f.x0, z0: f.z0, pas: CP }, ombre: { d: ds, nx: onx, nz: onz, x0: f.x0, z0: f.z0, pas: OP }, contact, feuillage: densiteFeuillage(lieu, doux) };
 }
 
 /** Un flou en croix de rayon 2 (dans un sens, puis dans l'autre) ; rien au-delà du bord. */

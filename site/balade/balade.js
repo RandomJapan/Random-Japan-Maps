@@ -28,7 +28,7 @@
 // ================================================================
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.module.min.js';
 import { ateliers } from '../modeles3d.js';
-import { outiller, coquille, creerRegistre, outilsMaillage, fabriqueDe, batir, solDuLieu, lointainsDuLieu, cartesDuDecor, lisible } from './chantier.js';
+import { outiller, coquille, creerRegistre, outilsMaillage, fabriqueDe, batir, solDuLieu, lointainsDuLieu, cartesDuDecor, feuillageAutour, lisible } from './chantier.js';
 import { creerNuages } from './nuages.js';
 import { creerMiniCarte } from './mini-carte.js';
 import { creerQualite, TEXTES as TEXTES_QUALITE } from './qualite.js';
@@ -431,7 +431,7 @@ async function construire() {
   // Toutes les coquilles sont posées : ce qui suit se dessine sur place. (M se complète après la livraison : la carte du sol, l'herbe, les mouettes)
   R.fermer();
   M = {
-    carte: null, effets, lueurs, betes, mouilleJoueur, mouilleKon, feuillage: densiteFeuillage(lieu, style.doux), bruitage: creerBruitage({ oiseaux: lieu.oiseaux || [], ambiances: lieu.ambiances || [], betes: [...(lieu.betes?.chats?.length ? ['miaou', 'ronron'] : []), ...(lieu.betes?.chiens?.length ? ['ouaf'] : [])], extras: lieu.sons || [] }), musique: creerMusique(lieu.id), focale: 800,
+    carte: null, effets, lueurs, betes, mouilleJoueur, mouilleKon, feuillage: null, bruitage: creerBruitage({ oiseaux: lieu.oiseaux || [], ambiances: lieu.ambiances || [], betes: [...(lieu.betes?.chats?.length ? ['miaou', 'ronron'] : []), ...(lieu.betes?.chiens?.length ? ['ouaf'] : [])], extras: lieu.sons || [] }), musique: creerMusique(lieu.id), focale: 800,
     marchand, feux, chutes, barque, miroir, role, sac: new Set(), trace: null, saison: 'ete', flash: { v: 0, c: new THREE.Color() }, hemiBase: { intensite: 0, couleur: new THREE.Color() },
     style, jour, ctx, mats, lieu, groupe, decor, decorsDedans, traitsDecor, paliersDecor, voyageurs, compagnons, kon: null, cadre: null, passants, daims, mouettes: null, eau, courants, ciel, nuages, soleil, hemi, etoiles, vapeurs, rais, touffes: null, finale, cible: null, sauvage: null, nuit: { v: 0, cible: 0, fin: null } };
   // (lieu.flou : [début, fin] du lointain flou, en mètres ; 2026-10-29, Motonosumi : « le fond est un peu flou », ses falaises
@@ -506,7 +506,7 @@ async function construire() {
   mats.carte.zoneSol.value.set(carte.x0, carte.z0, carte.pas, 1);
   mats.carte.tailleSol.value.set(carte.nx, carte.nz);
   // sous les arbres à feuilles caduques : où tombent les feuilles et les pétales (styles.js, solSaison)
-  const cartes = CHANTIER?.cartes || cartesDuDecor(decor, lieu), canopee = enTexture(cartes.canopee, THREE.RGBAFormat, true);
+  const cartes = CHANTIER?.cartes || cartesDuDecor(decor, lieu, style.doux), canopee = enTexture(cartes.canopee, THREE.RGBAFormat, true);
   CHANTIER?.garder(cartes);
   mats.canopee.canopee.value = canopee.texture;
   mats.canopee.zoneCanopee.value.set(canopee.x0, canopee.z0, canopee.pas, 1);
@@ -518,7 +518,7 @@ async function construire() {
   mats.ombreSol.tailleOmbre.value.set(ombreSol.nx, ombreSol.nz);
   const touffes = creerTouffes(sol.touffes, mats, style);
   groupe.add(touffes.groupe);
-  Object.assign(M, { carte, touffes });
+  Object.assign(M, { carte, touffes, feuillage: feuillageAutour(cartes.feuillage) });
   if (eau && cartes.contact) poserContact(eau, { ...cartes.contact, texture: enTexture(cartes.contact, THREE.RedFormat, true).texture });
   // les mouettes (Itsukushima) : des personnages aussi (pas d'ombre reçue) ; un goéland posé sur la terre monte sur le décor
   // s'il entre dedans (2026-10-29, Motonosumi : une mouette dans un rocher) : le dessus du décor sous lui, entre 40 cm plus
@@ -636,50 +636,6 @@ function creerTouffes({ carres, matrices, couleurs, sols }, mats, style) {
       oeil.value.copy(cam.position);
       for (const im of groupe.children) im.visible = im.boundingSphere.center.distanceTo(cam.position) < 32 + im.boundingSphere.radius;
     },
-  };
-}
-
-/**
- * Les feuillages autour d'un point (0 à 1), pour le bruit des feuilles : les triangles des feuillages des
- * modèles (l'attribut `saison` : feuillus, érables, cerisiers, conifères) comptés par carrés de 4 m sur
- * l'étendue fine, pesés jusqu'à une quinzaine de mètres ; calculé une fois. Un arbre tout près : environ 0,35 ;
- * la forêt : 1.
- */
-function densiteFeuillage(lieu, doux = false) {
-  const e = lieu.etendue.fin, pas = 4, nx = Math.ceil((e.x1 - e.x0) / pas) + 1, nz = Math.ceil((e.z1 - e.z0) / pas) + 1;
-  const n = new Float32Array(nx * nz), d = new Float32Array(nx * nz);
-  for (const o of lieu.objets) {
-    const g = o.fin.geometrie, p = g.attributes.position.array, sa = g.attributes.saison, idx = g.index?.array, nb = idx ? idx.length : p.length / 3;
-    if (!sa) continue;
-    const c = Math.cos(o.ry), si = Math.sin(o.ry);
-    // (le style doux : ses arbres ont trois niveaux de détail, et des bouquets de petites boules ; on n'en compte que le plus léger, pesé pour que la forêt s'entende comme avant)
-    const [t0, nt] = (doux && g.userData.paliers?.loin) || [0, nb], poids = doux ? 0.5 : 1;
-    for (let t = t0; t < t0 + nt; t += 3) {
-      const i0 = idx ? idx[t] : t, k = i0 * 3;
-      // (les feuillus, érables, cerisiers, conifères ; les buissons, la forêt persistante ; les houppiers qui tombent l'hiver)
-      const sorte = Math.round(sa.getX(i0));
-      if (!((sorte >= 1 && sorte <= 4) || sorte === 11 || sorte === 12 || (sorte >= 21 && sorte <= 23))) continue;
-      const i = Math.floor((o.x + p[k] * c + p[k + 2] * si - e.x0) / pas), j = Math.floor((o.z - p[k] * si + p[k + 2] * c - e.z0) / pas);
-      if (i >= 0 && j >= 0 && i < nx && j < nz) n[j * nx + i] += poids;
-    }
-  }
-  const R = 4;
-  for (let j = 0; j < nz; j++) {
-    for (let i = 0; i < nx; i++) {
-      let s = 0;
-      for (let dj = -R; dj <= R; dj++) {
-        for (let di = -R; di <= R; di++) {
-          const a = i + di, b = j + dj;
-          if (a >= 0 && b >= 0 && a < nx && b < nz) s += n[b * nx + a] / (1 + ((di * di + dj * dj) * pas * pas) / 36);
-        }
-      }
-      d[j * nx + i] = 1 - Math.exp(-s / 900);
-    }
-  }
-  return (x, z) => {
-    const u = (x - e.x0) / pas - 0.5, v = (z - e.z0) / pas - 0.5, i = Math.floor(u), j = Math.floor(v), fu = u - i, fv = v - j;
-    const lire = (a, b) => (a >= 0 && b >= 0 && a < nx && b < nz ? d[b * nx + a] : 0);
-    return (lire(i, j) * (1 - fu) + lire(i + 1, j) * fu) * (1 - fv) + (lire(i, j + 1) * (1 - fu) + lire(i + 1, j + 1) * fu) * fv;
   };
 }
 
@@ -4583,6 +4539,7 @@ if (DEMO) {
     if (PHOTO) temps = 1.2; else { temps += dt; avancer(dt); surveillerRappel(dt); }
     dessiner(PHOTO ? 0 : dt, temps);
     if (++images === 4) window.__pret = true;
+    if (images === 4) CHANTIER?.fini();
   });
   if (!PHOTO) depart();
 }

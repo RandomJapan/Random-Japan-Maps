@@ -2128,6 +2128,8 @@ export function creerHeros(ctx, sorte = 'garcon') {
     if (!colliers[cle]) {
       if (auCou === 'yamabushi') {
         const h = habits[k], geos = [...(h ? [h.meshes[0], ...(h.garde.includes('bas') ? [mBas] : [])] : [mHaut, mBas]), ...(surDos ? [surDos[1]] : [])].map((m) => m.children[0].geometry);
+        // (ses habits sont encore des coquilles vides, chantier.js : l'étole se couche dessus dès qu'ils arrivent)
+        if (geos.some((g) => g.userData.vide)) { ctx.apres(majCollier); return; }
         const a = atelier(), arriere = fille ? null : atelier();
         etoleYamabushi(THREE, a, { devant: reliefBuste(geos, 1), dos: arriere ? reliefBuste(geos, -1) : null, arriere });
         colliers[cle] = maillage(a.fin(0, false));

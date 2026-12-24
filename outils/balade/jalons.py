@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """Quand peut-on vraiment marcher ? (V3.1, 2026-12-24) Trois jalons, comptés depuis le moment où l'on choisit le lieu (le début de la navigation), sur un téléphone simulé :
   - marche : une touche tenue fait bouger le voyageur à l'écran (les dialogues d'accueil passés aussitôt par la touche A) ;
-  - décor  : le décor essentiel est là (window.__jalons.decor ; sans lui, une version d'avant la V3.1 : tout le lieu, donc « prêt ») ;
+  - décor  : le décor essentiel est là (la V3.1 comme la V3 n'ouvrent qu'un lieu complet : le décor essentiel et « prêt » arrivent ensemble) ;
   - prêt   : la mesure de toujours (chargement.py) : tout le lieu fabriqué, quatre images dessinées.
 Et les dix secondes qui suivent le premier pas : la plus longue pause, les pauses de plus de 100 ms, l'image au 95e centile.
   python -X utf8 -u outils/balade/jalons.py tsubosaka,beppu [--passes 3] [--site AUTRE/site --nom V3 | --ref COMMIT] [--aba itsukushima] [--visiteur] [--reseau 9,85] [--cpu 4] [--ouvriers 4] [--plus "&ouvriers=2"] [--etapes] [--csv fichier]
@@ -22,14 +22,18 @@ FREIN = float(opt('--ouvriers', opt('--cpu', '4'))); PLUS = opt('--plus', ''); T
 REPERES = [
     ("const DETAILS = preparerDetails(DOUX);", "code : téléchargé, lu"), ("\nasync function construire() {\n", None), ("\nfunction construire() {\n", None),
     ("  // (perso : pour ce que le lieu anime", "matières"), ("  const { lieu, inkami, role } = batir({", "matières"), ("  // le vent du lieu : d'où il pousse", "lieu : murs, scènes, ateliers"),
-    ("    R.livrer(await CHANTIER.livraison);", "bêtes, lueurs, marchand"), ("  // les textes des plaques et des enseignes", "habitants, voyageurs"), ("  // sous les arbres à feuilles caduques : où tombent", "carte du sol"),
+    ("    R.livrer(await CHANTIER.livraison);", "habits, matières préparées (repeter)"), ("  // les textes des plaques et des enseignes", "habitants, voyageurs"), ("  // sous les arbres à feuilles caduques : où tombent", "carte du sol"),
     ("  // (les reflets du soleil au fond de l'eau", "cartes d'ombre, d'arbres, d'eau"), ("  const ciel = creerCiel(P, lieu.soleil);", "enseignes ; V3 : relief, herbe"), ("  /** Une carte du chantier (des octets), en texture. */", "objets posés"), ("  if (eau && cartes.contact) poserContact", "relief, herbe"), ("  const voyageurs = {", "ciel, eau, lumière"), ("  const daims = lieu.daims.map", "habitants, voyageurs, enseignes, ciel, eau"),
     ("  // ce qui est à l'abri sous un toit : ni neige", "mouettes"), ("  M = {\n", "abris (toits)"), ("await DETAILS.pret;", "tenues, saison, temps vivant"), ("majInterface();\necranEtroit", "textures peintes"),
     ("$('.chargement').hidden = true;", "placement, mini-carte"), ("    if (++images === 4) window.__pret = true;", None),
 ]
+# (la V3.1 fabrique dans un autre ordre : les mêmes endroits du code n'y finissent pas la même étape ; None : pas de repère)
+V31 = {"cartes d'ombre, d'arbres, d'eau": "coquilles du sol, enseignes", "enseignes ; V3 : relief, herbe": None, "habitants, voyageurs, enseignes, ciel, eau": "ciel, eau, lumière", "abris (toits)": "bêtes, lueurs, marchand",
+       "relief, herbe": "cartes d'ombre et d'arbres (gardées au retour), herbe", "tenues, saison, temps vivant": "abris (toits), saison, temps vivant"}
 def reperer(t):
     vu = lambda n: f"performance.mark({json.dumps('@' + n, ensure_ascii=False)});"
     for a, n in REPERES:
+        if 'CHANTIER' in t: n = V31.get(n, n)
         if n and t.count(a) == 1 and not (a.startswith('  const voyageurs') and 'CHANTIER' in t): t = t.replace(a, f'{vu(n)}\n{a}')
     t = t.replace("    R.livrer(await CHANTIER.livraison);", f"    const recu = await CHANTIER.livraison; {vu('attente des ouvriers')} R.livrer(recu); {vu('coquilles remplies')}")
     return t.replace("    if (++images === 4) window.__pret = true;", f"    if (!images) {{ {vu('première image (matières préparées, envoi à la carte graphique)')} }}\n    if (++images === 4) {{ window.__pret = true; {vu('images 2 à 4')} }}")

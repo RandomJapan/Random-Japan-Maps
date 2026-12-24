@@ -19,8 +19,8 @@ JS=r"""async (id) => { const THREE = await import('TROIS'), R = [];
   const { creerStyle } = await import(`${base}/balade/styles.js`), { ateliers } = await import(`${base}/modeles3d.js`), M = await import(`${base}/balade/${id}.js`);
   const style = creerStyle({ doux: true }), P = style.palette, at = ateliers(THREE, style.repeindre, style.matieres, M.sortesNuit?.(P), { doux: true, charpente: ch ? { bois: P.boisFonce, bout: P.mortier } : null }), F = [];
   const atelier = () => { const a = at(), fin = a.fin; a.fin = (...q) => { const r = fin(...q); F.push(r.geometrie); return r; }; return a; };
-  const pose = ({ geometrie }) => { const g = new THREE.Group(); g.add(new THREE.Mesh(geometrie)); return g; }; const ctx = { THREE, atelier, P, peinture: style.peinture, maillage: pose };
-  M.construire({ ...ctx, perso: { ...ctx, doux: true, maillagePliant: pose, maillageUni: () => new THREE.Mesh() } });
+  const pose = ({ geometrie }) => { const g = new THREE.Group(); g.add(new THREE.Mesh(geometrie)); return g; }; const ctx = { THREE, atelier, P, peinture: style.peinture, maillage: pose, apres: (f) => f() };
+  M.construire({ ...ctx, perso: { ...ctx, doux: true, maillagePliant: pose, maillageUni: () => new THREE.Mesh(), brute: ({ geometrie }) => geometrie } });
   const s = [0, 0, 0]; for (const g of F) { const n = g.attributes.position.count / 3, p = g.userData.paliers; if (p) { s[0] += p.pres[1] / 3; s[1] += p.moyen[1] / 3; s[2] += p.loin[1] / 3; } else for (let i = 0; i < 3; i++) s[i] += n; }
   R.push(s.map((v) => Math.round(v / 1000))); } return R; }"""
 def anc(r):

@@ -37,8 +37,8 @@ async ({ LIEU, MARGE = 0.03 }) => {
     return a;
   };
   const pose = ({ geometrie }) => { const g = new T.Group(); g.add(new T.Mesh(geometrie)); return g; };
-  const ctx = { THREE: T, atelier, P, peinture: s.peinture, maillage: pose };
-  const lieu = L.construire({ ...ctx, perso: { ...ctx, doux: true, maillagePliant: pose, maillageUni: () => new T.Mesh() } });
+  const ctx = { THREE: T, atelier, P, peinture: s.peinture, maillage: pose, apres: (f) => f() };
+  const lieu = L.construire({ ...ctx, perso: { ...ctx, doux: true, maillagePliant: pose, maillageUni: () => new T.Mesh(), brute: ({ geometrie }) => geometrie } });
   const terrain = lieu.terrain, pieces = [], v = new T.Vector3();
   for (const o of lieu.objets) {
     const l = listes.get(o.fin);

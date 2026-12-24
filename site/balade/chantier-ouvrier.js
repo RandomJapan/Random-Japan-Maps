@@ -1,10 +1,10 @@
 // ================================================================
 //  Un ouvrier du chantier (chantier.js) : il fabrique sa part du décor d'un lieu à côté du jeu, ou relit celle qu'il a gardée la dernière fois.
-//  La page lui envoie { faire: { lieu, doux, role, sansPeintre, part, parts, empreinte, garder, adresse, memoire } } ; il répond { plan, colis, cartes }
+//  La page lui envoie { faire: { lieu, doux, role, sansPeintre, part, parts, empreinte, garder, ecrire, adresse, memoire } } ; il répond { plan, colis, cartes }
 //  (chantier.js, emballer ; cartes : celles que la page a calculées la dernière fois, une fois le décor complet, et lui a données à garder : { cartes }).
 //  Gardé (IndexedDB) par lieu et par empreinte du code (index.html, CODE) : un lieu dont le code change est refait. Au plus GARDES lieux, les derniers visités.
 // ================================================================
-const GARDES = 3, PATIENCE = 1500;
+const GARDES = 3, PATIENCE = 1500, LECTURE = 6000;
 const debut = performance.now();
 let MEMOIRE = {}, lus = new Map(), garde = null, base = '', ordre = null, ecrit = null, pret = 0;
 // ce que le code d'un lieu demande à la page : la mémoire du voyageur (celle du moment ; rien ne s'y écrit d'ici), et une toile où dessiner, dans le vide
@@ -15,16 +15,22 @@ self.window = self;
 
 // ---------------------------------------------------------------- Ce qu'on garde d'une visite à l'autre
 const fini = (q) => new Promise((bon, non) => { q.onsuccess = () => bon(q.result); q.onerror = () => non(q.error); });
+// (une écriture n'est sûre qu'une fois toute sa transaction finie : cet ouvrier se ferme juste après)
+const ecrite = (t) => new Promise((bon, non) => { t.oncomplete = bon; t.onabort = t.onerror = () => non(t.error); });
+const auPlus = (ms, q) => Promise.race([q, new Promise((bon, non) => setTimeout(non, ms))]);
 function ouvrirGarde() {
   const q = indexedDB.open('balade-chantier', 1);
   q.onupgradeneeded = () => { q.result.createObjectStore('parts'); q.result.createObjectStore('visites'); };
-  return fini(q);
+  // (un onglet qui veut tout effacer, index.html : on lui laisse la place)
+  return fini(q).then((r) => { r.onversionchange = () => r.close(); return r; });
 }
 const cle = () => `${base}|${ordre.part}/${ordre.parts}`;
 async function relire() {
   // (Safari, parfois, n'ouvre jamais cette réserve : passé ce délai, on refait le décor)
-  garde = await Promise.race([ouvrirGarde(), new Promise((bon, non) => setTimeout(non, PATIENCE))]);
-  const s = garde.transaction('parts').objectStore('parts'), [v, cartes] = await Promise.all([fini(s.get(cle())), ordre.part ? null : fini(s.get(`${base}|cartes`))]);
+  garde = await auPlus(PATIENCE, ouvrirGarde());
+  const s = garde.transaction('parts').objectStore('parts'), lu = Promise.all([fini(s.get(cle())), ordre.part ? null : fini(s.get(`${base}|cartes`))]);
+  // (et si elle ne rend rien, on ne lui donnera rien non plus)
+  const [v, cartes] = await auPlus(LECTURE, lu).catch((e) => { garde = null; throw e; });
   // (le code du lieu lit parfois la mémoire du voyageur — un record, un secret déjà trouvé — : il doit y trouver la même chose)
   if (!v || v.empreinte !== ordre.empreinte || !v.lus.every(([k, x]) => (ordre.memoire[k] ?? null) === x)) return null;
   return { plan: v.plan, colis: detasser(v), cartes: cartes?.empreinte === ordre.empreinte ? cartes.cartes : null };
@@ -32,15 +38,20 @@ async function relire() {
 /** Une visite de plus : les lieux les plus anciens laissent leur place. */
 async function noter() {
   if (ordre.part) return;
-  const t = garde.transaction(['parts', 'visites'], 'readwrite'), V = t.objectStore('visites'), P = t.objectStore('parts');
+  const t = garde.transaction(['parts', 'visites'], 'readwrite'), V = t.objectStore('visites'), P = t.objectStore('parts'), tout = ecrite(t);
   V.put(Date.now(), base);
   const [noms, dates] = await Promise.all([fini(V.getAllKeys()), fini(V.getAll())]);
   const vieux = noms.map((n, i) => [n, dates[i]]).sort((a, b) => b[1] - a[1]).slice(GARDES);
   for (const [n] of vieux) { V.delete(n); P.delete(IDBKeyRange.bound(`${n}|`, `${n}|\uffff`)); }
+  await tout;
 }
 /** Y a-t-il largement la place ? (un téléphone presque plein : on ne garde rien) */
 const deLaPlace = async (octets) => { try { const { quota, usage } = await navigator.storage.estimate(); return quota - usage > octets * 8; } catch { return true; } };
-const garder = (nom, v) => { try { return fini(garde.transaction('parts', 'readwrite').objectStore('parts').put({ empreinte: ordre.empreinte, ...v }, nom)); } catch (e) { return Promise.reject(e); } };
+async function garder(nom, v) {
+  const t = garde.transaction('parts', 'readwrite'), tout = ecrite(t);
+  t.objectStore('parts').put({ empreinte: ordre.empreinte, ...v }, nom);
+  await tout;
+}
 
 /**
  * Tasser ce qu'on garde, sans rien perdre : jusqu'à 280 Mo sinon, à Tsubosaka. Les sommets d'un modèle répètent les mêmes valeurs (une normale par face, une couleur par
@@ -119,7 +130,7 @@ async function fabriquer() {
 
 self.onmessage = async ({ data }) => {
   // (le décor est complet : les cartes à garder, ou rien ; puis cet ouvrier a fini)
-  if ('cartes' in data) { if (garde && data.cartes) await garder(`${base}|cartes`, { cartes: data.cartes }).catch(() => {}); await ecrit; self.close(); return; }
+  if ('cartes' in data) { if (garde && ordre.ecrire && data.cartes) await garder(`${base}|cartes`, { cartes: data.cartes }).catch(() => {}); await ecrit; self.close(); return; }
   ordre = data.faire;
   MEMOIRE = ordre.memoire;
   const q = new URLSearchParams(ordre.adresse), reglages = ['ciel', 'peintre', 'photo', 'demo'].map((n) => (q.has(n) ? `${n}=${q.get(n)}` : '')).join('');
@@ -132,6 +143,6 @@ self.onmessage = async ({ data }) => {
   const taille = v.colis.byteLength;
   self.postMessage({ plan: v.plan, colis: v.colis, cartes: v.cartes || null, relu, temps }, [v.colis]);
   // (garder ensuite, d'après les tableaux d'origine, encore ici : la page n'attend pas ; pas de place, navigation privée : la prochaine visite refera)
-  if (garde) ecrit = (async () => { if (!relu && await deLaPlace(taille)) await garder(cle(), { plan: v.plan, lus: [...lus], ...tasser(v.blocs, taille) }); await noter(); })().catch(() => {});
+  if (garde) ecrit = (async () => { if (!relu && ordre.ecrire && await deLaPlace(taille)) await garder(cle(), { plan: v.plan, lus: [...lus], ...tasser(v.blocs, taille) }); await noter(); })().catch(() => {});
   if (ordre.part) { await ecrit; self.close(); }
 };

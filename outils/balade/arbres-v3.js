@@ -49,8 +49,8 @@ async ({ lieu, palier = 'pres', vent = 0 }) => {
     return a;
   };
   const pose = ({ geometrie }) => { const g = new T.Group(); g.add(new T.Mesh(geometrie)); return g; };
-  const ctx = { THREE: T, atelier, P, peinture: s.peinture, maillage: pose };
-  const monde = L.construire({ ...ctx, perso: { ...ctx, doux: true, maillagePliant: pose, maillageUni: () => new T.Mesh() } });
+  const ctx = { THREE: T, atelier, P, peinture: s.peinture, maillage: pose, apres: (f) => f() };
+  const monde = L.construire({ ...ctx, perso: { ...ctx, doux: true, maillagePliant: pose, maillageUni: () => new T.Mesh(), brute: ({ geometrie }) => geometrie } });
   // Conserver les indices des pièces. Les bâtiments groupés en un seul maillage restent séparés ici.
   const v = new T.Vector3(), tr = new T.Triangle();
   for (const o of monde.objets) {

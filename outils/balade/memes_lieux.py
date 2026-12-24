@@ -18,9 +18,9 @@ JS = r"""async ([id, doux]) => {
     const style = creerStyle({ doux }), P = style.palette, at = ateliers(THREE, style.repeindre, style.matieres, M.sortesNuit?.(P), { doux }), F = [];
     const atelier = () => { const a = at(), fin = a.fin; a.fin = (...q) => { const r = fin(...q); F.push(r.geometrie); return r; }; return a; };
     const pose = ({ geometrie }) => { const g = new THREE.Group(); g.add(new THREE.Mesh(geometrie)); return g; };
-    const ctx = { THREE, atelier, P, peinture: style.peinture, maillage: pose }; let L = null, erreur = ''; Math.random = graine(7);
+    const ctx = { THREE, atelier, P, peinture: style.peinture, maillage: pose, apres: (f) => f() }; let L = null, erreur = ''; Math.random = graine(7);
     const t = performance.now();
-    try { L = M.construire({ ...ctx, perso: { ...ctx, doux, maillagePliant: pose, maillageUni: () => new THREE.Mesh() } }); } catch (e) { erreur = String(e).slice(0, 90); }
+    try { L = M.construire({ ...ctx, perso: { ...ctx, doux, maillagePliant: pose, maillageUni: () => new THREE.Mesh(), brute: ({ geometrie }) => geometrie } }); } catch (e) { erreur = String(e).slice(0, 90); }
     const ms = performance.now() - t, S = [], h = graine(11), W = L?.monde, terrain = L?.terrain || M.terrain, D = L?.depart || { x: 0, z: 0 };
     const pts = []; for (let i = 0; i < 24000; i++) { const r = i % 3 === 0 ? 900 : i % 3 === 1 ? 160 : 40; pts.push([D.x + (h() - 0.5) * r, D.z + (h() - 0.5) * r]); }
     for (let x = -100; x < 100; x += 2) for (let z = -100; z < 100; z += 2) pts.push([x, z], [x, z]);
