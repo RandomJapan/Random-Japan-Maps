@@ -88,3 +88,138 @@ export function chevronsPans(a, R, L, p, deb, ang, yb, c, bout, o = {}) {
   });
   return a;
 }
+
+// (une bande de tuiles rondes le long de `pts`, du bord vers le haut : trois faces, et son bout rond au premier point ; t : la direction du bord)
+function rangRond(pos, cols, pts, t, r, c, bout) {
+  const anneaux = pts.map((p, i) => {
+    const q = pts[Math.min(i + 1, pts.length - 1)], o = pts[Math.max(i - 1, 0)], d = [q[0] - o[0], q[1] - o[1], q[2] - o[2]], n = Math.hypot(...d) || 1;
+    // (la normale du pan : le bord en travers, la pente en long)
+    let w = [t[1] * d[2] - t[2] * d[1], t[2] * d[0] - t[0] * d[2], t[0] * d[1] - t[1] * d[0]].map((v) => v / n);
+    if (w[1] < 0) w = w.map((v) => -v);
+    return [[-1, 0], [-0.5, 0.87], [0.5, 0.87], [1, 0]].map(([k, h]) => [0, 1, 2].map((a) => p[a] + t[a] * k * r + w[a] * (h * r - 0.012)));
+  });
+  // (tournée vers dehors, quel que soit le sens du bord)
+  const face = (A, B, C, D, n, col) => {
+    const u = [0, 1, 2].map((a) => B[a] - A[a]), v = [0, 1, 2].map((a) => C[a] - A[a]);
+    const s = (u[1] * v[2] - u[2] * v[1]) * n[0] + (u[2] * v[0] - u[0] * v[2]) * n[1] + (u[0] * v[1] - u[1] * v[0]) * n[2];
+    pos.push(...(s >= 0 ? [A, B, C, A, C, D] : [A, C, B, A, D, C]).flat());
+    cols.push(col, col);
+  };
+  for (let i = 0; i + 1 < anneaux.length; i++) for (let k = 0; k < 3; k++) {
+    const n = k === 1 ? [0, 1, 0] : t.map((v, a) => v * (k - 1) + (a === 1 ? 0.6 : 0));
+    face(anneaux[i][k], anneaux[i][k + 1], anneaux[i + 1][k + 1], anneaux[i + 1][k], n, c);
+  }
+  // (le bout : un disque à six pans, un peu plus gros que le rang, 1,5 cm devant le bord)
+  const [p, q] = pts, L = Math.hypot(p[0] - q[0], p[2] - q[2]) || 1, h = [(p[0] - q[0]) / L, 0, (p[2] - q[2]) / L], m = [p[0] + h[0] * 0.015, p[1] + r * 0.25, p[2] + h[2] * 0.015];
+  const D = Array.from({ length: 6 }, (_, i) => { const b = (i * PI) / 3; return [m[0] + t[0] * Math.cos(b) * r * 1.15, m[1] + Math.sin(b) * r * 1.15, m[2] + t[2] * Math.cos(b) * r * 1.15]; });
+  face(D[0], D[1], D[2], D[3], h, bout);
+  face(D[0], D[3], D[4], D[5], h, bout);
+}
+const piece = (THREE, a, pos, cols, c, o) => {
+  if (!pos.length) return a;
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  return a.piece(g, c, { ...o, couleurs: cols, trait: false });
+};
+
+/**
+ * Les rangs de tuiles rondes (本瓦葺き) d'un toitJapon, en relief sur ses pans : droits, du bord jusqu'à l'arête ou au faîte, chacun fini à la rive par
+ * son bout rond. T : { largeur, profondeur, h, ratio, creux, releve } ; o : la pose, c, bout (les couleurs), pas (l'écart, 0.32), r (leur rayon, 0.06),
+ * haut (jusqu'où ils montent : 1, tout le pan ; 0.2 : la rive seulement). Près et à mi-distance (24 triangles par rang).
+ */
+export function rangsTuiles(THREE, a, T, o = {}) {
+  const { largeur, profondeur, h, ratio, creux = 1.7, releve = 0.05 } = T, L = largeur / 2, P = profondeur / 2, { pas = 0.32, r = 0.06, haut = 1, c, bout = c, ...pose } = o;
+  const pos = [], cols = [];
+  for (const [demi, prof, axe, s] of [[L, P, 0, 1], [L, P, 0, -1], [P, L, 2, 1], [P, L, 2, -1]]) {
+    const n = Math.max(1, Math.round((2 * demi - 0.5) / pas)), t = axe === 0 ? [1, 0, 0] : [0, 0, 1];
+    for (let i = 0; i <= n; i++) {
+      const w = -demi + 0.25 + (i * (2 * demi - 0.5)) / n;
+      // (le long du bord, le point garde sa place w ; le pan se rétrécit en montant : il s'arrête à l'arête)
+      const point = (v) => {
+        let u = w / (demi * (1 - v + v * ratio));
+        for (let q = 0; q < 3; q++) u = w / (demi * (1 - v + v * ratio) * (1 + 0.06 * Math.min(1, u ** 4) * (1 - v)));
+        const e = Math.min(1, u ** 4), z = s * prof * (1 - v + v * ratio) * (1 + 0.06 * e * (1 - v)), y = h * v ** creux + releve * e * (1 - v) ** 2;
+        return { u: Math.abs(u), p: axe === 0 ? [w, y, z] : [z, y, w] };
+      };
+      let vf = haut;
+      while (vf > 0.04 && point(vf).u > 0.965) vf -= 0.02;
+      if (vf <= 0.04) continue;
+      const m = haut < 0.5 || vf < 0.35 ? 1 : 3;
+      rangRond(pos, cols, Array.from({ length: m + 1 }, (_, j) => point((vf * j) / m).p), t, r, c, bout);
+    }
+  }
+  a.niveau(3, () => piece(THREE, a, pos, cols, c, pose));
+  return a;
+}
+
+/** Les mêmes rangs sur un toit à deux pans (pignon : longueur l en x, hauteur h, profondeur p) ; o : la pose, c, bout, pas, r. */
+export function rangsPignon(THREE, a, l, h, p, o = {}) {
+  const { pas = 0.34, r = 0.05, c, bout = c, ...pose } = o, pos = [], cols = [], n = Math.max(1, Math.round((l - 0.2) / pas));
+  for (const s of [-1, 1]) for (let i = 0; i <= n; i++) {
+    const x = -l / 2 + 0.1 + (i * (l - 0.2)) / n;
+    rangRond(pos, cols, [[x, 0, (s * p) / 2], [x, h * 0.94, s * p * 0.03]], [1, 0, 0], r, c, bout);
+  }
+  a.niveau(3, () => piece(THREE, a, pos, cols, c, pose));
+  return a;
+}
+
+/**
+ * Les mèches d'un pan de chaume : le long du bord, un rang de mèches larges de 60 à 95 cm, le bas en pointe douce, qui dépassent et couvrent la tranche ;
+ * aux pignons, des mèches l'une sur l'autre le long de la coupe. (rangs : d'autres rangs, vers le faîte ; 1 par défaut, le bord seul : essayés sur tout
+ * le pan, ils faisaient des écailles de poisson, surtout sous la neige, et le vrai chaume de Gokayama est lisse.) Tout dans le
+ * repère du bloc du pan, que `pose` met en place. S : la longueur de la pente (le bord en x = s·S/2) ; Lr : la longueur du toit (z) ;
+ * dessus(x, z), dessous(x, z) : les hauteurs des deux faces ; teinte(x, z) : la couleur du chaume là ; graine : ses tirages.
+ */
+export function mechesChaume(THREE, a, { S, Lr, s, dessus, dessous, teinte, graine = 0, pas = 1.3, rangs = 1, pose }) {
+  const pos = [], cols = [], tri = (A, B, C, n, c) => {
+    const u = [0, 1, 2].map((k) => B[k] - A[k]), v = [0, 1, 2].map((k) => C[k] - A[k]);
+    const q = (u[1] * v[2] - u[2] * v[1]) * n[0] + (u[2] * v[0] - u[0] * v[2]) * n[1] + (u[0] * v[1] - u[1] * v[0]) * n[2];
+    pos.push(...(q >= 0 ? [A, B, C] : [A, C, B]).flat());
+    cols.push(c);
+  };
+  const nr = Math.max(2, Math.floor((S - 1.1) / pas));
+  for (let j = 0; j < Math.min(rangs, nr); j++) {
+    const b = j * pas + (j ? 0.12 : 0);   // (la distance au bord, le long de la pente, du bas du rang)
+    for (let z = -Lr / 2, i = 0; z < Lr / 2 - 0.01; i++) {
+      let l = 0.6 + 0.35 * hasard(i * 2.3 + graine, j * 4.1 + s);
+      if (Lr / 2 - z - l < 0.45) l = Lr / 2 - z;
+      const q = hasard(i * 5.1 + j, graine + s * 3), lg = pas * 0.8, bas = b - (j ? 0.1 : 0.03) - 0.1 * q, ep = (k) => 0.045 + 0.03 * hasard(k, j + graine);
+      // (x : du bord vers le faîte, le long de la pente ; borné au pan pour lire sa hauteur)
+      const X = (m) => s * (S / 2 - m), H = (m, zz) => dessus(X(Math.max(0, m)), zz), P = (m, zz, e) => [X(m), H(m, zz) + e, zz];
+      // (deux voisines partagent leur bord : une fente entre elles faisait un trait sombre dans la neige)
+      const z0 = z - (i ? 0 : 0.012), z1 = z + l + (Lr / 2 - z - l > 0.01 ? 0 : 0.012), zm = (z0 + z1) / 2 + (q - 0.5) * 0.2, c = teinte(X(b + 0.3), zm);
+      const HG = P(b + lg, z0, 0.004), HD = P(b + lg, z1, 0.004), G = P(b, z0, ep(i)), M = P(bas, zm, 0.075), D = P(b, z1, ep(i + 1));
+      tri(HG, G, M, [0, 1, 0], c); tri(HG, M, HD, [0, 1, 0], c); tri(HD, M, D, [0, 1, 0], c);
+      // (la tranche du bas : au bord du toit, elle descend sur la coupe du chaume)
+      const f = j ? 0.03 : 0.3, g = [G, M, D].map(([x, y, zz], k) => [x - (j ? 0 : s * 0.02), y - (j ? 0.09 : f + 0.1 * (k === 1 ? q : 0)), zz]), n = [s, 0.2, 0];
+      tri(G, g[0], g[1], n, c); tri(G, g[1], M, n, c); tri(M, g[1], g[2], n, c); tri(M, g[2], D, n, c);
+      // (aux deux bouts du toit, la mèche se ferme)
+      if (!i) tri(HG, G, g[0], [0, 0, -1], c);
+      if (z1 > Lr / 2 - 0.01) tri(HD, D, g[2], [0, 0, 1], c);
+      z += l;
+    }
+  }
+  // aux pignons, sur la coupe : une mèche par rang, en travers de l'épaisseur
+  for (const cz of [-1, 1]) for (let j = 0; j < nr * 1.6; j++) {
+    const p = pas / 1.6, b = 0.12 + j * p, q = hasard(j * 3.3 + graine, cz + s), zf = (cz * Lr) / 2, X = (m) => s * (S / 2 - m), lg = p * (0.75 + 0.3 * q), e = 0.045 + 0.03 * q;
+    const h0 = dessous(X(b), zf) + 0.05, h1 = dessus(X(b), zf) - 0.03, k0 = dessous(X(b + lg), zf) + 0.05, k1 = dessus(X(b + lg), zf) - 0.03, hm = (h0 + h1) / 2 + (q - 0.5) * 0.25, c = teinte(X(b), zf, true);
+    const T0 = [X(b + lg), k0, zf + cz * 0.004], T1 = [X(b + lg), k1, zf + cz * 0.004], A = [X(b), h0, zf + cz * e], M = [X(b - 0.09 - 0.06 * q), hm, zf + cz * e * 1.2], B = [X(b), h1, zf + cz * e], n = [0, 0, cz];
+    tri(T0, A, M, n, c); tri(T0, M, T1, n, c); tri(T1, M, B, n, c);
+    const [a0, m0, b0] = [A, M, B].map(([x, y]) => [x, y, zf - cz * 0.02]), v = [s, 0, 0];
+    tri(A, a0, m0, v, c); tri(A, m0, M, v, c); tri(M, m0, b0, v, c); tri(M, b0, B, v, c);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  a.niveau(3, () => a.piece(g, teinte(0, 0), { ...pose, couleurs: cols, nuance: 0.07 }));
+  return a;
+}
+
+/** Le cadre en saillie d'une baie déjà posée à plat (l × h ; o : sa pose { x, y, z, ry }) : deux montants, un linteau, un appui qui dépasse ; la baie paraît en retrait de `creux`. */
+export function cadreSaillant(a, l, h, o, c, creux = 0.11, ep = 0.1) {
+  const co = Math.cos(o.ry || 0), si = Math.sin(o.ry || 0), F = (u, y, e, q) => ({ x: (o.x || 0) + u * co + e * si, y: o.y + y, z: (o.z || 0) - u * si + e * co, ry: o.ry || 0, ...q }), m = creux / 2 - 0.03;
+  a.niveau(3, () => {
+    for (const s of [-1, 1]) a.boite(ep, h + ep, creux + 0.06, c, F(s * (l / 2 + ep / 2), 0, m));
+    a.boite(l + 2 * ep + 0.06, ep, creux + 0.09, c, F(0, h / 2 + ep / 2 + 0.01, m + 0.015)).boite(l + 2 * ep + 0.12, 0.07, creux + 0.16, c, F(0, -h / 2 - 0.045, m + 0.05));
+  });
+  return a;
+}

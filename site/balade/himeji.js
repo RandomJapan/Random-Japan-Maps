@@ -19,6 +19,7 @@ import { panneau, trepied, PAPIER_PANNEAU } from './decor.js';
 import { MATIERES as M } from './textures.js';
 import { secretTrouve, indiceVu } from './tresors.js';
 import { fabriquerCarpe, nager, onduler } from './carpes.js';
+import { piedPierre, rangsPignon, rangsTuiles } from './assemblages.js';
 
 const PI = Math.PI;
 
@@ -191,6 +192,7 @@ const ARBRES_TERRASSES = [...PINS, ...CERISIERS.filter(([x, z]) => terrain(x, z)
 
 export function construire(ctx) {
   const { THREE, atelier, P, peinture } = ctx;
+  const DX = !!ctx.perso?.doux;   // (la balade V3, 2026-12-24 : les assemblages de près, dans le style doux seulement)
   const objets = [];
   const monde = creerMonde({ terrain, cadre: dansLeCadre, profond: null, pente: 0.85 });
   const poser = (fin, x, z, o = {}) => objets.push({ fin, x, z, y: o.y ?? terrain(x, z), ry: o.ry || 0, ombre: o.ombre !== false, trait: o.trait !== false, dedans: o.dedans, avant: o.avant });
@@ -251,6 +253,8 @@ export function construire(ctx) {
     a.toitJapon(L, Pp, h, ratio, { ...o, ...TUILES });
     const { creux = 1.7, releve = 0.05 } = o, R = repere(o.x || 0, o.z || 0, o.ry || 0), y = o.y || 0;
     const r = Math.min(0.13, Math.max(0.055, L * 0.0065));
+    // (V3 : les rangs de tuiles rondes et leurs bouts à la rive ; o.rives : jusqu'où ils montent, 1 par défaut, 0 : aucun)
+    if (DX && o.rives !== 0) rangsTuiles(THREE, a, { largeur: L, profondeur: Pp, h, ratio, creux, releve }, { x: o.x || 0, y, z: o.z || 0, ry: o.ry || 0, haut: o.rives ?? 1, c: P.tuileShiroClaire, bout: '#a9aeb4' });
     for (const [cx, cz] of [[-L / 2, Pp / 2], [L / 2, Pp / 2], [L / 2, -Pp / 2], [-L / 2, -Pp / 2]]) {
       const pts = [];
       for (let i = 0; i <= 8; i++) {
@@ -373,6 +377,7 @@ export function construire(ctx) {
       .boite(L, h - 0.34, 0.4, P.platre, R(0, y + 0.34 + (h - 0.34) / 2, 0))
       .pignon(long(0.12) + 0.01, 0.34, 0.86, P.tuileShiro, R(mil(0.12), y + h - 0.02 + k, 0))
       .boite(long(0.13), 0.09, 0.14, P.mortier, R(mil(0.13), y + h + 0.33 + k, 0, { trait: false }));
+    if (DX && arrete) rangsPignon(THREE, a, long(0.12) - 0.05, 0.34, 0.86, R(mil(0.12), y + h - 0.02 + k, 0, { c: P.tuileShiroClaire, bout: '#a9aeb4' }));
     if (sama) {
       const n = Math.floor((L - 0.8) / 1.8);
       for (let k = 0; k < n; k++) {
@@ -388,25 +393,56 @@ export function construire(ctx) {
     BATIS.push([x0, z0, x1, z1, 0.45, y - 0.3, y + h + 0.45]);
   }
   /**
+   * (V3) Ce qui fait tenir une porte kōraimon, du côté s : une pierre sous chaque poteau, leurs manchons de fer, les pentures qui portent le
+   * battant (il flottait à 7 cm du poteau), son encadrement en relief, les clous de ses bandes (sur la face qui regarde le passage), le bout ferré
+   * de la grande poutre et ses gros clous de fer (乳金物). Le vocabulaire de la porte en losange.
+   */
+  function ferrures(a, R, s, w2, y, H) {
+    const FER = '#2c2a2a', CADRE = '#4a3a2e', xb = s * (w2 - 0.12), zb = -w2 / 2 - 0.3, lb = w2 - 0.05, hb = H - 1.0;
+    piedPierre(a, R(s * (w2 + 0.21), 0, 0).x, y - 0.06, R(s * (w2 + 0.21), 0, 0).z, 0.46, P.pierreFonce, { h: 0.24, large: 1.34, ry: R(0, 0, 0).ry });
+    piedPierre(a, R(s * (w2 + 0.2), 0, -1.7).x, y - 0.06, R(s * (w2 + 0.2), 0, -1.7).z, 0.28, P.pierreFonce, { h: 0.2, large: 1.6, ry: R(0, 0, 0).ry });
+    a.boite(0.45, 0.4, 0.53, FER, R(s * (w2 + 0.21), y + 0.4, 0, { trait: false }))
+      // (le pivot, dans l'angle du poteau et du battant, et deux pentures qui les prennent tous les deux)
+      .cylindre(0.05, 0.05, hb + 0.06, 8, CADRE, R(s * (w2 - 0.08), y + hb / 2 + 0.06, -0.3));
+    for (const yy of [0.5, hb - 0.35]) a.boite(0.17, 0.14, 0.42, FER, R(s * (w2 - 0.03), y + yy, -0.33, { trait: false }));
+    a.niveau(3, () => {
+      for (const dz of [-1, 1]) a.boite(0.15, hb - 0.02, 0.11, CADRE, R(xb, y + hb / 2 + 0.05, zb + dz * (lb / 2 - 0.07)));
+      for (const yy of [0.13, hb - 0.03]) a.boite(0.146, 0.13, lb - 0.26, CADRE, R(xb, y + yy, zb));
+      for (const yy of [0.8, 1.8, 2.8]) for (let k = 0; k < 4; k++) a.cone(0.045, 0.05, 6, FER, R(xb - s * 0.09, y + yy, zb - lb / 2 + 0.28 + (k * (lb - 0.56)) / 3, { rz: s * PI / 2, ordre: 'YXZ', trait: false }));
+      // (devant et derrière la poutre : au droit du poteau et au milieu de la demi-travée)
+      for (const [lx, r] of [[s * (w2 + 0.21), 0.1], [s * w2 * 0.48, 0.085]]) for (const dz of [-1, 1]) a.cylindre(dz > 0 ? r * 0.55 : r, dz > 0 ? r : r * 0.55, 0.05, 8, FER, R(lx, y + H - 0.55, dz * 0.25, { rx: PI / 2, ordre: 'YXZ', trait: false }));
+    });
+    a.boite(0.14, 0.43, 0.49, FER, R(s * (w2 + 0.65), y + H - 0.55, 0, { trait: false }));
+  }
+  /**
    * Une porte kōraimon : deux grands poteaux, la poutre, le toit au-dessus ; derrière, deux poteaux et leurs petits
    * toits ; les deux battants grands ouverts. En x, z (le milieu du passage), au sol y, tournée de ry : on arrive par
    * +z local (le dehors), les poteaux de derrière et les battants ouverts sont du côté −z (le dedans) ; l : la largeur
    * du passage.
    */
   function koraimon(a, x, z, y, ry, l = 4.0) {
-    const R = repere(x, z, ry), H = 4.2, w2 = l / 2;
+    const R = repere(x, z, ry), H = 4.2, w2 = l / 2, hr = H - (DX ? 0.92 : 1.2);
     for (const s of [-1, 1]) {
       a.boite(0.42, H, 0.5, '#4a3a2e', R(s * (w2 + 0.21), y + H / 2, 0))
-        .boite(0.26, H - 1.2, 0.26, '#4a3a2e', R(s * (w2 + 0.2), y + (H - 1.2) / 2, -1.7))
-        .boite(0.16, 0.16, 1.7, '#4a3a2e', R(s * (w2 + 0.2), y + H - 1.6, -0.85))
-        .pignon(0.9, 0.3, 1.9, P.tuileShiro, R(s * (w2 + 0.2), y + H - 1.2, -1.0, { ry: PI / 2 }))
+        .boite(0.26, hr, 0.26, '#4a3a2e', R(s * (w2 + 0.2), y + hr / 2, -1.7))
+        .boite(0.16, 0.16, 1.7, '#4a3a2e', R(s * (w2 + 0.2), y + hr - 0.4, -0.85));
+      // (V3 : le petit toit couvre le battant ouvert, le faîte dans son sens ; il était en travers, et le battant passait au travers)
+      if (DX) {
+        a.pignon(1.9, 0.3, 1.0, P.tuileShiro, R(s * (w2 + 0.1), y + hr, -1.0, { ry: PI / 2 })).boite(1.92, 0.08, 0.13, P.mortier, R(s * (w2 + 0.1), y + hr + 0.31, -1.0, { ry: PI / 2, trait: false }));
+        rangsPignon(THREE, a, 1.86, 0.3, 1.0, R(s * (w2 + 0.1), y + hr, -1.0, { ry: PI / 2, c: P.tuileShiroClaire, bout: '#a9aeb4' }));
+      } else a.pignon(0.9, 0.3, 1.9, P.tuileShiro, R(s * (w2 + 0.2), y + hr, -1.0, { ry: PI / 2 }));
+      a
         // le battant ouvert, contre le côté, ses bandes de fer
-        .boite(0.12, H - 1.0, w2 - 0.05, '#5a4636', R(s * (w2 - 0.12), y + (H - 1.0) / 2 + 0.05, -w2 / 2 - 0.3));
+        .boite(0.12, H - 1.0, w2 - 0.05, DX ? '#765a44' : '#5a4636', R(s * (w2 - 0.12), y + (H - 1.0) / 2 + 0.05, -w2 / 2 - 0.3));
+      if (DX) ferrures(a, R, s, w2, y, H);
       for (const yy of [0.8, 1.8, 2.8]) a.boite(0.135, 0.12, w2 - 0.08, P.noir, R(s * (w2 - 0.12), y + yy, -w2 / 2 - 0.3, { trait: false }));
       const p1 = R(s * (w2 + 0.21), 0, 0), p2 = R(s * (w2 + 0.2), 0, -1.7);
       monde.cercle(p1.x, p1.z, 0.38);
       monde.cercle(p2.x, p2.z, 0.25);
+      // (V3 : le battant ouvert arrête ; on passait au travers)
+      if (DX) { const b0 = R(s * (w2 - 0.12), 0, -0.4), b1 = R(s * (w2 - 0.12), 0, -w2 - 0.2); monde.mur(b0.x, b0.z, b1.x, b1.z, 0.24); }
     }
+    if (DX) a.boite(l + 0.4, 0.2, 0.16, '#4a3a2e', R(0, y + H - 0.28, 0));   // (entre les deux poutres, on voyait le jour)
     a.boite(l + 1.4, 0.4, 0.46, '#4a3a2e', R(0, y + H - 0.55, 0))
       .boite(l + 1.0, 0.24, 0.3, '#4a3a2e', R(0, y + H - 0.1, 0));
     toitH(a, l + 2.6, 2.6, 1.0, 0.18, { ...R(0, y + H + 0.05, 0), releve: 0.18, rangs: 14, epaisseur: 0.1, ...TUILES, murs: { l: (l + 1.0) / 2 - 0.01, p: 0.14, y: -0.03, c: '#4a3a2e' } });
@@ -441,12 +477,27 @@ export function construire(ctx) {
         a.boite(0.16, 1.05, 0.16, '#6a5240', { x, y: y + 0.52, z });
         if (bout) a.piece(new THREE.SphereGeometry(0.13, 10, 6), P.bronze, { x, y: y + 1.13, z, sy: 1.25 }).cone(0.05, 0.12, 8, P.bronze, { x, y: y + 1.3, z });
       }
+      if (DX) {
+        // (V3 : la lisse posée sur les planches, une main courante plus large, un chapeau sur chaque poteau)
+        a.boite(0.2, 0.13, B.z1 - B.z0 - 0.06, '#5a4636', { x, y: y + 0.06, z: (B.z0 + B.z1) / 2 }).boite(0.19, 0.07, B.z1 - B.z0 - 0.44, '#7a5e48', { x, y: y + 1.08, z: (B.z0 + B.z1) / 2 });
+        a.niveau(3, () => { for (let k = 1; k < np; k++) a.boite(0.24, 0.05, 0.24, '#5a4636', { x, y: y + 1.14, z: B.z0 + 0.15 + (k * (B.z1 - B.z0 - 0.3)) / np }); });
+      }
       a.boite(0.12, 0.1, B.z1 - B.z0 - 0.2, '#6a5240', { x, y: y + 1.0, z: (B.z0 + B.z1) / 2 })
         .boite(0.08, 0.08, B.z1 - B.z0 - 0.2, '#6a5240', { x, y: y + 0.55, z: (B.z0 + B.z1) / 2, trait: false });
       monde.mur(x, B.z0, x, B.z1, 0.16);
     }
     poser(a.fin(0, peinture), 0, 0, { y: 0 });
     monde.surface(B.x0 + 0.1, B.x1 - 0.1, B.z0, B.z1, y, { sol: 'bois' });
+    if (DX) {
+      // (V3 : aux deux bouts, le tablier finissait en l'air, 38 cm au-dessus du sol : une butée de pierre sous lui et une marche devant)
+      const m = atelier();
+      for (const [zb, s] of [[B.z0, -1], [B.z1, 1]]) {
+        for (let k = 0; k < 5; k++) m.boite(l / 5 - 0.012, 0.5, 0.5, k % 2 ? P.pierre : P.pierreFonce, { x: B.x0 + ((k + 0.5) * l) / 5, y: y - 0.34, z: zb - s * 0.27 });
+        for (let k = 0; k < 4; k++) m.boite(l / 4 - 0.012, 0.26, 0.4, k % 2 ? P.pierreFonce : P.pierre, { x: B.x0 + ((k + 0.5) * l) / 4, y: 0.19 - 0.13, z: zb + s * 0.2 });
+        monde.surface(B.x0, B.x1, Math.min(zb, zb + s * 0.4), Math.max(zb, zb + s * 0.4), 0.19, { sol: 'pierre' });
+      }
+      poser(m.fin(0, peinture), 0, 0, { y: 0 });
+    }
     // l'arrivée, de l'autre côté des douves : le trottoir où s'arrête le bus, fermé par les barrières blanches du bord
     // de la rue (ガードパイプ : des poteaux, deux tubes) ; l'arrêt « 大手門前 » ; la stèle du château
     const b = atelier(), ARR = ARRIVEE;
@@ -1187,7 +1238,7 @@ export function construire(ctx) {
         ceinture(E.W, E.D, 0.05, 0.1, P.platre, E.y0 + E.h * 0.56 + 0.47, ouvert, { trait: false });
         // le bas de chaque étage : une bande de bois sombre
         ceinture(E.W, E.D, 0.02, 0.22, '#3e3830', E.y0 + 0.11, ouvert);
-        toitH(a, lt, dt, E.toit, ratio, { x: X, y: E.y1, z: Z, releve: 0.3, rangs: Math.round(lt * 1.4), epaisseur: 0.16, creux: 1.5, ...TUILES });
+        toitH(a, lt, dt, E.toit, ratio, { rives: E === ETAGES[3] ? 1 : 0.2, x: X, y: E.y1, z: Z, releve: 0.3, rangs: Math.round(lt * 1.4), epaisseur: 0.16, creux: 1.5, ...TUILES });
         // les pignons : au sud et au nord aux étages pairs, à l'est et à l'ouest aux autres
         // (sous le dernier étage, où l'on entre, les pignons s'arrêtent à son mur : profonds de 2,4 m, ils entraient dans la
         // pièce ; sous les autres, leur bout est caché dans l'étage du dessus)
@@ -1322,7 +1373,7 @@ export function construire(ctx) {
         monde.toit(X - w2, X + w2, Z - d2, Z + d2, y1 - 0.3, y1 + 4);
         // le grand toit : quatre pans, puis le pignon du haut (irimoya), son triangle blanc, l'arête, les shachihoko
         const lt = E.W + 3.0, dt = E.D + 3.0, yR = y1 + E.toit;
-        toitH(a, lt, dt, E.toit, 0.38, { x: X, y: y1, z: Z, releve: 0.36, rangs: Math.round(lt * 1.4), epaisseur: 0.18, creux: 1.5, ...TUILES, murs: { l: w2 + 0.1, p: d2 + 0.1, y: yMur - y1, c: P.platre } });
+        toitH(a, lt, dt, E.toit, 0.38, { rives: 0.2, x: X, y: y1, z: Z, releve: 0.36, rangs: Math.round(lt * 1.4), epaisseur: 0.18, creux: 1.5, ...TUILES, murs: { l: w2 + 0.1, p: d2 + 0.1, y: yMur - y1, c: P.platre } });
         const lg = lt * 0.46;
         a.pignon(lg, 1.3, dt * 0.36, P.platre, { x: X, y: yR - 0.08, z: Z });
         deuxPans(a, lg + 0.5, dt * 0.38 + 0.4, 1.38, yR - 0.14, { x: X, z: Z });
@@ -1575,14 +1626,14 @@ export function construire(ctx) {
     const h0 = E0.h + sousToit(lt, (E1.D + 0.3) / ratio, 1.3, ratio, 1.7, 0.13, E0.W, E0.D);
     a.boite(E0.W, h0, E0.D, P.platre, { x: X, y: yS + h0 / 2, z: Z });
     fenetres(a, X, Z, yS + E0.h * 0.56, E0.W, E0.D, { par: 1 / 2.2 });
-    toitH(a, lt, (E1.D + 0.3) / ratio, 1.3, ratio, { x: X, y: yS + E0.h, z: Z, releve: 0.32, rangs: 16, epaisseur: 0.13, ...TUILES });
+    toitH(a, lt, (E1.D + 0.3) / ratio, 1.3, ratio, { rives: 0.2, x: X, y: yS + E0.h, z: Z, releve: 0.32, rangs: 16, epaisseur: 0.13, ...TUILES });
     hafu(a, X, Z + E0.D / 2 + 0.5, yS + E0.h + 0.15, 0, 2.6, 1.6, 2.0);
     const y1 = yS + E0.h + 1.2;
     const h1 = E1.h + sousToit(E1.W + 2.4, E1.D + 2.4, 1.5, 0.36, 1.7, 0.13, E1.W, E1.D);
     a.boite(E1.W, h1, E1.D, P.platre, { x: X, y: y1 + h1 / 2, z: Z });
     fenetres(a, X, Z, y1 + E1.h * 0.56, E1.W, E1.D, { par: 1 / 2.2 });
     lt = E1.W + 2.4;
-    toitH(a, lt, E1.D + 2.4, 1.5, 0.36, { x: X, y: y1 + E1.h, z: Z, releve: 0.36, rangs: 12, epaisseur: 0.13, ...TUILES });
+    toitH(a, lt, E1.D + 2.4, 1.5, 0.36, { rives: 0.2, x: X, y: y1 + E1.h, z: Z, releve: 0.36, rangs: 12, epaisseur: 0.13, ...TUILES });
     const yR = y1 + E1.h + 1.5, lg = lt * 0.44;
     a.pignon(lg, 0.95, (E1.D + 2.4) * 0.34, P.platre, { x: X, y: yR - 0.06, z: Z });
     deuxPans(a, lg + 0.4, (E1.D + 2.4) * 0.36 + 0.3, 1.0, yR - 0.1, { x: X, z: Z });

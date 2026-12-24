@@ -20,6 +20,7 @@ import { creerMonde, interactionsBancs, lisse, hasard, bruitDoux, surLaLigne } f
 import { panneau, trepied, PAPIER_PANNEAU } from './decor.js';
 import { MATIERES as M } from './textures.js';
 import { secretTrouve } from './tresors.js';
+import { cadreSaillant, mechesChaume, soubassement } from './assemblages.js';
 
 const PI = Math.PI;
 const TAN60 = Math.sqrt(3), SIN60 = Math.sqrt(3) / 2;
@@ -453,6 +454,7 @@ export const sortesNuit = (P) => ({ [P.shoji]: 'lumiere', [P.shojiCadre]: 'treil
 
 export function construire(ctx) {
   const { THREE, atelier, P, peinture } = ctx;
+  const DX = !!ctx.perso?.doux;   // (la balade V3, 2026-12-24 : les mèches du chaume, les cadres en saillie, les pierres du socle ; le style doux seulement)
   const objets = [];
   const monde = creerMonde({ terrain, cadre: dansLeCadre, profond: null, pente: 0.85 });
   const poser = (fin, x, z, o = {}) => objets.push({ fin, x, z, y: o.y ?? terrain(x, z), ry: o.ry || 0, ombre: o.ombre !== false, trait: o.trait !== false });
@@ -511,6 +513,7 @@ export function construire(ctx) {
     const dz0 = -0.85, dz1 = 0.85; // la porte (dans le mur long)
     // le socle de pierre (il descend dans le sol : sur une pente, la maison ne flotte pas)
     a.piece(new THREE.BoxGeometry(W + 0.5, 1.4, L + 0.5, Math.round(W * 1.6), 4, Math.round(L * 1.6)), P.pierre, { y: socle - 0.7, teinte: pierres });
+    if (DX) soubassement(a, [-w2 - 0.25, w2 + 0.25, -l2 - 0.25, l2 + 0.25], 0.02, socle - 0.03, [P.pierre, P.pierreFonce, '#b2ab9b'], { graine: graine * 7 });
     // les murs du rez-de-chaussée : les longs (est, ouest), les pignons (nord, sud) ; la porte coupe le mur de l'entrée
     const hm = murH - socle, ym = socle + hm / 2;
     for (const s of [-1, 1]) {
@@ -524,9 +527,11 @@ export function construire(ctx) {
     }
     // les poteaux (aux coins, et tous les deux mètres environ le long des murs longs), la poutre du bas des fenêtres
     const nP = Math.max(2, Math.round(L / 2.2));
+    // (V3 : entre les fenêtres, qui sont tous les 2,6 m ; à intervalles égaux, un poteau sur trois passait devant une fenêtre)
+    const zP = Array.from({ length: nP + 1 }, (_, k) => -l2 + 0.05 + ((L - 0.1) * k) / nP);
+    if (DX && !petite) { zP.length = 0; zP.push(-l2 + 0.05, l2 - 0.05); for (let z = -l2 + 2.7; z < l2 - 0.8; z += 2.6) zP.push(z); }
     for (const s of [-1, 1]) {
-      for (let k = 0; k <= nP; k++) {
-        const z = -l2 + 0.05 + ((L - 0.1) * k) / nP;
+      for (const z of zP) {
         if (s === sP && z > dz0 - 0.2 && z < dz1 + 0.2) continue;
         a.boite(0.2, hm - 0.02, 0.2, '#3e2f25', { x: s * (w2 - 0.01), y: ym - 0.01, z });
       }
@@ -541,10 +546,12 @@ export function construire(ctx) {
           if (s === sP && z > dz0 - 1.2 && z < dz1 + 1.2) continue;
           a.boite(0.05, 1.12, 1.62, '#3e2f25', { x: s * (w2 + 0.01), y: 1.62, z });
           shoji(a, 1.5, 1.0, 4, 3, { x: s * (w2 + 0.05), y: 1.62, z, ry: s * PI / 2 });
+          if (DX) cadreSaillant(a, 1.5, 1.0, { x: s * (w2 + 0.05), y: 1.62, z, ry: s * PI / 2 }, '#3e2f25');
         }
         for (const x of [-w2 + 1.5, w2 - 1.5]) {
           a.boite(1.62, 1.12, 0.05, '#3e2f25', { x, y: 1.62, z: s * (l2 + 0.01) });
           shoji(a, 1.5, 1.0, 4, 3, { x, y: 1.62, z: s * (l2 + 0.05), ry: s > 0 ? 0 : PI });
+          if (DX) cadreSaillant(a, 1.5, 1.0, { x, y: 1.62, z: s * (l2 + 0.05), ry: s > 0 ? 0 : PI }, '#3e2f25');
         }
       }
     }
@@ -574,6 +581,7 @@ export function construire(ctx) {
         if (lw < 0.6) continue;
         a.boite(lw + 0.12, h + 0.12, 0.05, '#3e2f25', { y, z: zf + s * 0.02 });
         shoji(a, lw, h, Math.max(2, Math.round(lw / 0.45)), 2, { y, z: zf + s * 0.06, ry: s > 0 ? 0 : PI });
+        if (DX) cadreSaillant(a, lw, h, { y, z: zf + s * 0.06, ry: s > 0 ? 0 : PI }, '#3e2f25', petite ? 0.07 : 0.13);
         // l'auvent sous la fenêtre (des planches en pente) et la poutre
         const la = largeurA(y - h / 2 - 0.12) * 2;
         a.boite(la, 0.16, 0.14, '#3e2f25', { y: y - h / 2 - 0.12, z: zf + s * 0.07 })
@@ -607,8 +615,26 @@ export function construire(ctx) {
         const u = (s * x) / (S / 2);
         if (y > 0) y += 0.05 * Math.sin(z * 0.85 + graine * 3) * Math.cos(x * 0.6 + graine) + 0.035 * Math.sin(z * 2.1 + x * 1.3 + graine * 5) + 0.07 * (1 - u * u) + 0.22 * lisse(0.72, 1, u);
         else y -= 0.1 * lisse(0.8, 1, u);
+        // (V3 : le bord des pignons s'arrondit, comme une paille tondue ; il était d'équerre)
+        if (DX) { const f = lisse(0.9, 1, Math.abs(z) / (Lr / 2)); y -= f * (y > 0 ? 0.13 : -0.05); }
         return [x, y, z];
       };
+      if (DX) {
+        // (le bloc est une grille : entre deux points, il est droit ; on lit sa hauteur sur ses cases, sinon les mèches y entraient par endroits)
+        const lire = (x, z, y0) => {
+          const gx = Math.max(0, Math.min(nS - 1e-6, ((x + S / 2) / S) * nS)), gz = Math.max(0, Math.min(nL - 1e-6, ((z + Lr / 2) / Lr) * nL)), i = Math.floor(gx), j = Math.floor(gz), fx = gx - i, fz = gz - j;
+          const h = (p, q) => bosses(-S / 2 + (p * S) / nS, y0, -Lr / 2 + (q * Lr) / nL)[1];
+          return Math.max((1 - fx) * ((1 - fz) * h(i, j) + fz * h(i, j + 1)) + fx * ((1 - fz) * h(i + 1, j) + fz * h(i + 1, j + 1)), -9);
+        };
+        mechesChaume(THREE, a, { S, Lr, s, graine: graine * 3 + s, pas: petite ? 0.95 : 1.3, dessus: (x, z) => lire(x, z, ep / 2), dessous: (x, z) => lire(x, z, -ep / 2),
+          teinte: (x, z, coupe) => {
+            if (coupe) return hasard(x * 3.7, z + graine) < 0.3 ? P.chaume : P.chaumeFonce;
+            // (la couleur du morceau de toit où elle est ; une sur sept, d'un autre âge)
+            const u = Math.floor(Math.floor(((x + S / 2) / S) * nS) / 2), v = Math.floor(Math.floor(((z + Lr / 2) / Lr) * nL) / 3), k = hasard(x * 1.9 + graine, z * 2.7);
+            const h = k < 0.14 ? k / 0.14 : hasard(u * 3.1 + s * 7 + graine, v * 1.7 + graine * 3);
+            return h < 0.18 ? P.chaumeClair : h > 0.85 ? P.chaumeFonce : P.chaume;
+          }, pose: { x: cx, y: cy, rz: -s * PI / 3 } });
+      }
       a.piece(new THREE.BoxGeometry(S, ep, Lr + (s > 0 ? 0.02 : 0), nS, 1, nL), P.chaume, { x: cx, y: cy, rz: -s * PI / 3, teinte, deformer: bosses });
     }
     // le faîtage : le chaume serré, deux perches de bois et, tous les 1,5 m, une paire de bâtons croisés qui les tient
