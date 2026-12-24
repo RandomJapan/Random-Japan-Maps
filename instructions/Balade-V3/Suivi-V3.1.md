@@ -170,7 +170,7 @@ Douze vues, comparées à une carte d'ombres très fine (8 192 points) :
 - Appareil sans profondeur inversée : l'ancien sens est gardé, c'est le bon pour lui.
 - Pieds, poteaux, escaliers, dessous de toits, arbres en pente : regardés de près, propres. Entrer sous un toit en marchant puis en courant, ressortir, tourner lentement à midi et en lumière rasante : aucun saut nouveau. Pluie, nuit, changement de qualité, retour après une autre appli : sains.
 - Nagoro : cinq positions sur cinq, puis une prise avec le vrai éditeur : l'ombre est là dès la première image. En Économie, l'alternance (une image sur deux) joue bien pendant la marche normale, dans le vrai jeu.
-- **Limite.** À Motonosumi, un panneau blanc en lumière rasante garde un grain fin. Il est plus léger que le voile gris de la V3, pas parfait.
+- **Limite.** En lumière très rasante, un mur blanc garde de fines rayures : le panneau de Motonosumi, le mur à droite de la petite porte de Himeji. En V3, ces mêmes murs étaient entièrement gris, à tort : c'est mieux, pas parfait.
 
 **Le petit toit de Himeji.** Confirmé : chez les visiteurs il était en travers, et le battant ouvert passait dedans. Il est tourné et mis à la hauteur du style doux. Passage, barrières et trajets : identiques. Le plan de caméra passe toujours sous la porte et voit le donjon.
 
@@ -317,7 +317,7 @@ Rien ne ralentit avec le temps. La pause (un dixième de seconde) tombe vers 1 m
 - **Safari sur iPhone.** Le plus gros risque de la V3.1 : trois ouvriers et une réserve sur l'appareil, jamais essayés là, avec une page qui prend plus de mémoire à l'ouverture. Des filets existent (la page refait tout elle-même), mais ils n'ont été joués que sur Edge.
 - **L'ouverture depuis le vrai site**, avec son réseau et son cache : elle ne se mesure qu'une fois en ligne (`ouverture_site.py`).
 - **Les sons à l'oreille** : contrôlés par programme seulement.
-- Isaniwa en Élevé (grésillement), le panneau blanc de Motonosumi : améliorations pour la V4.
+- Isaniwa en Élevé (grésillement), les murs blancs en lumière rasante (Motonosumi, Himeji) : améliorations pour la V4.
 - Les battants de Himeji que les visiteurs traversent : à toi de dire si je les rends solides.
 
 ## Recommandation sur la mise en ligne
