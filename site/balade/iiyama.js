@@ -428,7 +428,7 @@ export function construire(ctx) {
   const PIERRE = '#8e8c84', PIERRE2 = '#7c7a73', PIERRE3 = '#a09d94';
   // (une lueur d'ambre : la niche d'une lanterne de neige, le dedans d'un kamakura ; le jour, une ombre chaude ; la nuit, elle s'allume)
   const AMBRE = '#d9a860', DEDANS_K = '#e6eaf2';
-  const outils = { THREE, P, NEIGE, TAILLEE, OMBRE, AMBRE, DEDANS_K, hasard };
+  const outils = { THREE, P, NEIGE, TAILLEE, OMBRE, AMBRE, DEDANS_K, hasard, doux: !!ctx.perso?.doux };
   // les lanternes de neige (雪灯ろう) : posées au fil du décor, allumées la nuit ; x, y (le pied), z, cap (vers où s'ouvre la niche)
   const LANTERNES = [];
   const lanterne = (x, z, cap = 0, o = {}) => {
@@ -2082,11 +2082,28 @@ function kamakura(o, a, K, y, porte = 0.56, hp = 1.5, vide = false) {
 }
 
 // ---------------------------------------------------------------- Les sculptures de neige (éclairées la nuit : « illumine »)
+/**
+ * Le pied d'une sculpture (V3, le style doux) : la neige qu'on a taillée est tombée là, en petits blocs bleutés contre la base ; sans eux, le blanc de la
+ * sculpture et celui du sol ne se séparaient pas. Autour d'une ellipse (rx, rz) du repère R ; n blocs, pas plus de 16 cm de haut.
+ */
+function eclatsPied(o, a, R, Y, rx, rz, n, graine, { t0 = 0, t1 = 2 * Math.PI } = {}) {
+  if (!o.doux) return;
+  const tons = [o.OMBRE, '#bfcfe6', o.TAILLEE];
+  for (let k = 0; k < n; k++) {
+    const t = t0 + ((t1 - t0) * (k + 0.7 * o.hasard(k, graine))) / n, r = 0.12 + 0.13 * o.hasard(graine, k + 5), q = R(Math.cos(t) * rx, 0, Math.sin(t) * rz);
+    a.rocher(q.x, Y + r * 0.2, q.z, r, tons[k % 3], { sx: 1.35, sy: 0.75, nuance: 0.03, trait: false });
+  }
+}
 /** Le grand dragon qui monte des vagues (昇り龍), vu de profil, la tête à l'ouest : vingt mètres de long ; X, Z : son milieu, Y : le sol ; sa face au sud. */
 function sculptureDragon(o, a, X, Y, Z) {
   const { THREE, TAILLEE, OMBRE } = o, S = { sorte: 'illumine', nuance: 0.025 }, PI = Math.PI, B = Y + 0.95;
   // le socle : un long banc de neige au dessus inégal
   a.piece(new THREE.BoxGeometry(20.4, 1.1, 4.6, 20, 1, 5), TAILLEE, { ...S, x: X, y: Y + 0.45, z: Z, deformer: (x, y, z) => (y > 0 ? [x, y + 0.14 * Math.sin(x * 0.9) * Math.cos(z * 1.3) + 0.22 * (1 - (z / 2.3) ** 2), z] : [x, y, z]) });
+  // (V3, le style doux : le fond de la frise en neige à l'ombre, pour que les vagues se lisent ; une moulure en haut, les éclats de la taille au pied)
+  if (o.doux) {
+    a.boite(19.9, 0.86, 0.05, '#b3c6e2', { ...S, x: X, y: Y + 0.42, z: Z + 2.292, trait: false });
+    for (let k = 0; k < 44; k++) { const r = 0.1 + 0.12 * o.hasard(k, 9.1); a.rocher(X - 10.1 + 20.2 * ((k + 0.6 * o.hasard(k, 3.7)) / 44), Y + r * 0.2, Z + 2.5 + 0.16 * o.hasard(k, 5.3), r, [OMBRE, '#bfcfe6', TAILLEE][k % 3], { sx: 1.35, sy: 0.75, nuance: 0.03, trait: false }); }
+  }
   // les vagues, sur sa face : deux rangs d'arcs qui se chevauchent (le motif des vagues, 青海波)
   for (let k = 0; k < 13; k++) {
     const x = X - 9.2 + k * 1.53;
@@ -2126,6 +2143,7 @@ function sculptureDragon(o, a, X, Y, Z) {
 function sculptureVieux(o, a, R, Y) {
   const { THREE, TAILLEE, OMBRE } = o, S = { sorte: 'illumine', nuance: 0.025 }, PI = Math.PI;
   a.ovale(1, TAILLEE, R(0, Y + 0.3, 0, { ...S, sx: 2.6, sy: 0.6, sz: 2.05 }), 12);
+  eclatsPied(o, a, R, Y, 2.42, 1.95, 22, 1.7);
   a.ovale(1.12, TAILLEE, R(0.45, Y + 1.72, 0, { ...S, sy: 1.08, sz: 0.96 }), 14);
   // le nez, les sourcils broussailleux, les yeux plissés (deux creux d'ombre), la moustache et la barbiche
   a.cone(0.2, 0.62, 6, TAILLEE, R(0.45, Y + 1.72, 1.2, { ...S, rx: PI / 2 }));
@@ -2147,6 +2165,7 @@ function sculptureVieux(o, a, R, Y) {
 function sculptureJizo(o, a, R, Y) {
   const { THREE, TAILLEE, OMBRE } = o, S = { sorte: 'illumine', nuance: 0.025 }, PI = Math.PI, V = (r, h) => new THREE.Vector2(r, h);
   a.boite(7.6, 0.55, 3.4, TAILLEE, R(0, Y + 0.22, 0, S));
+  if (o.doux) for (let k = 0; k < 20; k++) { const r = 0.1 + 0.1 * o.hasard(k, 2.9), q = R(-3.8 + 7.6 * ((k + 0.6 * o.hasard(k, 8.1)) / 20), 0, 1.78 + 0.1 * o.hasard(k, 6.6)); a.rocher(q.x, Y + r * 0.2, q.z, r, [OMBRE, '#bfcfe6', TAILLEE][k % 3], { sx: 1.35, sy: 0.75, nuance: 0.03, trait: false }); }
   for (let k = 0; k < 6; k++) {
     const x = -3.05 + k * 1.22, z = 0.25 * Math.sin(k * 1.3), e = 0.92 + 0.14 * ((k * 0.618) % 1), y = Y + 0.48;
     a.piece(new THREE.LatheGeometry([V(0.5 * e, 0), V(0.53 * e, 0.45 * e), V(0.44 * e, 1.05 * e), V(0.33 * e, 1.42 * e), V(0.2 * e, 1.56 * e)], 10), TAILLEE, R(x, y, z, S));
@@ -2164,6 +2183,7 @@ function sculptureJizo(o, a, R, Y) {
 function sculptureLapin(o, a, R, Y) {
   const { TAILLEE } = o, S = { sorte: 'illumine', nuance: 0.025 };
   a.ovale(1, TAILLEE, R(0, Y + 0.55, 0, { ...S, sx: 1.3, sy: 1.25, sz: 2.05 }), 16);
+  eclatsPied(o, a, R, Y, 1.3, 2.02, 20, 4.3);
   for (const s of [-1, 1]) {
     a.ovale(0.5, '#3f8a4a', R(s * 0.42, Y + 1.72, 0.35, { sx: 0.5, sy: 0.12, sz: 1.7, rx: -0.42, ry: s * 0.16 }), 10);
     a.boule(0.14, '#c8372d', R(s * 0.6, Y + 1.15, 1.6), 1);

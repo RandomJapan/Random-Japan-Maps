@@ -223,3 +223,128 @@ export function cadreSaillant(a, l, h, o, c, creux = 0.11, ep = 0.1) {
   });
   return a;
 }
+
+/**
+ * La finition d'une maison de boutique à deux pans (Udo, Yakushima, Motonosumi : la même, la façade vers +z, le faîte le long de x), dans son repère R :
+ * le bout rond des rangs de tuiles aux deux avant-toits, une planchette au-dessus de l'enseigne ; et, sur chaque pignon qu'on voit (cotes : 1, -1), des pierres
+ * au pied du mur, les couvre-joints des planches et leur lisse, la poutre, les poteaux et la traverse du pignon, sa petite grille, les bouts des pannes sous le
+ * débord, la fleur de bois au faîte (懸魚), une fenêtre en retrait sous son auvent (sauf fenetres: false). W, D, F, HW, RH, EV, VG, EP : ceux de la maison.
+ */
+export function finirMaison(a, R, W, D, F, { HW, RH, EV, VG, EP, bois, boisClair, tuile, tuileFonce, vitre, pierres, cotes = [1, -1], fenetres = true, graine = 0 }) {
+  const ang = Math.atan2(RH, D / 2), co = Math.cos(ang), larg = W + 2 * VG, yb = (z) => F + HW + RH * (1 - Math.abs(z) / (D / 2)), ze = D / 2 + EV;
+  a.niveau(3, () => {
+    for (const s of [1, -1]) for (let x = -larg / 2 + 0.16; x < larg / 2 - 0.1; x += 0.3) a.cylindre(0.068, 0.068, 0.05, 6, tuile, R(x, yb(ze) + EP / co + 0.018, s * (ze + 0.05), { rx: PI / 2, trait: false }));
+    a.boite(3.56, 0.045, 0.17, bois, R(0, F + 2.645, D / 2 + 0.075));
+  });
+  for (const u of cotes) {
+    // (le mur du pignon, vu de dehors : h le long du mur, y, e devant lui)
+    const M = (h, y, e, q) => R(u * (W / 2 + e), y, -u * h, { ry: (u * PI) / 2, ...q });
+    soubassement(a, [-W / 2, W / 2, -D / 2, D / 2], F - 0.17, 0.4, pierres, { cotes: u > 0 ? 'e' : 'o', avance: 0.15, R, graine });
+    a.boite(D - 0.24, 0.2, 0.09, bois, M(0, F + HW + 0.02, 0.005)).boite(3.1, 0.13, 0.07, bois, M(0, F + HW + 0.72, 0.005));
+    for (const h of [-0.62, 0.62]) a.boite(0.13, 0.62, 0.08, bois, M(h, F + HW + 0.39, 0.002));
+    a.boite(0.13, RH - 0.98, 0.08, bois, M(0, F + HW + 0.785 + (RH - 0.98) / 2, 0.002));
+    a.boite(0.9, 0.4, 0.03, '#3a322c', M(0, F + HW + 0.4, 0, { trait: false }));
+    for (const h of [0, -D * 0.27, D * 0.27]) a.boite(0.15, 0.17, VG + 0.1, bois, M(h, yb(h) - 0.075, VG / 2 - 0.07));
+    a.niveau(3, () => {
+      for (let k = 0; k < 6; k++) a.boite(0.045, 0.4, 0.04, boisClair, M(-0.4 + k * 0.16, F + HW + 0.4, 0.03, { trait: false }));
+      for (let h = -D / 2 + 0.55; h < D / 2 - 0.4; h += 0.62) a.boite(0.055, 0.66, 0.03, bois, M(h, F + 0.55, 0.03, { trait: false }));
+      a.boite(D - 0.34, 0.075, 0.08, bois, M(0, F + 0.915, 0.025));
+      a.cylindre(0.17, 0.12, 0.05, 6, bois, M(0, F + HW + RH - 0.1, VG + 0.075, { rx: PI / 2 }));
+    });
+    if (fenetres) fenetreCreuse(a, M, -0.35, F + 1.72, 1.7, 0.86, { c: bois, vitre, n: 4, haut: 0, auvent: tuileFonce, creux: 0.1 });
+  }
+  return a;
+}
+
+/**
+ * La face sur la rue d'un immeuble (dogo.js, immeuble : Dōgo et la rue d'Isaniwa), bâtie travée par travée au lieu de deux planches lisses.
+ * F : sa face (faceDe), B : son emprise, vers : le côté ; etages, n : les rangs et les travées de fenêtres du haut (les mêmes places qu'en « encre »).
+ * En bas, un rang de pierres, une porte en retrait sous son noren, et de chaque côté des travées de 2 à 2,6 m : une claire-voie de bois (格子), une vitrine,
+ * un rideau de fer, ou des planches à couvre-joints ; un auvent penché, ses chevrons et le bout rond de ses tuiles. En haut, des fenêtres en retrait dans
+ * leur cadre, leur meneau et leur appui, un bandeau à chaque étage, un garde-corps ou un climatiseur ici et là. Rien ne sort de plus de 14 cm entre 20 cm et 2 m du sol : on marche à 30 cm du mur.
+ */
+export function facadeImmeuble(k, a, F, B, vers, etages, n, moderne, graine) {
+  const { P, BOIS, BOIS_C, BOIS_CLAIR, TUILE, TUILE2, TUILE_B, NOIR, PIERRE, PIERRE_F, GRANIT_F } = k, large = F.l, h0 = (i, j) => hasard(graine * 1.7 + i, j * 2.3 + 0.4);
+  const cadre = moderne ? '#5d5a57' : BOIS, ALU = '#a9adb0', uP = (hasard(graine, 13) - 0.5) * large * 0.4, xp = 0.95;
+  const NORENS = ['#2c3e66', '#8a3a2e', '#4a6a3a', '#5a4a72', '#b8743a'], noren = NORENS[Math.floor(h0(1, 5) * NORENS.length)];
+  // les étages : la baie, son cadre, son appui
+  const lf = large / n - 1.0;
+  for (let e = 0; e < etages; e++) {
+    const y = 4.4 + e * 2.9;
+    for (let i = 0; i < n; i++) {
+      const u = (i - (n - 1) / 2) * (large / n), vitre = hasard(graine + i, e + 9) > 0.3 ? P.shoji : P.vitreVille;
+      a.boite(lf, 1.42, 0.05, vitre, F(u, y, 0.012, { trait: false }));
+      for (const s of [-1, 1]) a.boite(0.1, 1.6, 0.17, cadre, F(u + s * (lf / 2 + 0.03), y, 0.065));
+      a.boite(lf + 0.16, 0.1, 0.18, cadre, F(u, y + 0.75, 0.07)).boite(lf + 0.34, 0.08, 0.26, moderne ? GRANIT_F : BOIS_C, F(u, y - 0.78, 0.1));
+      a.niveau(3, () => {
+        const m = lf > 2.2 ? 3 : 2;
+        for (let j = 1; j < m; j++) a.boite(0.05, 1.4, 0.05, cadre, F(u - lf / 2 + (j * lf) / m, y, 0.045, { trait: false }));
+        const g = h0(i + 3, e + 11);
+        if (!moderne && g > 0.45) {
+          // (le garde-corps : deux lisses et ses barreaux)
+          for (const [yy, ep] of [[-0.18, 0.06], [-0.62, 0.05]]) a.boite(lf + 0.3, ep, 0.05, BOIS_C, F(u, y + yy, 0.215, { trait: false }));
+          a.niveau(1, () => { for (let j = 0, q = Math.round(lf / 0.32); j <= q; j++) a.boite(0.035, 0.5, 0.035, BOIS_C, F(u - lf / 2 + (j * lf) / q, y - 0.42, 0.215, { trait: false })); });
+        } else if (moderne && g > 0.62) {
+          // (le climatiseur, sur ses deux équerres)
+          a.boite(0.78, 0.56, 0.3, '#dcd9d0', F(u + lf * 0.2, y - 1.17, 0.2)).cylindre(0.2, 0.2, 0.02, 10, '#8f9296', F(u + lf * 0.2 - 0.12, y - 1.17, 0.352, { rx: PI / 2, trait: false }));
+        }
+      });
+    }
+    if (e) a.boite(large - 0.04, 0.12, 0.09, moderne ? GRANIT_F : BOIS, F(0, y - 1.42, 0.027));
+  }
+  a.boite(large - 0.04, 0.14, 0.1, moderne ? GRANIT_F : BOIS, F(0, 3.42, 0.035));
+  // le bas : le fond des travées, les pierres du pied (sauf devant la porte)
+  // (chaque pièce a sa profondeur derrière et son bout au coin : à la même place, deux faces de deux couleurs scintillent)
+  a.boite(large - 0.15, 3.0, 0.05, moderne ? '#8f8a80' : BOIS_C, F(0, 1.55, 0.013, { nuance: 0.03 }));
+  soubassement(a, B, -0.04, 0.38, [PIERRE_F, PIERRE, '#a39c90'], { cotes: vers, avance: 0.13, sauf: (c, u) => Math.abs(u - uP) < xp + 0.35, graine });
+  // la porte : ses montants, son linteau, une marche, son noren à trois pans
+  a.boite(1.7, 2.2, 0.03, moderne ? P.vitreVille : P.shoji, F(uP, 1.12, 0.045, { trait: false }));
+  for (const s of [-1, 1]) a.boite(0.15, 2.4, 0.15, cadre, F(uP + s * 0.92, 1.18, 0.065));
+  a.boite(2.1, 0.16, 0.22, cadre, F(uP, 2.4, 0.1)).boite(2.0, 0.07, 0.22, GRANIT_F, F(uP, 0.025, 0.12));
+  for (let j = 0; j < 3; j++) a.boite(0.53, 0.52, 0.015, noren, F(uP + (j - 1) * 0.56, 2.05, 0.165, { trait: false }));
+  a.niveau(3, () => {
+    a.boite(0.05, 2.1, 0.045, cadre, F(uP, 1.1, 0.06, { trait: false }));
+    for (const s of [-1, 1]) for (const yy of [0.55, 1.05, 1.5]) a.boite(0.8, 0.035, 0.03, cadre, F(uP + s * 0.42, yy, 0.062, { trait: false }));
+    a.cylindre(0.09, 0.09, 0.012, 10, '#f4efe2', F(uP, 2.06, 0.176, { rx: PI / 2, trait: false }));
+  });
+  // les travées, de la porte aux deux bouts
+  for (const [u0, u1] of [[-large / 2 + 0.12, uP - 1.06], [uP + 1.06, large / 2 - 0.12]]) {
+    const L = u1 - u0;
+    if (L < 1.1) continue;
+    const q = Math.max(1, Math.round(L / 2.3)), l = L / q;
+    for (let j = 0; j <= q; j++) a.boite(0.14, 2.9, 0.15, cadre, F(u0 + j * l, 1.5, 0.057));
+    for (let j = 0; j < q; j++) {
+      const u = u0 + (j + 0.5) * l, b = l - 0.2, g = h0(j + (u0 > uP ? 9 : 0), 3);
+      if (g < (moderne ? 0.2 : 0.5)) {
+        // (la claire-voie : le papier derrière, des barreaux serrés, une lisse en bas et en haut)
+        a.boite(b, 1.35, 0.03, P.shoji, F(u, 1.52, 0.04, { trait: false }));
+        a.boite(b, 0.1, 0.12, cadre, F(u, 2.25, 0.06)).boite(b, 0.1, 0.11, cadre, F(u, 0.8, 0.055));
+        a.niveau(1, () => { for (let i = 0, m = Math.round(b / 0.15); i <= m; i++) a.boite(0.055, 1.4, 0.05, cadre, F(u - b / 2 + 0.03 + (i * (b - 0.06)) / m, 1.52, 0.082, { trait: false })); });
+        a.niveau(2, () => { for (let i = 0, m = Math.max(3, Math.round(b / 0.36)); i < m; i++) a.boite((0.4 * b) / m, 1.4, 0.05, cadre, F(u - b / 2 + (b * (i + 0.5)) / m, 1.52, 0.082, { trait: false })); });
+      } else if (g < (moderne ? 0.62 : 0.68)) {
+        // (la vitrine : la glace, son cadre, sa tablette)
+        a.boite(b, 1.62, 0.03, P.vitreVille, F(u, 1.5, 0.04, { trait: false })).boite(b, 0.12, 0.12, cadre, F(u, 2.37, 0.06)).boite(b, 0.09, 0.115, cadre, F(u, 0.64, 0.058));
+        a.niveau(3, () => a.boite(0.06, 1.62, 0.05, cadre, F(u, 1.5, 0.06, { trait: false })));
+      } else if (moderne) {
+        // (le rideau de fer : ses lames, son coffre)
+        a.boite(b, 2.2, 0.05, ALU, F(u, 1.45, 0.045, { trait: false })).boite(b, 0.26, 0.16, '#8f9296', F(u, 2.62, 0.08));
+        a.niveau(3, () => { for (let i = 0; i < 9; i++) a.boite(b, 0.03, 0.03, '#94989b', F(u, 0.5 + i * 0.23, 0.075, { trait: false })); });
+      } else {
+        // (des planches, leurs couvre-joints, une lisse)
+        a.boite(b, 0.09, 0.09, cadre, F(u, 1.05, 0.055)).boite(b, 0.09, 0.09, cadre, F(u, 2.4, 0.055));
+        a.niveau(3, () => { for (let i = 1, m = Math.round(b / 0.36); i < m; i++) a.boite(0.05, 2.5, 0.035, cadre, F(u - b / 2 + (i * b) / m, 1.6, 0.05, { trait: false })); });
+      }
+    }
+  }
+  // l'auvent, penché, ses chevrons, ses tuiles de rive (sa hauteur varie d'un immeuble à l'autre, comme en « encre »)
+  const ya = 3.12 + (hasard(graine, 17) - 0.5) * 0.09, ang = 0.24, d = 1.0, la = large - 0.2;
+  a.boite(la, 0.09, d + 0.06, moderne ? NOIR : TUILE, F(0, ya, 0.45, { rx: ang, nuance: 0.03 })).boite(la + 0.05, 0.11, 0.07, moderne ? '#4a474c' : TUILE_B, F(0, ya - 0.12, 0.965, { rx: ang }));
+  a.niveau(1, () => {
+    for (let i = 0, m = Math.round(la / 1.05); i <= m; i++) a.boite(0.09, 0.1, d - 0.08, moderne ? '#5d5a57' : BOIS_CLAIR, F(-la / 2 + 0.12 + (i * (la - 0.24)) / m, ya - 0.09, 0.42, { rx: ang, trait: false }));
+    if (!moderne) for (let i = 0, m = Math.round(la / 0.34); i <= m; i++) {
+      const u = -la / 2 + 0.1 + (i * (la - 0.2)) / m;
+      a.boite(0.1, 0.045, d, TUILE2, F(u, ya + 0.063, 0.455, { rx: ang, trait: false })).cylindre(0.062, 0.062, 0.04, 6, TUILE2, F(u, ya - 0.057, 1.0, { rx: PI / 2, trait: false }));
+    }
+  });
+  return a;
+}

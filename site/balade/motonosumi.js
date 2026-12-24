@@ -18,6 +18,7 @@
 import { creerMonde, interactionsBancs, lisse, hasard, bruitDoux, dansPoly, auBordPoly } from './monde.js';
 import { panneau, PAPIER_PANNEAU } from './decor.js';
 import { MATIERES as M } from './textures.js';
+import { finirMaison } from './assemblages.js';
 import { secretTrouve } from './tresors.js';
 
 const PI = Math.PI;
@@ -494,7 +495,16 @@ export function construire(ctx) {
             .cylindre(0.098, 0.098, 0.2 + y - yp, 8, P.noir, { x: px, y: (yp + y + 0.2) / 2, z: pz });
           monde.cercle(px, pz, 0.36);
         }
-        a.boite(2 * D_PILIER + 0.62, 0.12, 0.17, ROUGE, { x, y: y + H + 0.06, z, ry: ang })
+        if (ctx.perso?.doux) {
+          // (V3 : chaque torii un peu à lui, son vermillon plus ou moins passé, son linteau coiffé d'une planche sombre qui dépasse d'une longueur à elle, les
+          // coins de la traverse et le bout de la traverse au-delà des piliers : assemblé, pas coupé dans du carton)
+          const g = hasard(j * 3.1, 7.7), o = (u, h, e) => ({ ...e, x: x + c * u, y: y + h, z: z - sn * u, ry: ang });
+          a.boite(2 * D_PILIER + 0.62, 0.12, 0.17, ROUGE, o(0, H + 0.06, { nuance: 0.09 }));
+          a.boite(2 * D_PILIER + 0.66 + 0.05 * (j % 3), 0.045, 0.23, j % 4 ? '#8f2f22' : '#7a2a20', o(0, H + 0.1415, { nuance: 0.05 }));
+          a.boite(2 * D_PILIER + 0.42 + 0.05 * (j % 2), 0.09 + 0.012 * g, 0.08, ROUGE_F, o(0, H - 0.4, { nuance: 0.09 }));
+          a.niveau(3, () => { for (const u of [-1, 1]) a.boite(0.09, 0.05, 0.13, '#8f2f22', o(u * (D_PILIER - 0.095), H - 0.335, { trait: false })).cylindre(0.108, 0.108, 0.035, 8, '#3a322e', o(u * D_PILIER, 0.21, { trait: false })); });
+          a.boite(0.07, 0.3, 0.07, ROUGE, o(0, H - 0.2));
+        } else a.boite(2 * D_PILIER + 0.62, 0.12, 0.17, ROUGE, { x, y: y + H + 0.06, z, ry: ang })
           .boite(2 * D_PILIER + 0.3, 0.09, 0.08, ROUGE_F, { x, y: y + H - 0.4, z, ry: ang })
           .boite(0.07, 0.3, 0.07, ROUGE, { x, y: y + H - 0.2, z, ry: ang });
         if (j % 3 === 1) plaques.push([x - c * (D_PILIER + 0.075), y + 1.35, z + sn * (D_PILIER + 0.075), ang]);
@@ -1070,6 +1080,7 @@ export function construire(ctx) {
       }
       // dedans : la lumière des deux tubes du plafond (la nuit, ils s'allument)
       for (const u of [-1, 1]) a.boite(0.09, 0.035, 2.6, '#fff8ea', R(u * 1.0, F + HW - 0.07, -0.3, { sorte: 'lumiere', trait: false }));
+      if (ctx.perso?.doux) finirMaison(a, R, W, D, F, { HW, RH, EV, VG, EP, bois: P.boisFonce, boisClair: P.bois, tuile: TUILE2, tuileFonce: TUILE_F, vitre: VITRE, pierres: [P.pierreFonce, P.pierre, '#a39c90'], cotes: o.pignons, fenetres: !o.ouverte });
       return { F, xin };
     };
     /** Un distributeur de boissons (自動販売機), dans le repère R, sa face vers +z : la vitrine éclairée et ses bouteilles, les
@@ -1092,7 +1103,7 @@ export function construire(ctx) {
     // la boutique : l'enseigne de bois clair ; dedans, les étagères de souvenirs le long des murs, la table du milieu, la caisse
     {
       const B = BOUTIQUE, W = B.p, D = B.l, R = repere(B.x, B.z, PI / 2);
-      const { F, xin } = maison(ab, R, W, D, y, { sol: '#cfc6b4', enseigne: { texte: '元乃隅売店', fond: '#dcbf92', encre: '#2a2420' } });
+      const { F, xin } = maison(ab, R, W, D, y, { sol: '#cfc6b4', enseigne: { texte: '元乃隅売店', fond: '#dcbf92', encre: '#2a2420' }, pignons: [1] });
       const etagere = (x0, x1, z0, sens) => {
         // (une rangée d'étagères contre un mur : les montants, quatre planches, les boîtes de souvenirs de toutes les couleurs)
         const zm = z0 + sens * 0.2;
@@ -1132,7 +1143,7 @@ export function construire(ctx) {
     // à glaces, le tableau du menu ; dehors, le banc rouge sous son ombrelle, la grande glace en plastique, le drapeau
     {
       const B = CAFE, W = B.p, D = B.l, R = repere(B.x, B.z, PI / 2);
-      const { F, xin } = maison(ac, R, W, D, y, { sol: '#b9a68a', cafe: true, enseigne: { texte: '漁火庵', fond: '#4a3424', encre: '#f2e2c0' } });
+      const { F, xin } = maison(ac, R, W, D, y, { sol: '#b9a68a', cafe: true, enseigne: { texte: '漁火庵', fond: '#4a3424', encre: '#f2e2c0' }, pignons: [-1] });
       for (const [x, z] of [[-1.3, -0.4], [1.3, -0.9]]) {
         ac.cylindre(0.42, 0.42, 0.04, 14, P.bois, R(x, F + 0.74, z, { trait: false })).cylindre(0.05, 0.06, 0.72, 6, P.boisFonce, R(x, F + 0.37, z, { trait: false }));
         for (const u of [-1, 1]) ac.cylindre(0.17, 0.17, 0.04, 10, '#c8402c', R(x + u * 0.62, F + 0.45, z, { trait: false })).cylindre(0.03, 0.03, 0.43, 5, P.boisFonce, R(x + u * 0.62, F + 0.215, z, { trait: false }));

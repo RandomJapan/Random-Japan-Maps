@@ -28,6 +28,32 @@ Point de comparaison : 27008e3. Toutes les mesures viennent du PC du propriétai
 - **Fausse alerte du kit.** Le grand groupe de faces de Tsubosaka (−35,38 ; 24,7 ; 48,6) est le dessous du socle du Bouddha couché, posé au sol : personne ne peut le voir.
 - **Reste.** Assemblages des poutres rouges et retraits verts d'Isaniwa ; conduites et vapeur de Beppu ; tablier du pont de Nagoro.
 
+## Lot 3 : Himeji et Gokayama (fait, 4f888b3)
+
+- **Himeji.** Tuiles rondes en relief au bord des toits proches, dés de pierre sous les piliers, porte ferrée, butées du pont. Le petit toit de la porte est remis dans le bon sens (il était tourné d'un quart de tour et traversait les battants) ; les battants ouverts arrêtent enfin le voyageur.
+- **Gokayama.** Chaume par mèches au bord et aux pignons, fenêtres en retrait, rang de pierres au pied. Les fortes pentes sont gardées.
+- **Essai refusé.** Le chaume en grosses mèches sur toute la pente ressemblait à des écailles de poisson, surtout sous la neige.
+- **Prouvé.** Style des visiteurs : 0 différence dans les deux lieux. Himeji : 21 toits, 0 qui flotte. Faces superposées dans les zones changées : 0. Triangles ajoutés de près : Himeji 75 000, Gokayama 22 000.
+- **Reste.** Trois cases de Gokayama où une pierre de socle frôle le pied (37 cm de haut).
+
+## Lot 4 : les dix autres lieux (fait)
+
+| Lieu | Changement ou constat |
+|---|---|
+| Dōgo, rue d'Isaniwa | Façades refaites travée par travée : claires-voies, vitrines, rideaux de fer, porte et noren, fenêtres dans leur cadre, garde-corps, auvents penchés. Elles étaient deux planches lisses |
+| Udo, Motonosumi, Yakushima | Pignons des boutiques : poutres, fenêtre sous son auvent, pierres au pied, bouts des tuiles |
+| Motonosumi | Les torii de la ligne : linteau coiffé d'une planche sombre, coins de la traverse, longueurs un peu différentes. Leurs deux pieds descendent déjà 12 cm sous le sol en pente |
+| Aogashima | Pierres claires au bord des sentiers et de la route ; les réflecteurs orange luisent la nuit |
+| Trente Bouddhas | Pierre plus claire pour les gardiens, le torii et les bouddhas ; une dalle claire sous les gardiens. L'ambiance sombre est gardée |
+| Iiyama | Fond bleuté derrière les vagues du dragon, éclats de neige au pied des sculptures |
+| Tottori | Gare du bas du télésiège : pied de béton, gouttières, bouts des pannes, cadre de porte |
+| Takachiho, Kinkaku-ji | **Rien à changer.** Pied des falaises vu de la barque, pilotis et reflet vus en Élevé et en Économie : sains |
+
+- **Prouvé.** Style des visiteurs : 0 différence dans les lieux touchés. Toits qui flottent : 0 à Dōgo, Udo, Yakushima et Motonosumi. « On marche dans quelque chose » : rien de nouveau dans six lieux sur huit ; à Aogashima un point de deux cases, aux Trente Bouddhas un point d'une case, à regarder.
+- **Coût.** Carte graphique de ce PC, écran de téléphone : Dōgo ×1,10 (la place) et ×0,96 (la rue), Isaniwa ×1,01, Udo ×1,02, Himeji ×0,98, Gokayama ×1,09 ; en Économie, 19 à 33 % de moins que la V2 en Élevé. Dōgo était à ×1,13 avant l'allègement.
+- **Les onze accès du kit.** Tous rejoués dans leur vrai état avec le nouvel outil `outils/balade/acces.py` : 11 sur 11 atteints. À Tottori, il fallait des mailles de 15 cm pour trouver l'entrée de la cuisine.
+
 ## Journal
 
 - 24/12/2026 : lots 1 et 2 faits sur la branche `balade-v3`, rien en ligne. Prochaine étape : Himeji et Gokayama, puis les dix autres lieux.
+- 24/12/2026 : lots 3 et 4 faits sur la branche `balade-v3`, rien en ligne. Prochaine étape : les intersections et les surfaces (lot 5), puis les finitions de la V2.

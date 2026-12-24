@@ -2392,6 +2392,22 @@ function creerTelesiege(ctx, { monde, poser, ecrire, morceau, murRect, bancs, lu
       a.boite(0.14, HS - 0.08, 0.035, TOLE_L2, { x, y: F + (HS - 0.08) / 2, z: G.z1 + 0.018, trait: false });
       a.boite(0.14, HN - 0.08, 0.035, TOLE_L2, { x, y: F + (HN - 0.08) / 2, z: G.z0 - 0.018, trait: false });
     }
+    // (V3, le style doux : son pied de béton hors du sable, la bavette de zinc au-dessus, les gouttières et leurs descentes, les pannes sous le toit)
+    if (ctx.perso?.doux) {
+      const Z0 = [[G.z0 - 0.02, 61.5], [66.5, 73.9], [78.1, G.z1 + 0.02]];
+      for (const [z0, z1] of Z0) a.boite(0.1, 0.5, z1 - z0, BETON, { x: G.x0 - 0.05, y: F + 0.205, z: (z0 + z1) / 2, nuance: 0.05 }).boite(0.13, 0.035, z1 - z0, ACIER, { x: G.x0 - 0.055, y: F + 0.465, z: (z0 + z1) / 2, trait: false });
+      for (const [z, s, h] of [[G.z0, -1, HN], [G.z1, 1, HS]]) {
+        a.boite(G.x1 - G.x0 + 0.16, 0.5, 0.1, BETON, { x: xm, y: F + 0.2, z: z + s * 0.05, nuance: 0.05 }).boite(G.x1 - G.x0 + 0.18, 0.035, 0.13, ACIER, { x: xm, y: F + 0.465, z: z + s * 0.055, trait: false });
+        const yg = F + h - (s < 0 ? 0.3 : 0.28), zg = z + s * (s < 0 ? 0.6 : 0.8);
+        a.baton([G.x0 - 0.55, yg, zg], [G.x1 + 0.55, yg, zg], 0.075, ACIER_F, 7);
+        a.niveau(3, () => { for (const x of [G.x0 + 0.35, G.x1 - 0.35]) a.tube([[x, yg - 0.04, zg], [x, yg - 0.3, z + s * 0.35], [x, yg - 0.62, z + s * 0.09], [x, F + 0.5, z + s * 0.09]], 0.05, ACIER_F, { pas: 9, cotes: 6 }); });
+      }
+      // (les bouts des pannes, sous la rive du pignon de l'ouest)
+      a.niveau(3, () => { for (let z = G.z0 + 0.9; z < G.z1 - 0.2; z += 1.9) if (Math.abs(z - 64) > 2.6 || toitY(z) > 6.7) a.boite(0.62, 0.17, 0.13, BOIS_CL, { x: G.x0 - 0.3, y: F + toitY(z) - 0.06, z, trait: false }); });
+      // (le cadre de la porte de l'arrivée ; une lampe d'atelier au-dessus de l'embarquement)
+      for (const z of [73.86, 78.14]) a.boite(0.16, 2.7, 0.14, BOIS_F, { x: G.x0 - 0.04, y: F + 1.32, z });
+      a.tube([[G.x0 - 0.02, F + 3.62, 60.6], [G.x0 - 0.4, F + 3.8, 60.6], [G.x0 - 0.62, F + 3.62, 60.6]], 0.024, ACIER_F, { pas: 8, cotes: 5 }).cone(0.2, 0.2, 12, '#3a5a52', { x: G.x0 - 0.62, y: F + 3.55, z: 60.6 }).boule(0.075, '#ffe9b0', { x: G.x0 - 0.62, y: F + 3.45, z: 60.6, sorte: 'lumiere', trait: false }, 1);
+    }
     // la grande vitre, sa porte (のりば) ; l'horloge sur le montant du milieu
     a.boite(0.05, 3.4, 4.8, VITRE, { x: G.x0 + 0.1, y: F + 4.4, z: 64, trait: false });
     for (const [z0, z1] of [[61.6, 62.4], [65.6, 66.4]]) a.boite(0.05, 2.7, z1 - z0, VITRE, { x: G.x0 + 0.1, y: F + 1.35, z: (z0 + z1) / 2, trait: false });

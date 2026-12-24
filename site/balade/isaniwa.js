@@ -196,7 +196,7 @@ export function construire(ctx) {
   const ECORCE = '#6f5a48', ECORCE2 = '#665240', ECORCE_B = '#4a3a2e', BOIS_BRUT = P.bois, BOIS_SOMBRE = P.boisFonce, FER = '#8a8d92';
   const CREPIS = ['#e9e2d2', '#d8cfbd', '#cdbfa8', '#e2d6c2', '#bfb4a2', '#d6d9d6', '#c9a98a'];
   const VERTS = ['#4f8a4a', '#5a9a52', '#467f46'];
-  const communs = { THREE, P, hasard, PLATRE, TUILE, TUILE2, TUILE_B, VERT_GRIS: OR, OR, PIERRE, PIERRE_F, GRANIT, GRANIT_F, NOIR, FONTE, BLANC, CREPIS, VERTS, monde, lumieres, repere };
+  const communs = { THREE, P, hasard, doux: !!ctx.perso?.doux, PLATRE, TUILE, TUILE2, TUILE_B, VERT_GRIS: OR, OR, PIERRE, PIERRE_F, GRANIT, GRANIT_F, NOIR, FONTE, BLANC, CREPIS, VERTS, monde, lumieres, repere };
   // (le sanctuaire : son bois est vermillon, son cuivre vert-de-gris ; la ville : son bois est brun sombre)
   const o = { ...communs, BOIS: VERMILLON, BOIS_C: VERMILLON_F, BOIS_CLAIR: BOIS_BRUT, CUIVRE: '#5f9a84', CUIVRE2: '#6aa890', CUIVRE_F: '#3f6f5e', VERMILLON, VERMILLON_F };
   const oVille = { ...communs, BOIS: P.boisNoir, BOIS_C: P.boisFonce, BOIS_CLAIR: BOIS_BRUT };

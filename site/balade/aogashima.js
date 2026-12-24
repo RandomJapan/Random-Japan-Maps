@@ -394,7 +394,7 @@ export function construire(ctx) {
       for (const dec of [-2.6, 2.6]) {
         const [x, z, cap] = surRoute(sr, dec), y = terrain(x, z);
         a.boite(0.07, 0.85, 0.07, P.blanc, { x, y: y + 0.4, z, ry: cap })
-          .cylindre(0.05, 0.05, 0.14, 10, '#f08a2a', { x, y: y + 0.72, z, rx: PI / 2, ry: cap, ordre: 'YXZ', trait: false });
+          .cylindre(0.05, 0.05, 0.14, 10, '#f08a2a', { x, y: y + 0.72, z, rx: PI / 2, ry: cap, ordre: 'YXZ', trait: false, ...(ctx.perso?.doux ? { sorte: 'lumiere' } : {}) });
         monde.cercle(x, z, 0.15);
       }
     }
@@ -418,6 +418,25 @@ export function construire(ctx) {
       monde.cercle(x, z, 0.3);
     }
     poser(a.fin(0, peinture), 0, 0, { y: 0 });
+  }
+
+  // ---- Le bord des sentiers et de la route (V3, 2026-12-24 ; le style doux) : des pierres claires, basses, une d'un côté puis une de l'autre ; la nuit, le
+  // chemin et l'herbe avaient la même clarté, on ne voyait plus où il tournait. Aucune au bord d'un autre chemin, ni devant ce qu'on fait.
+  if (ctx.perso?.doux) {
+    const a = atelier(), tons = ['#d6cfbf', '#c6beac', '#e0dace'], lignes = [[ROUTE, 2.42, 27], ...CHEMINS.map((c) => [c, 1.34, 1.2])];
+    lignes.forEach(([L, d, debut], n) => {
+      let s = 0, prochain = debut, cote = 1, i = 0;
+      for (let k = 0; k + 1 < L.length; k++) {
+        const [x0, z0] = L[k], [x1, z1] = L[k + 1], l = Math.hypot(x1 - x0, z1 - z0), ux = (x1 - x0) / l, uz = (z1 - z0) / l;
+        for (; prochain < s + l; prochain += 0.62 + 0.55 * hasard(i, n + 3.1), i++, cote = -cote) {
+          const f = prochain - s, e = cote * (d + 0.14 * hasard(i, n)), x = x0 + ux * f - uz * e, z = z0 + uz * f + ux * e, r = 0.1 + 0.07 * hasard(n + 7.7, i);
+          if (surLaLigne(MARCHES, x, z).d < 2.4 || Math.hypot(x - BELVEDERE.x, z - BELVEDERE.z) < BELVEDERE.r + 0.5 || lignes.some(([M2, d2]) => surLaLigne(M2, x, z).d < d2 - 0.12)) continue;
+          a.rocher(x, terrain(x, z) + 0.045, z, r, tons[i % 3], { sx: 1.25, sy: 0.62, nuance: 0.05, trait: false });
+        }
+        s += l;
+      }
+    });
+    poser(a.fin(), 0, 0, { y: 0 });
   }
 
   // ---------------------------------------------------------------- Le sauna (ふれあいサウナ), où l'on entre

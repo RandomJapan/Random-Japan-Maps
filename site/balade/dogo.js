@@ -22,6 +22,7 @@
 import { creerMonde, interactionsBancs, lisse, hasard, bruitDoux } from './monde.js';
 import { MATIERES as M } from './textures.js';
 import { indiceVu } from './tresors.js';
+import { facadeImmeuble } from './assemblages.js';
 
 const PI = Math.PI;
 const melange = (a, b, t) => a + (b - a) * t;
@@ -210,7 +211,7 @@ export function construire(ctx) {
   const VERMILLON = P.vermillon, VERMILLON_F = P.vermillonFonce, NOIR = '#2f2c30', FONTE = '#26282c', BLANC = '#f6f3ea', ROUGE_VERRE = '#d8342a';
   const CREPIS = ['#e9e2d2', '#d8cfbd', '#cdbfa8', '#e2d6c2', '#bfb4a2', '#d6d9d6', '#c9a98a'];
   const VERTS = ['#4f8a4a', '#5a9a52', '#467f46'], CAMELIA = '#2f6a3e', FLEUR_CAMELIA = '#d8344a';
-  const o = { THREE, P, hasard, BOIS, BOIS_C, BOIS_CLAIR, PLATRE, TUILE, TUILE2, TUILE_B, CUIVRE, CUIVRE2, CUIVRE_F, VERT_GRIS, OR, PIERRE, PIERRE_F, GRANIT, GRANIT_F, VERMILLON, VERMILLON_F, NOIR, FONTE, BLANC, CREPIS, VERTS, CAMELIA, FLEUR_CAMELIA, monde, lumieres, repere };
+  const o = { THREE, P, hasard, doux: !!ctx.perso?.doux, BOIS, BOIS_C, BOIS_CLAIR, PLATRE, TUILE, TUILE2, TUILE_B, CUIVRE, CUIVRE2, CUIVRE_F, VERT_GRIS, OR, PIERRE, PIERRE_F, GRANIT, GRANIT_F, VERMILLON, VERMILLON_F, NOIR, FONTE, BLANC, CREPIS, VERTS, CAMELIA, FLEUR_CAMELIA, monde, lumieres, repere };
 
   // ================================================================ LA VILLE AUTOUR : les façades qui ferment les rues
   // (chacune : son emprise [x0, x1, z0, z1], sa hauteur, sa graine ; un bloc pour la caméra ; la face « vers » porte les fenêtres)
@@ -2105,6 +2106,8 @@ export function immeuble(o, a, x0, x1, z0, z1, h, graine, vers, loin = false) {
   }
   // la face de la rue : des rangs de fenêtres, un auvent au rez-de-chaussée
   const F = faceDe([x0, x1, z0, z1], vers), large = F.l, etages = Math.max(1, Math.floor((h - 3.2) / 2.9)), n = Math.max(2, Math.floor(large / 3.1));
+  // (V3, le style doux : la façade bâtie travée par travée ; de loin, celle d'avant suffit)
+  if (o.doux && !loin) { facadeImmeuble(o, a, F, [x0, x1, z0, z1], vers, etages, n, moderne, graine); return; }
   for (let e = 0; e < etages; e++) {
     const y = 4.4 + e * 2.9;
     for (let i = 0; i < n; i++) {

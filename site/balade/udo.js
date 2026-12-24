@@ -27,6 +27,7 @@
 import { creerMonde, interactionsBancs, lisse, hasard, bruitDoux, surLaLigne, dansPoly, auBordPoly } from './monde.js';
 import { panneau, PAPIER_PANNEAU } from './decor.js';
 import { MATIERES as M } from './textures.js';
+import { finirMaison } from './assemblages.js';
 import { aLeTampon } from './carnet.js';
 import { plumeCormoran } from './personnages.js';
 import { secretTrouve, indiceVu } from './tresors.js';
@@ -2347,6 +2348,7 @@ export function construire(ctx) {
       }
       // dedans : la lumière des deux tubes du plafond (la nuit, ils s'allument)
       for (const u of [-1, 1]) a.boite(0.09, 0.035, 2.6, '#fff8ea', R(u * 1.0, F + HW - 0.07, -0.3, { sorte: 'lumiere', trait: false }));
+      if (ctx.perso?.doux) finirMaison(a, R, W, D, F, { HW, RH, EV, VG, EP, bois: P.boisFonce, boisClair: P.bois, tuile: TUILE2, tuileFonce: TUILE_F, vitre: VITRE, pierres: [P.pierreFonce, P.pierre, '#a39c90'], cotes: o.pignons, fenetres: !o.ouverte });
       return { F, xin };
     };
     /** Un distributeur de boissons (自動販売機), dans le repère R, sa face vers +z : la vitrine éclairée et ses bouteilles, les
@@ -2531,7 +2533,7 @@ export function construire(ctx) {
     for (const B of COTES) {
       const a = morceau(B.x, B.nord ? -10 : 10, 30), zc = B.nord ? RUE.z0 - D / 2 : RUE.z1 + D / 2, R = repere(B.x, zc, B.nord ? 0 : PI);
       const k = COTES.indexOf(B) % 4, HW = [2.95, 3.3, 3.05, 3.4][k];
-      const { F, xin } = maison(a, R, W, D, y, { sol: B.cafe ? '#b9a68a' : '#cfc6b4', enseigne: B.enseigne, cafe: B.cafe, ouverte: !!B.resto, noren: B.noren, hw: HW, vg: 0.3 });
+      const { F, xin } = maison(a, R, W, D, y, { sol: B.cafe ? '#b9a68a' : '#cfc6b4', enseigne: B.enseigne, cafe: B.cafe, ouverte: !!B.resto, noren: B.noren, hw: HW, vg: 0.3, pignons: k === 0 ? [B.nord ? -1 : 1] : k === 3 ? [B.nord ? 1 : -1] : [] });
       // dedans : un restaurant où l'on entre, ou des étagères de souvenirs ; les boîtes de bonbons
       if (B.resto) dedansResto(a, R, F, B.resto);
       else {

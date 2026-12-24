@@ -33,6 +33,7 @@
 import { creerMonde, interactionsBancs, lisse, hasard, bruitDoux, surLaLigne } from './monde.js';
 import { panneau, PAPIER_PANNEAU } from './decor.js';
 import { MATIERES as M } from './textures.js';
+import { finirMaison } from './assemblages.js';
 import { secretTrouve, indiceVu, oublierIndice } from './tresors.js';
 import { formesEsprits, creerGrandCerf, PELAGE_CERF } from './esprits.js';
 
@@ -930,6 +931,7 @@ export function construire(ctx) {
         a.pignon(0.16, RH - 0.03, D - 0.04, PLATRE, R(u * (W / 2 - 0.08), F + HW, 0));
       }
       for (const u of [-1, 1]) a.boite(0.09, 0.035, 2.6, '#fff8ea', R(u * 1.0, F + HW - 0.07, -0.3, { sorte: 'lumiere', trait: false }));
+      if (ctx.perso?.doux) finirMaison(a, R, W, D, F, { HW, RH, EV, VG, EP, bois: P.boisFonce, boisClair: P.bois, tuile: TUILE2, tuileFonce: TUILE_F, vitre: VITRE, pierres: [P.pierreFonce, P.pierre, '#a39c90'], cotes: o.pignons, fenetres: !o.ouverte });
       return { F, xin, HW };
     };
     // (les boutiques : ce qu'elles vendent sur leurs étagères)
@@ -965,7 +967,7 @@ export function construire(ctx) {
     };
     for (const B of BOUTIQUES) {
       const xm = xMaison(B.cote), y = yRue(B.z), a = morceau(xm, B.z, 30), R = repere(xm, B.z, B.cote < 0 ? PI / 2 : -PI / 2);
-      const { F, xin, HW } = maison(a, R, y, { sol: B.resto ? '#b9a68a' : '#cfc6b4', enseigne: B.enseigne, cafe: B.cafe, ouverte: !!B.resto, noren: B.noren, hw: 2.95 + 0.3 * hasard(B.z, B.cote) });
+      const { F, xin, HW } = maison(a, R, y, { sol: B.resto ? '#b9a68a' : '#cfc6b4', enseigne: B.enseigne, cafe: B.cafe, ouverte: !!B.resto, noren: B.noren, hw: 2.95 + 0.3 * hasard(B.z, B.cote), pignons: [1, -1] });
       if (B.resto) { dedansResto(a, R, F); mursResto(R, F, HW, y, [(-xin + -1.34) / 2 + 0.12, -1.34 - 0.08]); { const q = R(0, 0, D / 2 + 0.05); murRect(repere(q.x, q.z, R(0, 0, 0).ry), 1.2, 0.14); } }
       else {
         if (B.etageres) {

@@ -420,7 +420,9 @@ export function construire(ctx) {
     for (let k = 0; k < 4; k++) monde.mur(C[k].x, C[k].z, C[(k + 1) % 4].x, C[(k + 1) % 4].z, 0.05);
   };
   // la pierre des statues et des marches : grise et verte, tachée de lichen pâle et de mousse
-  const PIERRE = '#666a64', PIERRE_F = '#545852', LICHEN = '#8b8e7b', MOUSSE = '#506c3d', MOUSSE_F = '#405a34';
+  // (V3, le style doux : la pierre plus claire ; les gardiens, le torii et les trente bouddhas se perdaient sur le noir de la forêt)
+  const DX = !!ctx.perso?.doux;
+  const PIERRE = DX ? '#8e9387' : '#666a64', PIERRE_F = DX ? '#767b70' : '#545852', LICHEN = DX ? '#b3b69f' : '#8b8e7b', MOUSSE = DX ? '#5f7f48' : '#506c3d', MOUSSE_F = DX ? '#4d6c3e' : '#405a34';
   const tachee = (graine = 0, mousse = 0.2) => (wx, wy, wz) => {
     const n = bruitDoux(wx * 2.7 + graine, wy * 2.9 + wz * 2.1, 1);
     return n > 0.74 ? LICHEN : n < mousse ? MOUSSE : n < mousse + 0.22 ? PIERRE_F : PIERRE;
@@ -524,8 +526,10 @@ export function construire(ctx) {
     // les deux gardiens, sur leur socle de pierre, à droite (阿形, la bouche ouverte) et à gauche (吽形) en arrivant
     for (const s of [-1, 1]) {
       const x = NIO.x + s * NIO.ecart, Rn = repere(x, NIO.z, -s * 0.08);
-      const sombre = (g, m) => (wx, wy, wz) => { const n = bruitDoux(wx * 2.7 + g, wy * 2.9 + wz * 2.1, 1); return n > 0.78 ? '#7d806e' : n < m ? MOUSSE_F : n < m + 0.25 ? '#4a4e48' : '#555952'; };
-      nio(THREE, a, Rn, Y_NIO + 0.62, s > 0, s, { PIERRE: '#555952', PIERRE_F: '#474b45', LICHEN, MOUSSE, tachee: sombre });
+      const sombre = (g, m) => (wx, wy, wz) => { const n = bruitDoux(wx * 2.7 + g, wy * 2.9 + wz * 2.1, 1); return n > 0.78 ? (DX ? '#b0b39c' : '#7d806e') : n < m ? MOUSSE_F : n < m + 0.25 ? (DX ? '#7d8277' : '#4a4e48') : DX ? '#92978a' : '#555952'; };
+      nio(THREE, a, Rn, Y_NIO + 0.62, s > 0, s, { PIERRE: DX ? '#92978a' : '#555952', PIERRE_F: DX ? '#747a6e' : '#474b45', LICHEN, MOUSSE, tachee: sombre });
+      // (V3 : une dalle claire sous leur socle, qui les détache des fougères)
+      if (DX) a.boite(1.3, 0.2, 1.1, '#a9ac9c', { ...Rn(0, Y_NIO + 0.07, 0), nuance: 0.05 });
       murRect(Rn, 0.5, 0.42, 0.3);
     }
     // le palier : des pierres plates au bord, des fougères ; deux lanternes de pierre en bas des marches
