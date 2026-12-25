@@ -15,7 +15,7 @@ export function creerFaune(monde, betes, { hasard = Math.random, autres = () => 
     d, etat: 'calme', t: 0, v: 0, maison: { x: d.x, z: d.z, cap: d.cap }, chemin: null, aller: [], recherche: null, eveil: 0,
     vu: 4.6 + 1.6 * hasard(), peur: 4.2 + 1.6 * hasard(), cercle: monde.cercles.find((c) => Math.abs(c[0] - d.x) < 1e-6 && Math.abs(c[1] - d.z) < 1e-6),
   }));
-  for (const g of L) g.d.mouv = { v: 0, vers: 0, eveil: 0 };
+  for (const g of L) g.d.mouv = { v: 0, vers: 0, eveil: 0, pente: 0 };
   /** Fait quelque chose sans que la bête se gêne elle-même. */
   const sansElle = (g, f) => { const c = g.cercle, r = c?.[2]; if (c) c[2] = 0; try { return f(); } finally { if (c) c[2] = r; } };
   const hauteur = (g) => monde.hauteur(g.d.x, g.d.z, (g.y ?? monde.hauteur(g.d.x, g.d.z)) + 0.3);
@@ -86,6 +86,9 @@ export function creerFaune(monde, betes, { hasard = Math.random, autres = () => 
         d.b.objet.position.set(d.x, g.y, d.z);
         d.b.objet.rotation.y = d.cap;
         d.mouv.v = g.v; d.mouv.eveil = g.eveil;
+        // (V4 : la pente du sol sous elle, du poitrail à la croupe : debout sur la plage, ses sabots de derrière étaient dans le sable)
+        const k = 0.25 * (d.taille ?? 1), sx = Math.sin(d.cap) * k, sz = Math.cos(d.cap) * k;
+        d.mouv.pente = Math.max(-0.25, Math.min(0.25, Math.atan2(monde.hauteur(d.x + sx, d.z + sz, g.y + 0.3) - monde.hauteur(d.x - sx, d.z - sz, g.y + 0.3), 2 * k)));
         d.mouv.vers = veille ? Math.max(-1.25, Math.min(1.25, ecart(Math.atan2(joueur.x - d.x, joueur.z - d.z), d.cap))) : 0;
       }
     },

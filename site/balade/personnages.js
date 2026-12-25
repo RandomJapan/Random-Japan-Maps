@@ -2368,11 +2368,12 @@ export function creerHeros(ctx, sorte = 'garcon') {
     // au repos : il respire, passe son poids d'un pied sur l'autre
     const respire = Math.sin(temps * 2.1), poids = Math.sin(temps * 0.43) * calme;
     if (calme > 0) {
-      K.buste(m.penche + 0.012 * respire * calme, m.roulis + 0.022 * poids, m.torsion, m.bassin + (0.004 * respire - 0.004) * calme);
+      // (les épaules suivent un peu la tête quand il regarde ailleurs)
+      K.buste(m.penche + 0.012 * respire * calme, m.roulis, m.torsion + 0.24 * regard.y, m.bassin + (0.004 * respire - 0.006) * calme);
       B.rotation.z -= 0.025 * respire * calme; G.rotation.z += 0.025 * respire * calme;
-      B.rotation.x += 0.04 * poids; G.rotation.x += 0.05 * poids;
-      if (elan < 0.02) K.planter([0.012 + 0.006 * poids], [-0.006]);
     }
+    if (elan < 0.02 && (assis || danse || geste)) K.planter([0.012], [-0.006]);
+    const penche = K.poids(dt, temps, elan < 0.02 && !assis && !danse && !geste);
     if ((regard.attente -= dt) <= 0) {
       const loin = Math.random() < 0.6;
       regard.vy = loin ? (Math.random() - 0.5) * 0.9 : 0;
@@ -2385,7 +2386,7 @@ export function creerHeros(ctx, sorte = 'garcon') {
     const courbe = Math.sin(Math.min(1, salut) * PI) * 0.5;
     if (courbe) { K.buste(corps.rotation.x + courbe, corps.rotation.z, corps.rotation.y); }
     // la tête : elle reste droite quand le buste se penche, elle suit le virage, elle rebondit d'un rien
-    tete.rotation.set(-m.penche * 0.72 + 0.03 * deux * elan * (0.5 + 0.5 * m.course) + regard.x + courbe * 0.3, regard.y - m.torsion * 0.8 + Math.max(-0.35, Math.min(0.35, m.virage * 0.07)), -m.roulis * 0.6 + 0.02 * poids);
+    tete.rotation.set(-m.penche * 0.72 + 0.03 * deux * elan * (0.5 + 0.5 * m.course) + regard.x + courbe * 0.3, regard.y - m.torsion * 0.8 + Math.max(-0.35, Math.min(0.35, m.virage * 0.07)), -m.roulis * 0.6 + penche);
 
     // ce qu'il tient à la main droite : le bras tendu (l'objet est réglé pour lui), le coude droit
     const libre = !danse && !geste && rame === null, ombrelleEnMain = ombrellePortee && !ombrelleRangee && libre, tendre = (x, z) => { B.rotation.x = x; B.rotation.z = z; K.coude(0, 0); };
@@ -3625,11 +3626,13 @@ export function creerPersonnage(ctx, T) {
     V.x = x0 + (V.x - x0) * k; V.z = z0 + (V.z - z0) * k; B.x = b0 + (B.x - b0) * k;
   };
   const baseDouce = (dt, vitesse, temps, o) => {
-    const m = marcheur.avancer(dt, assis || seiza ? 0 : vitesse / (T.taille || 1), { cap: o.cap, long }), calme = 1 - m.elan, respire = Math.sin(temps * 2.1 + decalage), poids = Math.sin(temps * 0.41 + decalage) * calme;
+    const m = marcheur.avancer(dt, assis || seiza ? 0 : vitesse / (T.taille || 1), { cap: o.cap, long }), calme = 1 - m.elan, respire = Math.sin(temps * 2.1 + decalage);
     K.remise();
     K.marcher(m);
-    K.buste(m.penche + 0.012 * respire * calme + (D.vieux && T.canne ? 0.1 : 0), m.roulis + 0.02 * poids, m.torsion, m.bassin + (0.004 * respire - 0.004) * calme);
-    if (m.elan < 0.02) K.planter([0.012 + 0.006 * poids], [-0.006]);
+    K.buste(m.penche + 0.012 * respire * calme + (D.vieux && T.canne ? 0.1 : 0), m.roulis, m.torsion + (T.pose || assis || seiza ? 0 : 0.2 * vie.regardY * calme), m.bassin + (0.004 * respire - 0.006) * calme);
+    // (à genoux, assis, dans une pose à lui ou sur sa canne : il garde son aplomb)
+    const debout = m.elan < 0.02, penche = K.poids(dt, temps + decalage * 5, debout && !assis && !seiza && !T.pose && !T.canne);
+    if (debout && (assis || seiza || T.pose || T.canne)) K.planter([0.012], [-0.006]);
     // les yeux : un clignement de temps en temps, parfois deux de suite
     if ((vie.clin -= dt) < 0) { vie.ferme = 0.13; vie.clin = Math.random() < 0.2 ? 0.28 : 1.8 + Math.random() * 4.2; }
     vie.ferme = Math.max(0, vie.ferme - dt);
@@ -3650,7 +3653,7 @@ export function creerPersonnage(ctx, T) {
       }
       if (T.canne) { bras[1].rotation.x = -0.14 + (bras[1].rotation.x) * 0.25; bras[1].rotation.z = 0.12; K.coude(1, 0); }
     }
-    tete.rotation.set(-m.penche * 0.7 + vie.regardX + 0.05 * dit * Math.sin(u * 1.3), vie.regardY - m.torsion * 0.8, -m.roulis * 0.6 + 0.03 * dit * Math.sin(u * 0.8));
+    tete.rotation.set(-m.penche * 0.7 + vie.regardX + 0.05 * dit * Math.sin(u * 1.3), vie.regardY - m.torsion * 0.8, -m.roulis * 0.6 + penche + 0.03 * dit * Math.sin(u * 0.8));
     return m;
   };
   /** La fin de chaque image : le buste penche autour des hanches, les pans du tissu, le fondu avec la pose d'avant. */
@@ -4582,13 +4585,19 @@ export function creerDaim(ctx, male = false, decalage = 0) {
   const uni = doux && ctx.maillageUni, cou = pivot(ctx, 0, 0.86, 0.3, ...(uni ? [] : [maillage(doux ? doux.cou : t.fin(0, false))]));
   corps.add(cou);
   const pattes = uni ? doux.hanches.map(([x, y, z]) => { const g = new THREE.Group(); g.position.set(x, y, z); corps.add(g); return g; }) : [];
+  const osDaim = uni ? [new THREE.Group(), new THREE.Group(), new THREE.Group()] : [];
   if (uni) {
+    const [queue, ...oreilles] = osDaim;
     corps.clear(); corps.add(cou, ...pattes);
+    // (V4 : la queue ; les oreilles, une à chaque côté du crâne)
+    queue.position.set(0, 0.88, -0.375); corps.add(queue);
+    oreilles.forEach((g, i) => { g.position.set((i ? 1 : -1) * 0.105, 0.468, 0.335); cou.add(g); });
     racine.updateMatrixWorld(true);
-    const os = [corps, cou, ...pattes], un = new THREE.Matrix4();
-    racine.add(ctx.maillageUni([{ geo: doux.tronc.geometrie, matrice: un, os: 0 }, { geo: doux.cou.geometrie, matrice: cou.matrixWorld.clone(), os: 1 }, ...doux.pattes.map((q, i) => ({ geo: q.geometrie, matrice: un, os: 2 + i }))], os, os.map((g) => g.matrixWorld.clone().invert()), racine));
+    const os = [corps, cou, ...pattes, queue, ...oreilles], un = new THREE.Matrix4();
+    racine.add(ctx.maillageUni([{ geo: doux.tronc.geometrie, matrice: un, os: 0 }, { geo: doux.cou.geometrie, matrice: cou.matrixWorld.clone(), os: 1 }, ...doux.pattes.map((q, i) => ({ geo: q.geometrie, matrice: un, os: 2 + i })), { geo: doux.queue.geometrie, matrice: un, os: 6 }, ...doux.oreilles.map((q, i) => ({ geo: q.geometrie, matrice: cou.matrixWorld.clone(), os: 7 + i }))], os, os.map((g) => g.matrixWorld.clone().invert()), racine));
   }
-  let phase = 0;
+  let phase = 0, pente = 0;
+  const queue = uni ? osDaim[0] : null, oreilles = uni ? osDaim.slice(1) : [];
   return {
     objet: racine,
     /** couche : 0 debout, 1 couché (la nuit ; il somnole, la tête tournée sur le côté). */
@@ -4602,11 +4611,29 @@ export function creerDaim(ctx, male = false, decalage = 0) {
       const eveil = mouv ? mouv.eveil * (1 - 0.5 * couche) : 0, bond = mouv ? Math.min(1, mouv.v / 4.6) : 0;
       // il broute : le cou descend, reste, remonte ; une oreille qui bouge
       const cycle = (temps * 0.25 + decalage) % 1;
-      const bas = (cycle < 0.45 ? Math.min(1, cycle / 0.08) : Math.max(0, 1 - (cycle - 0.45) / 0.1)) * (1 - eveil);
+      let bas = (cycle < 0.45 ? Math.min(1, cycle / 0.08) : Math.max(0, 1 - (cycle - 0.45) / 0.1)) * (1 - eveil), elan = 0;
+      if (uni) {
+        // (V4 : toutes les dix secondes ; la tête prend un peu d'élan, descend en une seconde, broute, remonte et dépasse à peine avant de se poser. Elle tombait et
+        // se relevait en un tiers de seconde, d'un trait)
+        const s = (temps + decalage * 41) % 10.2, doux1 = (v) => { const u = Math.max(0, Math.min(1, v)); return u * u * (3 - 2 * u); }, bosse1 = (v) => (v > 0 && v < 1 ? Math.sin(Math.PI * v) ** 2 : 0);
+        bas = doux1((s - 0.4) / 1.1) * (1 - doux1((s - 6.1) / 1.25)) * (1 - eveil);
+        elan = (bosse1(s / 0.8) * 0.09 + bosse1((s - 6.9) / 1.1) * 0.08) * (1 - eveil) * (1 - couche);
+      }
       corps.position.y = -0.57 * couche + 0.07 * bond * Math.abs(Math.sin(phase));
       cou.rotation.x = (1.85 * bas + Math.sin(temps * 3 + decalage * 7) * 0.03 * bas) * (1 - couche) + (0.75 + Math.sin(temps * 0.6 + decalage * 4) * 0.04) * couche;
       cou.rotation.y = 0.25 * Math.sin(temps * 0.4 + decalage * 5) * (1 - bas) * (1 - couche) + (decalage > 0.45 ? 0.6 : -0.6) * couche;
       if (eveil > 0.001) { cou.rotation.y += (mouv.vers - cou.rotation.y) * eveil; cou.rotation.x += (-0.12 - 0.1 * bond - cou.rotation.x) * eveil * (1 - 0.6 * couche); }
+      if (uni) {
+        cou.rotation.x -= elan;
+        // il suit la pente du sol (faune.js) ; pour brouter, une patte de devant avance, le poids passe à l'arrière
+        pente += ((mouv?.pente || 0) * (1 - couche) - pente) * Math.min(1, dt * 6);
+        corps.rotation.x = -pente;
+        if (!(mouv?.v > 0.05)) { const f = Math.min(1, dt * 9); pattes[1].rotation.x += (-0.2 * bas - pattes[1].rotation.x) * f; pattes[2].rotation.x += (0.1 * bas - pattes[2].rotation.x) * f; }
+        // une oreille frémit, puis l'autre ; dressées vers celui qui approche ; la queue bat par moments
+        oreilles.forEach((g, i) => { const c = (temps * 0.31 + decalage * 3 + i * 0.43) % 1, v = c < 0.07 ? Math.sin((c / 0.07) * Math.PI * 2) * 0.45 : 0, k = i ? 1 : -1; g.rotation.set(-0.15 * eveil + 0.25 * bas, k * (v - 0.35 * eveil), k * (0.18 * eveil - 0.22 * bas)); });
+        const q = (temps * 0.17 + decalage * 2) % 1;
+        queue.rotation.set(0.25 * eveil + 0.4 * bond, q < 0.14 ? Math.sin((q / 0.14) * Math.PI * 5) * 0.4 : 0, 0);
+      }
     },
   };
 }

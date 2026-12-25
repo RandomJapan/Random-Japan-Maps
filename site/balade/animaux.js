@@ -258,32 +258,35 @@ export function formesDaim({ THREE, atelier, P, maillageUni: ctxUni }, male) {
   rond(THREE, c, D, tronc, { parSommet: (x, y, z) => { const ligne = rampe(0.05, 0.02, Math.abs(x)) * rampe(0.9, 0.95, y); return ligne > 0.02 ? [D, O, ligne] : [CR, D, rampe(0.6, 0.7, y)]; } }, 28, 20);
   // le miroir blanc de la croupe, cerclé de noir ; la petite queue ; les rangées de taches de l'été
   tache(THREE, c, tronc, PI, 0.06, 0.62, 0.5, NO, { n: 8, e: 0.0016, c2: D }); tache(THREE, c, tronc, PI, 0.05, 0.5, 0.4, CR, { n: 8, e: 0.0034 });
-  boudin(THREE, c, CR, [[0, 0.88, -0.375, 0.03], [0, 0.87, -0.425, 0.034], [0, 0.81, -0.445, 0.026], [0, 0.765, -0.44, 0.006]], { parSommet: (x, y, z) => [CR, O, rampe(-0.432, -0.45, z)] }, 9, 10);
+  // (V4 : la queue et les deux oreilles à part, chacune son os : elles frémissent)
+  const queue = ctxUni ? atelier() : c;
+  boudin(THREE, queue, CR, [[0, 0.88, -0.375, 0.03], [0, 0.87, -0.425, 0.034], [0, 0.81, -0.445, 0.026], [0, 0.765, -0.44, 0.006]], { parSommet: (x, y, z) => [CR, O, rampe(-0.432, -0.45, z)] }, 9, 10);
   for (const s of COTES) for (let r = 0; r < 3; r++) for (let k = 0; k < 6; k++) { const z = 0.27 - k * 0.1 - r * 0.035, lat = 0.98 - r * 0.33, lon = Math.atan2(s * Math.sqrt(Math.max(0.04, 1 - (z / 0.4) ** 2)), z / 0.4); tache(THREE, c, tronc, lon, lat, 0.075 / Math.max(0.45, Math.cos(lat)), 0.062, CR, { n: 2, m: 8, e: 0.0018 }); }
   // (chaque patte dans son atelier à elle : personnages.js en fait un os ; hanches : autour de quoi elle tourne)
   const tronc_ = ctxUni ? c.fin(0, false) : null, hanches = [], pattes = [];
   for (const [x, z, ar] of [[-0.115, 0.23, 0], [0.115, 0.23, 0], [-0.12, -0.25, 1], [0.12, -0.25, 1]]) {
     const k = ctxUni ? atelier() : c;
     hanches.push([x * 0.85, 0.72, z]);
-    boudin(THREE, k, D, ar ? [[x * 0.8, 0.8, z + 0.01, 0.1], [x, 0.64, z - 0.0, 0.082], [x, 0.46, z + 0.012, 0.042], [x, 0.36, z - 0.05, 0.035], [x, 0.2, z - 0.032, 0.026], [x, 0.05, z - 0.02, 0.027]] : [[x * 0.8, 0.78, z, 0.085], [x, 0.62, z + 0.01, 0.062], [x, 0.4, z + 0.012, 0.036], [x, 0.37, z + 0.012, 0.036], [x, 0.2, z + 0.006, 0.026], [x, 0.05, z + 0.01, 0.027]], { parSommet: (X, y) => [PA, D, rampe(0.3, 0.5, y)] }, 10, 22);
-    rond(THREE, k, NO, (X, y, Z) => [x + X * 0.034, 0.026 + y * 0.028 * (1 - 0.15 * Z), z + (ar ? -0.014 : 0.018) + Z * 0.044], {}, 12, 8);
+    boudin(THREE, k, D, ar ? [[x * 0.8, 0.8, z + 0.02, 0.112], [x, 0.66, z + 0.012, 0.094], [x, 0.5, z + 0.012, 0.05], [x, 0.37, z - 0.055, 0.036], [x, 0.22, z - 0.036, 0.024], [x, 0.12, z - 0.028, 0.023], [x, 0.075, z - 0.018, 0.029]] : [[x * 0.8, 0.8, z - 0.01, 0.1], [x, 0.66, z + 0.004, 0.076], [x, 0.5, z + 0.012, 0.044], [x, 0.375, z + 0.018, 0.036], [x, 0.22, z + 0.008, 0.024], [x, 0.12, z + 0.006, 0.023], [x, 0.075, z + 0.014, 0.029]], { parSommet: (X, y) => [PA, D, rampe(0.3, 0.5, y)] }, 10, 22);
+    rond(THREE, k, NO, (X, y, Z) => [x + X * 0.037, 0.036 + y * 0.037 * (1 - 0.3 * Z), z + (ar ? -0.006 : 0.026) + Z * 0.048], {}, 12, 8);
     if (ctxUni) pattes.push(k.fin(0, false));
   }
-  const t = atelier();
+  const t = atelier(), oreilles = ctxUni ? COTES.map(() => atelier()) : null;
   boudin(THREE, t, D, [[0, -0.105, -0.085, 0.004], [0, -0.085, -0.065, 0.075], [0, -0.03, -0.02, 0.12], [0, 0.06, 0.06, 0.11], [0, 0.17, 0.16, 0.09], [0, 0.29, 0.26, 0.08], [0, 0.36, 0.32, 0.07]], { parSommet: (x, y, z) => [CR, D, 1 - (1 - rampe(0.03, 0.0, z - y * 0.93 - 0.035)) * rampe(0.05, 0.16, z)] }, 14, 22);
-  const crane = (x, y, z) => { const m = Math.max(0, z - 0.1) / 0.9, k = 1 - 0.46 * m ** 1.25; return [x * 0.138 * k, 0.395 + y * 0.128 * k - 0.05 * m, 0.375 + z * (0.132 + 0.09 * m)]; };
+  const crane = (x, y, z) => { const m = Math.max(0, z - 0.1) / 0.9, k = 1 - 0.5 * m ** 1.1; return [x * 0.138 * k, 0.395 + y * 0.128 * k - 0.052 * m, 0.375 + z * (0.132 + 0.108 * m)]; };
   rond(THREE, t, D, crane, { parSommet: (x, y, z) => [CR, D, rampe(0.3, 0.35, y + 0.18 * Math.max(0, z - 0.52))] }, 24, 18);
-  rond(THREE, t, NO, (x, y, z) => [x * 0.034, 0.364 + y * 0.025, 0.592 + z * 0.02], {}, 12, 8); t.ovale(0.0075, '#ffffff', { x: -0.008, y: 0.375, z: 0.607, sx: 1.4, sz: 0.4, trait: false }, 6);
+  rond(THREE, t, NO, (x, y, z) => [x * 0.032, 0.361 + y * 0.022, 0.606 + z * 0.018], {}, 12, 8); t.ovale(0.0065, '#ffffff', { x: -0.008, y: 0.371, z: 0.62, sx: 1.4, sz: 0.4, trait: false }, 6);
   for (const s of COTES) {
-    t.tube([[0, 0.34, 0.602], [s * 0.012, 0.322, 0.594], [s * 0.034, 0.325, 0.566]], 0.0034, '#7a5040', { cotes: 5, pas: 7, trait: false });
-    tache(THREE, t, crane, s * 0.78, -0.12, 0.16, 0.11, '#f0a48c', { n: 5, e: 0.0022, c2: D }); tache(THREE, t, crane, s * 0.52, 0.5, 0.13, 0.06, CR, { n: 5, e: 0.0016, tourne: s * 0.3 });
+    t.tube([[0, 0.336, 0.612], [s * 0.011, 0.317, 0.6], [s * 0.034, 0.32, 0.57]], 0.003, '#7a5040', { cotes: 5, pas: 7, trait: false });
+    tache(THREE, t, crane, s * 1.02, -0.2, 0.16, 0.11, '#f0a48c', { n: 5, e: 0.0022, c2: D }); tache(THREE, t, crane, s * 0.8, 0.56, 0.13, 0.06, CR, { n: 5, e: 0.0016, tourne: s * 0.3 });
     // les grandes oreilles en feuille, claires dedans
     const f = (k, e) => (x, y, z) => { const u = (y + 1) / 2, w = 0.05 * k * Math.sin(PI * (0.14 + 0.82 * u)) ** 0.8; return [s * (0.105 + u * 0.14 * (k < 1 ? 0.94 : 1)) + x * w * 0.35, 0.468 + u * 0.078 + x * -s * w * 0.8, 0.335 + z * 0.014 * k + e]; };
-    rond(THREE, t, D, f(1, 0), { parSommet: (x) => [D, O, rampe(0.185, 0.235, Math.abs(x))] }, 14, 12); rond(THREE, t, '#fbdcc6', f(0.68, 0.0085), { trait: false }, 12, 10);
+    const to = oreilles ? oreilles[s < 0 ? 0 : 1] : t;
+    rond(THREE, to, D, f(1, 0), { parSommet: (x) => [D, O, rampe(0.185, 0.235, Math.abs(x))] }, 14, 12); rond(THREE, to, '#fbdcc6', f(0.68, 0.0085), { trait: false }, 12, 10);
     if (male) { const B = '#f0e2c2'; boudin(THREE, t, B, [[s * 0.05, 0.46, 0.34, 0.021], [s * 0.1, 0.58, 0.31, 0.018], [s * 0.135, 0.7, 0.27, 0.015], [s * 0.15, 0.82, 0.24, 0.006]], {}, 9, 16); boudin(THREE, t, B, [[s * 0.075, 0.52, 0.325, 0.014], [s * 0.095, 0.55, 0.4, 0.012], [s * 0.1, 0.6, 0.445, 0.004]], {}, 8, 10); boudin(THREE, t, B, [[s * 0.12, 0.65, 0.285, 0.013], [s * 0.155, 0.69, 0.35, 0.01], [s * 0.165, 0.74, 0.39, 0.003]], {}, 8, 10); }
   }
-  regard(THREE, t, crane, 0.66, 0.16, 0.86, { noir: '#20171a' });
-  return { corps: ctxUni ? null : c.fin(0, false), tronc: tronc_, pattes, hanches, cou: t.fin(0, false) };
+  regard(THREE, t, crane, 0.9, 0.16, 0.86, { noir: '#20171a' });
+  return { corps: ctxUni ? null : c.fin(0, false), tronc: tronc_, pattes, hanches, cou: t.fin(0, false), queue: ctxUni ? queue.fin(0, false) : null, oreilles: oreilles?.map((o) => o.fin(0, false)) };
 }
 
 // ---------------------------------------------------------------- Bunbuku, le marchand : un vieux tanuki debout, comme les statues de Shigaraki

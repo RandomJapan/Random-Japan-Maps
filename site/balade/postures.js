@@ -7,7 +7,7 @@
 //    (tenu : la dernière pose dure tant qu'on ne dit rien). balade.js : jouerGeste.
 //  Le repère : z devant, y vers le haut, le côté droit en −x ; les membres : 0 à droite, 1 à gauche.
 // ================================================================
-import { JAMBE, amenerMain, plierJambe, rampe } from './allures.js';
+import { JAMBE, amenerMain, amorti, plierJambe, rampe } from './allures.js';
 
 const mele = (a, b, t) => a + (b - a) * t;
 
@@ -27,7 +27,7 @@ export function poigneesRames(rames, { y, z, poignee, echelle = 1, sortie }) {
 export function creerPosture(THREE, { danseur, corps, jambes, bras, tete, membres }) {
   const v = new THREE.Vector3(), angles = {}, H = JAMBE.hanche, XB = bras.map((b) => b.position.x), XJ = jambes.map((j) => j.position.x), YB = bras[0].position.y, YT = tete.position.y;
   const K = {
-    danseur, corps, jambes, bras, tete, membres, hausse: 0,
+    danseur, corps, jambes, bras, tete, membres, hausse: 0, aplomb: 0,
     coude: (i, a) => { membres.bras[i].bas.rotation.x = a; },
     genou: (i, a) => { membres.jambes[i].bas.rotation.x = a; },
     pied: (i, a) => { membres.jambes[i].bout.rotation.x = a; },
@@ -61,6 +61,23 @@ export function creerPosture(THREE, { danseur, corps, jambes, bras, tete, membre
         K.genou(i, angles.genou);
         K.pied(i, angles.pied);
       });
+    },
+    /**
+     * Debout sans marcher (V4) : le poids passe d'une jambe à l'autre et y reste quelques secondes, au lieu d'un corps droit comme un piquet. Le bassin va
+     * au-dessus du pied qui porte, l'épaule de ce côté descend, l'autre genou se relâche, le talon à peine levé. Les pieds ne bougent pas. À appeler après
+     * buste. debout : ses deux pieds sont au sol ; dès qu'il repart, tout revient dans l'axe. Renvoie ce que la tête compense (radians).
+     */
+    poids(dt, temps, debout) {
+      const s = Math.sin(temps * 0.43), a = (2 * rampe(-0.4, 0.4, s) - 1) * (K.aplomb = amorti(K.aplomb, debout ? 1 : 0, debout ? 2.4 : 10, dt));
+      const dx = 0.021 * a, libre = [Math.max(0, a), Math.max(0, -a)];
+      if (debout) K.planter([0.012 + 0.034 * libre[0], 0.014 * libre[0], 0.3 * libre[0]], [-0.006 + 0.034 * libre[1], 0.014 * libre[1], 0.3 * libre[1]]);
+      corps.position.x += dx; corps.rotation.z -= 0.042 * a;
+      for (let i = 0; i < 2; i++) {
+        jambes[i].position.x += dx; jambes[i].rotation.z = -dx / H; membres.jambes[i].bout.rotation.z = dx / H;
+        // (le bras du côté libre s'écarte et plie un peu plus)
+        bras[i].rotation.z += (i ? 1 : -1) * 0.07 * libre[i]; bras[i].rotation.x -= 0.07 * libre[i]; membres.bras[i].bas.rotation.x -= 0.14 * libre[i];
+      }
+      return 0.03 * a;
     },
     /** La main i au point x, y, z du repère du buste. */
     main(i, x, y, z) { amenerMain(membres.bras[i], v.set(x, y, z)); },

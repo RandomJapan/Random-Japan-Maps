@@ -35,7 +35,7 @@ VUES = {
 }
 PLACER = """([V, C]) => { const M = balade.monde(), e = balade.etat, r = balade.renard, H = (x, z) => M.lieu.monde.hauteur(x, z);
   Object.assign(e, { x: V[0], z: V[1], cap: V[2], vx: 0, vz: 0, vitesse: 0, mode: 'gele' }); e.y = H(e.x, e.z); if (C) Object.assign(r, { x: C[0], z: C[1], cap: C[2], vitesse: 0 }), r.y = H(r.x, r.z); return [e.x, e.y, e.z]; }"""
-SANS = '.aide, .rappel-compagnon, .bulle-action, .titre, .boutons-haut, .joystick, .bouton-a, .rappel-compagnon { display: none !important; }'
+SANS = '.aide, .rappel-compagnon, .bulle-action, .titre, .boutons-haut, .joystick, .bouton-a, .rappel-compagnon, .mini-carte { display: none !important; }'
 
 async def charger(p, url, stockage):
     """Ouvre la page avec ce qu'il faut dans la mémoire du navigateur ; un chargement raté se recommence (trois fois)."""
@@ -159,7 +159,7 @@ async def passants(nav):
                   for (const k of M.passants) { k.perso.objet.visible = k === q; if (k !== q && Math.hypot(k.etat.x - D.x, k.etat.z - D.z) < 6) { k.etat.x += 40; } }
                   for (let n = 0; n < (marche ? 34 : 14); n++) { window.__pas(0, []); g.visible = true; g.userData.gele = false; g.matrixWorldAutoUpdate = true; g.position.set(D.x, q.etat.assis != null ? y + 0.42 - q.etat.hanche : y, D.z); g.rotation.y = cap; q.perso.animer(1 / 30, marche ? 1.1 : 0, n / 30 + 3, { cap }); g.updateMatrixWorld(true); }
                   const a = cap + da, H = 0.68 * (q.tenue.taille || 1); balade.jeu.cadrer({ de: [D.x + Math.sin(a) * 3.3, y + H + 0.4, D.z + Math.cos(a) * 3.3], vers: [D.x, y + H, D.z], champ: 32 });
-                  const C = balade.camera; for (let n = 0; n < 2; n++) window.__pas(0, []); g.visible = true; g.userData.gele = false; g.matrixWorldAutoUpdate = true; g.position.set(D.x, q.etat.assis != null ? y + 0.42 - q.etat.hanche : y, D.z); g.rotation.y = cap; g.updateMatrixWorld(true); balade.rendu.render(balade.scene, C); }""", [i, da, a == 1])
+                  const C = balade.camera; for (let n = 0; n < 2; n++) window.__pas(0, []); g.visible = true; g.userData.gele = false; g.matrixWorldAutoUpdate = true; g.position.set(D.x, q.etat.assis != null ? y + 0.42 - q.etat.hanche : y, D.z); g.rotation.y = cap; g.updateMatrixWorld(true); balade.monde().finale.rendre(balade.rendu, balade.scene, C); }""", [i, da, a == 1])
                 f = DOSSIER / f'passant-{lieu}-{i}-{a}.png'; await p.screenshot(path=str(f)); ims.append((i if a == 0 else '', Image.open(f).convert('RGB')))
         await ctx.close(); planche(ims, DOSSIER / f'passants-{lieu}.jpg', int(opt('--col', '9')), int(opt('--larg', '215')))
     await asyncio.gather(*[un(l) for l in lieux])
@@ -225,7 +225,7 @@ async def betes(nav):
             await p.evaluate("""([da, v, images, debout, extra]) => { const M = balade.monde(), D = M.lieu.depart, y = M.lieu.monde.hauteur(D.x, D.z), k = M.kon, g = k.objet, cap = window.__cap; k.porterSurLeDos(debout); if (extra) (0, eval)(`(k) => { ${extra} }`)(k);
               window.__pas(0, []); g.visible = true; for (let n = 0; n < images; n++) { window.__t = (window.__t || 3) + 1 / 60; k.animer(1 / 60, v, window.__t, false, cap); }
               const a = cap + da, d = 1.75; balade.jeu.cadrer({ de: [D.x + Math.sin(a) * d, y + 0.52, D.z + Math.cos(a) * d], vers: [D.x, y + 0.31, D.z], champ: 32 }); const C = balade.camera; for (let n = 0; n < 2; n++) window.__pas(0, []);
-              g.visible = true; g.position.set(D.x, y, D.z); g.rotation.y = cap; g.updateMatrixWorld(true); balade.rendu.render(balade.scene, C); }""", [da, v, images, debout, extra])
+              g.visible = true; g.position.set(D.x, y, D.z); g.rotation.y = cap; g.updateMatrixWorld(true); balade.monde().finale.rendre(balade.rendu, balade.scene, C); }""", [da, v, images, debout, extra])
             f = DOSSIER / f'bete-{e}.png'; await p.screenshot(path=str(f)); ims.append((nom, Image.open(f).convert('RGB')))
         for nom, da in [(f'{e} assis', 0.65), ('face', 0), ('profil', 1.5708), ('dos', 3.5)]: await vue(nom, da, 0, 90 if da == 0.65 else 0)
         for nom, da in [('debout', 0.65), ('face', 0), ('profil', 1.5708), ('dos', 3.5)]: await vue(nom, da, 0, 60 if da == 0.65 else 0, True)
@@ -267,7 +267,7 @@ async def corps(nav):
                   for (let i = 0; i < 6; i++) window.__pas(1 / 60, []);
                   if (!k) { if (q === 'assis' || q === 'ramer') J.asseoir(true); if (q === 'cheval') { J.asseoir(true); J.aCheval(true); } if (q === 'danse') J.danser(true, 0); if (q === 'saluer') J.saluer(); else if (!['assis', 'ramer', 'cheval', 'danse'].includes(q)) J.geste(q); }
                   const g = J.objet; for (let i = 0; i < (q === 'danse' ? 22 : 11); i++) { window.__q += 1 / 60; if (q === 'ramer') J.ramer(window.__q * 1.1); J.animer(1 / 60, 0, window.__q, { cap }); }
-                  const a = cap + 0.65, y = H(X, Z); balade.jeu.cadrer({ de: [X + Math.sin(a) * 3.5, y + 1.15, Z + Math.cos(a) * 3.5], vers: [X, y + 0.68, Z], champ: 32 }); g.visible = true; g.position.set(X, y, Z); g.rotation.y = cap; g.updateMatrixWorld(true); balade.rendu.render(balade.scene, balade.camera); }""", [q, k, opt('--habit', 'habit-defaut')])
+                  const a = cap + 0.65, y = H(X, Z); balade.jeu.cadrer({ de: [X + Math.sin(a) * 3.5, y + 1.15, Z + Math.cos(a) * 3.5], vers: [X, y + 0.68, Z], champ: 32 }); g.visible = true; g.position.set(X, y, Z); g.rotation.y = cap; g.updateMatrixWorld(true); balade.monde().finale.rendre(balade.rendu, balade.scene, balade.camera); }""", [q, k, opt('--habit', 'habit-defaut')])
                 f = DOSSIER / f'corps-{perso}-{liste[0]}.png'; await p.screenshot(path=str(f)); ims.append((q if k == 0 else '', Image.open(f).convert('RGB').crop((95, 90, 545, 620))))
         await p.context.close(); return ims
     L = opt('--attitudes').split(',') if opt('--attitudes') else TOUTES; perso = opt('--perso', 'fille')
@@ -285,7 +285,7 @@ async def tenues(nav):
                   if (!k) { for (const [q, d] of [['tete', 'defaut'], ['yeux', 'aucune'], ['habit', 'habit-defaut'], ['dos', 'sac'], ['main', 'main-rien'], ['cou', 'cou-rien']]) J.porter(q, d); if (piece === 'loup') J.porter('tete', 'nue'); J.porter(place, piece); }
                   M.kon.objet.visible = false; for (const q of M.passants) if (Math.hypot(q.etat.x - X, q.etat.z - Z) < 7) q.etat.x += 60; Object.assign(balade.renard, { x: X - 6, z: Z + 6 }); const a = cap + (dos ? (v ? -2.5 : 2.5) : 0.6);
                   balade.jeu.cadrer({ de: [X + Math.sin(a) * 3.5, H(X, Z) + 1.15, Z + Math.cos(a) * 3.5], vers: [X, H(X, Z) + 0.68, Z], champ: 32 });
-                  if (!v) { Object.assign(e, { x: X, z: Z, cap, vx: 0, vz: 0, vitesse: 0 }); e.y = H(X, Z); for (let i = 0; i < 40; i++) window.__pas(1 / 60, []); Object.assign(e, { x: X, z: Z, cap }); window.__pas(0, []); M.kon.objet.visible = false; balade.rendu.render(balade.scene, balade.camera); }
+                  if (!v) { Object.assign(e, { x: X, z: Z, cap, vx: 0, vz: 0, vitesse: 0 }); e.y = H(X, Z); for (let i = 0; i < 40; i++) window.__pas(1 / 60, []); Object.assign(e, { x: X, z: Z, cap }); window.__pas(0, []); M.kon.objet.visible = false; balade.monde().finale.rendre(balade.rendu, balade.scene, balade.camera); }
                   else { balade.cam.lacet = cap + Math.PI; const x0 = X - Math.sin(cap) * 6.6 * 0.72, z0 = Z - Math.cos(cap) * 6.6 * 0.72; Object.assign(e, { x: x0, z: z0, cap }); for (let i = 0; i < n; i++) { window.__pas(1 / 60, ['KeyW', 'ShiftLeft']); const c = balade.cam; c.lacet = cap + Math.PI; }
                     balade.jeu.cadrer({ de: [e.x + Math.sin(a) * 3.5, e.y + 1.15, e.z + Math.cos(a) * 3.5], vers: [e.x, e.y + 0.68, e.z], champ: 32 }); window.__pas(0, []); } }""", [place, piece, v, k, place == 'dos', n])
                 f = DOSSIER / f'tenue-{perso}.png'; await p.screenshot(path=str(f)); im = Image.open(f).convert('RGB'); ims.append((piece if k == 0 else '', im.crop((150, 170, 610, 690))))
