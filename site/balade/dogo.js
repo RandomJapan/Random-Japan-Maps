@@ -22,7 +22,7 @@
 import { creerMonde, interactionsBancs, lisse, hasard, bruitDoux } from './monde.js';
 import { MATIERES as M } from './textures.js';
 import { indiceVu } from './tresors.js';
-import { facadeImmeuble } from './assemblages.js';
+import { facadeImmeuble, flancImmeuble, flancsLibres } from './assemblages.js';
 
 const PI = Math.PI;
 const melange = (a, b, t) => a + (b - a) * t;
@@ -220,7 +220,7 @@ export function construire(ctx) {
     for (const [x0, x1, z0, z1, h, graine, vers] of liste) {
       occupe.push([x0, x1, z0, z1]);
       const a = morceau((x0 + x1) / 2, (z0 + z1) / 2);
-      immeuble(o, a, x0, x1, z0, z1, h, graine, vers);
+      immeuble({ ...o, voisins: [...occupe, ...liste] }, a, x0, x1, z0, z1, h, graine, vers);
       monde.bloc(x0, x1, z0, z1, -1, h + 3);
     }
   };
@@ -2107,7 +2107,11 @@ export function immeuble(o, a, x0, x1, z0, z1, h, graine, vers, loin = false) {
   // la face de la rue : des rangs de fenêtres, un auvent au rez-de-chaussée
   const F = faceDe([x0, x1, z0, z1], vers), large = F.l, etages = Math.max(1, Math.floor((h - 3.2) / 2.9)), n = Math.max(2, Math.floor(large / 3.1));
   // (V3, le style doux : la façade bâtie travée par travée ; de loin, celle d'avant suffit)
-  if (o.doux && !loin) { facadeImmeuble(o, a, F, [x0, x1, z0, z1], vers, etages, n, moderne, graine); return; }
+  if (o.doux && !loin) {
+    facadeImmeuble(o, a, F, [x0, x1, z0, z1], vers, etages, n, moderne, graine);
+    for (const c of flancsLibres([x0, x1, z0, z1], vers, o.voisins || [])) flancImmeuble(o, a, faceDe([x0, x1, z0, z1], c), h, etages, moderne, graine);
+    return;
+  }
   for (let e = 0; e < etages; e++) {
     const y = 4.4 + e * 2.9;
     for (let i = 0; i < n; i++) {

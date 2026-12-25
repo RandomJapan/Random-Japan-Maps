@@ -213,6 +213,28 @@ const hasard = (x, y, z) => { const s = Math.sin(x * 127.1 + y * 311.7 + z * 74.
 const bosses = (r, ecart = 0.12, graine = 1) => (ang) => r * (1 + ecart * (Math.sin(ang * 3 + graine) * 0.6 + Math.sin(ang * 5 + graine * 2.3) * 0.4));
 
 /**
+ * Le fil du bois (le style doux de la balade, V4, 2026-12-25). La matière peinte le mettait toujours debout, ou du nord au sud sur un sol : en travers d'une poutre couchée, d'une
+ * lisse, des lames d'un plancher. axeDuFil : l'axe (0, 1, 2) le long duquel il court, d'après les côtés d'une forme (cotes, ses divisions seg) : la longueur d'une pièce allongée (trois
+ * fois son épaisseur, et pas plus de 60 cm de large : un panneau garde le sien, debout) ; d'une boîte découpée en lames, une couleur chacune, le long des lames. −1 : comme avant.
+ */
+function axeDuFil(cotes, seg, lames) {
+  const coupes = lames && seg ? seg.filter((n) => n > 1).length : 0, travers = coupes === 1 ? seg.findIndex((n) => n > 1) : -1, reste = [0, 1, 2].filter((k) => k !== travers);
+  const i = reste.reduce((a, b) => (cotes[b] > cotes[a] ? b : a));
+  if (travers >= 0) return i;
+  const second = Math.max(...reste.filter((k) => k !== i).map((k) => cotes[k]));
+  return cotes[i] >= 3 * second && second <= 0.6 ? i : -1;
+}
+
+/** Donne à chaque sommet de bois d'une pièce la direction de son fil (saison.y, saison.z : ce qu'elle a d'horizontal ; (0, 0) : debout) ; moussue : elle garde sa mousse (saison.y : 5, pas de fil). */
+function poserFil(debut, n, fil, moussue, matiere, saison, bois) {
+  for (let k = debut; k < debut + n; k += 3) {
+    if (matiere[k / 3] !== bois || saison[k] !== 0) continue;
+    if (moussue) saison[k + 1] = 5;
+    else { saison[k + 1] = fil ? fil[0] : 0; saison[k + 2] = fil ? fil[1] : 0; }
+  }
+}
+
+/**
  * Les pans d'une pièce de tuiles ou de chaume (la balade, matieres.rangs). Ses rangs se peignent le long d'un pan : il faut sa
  * direction (vers le bas de la pente), la même sur tous ses triangles. D'après la normale de chaque pixel (dérivées de la
  * position), elle tremblait, et les rangs avec, placés d'après elle : un crépitement sur les toits dès que la caméra bouge ;
@@ -290,6 +312,42 @@ function reunir(p) {
 }
 
 /**
+ * (doux, la V4 de la balade, 2026-12-25) Une pièce toute en roche, en écorce et en mousse, teinte d'un triangle à l'autre : ses couleurs fondues, sans facettes. Chaque
+ * endroit prend la moyenne des roches (ou des écorces) des triangles qui le touchent, et la part de mousse autour de lui ; c'est la matière du décor qui dessine le
+ * bord de la mousse (styles.js, MOUSSE_GLSL). naturel : { couleur → 0, ou le numéro de famille d'une mousse } ; reunion : reunir(p). Renvoie { teintes : la couleur
+ * de chaque triangle (déjà cherchée) } si la pièce a d'autres couleurs ou une seule, sinon aussi { ids, col, part : par endroit, socle : sa couleur principale }.
+ */
+function fondre(m, naturel, { ids, n }, rvb) {
+  const p = m.pos, nb = p.length / 9, teintes = new Array(nb), compte = new Map();
+  for (let t = 0, k = 0; t < nb; t++, k += 9) {
+    const c = m.couleurs ? m.couleurs[t] : m.teinte((p[k] + p[k + 3] + p[k + 6]) / 3, (p[k + 1] + p[k + 4] + p[k + 7]) / 3, (p[k + 2] + p[k + 5] + p[k + 8]) / 3);
+    teintes[t] = c;
+    compte.set(c, (compte.get(c) || 0) + 1);
+  }
+  if (compte.size < 2 || ![...compte.keys()].every((c) => naturel.has(c))) return { teintes };
+  // (la couleur principale : la roche ou l'écorce la plus présente ; tout en mousse, c'est la mousse qui fond ses verts)
+  let socle = null, famille = 0, nf = 0;
+  for (const [c, q] of compte) { const f = naturel.get(c); if (!f && (socle === null || q > compte.get(socle))) socle = c; if (f && q > nf) { famille = f; nf = q; } }
+  const verte = socle === null, somme = new Float64Array(n * 3), dur = new Uint16Array(n), vert = new Uint16Array(n), col = new Float32Array(n * 3), part = new Float32Array(n);
+  if (verte) for (const c of compte.keys()) socle ??= c;
+  for (let t = 0, i = 0; t < nb; t++) {
+    const mousse = !verte && naturel.get(teintes[t]) > 0, v = rvb(teintes[t]);
+    for (let s = 0; s < 3; s++, i++) {
+      const d = ids[i];
+      if (mousse) { vert[d]++; continue; }
+      dur[d]++; somme[d * 3] += v[0]; somme[d * 3 + 1] += v[1]; somme[d * 3 + 2] += v[2];
+    }
+  }
+  const base = rvb(socle).slice();
+  for (let d = 0; d < n; d++) {
+    for (let q = 0; q < 3; q++) col[d * 3 + q] = dur[d] ? somme[d * 3 + q] / dur[d] : base[q];
+    // (au coin d'une marche, le dessus n'a qu'un triangle sur trois : sa part est gonflée, sinon une marche moussue perdait sa mousse. Au trente-deuxième : les sommets au même endroit restent communs ; deux fois le numéro de la famille en plus)
+    if (vert[d]) part[d] = 2 * (famille - 1) + Math.max(1, Math.round(32 * Math.min(1, (1.5 * vert[d]) / (vert[d] + dur[d])))) / 32; else if (famille) part[d] = 2 * (famille - 1);
+  }
+  return { teintes, ids, col, part, socle };
+}
+
+/**
  * Les quatre grappes de boules des feuillages du style doux (ateliers, bouquet), calculées une fois, dans une touffe de rayon 1 : de vraies petites boules serrées, sans les
  * triangles cachés dans leurs voisines. { pos : les sommets, creux : de 1 (sur une boule) à 0,66 (entre deux), boules : celle de chaque triangle, reunis : reunir(pos) }. finesse 2 : treize boules ; 1 : neuf ; 0 : six, à vingt faces.
  */
@@ -326,7 +384,8 @@ function bouquetDe(THREE, sorte, finesse) {
  * Renvoie la fabrique d'« ateliers » : un atelier assemble des formes colorées en un seul objet (une seule forme à
  * dessiner par modèle). repeindre : { couleur de C → autre couleur } (la balade 3D peint ses lieux dans plusieurs styles) ;
  * matieres : { couleur (repeinte) → numéro de matière } (la balade 3D : l'attribut `matiere`, le bois, les tuiles…), et
- * matieres.rangs, les deux matières peintes par rangs le long de leurs pans (pansDeRangs) ;
+ * matieres.rangs, les deux matières peintes par rangs le long de leurs pans (pansDeRangs), matieres.naturel, les roches, les écorces et les mousses (fondre), matieres.fil, le bois, dont
+ * les fibres suivent la longueur de chaque pièce (axeDuFil) ;
  * sortes : { couleur → sorte (SORTES) } en plus de SORTE_COULEUR (la balade 3D : ce qui s'allume la nuit dans un lieu).
  * charpente { bois, bout } : (le style doux de la balade, 2026-12-24) sous l'avant-toit de chaque toitJapon qui a ses murs, la planche de rive et les
  * chevrons, de ces couleurs (voir toitJapon, chevrons).
@@ -368,7 +427,7 @@ export function ateliers(THREE, repeindre = null, matieres = null, sortes = null
        * - deformer(x, y, z) → [x, y, z] : plie la forme avant de la placer (poutre courbe…) ;
        * - teinte(x, y, z) → couleur : une couleur par triangle, selon son centre (rangs de pierres…) ;
        * - couleurs : une couleur par triangle (dans l'ordre) ;
-       * - parSommet(x, y, z) → [c1, c2, t, k] : une couleur par sommet, de c1 (t = 0) à c2 (t = 1), fois k (1 ; plus sombre dans un creux) : un vrai dégradé, sans facettes (les mèches et les
+       * - parSommet(x, y, z, n) → [c1, c2, t, k] (n : le rang du sommet dans la pièce) : une couleur par sommet, de c1 (t = 0) à c2 (t = 1), fois k (1 ; plus sombre dans un creux) : un vrai dégradé, sans facettes (les mèches et les
        *   reflets des personnages du style doux de la balade, 2026-12-22) ;
        * - boules, reunis : (bouquet) la petite boule de chaque triangle, et ses sommets communs déjà trouvés (reunir) ;
        * - trait: false : pas de trait d'encre (fumée, petits détails) ; nuance : écart de peinture d'un triangle à l'autre ;
@@ -377,9 +436,11 @@ export function ateliers(THREE, repeindre = null, matieres = null, sortes = null
        *   place : c'est lui qui a peint : { c, x0, part }, la couleur d'un barreau, la place de l'un d'eux en travers du morceau (son axe x, depuis son milieu) et la part de l'écart
        *   qu'il prend (haut : de combien ils dépassent ; cotes : vrai, leurs côtés sont peints plus sombres que leur face ; et chacun de ces barreaux a epais : vrai). styles.js, MOTIF_GLSL et BARREAUX_GLSL (la balade V3.1, 2026-12-24 et 25 : ces motifs grésillaient, puis devenaient unis). Le lieu doit
        *   aussi exporter motifsSerres = true ;
+       * - fil : 0, 1 ou 2, l'axe de la forme le long duquel court le fil du bois, ou sa direction [x, y, z] (doux ; d'office pour une pièce allongée, un plancher de lames : axeDuFil) ; false : debout ;
+       * - mousse : { sur, de, a } (doux) : un manchon de mousse au pied d'un tronc ou d'un poteau de couleur sur : la mousse, pleine à la hauteur de, s'effiloche jusqu'à la hauteur a ;
        * - sorte : ce que la saison en fait (SORTES) ; sinon, d'après la couleur de chaque triangle (SORTE_COULEUR).
        */
-      piece(geo, c, o = {}) {
+      piece(geo, c, o = {}, cotes = null) {
         const m = new THREE.Matrix4().compose(
           new THREE.Vector3(o.x || 0, o.y || 0, o.z || 0),
           new THREE.Quaternion().setFromEuler(new THREE.Euler(o.rx || 0, o.ry || 0, o.rz || 0, o.ordre || 'XYZ')),
@@ -402,11 +463,19 @@ export function ateliers(THREE, repeindre = null, matieres = null, sortes = null
           q[k + 1] = (e[1] * x + e[5] * y + e[9] * z + e[13]) * w;
           q[k + 2] = (e[2] * x + e[6] * y + e[10] * z + e[14]) * w;
         }
-        morceaux.push({ pos: q, c, teinte: o.teinte, couleurs: o.couleurs, parSommet: o.parSommet, trait: o.trait !== false, nuance: o.nuance ?? 0.05, sorte: o.sorte, graine: o.graine, volume: o.volume, ombres: o.ombres, rond: o.arrondi, boules: o.boules, reunis: o.reunis, niveau, fondu: doux && o.fondu ? { ...o.fondu, n: direction(e, 'xyz'.indexOf(o.fondu.axe)), t: direction(e, 0), o: [e[12], e[13], e[14]] } : null });
+        let fil = null;
+        if (matieres?.fil && o.fil !== false) {
+          const g = geo.parameters, ech = [o.sx ?? o.s ?? 1, o.sy ?? o.s ?? 1, o.sz ?? o.s ?? 1];
+          const D = cotes || (g?.depth ? [g.width, g.height, g.depth] : g?.radiusTop != null ? [2 * Math.max(g.radiusTop, g.radiusBottom), g.height, 2 * Math.max(g.radiusTop, g.radiusBottom)] : null);
+          const axe = o.fil ?? (D ? axeDuFil(D.map((d, k) => d * ech[k]), g?.depth ? [g.widthSegments, g.heightSegments, g.depthSegments] : null, o.teinte || o.couleurs) : -1);
+          const d = axe.length ? axe : axe >= 0 ? direction(e, axe) : null;
+          if (d && Math.abs(d[1]) < 0.985) fil = d[1] < 0 ? [-d[0], -d[2]] : [d[0], d[2]];
+        }
+        morceaux.push({ fil, pos: q, c, teinte: o.teinte, couleurs: o.couleurs, parSommet: o.parSommet, trait: o.trait !== false, nuance: o.nuance ?? 0.05, sorte: o.sorte, graine: o.graine, volume: o.volume, mousse: o.mousse, ombres: o.ombres, rond: o.arrondi, boules: o.boules, reunis: o.reunis, niveau, fondu: doux && o.fondu ? { ...o.fondu, n: direction(e, 'xyz'.indexOf(o.fondu.axe)), t: direction(e, 0), o: [e[12], e[13], e[14]] } : null });
         return a;
       },
-      boite: (l, h, p, c, o) => a.piece(forme(`b${l},${h},${p}`, () => new THREE.BoxGeometry(l, h, p)), c, o),
-      cylindre: (rHaut, rBas, h, cotes, c, o) => a.piece(forme(`c${rHaut},${rBas},${h},${cotes}`, () => new THREE.CylinderGeometry(rHaut, rBas, h, cotes)), c, o),
+      boite: (l, h, p, c, o) => a.piece(forme(`b${l},${h},${p}`, () => new THREE.BoxGeometry(l, h, p)), c, o, matieres?.fil && [l, h, p]),
+      cylindre: (rHaut, rBas, h, cotes, c, o) => a.piece(forme(`c${rHaut},${rBas},${h},${cotes}`, () => new THREE.CylinderGeometry(rHaut, rBas, h, cotes)), c, o, matieres?.fil && [2 * Math.max(rHaut, rBas), h, 2 * Math.max(rHaut, rBas)]),
       cone: (r, h, cotes, c, o) => a.piece(forme(`k${r},${h},${cotes}`, () => new THREE.ConeGeometry(r, h, cotes)), c, o),
       boule: (r, c, o, finesse = 0) => a.piece(forme(`i${r},${finesse}`, () => new THREE.IcosahedronGeometry(r, finesse)), c, o),
       /** Dôme (demi-sphère posée à plat). */
@@ -850,7 +919,7 @@ export function ateliers(THREE, repeindre = null, matieres = null, sortes = null
         const g = new THREE.CylinderGeometry(r, r, dir.length(), cotes).toNonIndexed();
         g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize()));
         const milieu = A.add(B).multiplyScalar(0.5);
-        return a.piece(g, c, { ...o, x: milieu.x, y: milieu.y, z: milieu.z });
+        return a.piece(g, c, { fil: [dir.x, dir.y, dir.z], ...o, x: milieu.x, y: milieu.y, z: milieu.z });
       },
       /** Un tube le long de points [x, y, z] (corde…). */
       tube(points, r, c, o = {}) {
@@ -879,7 +948,7 @@ export function ateliers(THREE, repeindre = null, matieres = null, sortes = null
         const g = new THREE.CylinderGeometry(rHaut, rBas, dir.length(), cotes, 1, true).toNonIndexed();
         g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize()));
         const milieu = A.add(B).multiplyScalar(0.5);
-        return a.piece(g, c, { ...o, x: milieu.x, y: milieu.y, z: milieu.z });
+        return a.piece(g, c, { fil: [dir.x, dir.y, dir.z], ...o, x: milieu.x, y: milieu.y, z: milieu.z });
       },
       /**
        * Un tronc d'un seul tenant le long d'une ligne brisée de points [x, y, z] (un rayon par point) : à chaque coude,
@@ -1021,48 +1090,53 @@ export function ateliers(THREE, repeindre = null, matieres = null, sortes = null
           }
           const geo = new THREE.BufferGeometry();
           geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-          a.piece(geo, i % 2 ? o.vert ?? C.pinVert : o.vertFonce ?? o.vert ?? C.pinVert, { x, y: yb, z, sorte: 'conifere', ...(doux ? { parSommet: a.verts(x, z, r, i % 2 ? o.vert : o.vertFonce ?? o.vert) } : { volume: [x, yb + hh * 0.3, z, hh * 0.6] }) });
+          a.piece(geo, i % 2 ? o.vert ?? C.pinVert : o.vertFonce ?? o.vert ?? C.pinVert, { x, y: yb, z, sorte: 'conifere', volume: [x, yb + hh * 0.3, z, hh * 0.6] });
         } };
-        // (le style doux : à moins de 26 m, des étages qui retombent en palmes rondes, plissés entre elles)
-        if (doux && !o.loin) a.niveau(3, () => a.palmes(x, y0, z, h, rot, o)).niveau(4, etages); else etages();
+        // (le style doux : des masses de branches qui se recouvrent, aux bouts ronds à moins de 26 m)
+        if (doux && !o.loin) a.niveau(3, () => a.cime(x, y0, z, h, rot, o)).niveau(4, () => a.cime(x, y0, z, h, rot, o, false)); else if (doux) a.cime(x, y0, z, h, rot, o, false); else etages();
         return a;
       },
-      /**
-       * Les étages d'un cèdre du style doux (2026-12-22) : cinq jupes creusées (raides en haut, évasées en bas), au bord fait de palmes rondes qui retombent,
-       * un pli plus sombre entre deux palmes ; le dessous creux. 72 triangles par étage.
-       */
-      /** (doux) les verts d'un étage de cèdre : bleu vert au tronc, dans l'ombre de l'étage du dessus ; vert jaune au bout des branches, au soleil. r : son rayon. */
-      verts(x, z, r, c) {
+      /** (doux) les deux verts d'une masse de branches : bleu vert au tronc, dans l'ombre de la masse du dessus ; plus clair au bout des branches, au soleil. */
+      verts(c) {
         const cle = c ?? C.pinVert;
         if (!degrades.has(cle)) {
           const v = new THREE.Color(repeindre?.[cle] ?? cle), vers = (t, q) => `#${v.clone().lerp(new THREE.Color(t), q).getHexString()}`;
-          degrades.set(cle, [vers('#0d5a58', 0.72), vers('#a9cf52', 0.62)]);
+          degrades.set(cle, [vers('#0d5a58', 0.66), vers('#9cc35a', 0.4)]);
         }
-        const [fond, bout] = degrades.get(cle);
-        return (px, py, pz) => { const t = lisse(0.42, 1.02, Math.hypot(px - x, pz - z) / r); return [fond, bout, t, 0.82 + 0.26 * t]; };
+        return degrades.get(cle);
       },
-      palmes(x, y0, z, h, rot, o = {}) {
-        const n = 5, m = 9;
+      /**
+       * La cime d'un conifère du style doux (V4, 2026-12-25) : des masses de branches bombées qui se recouvrent, chacune un peu décalée, penchée et tournée,
+       * ses rameaux de longueurs inégales, les plus longs retombant davantage. (Avant : cinq jupes creusées, toutes d'aplomb : des parapluies empilés.)
+       * pres : à moins de 26 m, un anneau de plus et des bouts ronds (56 triangles par masse) ; sinon 21. Les deux dessins ont les mêmes masses : rien ne saute
+       * quand on passe de l'un à l'autre. o : loin (quatre masses), de et a (la première et la dernière masse, en part de h), l0 et l1 (leurs rayons, en part de h),
+       * e0 et e1 (leurs épaisseurs, en part de h), masses (leur nombre), vert, vertFonce. Toute la cime est une seule pièce : une forêt se construit plus vite.
+       */
+      cime(x, y0, z, h, rot, o = {}, pres = true) {
+        const n = o.masses ?? (o.loin ? 4 : 6), m = o.loin ? 6 : 7, pas = 6.2832 / m, de = o.de ?? 0.29, jusqua = o.a ?? 0.9, l0 = o.l0 ?? 0.235, l1 = o.l1 ?? 0.07, e0 = o.e0 ?? 0.31, e1 = o.e1 ?? 0.24;
+        const pos = [], creux = [], tons = [];
         for (let i = 0; i < n; i++) {
-          const t = i / (n - 1), r = h * (0.225 - 0.155 * t), hh = h * (0.33 - 0.09 * t), yb = y0 + h * (0.29 + 0.61 * t), pos = [], creux = [];
-          const point = (ang, rr, y) => [Math.sin(ang) * rr, y, Math.cos(ang) * rr], pas = 6.2832 / m;
-          const poser = (...pts) => { for (const [p, k] of pts) { pos.push(...p); creux.push(k); } };
-          const palme = Array.from({ length: m }, (_, k) => 0.88 + 0.2 * hasard(x + k, z + i, h));
-          const milieu = (k) => [point(rot + i * 1.7 + k * pas, r * 0.42, hh * 0.3), 0.84];
-          const bord = (k, s) => { // s : 0 le pli, 1 et 2 le rond de la palme k
-            if (s === 3) return bord((k + 1) % m, 0);
-            const f = s ? palme[k] : 0.74 * (palme[k] + palme[(k + m - 1) % m]) / 2;
-            return [point(rot + i * 1.7 + (k + [0, 0.33, 0.67][s]) * pas, r * f, s ? -0.1 * hh : 0.035 * hh), s ? 1.06 : 0.8];
-          };
-          const ap = [[0, hh, 0], 0.96], fond = [[0, 0.16 * hh, 0], 0.7];
+          const t = i / (n - 1), g = (k) => hasard(x * 1.7 + k * 3.1, z * 1.3 + i * 5.7, h), r = h * (l0 + (l1 - l0) * t) * (0.86 + 0.14 * g(1)), hh = h * (e0 + (e1 - e0) * t);
+          const yb = h * (de + (jusqua - de) * t) + (i && i < n - 1 ? (g(2) - 0.5) * 0.035 * h : 0), tour = rot + i * 2.4 + g(3), cx = (g(4) - 0.5) * 0.24 * r, cz = (g(5) - 0.5) * 0.24 * r, px = (g(6) - 0.5) * 0.3, pz = (g(7) - 0.5) * 0.3;
+          const long = Array.from({ length: m }, (_, k) => 0.7 + 0.3 * g(10 + k));
+          const point = (ang, rr, y) => { const X = Math.sin(ang) * rr, Z = Math.cos(ang) * rr; return [cx + X, y + X * px + Z * pz, cz + Z]; };
+          const [c1, c2] = a.verts(i % 2 ? o.vert : o.vertFonce ?? o.vert);
+          const poser = (...pts) => { for (const [p, k] of pts) { const u = lisse(0.36, 1.06, Math.hypot(p[0] - cx, p[2] - cz) / r); pos.push(p[0], yb + p[1], p[2]); creux.push(k); tons.push([c1, c2, u, 0.86 + 0.18 * u]); } };
+          const pli = (k) => { const f = 0.7 * (long[k % m] + long[(k + m - 1) % m]) / 2; return [point(tour + k * pas, r * f, 0.07 * hh), 0.78]; };
+          const bout = (k, d, q = 1) => { const f = long[k % m]; return [point(tour + (k + d) * pas, r * f * q, (0.16 - 0.3 * f) * hh), 1.06]; };
+          const ap = [[0, hh, 0], 0.98], fond = [[cx, 0.1 * hh, cz], 0.66];
           for (let k = 0; k < m; k++) {
-            const M0 = milieu(k), M1 = milieu(k + 1), B0 = bord(k, 0), B1 = bord(k, 1), B2 = bord(k, 2), B3 = bord(k, 3);
-            poser(ap, M0, M1, M0, B0, B1, M0, B1, M1, M1, B1, B2, M1, B2, B3, fond, B1, B0, fond, B2, B1, fond, B3, B2);
+            const B0 = pli(k), B3 = pli(k + 1);
+            if (pres) {
+              const M0 = [point(tour + k * pas, r * 0.52, hh * 0.36), 0.84], M1 = [point(tour + (k + 1) * pas, r * 0.52, hh * 0.36), 0.84], C = [point(tour + (k + 0.5) * pas, r * 0.72 * long[k], hh * 0.3), 1.02];
+              const B1 = bout(k, 0.34), B2 = bout(k, 0.66);
+              poser(ap, M0, C, ap, C, M1, M0, B0, B1, M0, B1, C, C, B1, B2, C, B2, M1, M1, B2, B3, fond, B3, B0);
+            } else { const B = bout(k, 0.5, 1.02); poser(ap, B0, B, ap, B, B3, fond, B3, B0); }
           }
-          const geo = new THREE.BufferGeometry();
-          geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-          a.piece(geo, i % 2 ? o.vert ?? C.pinVert : o.vertFonce ?? o.vert ?? C.pinVert, { x, y: yb, z, sorte: 'conifere', parSommet: a.verts(x, z, r, i % 2 ? o.vert : o.vertFonce ?? o.vert), ombres: creux });
         }
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+        a.piece(geo, o.vert ?? C.pinVert, { x, y: y0, z, sorte: 'conifere', parSommet: (px, py, pz, n) => tons[n], ombres: creux });
         return a;
       },
       /**
@@ -1110,8 +1184,9 @@ export function ateliers(THREE, repeindre = null, matieres = null, sortes = null
           pos.set(p, i);
           // normales lissées de la pièce (sommets au même endroit réunis) : la coque du trait gonfle sans se déchirer
           // (doux : pour toutes les pièces, même sans trait ; la balade s'en sert pour éclairer les rondeurs sans facettes, lisser)
+          let reunion = null;
           if (m.trait || doux) {
-            const { ids, n: nIds } = m.reunis || reunir(p), somme = new Float64Array(nIds * 3);
+            const { ids, n: nIds } = reunion = m.reunis || reunir(p), somme = new Float64Array(nIds * 3);
             if (lieux) { for (let k = 0, j = i / 3; k < ids.length; k++, j++) lieux[j] = nLieux + ids[k]; nLieux += nIds; }
             for (let k = 0; k < p.length; k += 9) {
               const ux = p[k + 3] - p[k], uy = p[k + 4] - p[k + 1], uz = p[k + 5] - p[k + 2];
@@ -1171,10 +1246,12 @@ export function ateliers(THREE, repeindre = null, matieres = null, sortes = null
               else if (m.fondu.epais) motifU[q * 2] = 32767;
             }
           }
+          const fondu = lieux && matieres.naturel && (m.couleurs || m.teinte) && !m.parSommet && !m.sorte ? fondre(m, matieres.naturel, reunion, rvb) : null;
+          const manchon = lieux && m.mousse && matieres.naturel?.get(m.c) ? { ...m.mousse, famille: 2 * (matieres.naturel.get(m.c) - 1) } : null;
           let bouleDe = null, tirageDe = 0; // (le tirage d'une petite boule, gardé d'un triangle à l'autre)
           for (let k = 0, t = 0; k < p.length; k += 9, t++) {
             const cx = (p[k] + p[k + 3] + p[k + 6]) / 3, cy = (p[k + 1] + p[k + 4] + p[k + 7]) / 3, cz = (p[k + 2] + p[k + 5] + p[k + 8]) / 3;
-            const teinte = m.couleurs ? m.couleurs[t] : m.teinte ? m.teinte(cx, cy, cz) : m.c;
+            const teinte = manchon ? manchon.sur : fondu ? fondu.socle ?? fondu.teintes[t] : m.couleurs ? m.couleurs[t] : m.teinte ? m.teinte(cx, cy, cz) : m.c;
             // (le volume d'une touffe de feuillage, houppe : son dessous dans l'ombre, son dessus dans la lumière)
             const ombreTouffe = vol && !lieux ? 0.72 + 0.36 * lisse(-1, 0.9, (cy - vol[1]) / vol[3]) : 1;
             const lavis = lieux ? 1 : (peinture ? 1 + m.nuance * (2 * hasard(cx, cy, cz) - 1) : 1) * ombreTouffe;
@@ -1204,20 +1281,26 @@ export function ateliers(THREE, repeindre = null, matieres = null, sortes = null
               // devient un dégradé)
               const peint = (doux ? (vol ? 0.72 + 0.36 * lisse(-1, 0.9, (p[k + s + 1] - vol[1]) / vol[3]) : 1) : lavis) * (m.ombres ? m.ombres[(k + s) / 3] : 1);
               if (m.parSommet) {
-                const [c1, c2, t2, k2 = 1] = m.parSommet(p[k + s], p[k + s + 1], p[k + s + 2]), A = rvb(c1), B = rvb(c2);
+                const [c1, c2, t2, k2 = 1] = m.parSommet(p[k + s], p[k + s + 1], p[k + s + 2], (k + s) / 3), A = rvb(c1), B = rvb(c2);
                 for (let q = 0; q < 3; q++) col[i + k + s + q] = (A[q] + (B[q] - A[q]) * t2) * k2 * peint * sol;
+              } else if (fondu?.col) {
+                const d = fondu.ids[(k + s) / 3];
+                for (let q = 0; q < 3; q++) col[i + k + s + q] = fondu.col[d * 3 + q] * peint * sol;
+                tirage = fondu.part[d];
               } else {
                 col[i + k + s] = r * peint * sol;
                 col[i + k + s + 1] = g * peint * sol;
                 col[i + k + s + 2] = b * peint * sol;
               }
               if (peintures) for (let q = 0; q < 3; q++) motifC[((i + k + s) / 3) * 4 + q] = Math.min(255, Math.round(Math.sqrt(peintures[q] * peint * sol) * 255));
+              if (manchon) tirage = manchon.famille + Math.round(32 * Math.min(1, Math.max(0, (manchon.a - p[k + s + 1]) / (manchon.a - manchon.de)))) / 32;
               saison[i + k + s] = sorte;
               saison[i + k + s + 1] = matiere ? graine : lavis * sol;
               saison[i + k + s + 2] = tirage;
             }
           }
           if (matieres?.rangs) pansDeRangs(p, i, matiere, saison, matieres.rangs);
+          if (matieres?.fil) poserFil(i, p.length, m.fil, !!(fondu?.col || manchon), matiere, saison, matieres.fil);
           i += p.length;
         }
         const geo = new THREE.BufferGeometry();

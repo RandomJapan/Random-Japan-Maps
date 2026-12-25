@@ -13,9 +13,9 @@
 // (la fête de la neige d'Iiyama, 2026-11-20 : la neige, neige — le sol du lieu, ses congères, ses sculptures et ses kamakura)
 // (le style doux, 2026-12-01 : les feuilles, feuilles — les rosettes de feuilles des arbres et des buissons, que la matière du décor pose
 // elle-même sur les feuillages, styles.js ; aucune couleur ne la demande, et le style « encre » ne la dessine pas)
-export const MATIERES = { sable: 1, herbe: 2, estran: 3, dalles: 4, terre: 5, roche: 6, route: 7, sousBois: 8, bois: 9, tuiles: 10, pierre: 11, enduit: 12, feuillage: 13, laque: 14, tole: 15, chaume: 16, or: 17, mousse: 18, neige: 19, feuilles: 20, fleurs: 21 };
+export const MATIERES = { sable: 1, herbe: 2, estran: 3, dalles: 4, terre: 5, roche: 6, route: 7, sousBois: 8, bois: 9, tuiles: 10, pierre: 11, enduit: 12, feuillage: 13, laque: 14, tole: 15, chaume: 16, or: 17, mousse: 18, neige: 19, feuilles: 20, fleurs: 21, ecorce: 22 };
 /** La taille d'une répétition de chaque couche, en mètres (la couche 0 ne change rien). */
-export const ECHELLES = [1, 1.3, 1.7, 2.6, 3, 2, 3.2, 2.2, 1.8, 1.3, 1, 1.6, 2.2, 1.1, 2, 1, 2.4, 1.09, 1.5, 2.7, 2.1, 1.7];
+export const ECHELLES = [1, 1.3, 1.7, 2.6, 3, 2, 3.2, 2.2, 1.8, 1.3, 1, 1.6, 2.2, 1.1, 2, 1, 2.4, 1.09, 1.5, 2.7, 2.1, 1.7, 1.5];
 
 const N = 256; // texels par côté
 
@@ -466,6 +466,18 @@ const COUCHES_DOUX = {
     }
     for (let i = 0; i < 2; i++) { const x = h() * N, y = h() * N; for (const [q, k] of [[9, 0.94], [6, 0.9], [3, 0.74]]) f.ellipse(x, y, q * 0.42, q * 1.5, 0, (px, py, couv) => f.mul(px, py, k, couv)); }
   },
+  // l'écorce (la V4) : de longues plaques qui montent, un sillon sombre entre elles, leur bord gauche au soleil, quelques cassures en biais ; un tronc n'est plus un poteau
+  ecorce(f) {
+    const g1 = f.grille(2), g = f.grille(4), g2 = f.grille(8), h = f.hasard, n = 9, ton = Array.from({ length: n }, () => h()), pas = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
+    f.partout((x, y) => {
+      const u = (x / N) * n + (g1(x, y) - 0.5) * 1.1 + (g(x, y) - 0.5) * 0.9 + n, i = Math.floor(u) % n, v = u - Math.floor(u);
+      // (un sillon s'ouvre et se referme en montant, jamais à la même hauteur que son voisin : sans cela, du velours côtelé)
+      const q = Math.round(u) % n, creux = pas(0.34, 0.62, g(q * 53 + 7, y + q * 97)), sillon = creux * (1 - pas(0.02, 0.1 + 0.16 * creux, Math.min(v, 1 - v))), bord = pas(0.1, 0.24, v) * (1 - pas(0.24, 0.5, v)), k = (1.06 + 0.24 * (ton[i] - 0.5) + 0.14 * (g2(y, x) - 0.5)) * (1 + 0.13 * bord * creux);
+      return [k * (1 - 0.46 * sillon), k * (1 - 0.44 * sillon), k * (1 - 0.36 * sillon)];
+    });
+    for (let i = 0; i < 26; i++) { const x = h() * N, y = h() * N, l = 9 + h() * 12, s = h() < 0.5 ? -1 : 1; f.trait(x, y, x + s * l, y + l * (0.5 + h() * 0.6), 1.8, (px, py, couv, t) => f.mul(px, py, 0.72, couv * Math.sin(t * 3.1416))); }
+    for (let i = 0; i < 34; i++) { const x = h() * N, y = h() * N, k = h() < 0.6 ? 0.88 : 1.12; f.trait(x, y, x + (h() - 0.5) * 6, y + 24 + h() * 50, 1.1, (px, py, couv, t) => f.mul(px, py, k, couv * Math.sin(t * 3.1416))); }
+  },
   // les tuiles : des rouleaux bien ronds (l'arête au soleil claire et bleutée, le creux sombre), chaque tuile un rien plus claire ou plus foncée que sa voisine
   tuiles(f) {
     const L = N / 4, g = f.grille(4), tons = Array.from({ length: 16 }, () => 0.93 + f.hasard() * 0.14);
@@ -576,9 +588,12 @@ const COUCHES_DOUX = {
   },
 };
 
+/** Les couches d'un style. L'écorce, la dernière, n'existe que dans le style doux : l'autre n'a pas à payer sa place, et reste au pixel près ce qu'il était (V4). */
+const nomsCouches = (doux) => Object.keys(MATIERES).filter((nom) => doux || nom !== 'ecorce');
+
 /** Les octets de toutes les couches : la couche 0 est neutre. doux : les couches du style doux (COUCHES_DOUX). */
 export function dessinerDetails(doux = false) {
-  const noms = Object.keys(MATIERES);
+  const noms = nomsCouches(doux);
   const data = new Uint8Array(N * N * 4 * (noms.length + 1));
   for (let j = 0; j < N * N; j++) data.set([128, 128, 128, 255], j * 4);
   noms.forEach((nom, i) => {
@@ -612,7 +627,7 @@ export function preparerDetails(doux = false) {
 
 /** La texture en couches (THREE.DataArrayTexture). prepare : ce que rend preparerDetails ; pas encore là, elle est vide d'abord, et se remplit avant que l'écran de chargement s'en aille. */
 export function texturesDetail(THREE, anisotropie = 1, doux = false, prepare = null) {
-  const data = prepare ? prepare.data || new Uint8Array(N * N * 4 * (Object.keys(MATIERES).length + 1)) : dessinerDetails(doux), t = new THREE.DataArrayTexture(data, N, N, data.length / (N * N * 4));
+  const data = prepare ? prepare.data || new Uint8Array(N * N * 4 * (nomsCouches(doux).length + 1)) : dessinerDetails(doux), t = new THREE.DataArrayTexture(data, N, N, data.length / (N * N * 4));
   if (prepare && !prepare.data) prepare.pret.then((d) => { t.image.data = d; t.needsUpdate = true; });
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.magFilter = THREE.LinearFilter;

@@ -1968,7 +1968,7 @@ function aspectSol(P, x, z, h) {
     // sombre (avant : des bandes toutes égales, comme un melon)
     const u = ((am + PI_) / (2 * PI_)) * 40 + bruitDoux(x, z, 3) * 1.3 + bruitDoux(x + 50, z, 9) * 0.9;
     const b = Math.floor(u), hb = (((Math.sin(b * 12.9898) * 43758.5453) % 1) + 1) % 1;
-    if (u - b < 0.22 + 0.36 * hb) return [P.jungle, M.sousBois];
+    if (u - b < 0.22 + 0.36 * hb) return P.ravine ? [P.ravine, M.herbe] : [P.jungle, M.sousBois];
     return [hb > 0.62 ? P.herbeFonce : P.herbe, M.herbe];
   }
   // la paroi : la forêt en bandes verticales, et la roche nue là où c'est le plus raide

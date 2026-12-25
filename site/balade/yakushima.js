@@ -695,7 +695,7 @@ export function construire(ctx) {
         // (la mousse au pied, un anneau à part : peints selon leur centre, les longs triangles d'un poteau faisaient des rayures vertes
         // jusqu'en haut ; 2026-11-01)
         a.cylindre(0.065, 0.075, y + haut + 0.05 - pied, 7, RONDIN, { x, y: (y + haut + 0.05 + pied) / 2, z });
-        a.cylindre(0.083, 0.098, 0.3, 7, MOUSSE_F, { x, y: pied + 0.25 + 0.09, z });
+        a.cylindre(0.083, 0.098, 0.3, 7, MOUSSE_F, { x, y: pied + 0.25 + 0.09, z, mousse: { sur: RONDIN, de: pied + 0.24, a: pied + 0.56 } });
       }
       a.baton([xa, ya + haut - 0.05, za], [xb, yb + haut - 0.05, zb], 0.05, RONDIN, 7).baton([xa, ya + 0.45, za], [xb, yb + 0.45, zb], 0.042, RONDIN_F, 6);
       if (mur) monde.mur(xa, za, xb, zb, 0.3);
@@ -2819,10 +2819,15 @@ export function construire(ctx) {
     const rb = o.rb ?? 0.15 + h * 0.0055, rot = hasard(x, z) * 6.28;
     // (la mousse au pied : son anneau à part ; peints selon leur centre, les longs triangles du tronc faisaient des rayures vertes)
     a.fut([x, y - 0.45, z], [x, y + h * 0.97, z], rb, rb * 0.2, '#5c4130', o.loin ? 5 : 6, o.loin ? { trait: false } : {});
-    if (!o.loin) a.fut([x, y - 0.5, z], [x, y + 0.35, z], rb * 1.55, rb * 1.02, MOUSSE_F, 6);
+    if (!o.loin) a.fut([x, y - 0.5, z], [x, y + 0.35, z], rb * 1.55, rb * 1.02, MOUSSE_F, 6, { mousse: { sur: '#5c4130', de: y - 0.05, a: y + 0.42 } });
     if (o.pres) for (let k = 0; k < 2; k++) {
       const yb = y + h * (0.24 + 0.14 * k + 0.05 * hasard(x, k)), t = rot + k * 2.3, L = 0.35 + 0.3 * hasard(z, k);
       a.fut([x, yb, z], [x + Math.sin(t) * L, yb - 0.1, z + Math.cos(t) * L], 0.035, 0.012, '#4a3a2e', 4, { trait: false });
+    }
+    // (doux, V4 : les masses de branches de l'atelier ; un jeune cèdre est garni presque jusqu'en bas, un cèdre de plantation seulement en haut)
+    if (ctx.perso?.doux) {
+      const forme = { vert: o.vert ?? '#3f5f3a', vertFonce: '#36533a', ...(h < 5 ? { masses: 5 } : { de: 0.56, a: 0.92, l0: 0.14, l1: 0.05, e0: 0.21, e1: 0.15, masses: o.loin ? 3 : 4 }) };
+      return o.loin ? a.cime(x, y, z, h, rot, forme, false) : a.niveau(3, () => a.cime(x, y, z, h, rot, forme)).niveau(4, () => a.cime(x, y, z, h, rot, forme, false));
     }
     const n = o.loin ? 3 : 4, m = o.loin ? 5 : 7, pos = [], couleurs = [];
     for (let i = 0; i < n; i++) {
@@ -3086,7 +3091,7 @@ export function construire(ctx) {
   {
     const a = morceau(ARBRE_SINGE.x, ARBRE_SINGE.z), y = terrain(ARBRE_SINGE.x, ARBRE_SINGE.z);
     a.tronc([[ARBRE_SINGE.x, y - 0.4, ARBRE_SINGE.z], [ARBRE_SINGE.x - 0.2, y + 3.0, ARBRE_SINGE.z + 0.1], [ARBRE_SINGE.x + 0.3, y + 8.5, ARBRE_SINGE.z - 0.2]], [0.42, 0.32, 0.18], '#5f5244', 8);
-    a.fut([ARBRE_SINGE.x, y - 0.3, ARBRE_SINGE.z], [ARBRE_SINGE.x - 0.05, y + 0.9, ARBRE_SINGE.z], 0.6, 0.4, MOUSSE_F, 8);
+    a.fut([ARBRE_SINGE.x, y - 0.3, ARBRE_SINGE.z], [ARBRE_SINGE.x - 0.05, y + 0.9, ARBRE_SINGE.z], 0.6, 0.4, MOUSSE_F, 8, { mousse: { sur: '#6a5a48', de: y + 0.2, a: y + 1.0 } });
     // (2026-11-02, « il flotte au-dessus de la branche » : 10 cm au-dessus et 15 à côté, au bout d'une branche coupée net. Elle passe sous lui, son dessus à BRANCHE.y, et
     // continue au-delà, plus fine, jusqu'à ses feuilles)
     a.tronc([[ARBRE_SINGE.x - 0.1, BRANCHE.y - 0.6, ARBRE_SINGE.z + 0.05], [(ARBRE_SINGE.x + BRANCHE.x) / 2 + 0.2, BRANCHE.y - 0.34, (ARBRE_SINGE.z + BRANCHE.z) / 2 - 0.2], [BRANCHE.x, BRANCHE.y - 0.135, BRANCHE.z], [BRANCHE.x - 0.62, BRANCHE.y - 0.02, BRANCHE.z + 0.72], [BRANCHE.x - 1.1, BRANCHE.y + 0.22, BRANCHE.z + 1.3]], [0.23, 0.18, 0.135, 0.075, 0.03], '#5f5244', 7);

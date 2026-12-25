@@ -458,6 +458,11 @@ export function construire(ctx) {
         a.fut([x, yb, z], [x + Math.sin(t) * L, yb - 0.1, z + Math.cos(t) * L], 0.035, 0.012, '#4a3a2e', 4, { trait: false });
       }
     }
+    // (doux, V4 : les masses de branches de l'atelier ; un jeune cèdre est garni presque jusqu'en bas, un cèdre de plantation seulement en haut)
+    if (DX) {
+      const forme = { vert: o.vert ?? '#3f5f3a', vertFonce: '#36533a', ...(h < 5 ? { masses: 5 } : { de: 0.56, a: 0.92, l0: 0.14, l1: 0.05, e0: 0.21, e1: 0.15, masses: o.loin ? 3 : 4 }) };
+      return o.loin ? a.cime(x, y, z, h, rot, forme, false) : a.niveau(3, () => a.cime(x, y, z, h, rot, forme)).niveau(4, () => a.cime(x, y, z, h, rot, forme, false));
+    }
     const n = o.loin ? 3 : 4, m = o.loin ? 5 : 7, pos = [], couleurs = [];
     for (let i = 0; i < n; i++) {
       const t = i / (n - 1), r = h * (0.13 - 0.085 * t), hh = h * (0.2 - 0.06 * t), yb = h * (0.56 + 0.36 * t), c = i % 2 ? o.vert ?? '#3f5f3a' : '#36533a';

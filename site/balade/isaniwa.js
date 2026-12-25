@@ -205,7 +205,7 @@ export function construire(ctx) {
   // (chacune : son emprise [x0, x1, z0, z1], sa hauteur, sa graine, la face qui porte les fenêtres ; un bloc pour la caméra, sauf au loin)
   const facades = (liste) => {
     for (const [x0, x1, z0, z1, h, graine, vers, plein] of liste) {
-      immeuble(oVille, morceau((x0 + x1) / 2, (z0 + z1) / 2), x0, x1, z0, z1, h, graine, vers, plein === false);
+      immeuble({ ...oVille, voisins: liste }, morceau((x0 + x1) / 2, (z0 + z1) / 2), x0, x1, z0, z1, h, graine, vers, plein === false);
       if (plein !== false) monde.bloc(x0, x1, z0, z1, -1, h + 3);
     }
   };

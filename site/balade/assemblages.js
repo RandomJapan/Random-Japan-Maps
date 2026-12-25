@@ -347,6 +347,10 @@ export function facadeImmeuble(k, a, F, B, vers, etages, n, moderne, graine) {
   const { P, BOIS, BOIS_C, BOIS_CLAIR, TUILE, TUILE2, TUILE_B, NOIR, PIERRE, PIERRE_F, GRANIT_F } = k, large = F.l, h0 = (i, j) => hasard(graine * 1.7 + i, j * 2.3 + 0.4);
   const cadre = moderne ? '#5d5a57' : BOIS, ALU = '#a9adb0', uP = (hasard(graine, 13) - 0.5) * large * 0.4, xp = 0.95;
   const NORENS = ['#2c3e66', '#8a3a2e', '#4a6a3a', '#5a4a72', '#b8743a'], noren = NORENS[Math.floor(h0(1, 5) * NORENS.length)];
+  // (V4, 2026-12-25 : chaque maison a son bois, du miel au brun fumé, et sa lumière : du papier ambré derrière les claires-voies et la porte, une étagère éclairée
+  // dans les vitrines, deux lanternes ; avant, la rue entière était du même brun, percée de blanc)
+  const [LAMBRIS, LATTE] = moderne ? ['#8f8a80', cadre] : [['#7d5038', '#6a4633'], ['#94663f', '#75492b'], ['#b57440', '#7d5038'], ['#75492b', '#6a4633']][Math.floor(h0(7, 2) * 4)];
+  const AMBRE = ['#d9a055', '#c98a3e', '#e2b878'][Math.floor(h0(5, 8) * 3)], STORE = '#c4a469', VITRINE = '#96643a', ETALAGE = ['#a8443a', '#4a648e', '#c99a4a', '#6a8258', '#e6dcc6', '#7c5468'];
   // les étages : la baie, son cadre, son appui
   const lf = large / n - 1.0;
   for (let e = 0; e < etages; e++) {
@@ -360,6 +364,8 @@ export function facadeImmeuble(k, a, F, B, vers, etages, n, moderne, graine) {
         const m = lf > 2.2 ? 3 : 2;
         for (let j = 1; j < m; j++) a.boite(0.05, 1.4, 0.05, cadre, F(u - lf / 2 + (j * lf) / m, y, 0.045, { trait: false }));
         const g = h0(i + 3, e + 11);
+        // (un store de bambou à demi baissé, ici et là)
+        if (h0(i + 21, e + 5) > 0.66) a.boite(lf - 0.04, 0.6, 0.035, STORE, F(u, y + 0.4, 0.075, { trait: false })).boite(lf, 0.05, 0.05, LATTE, F(u, y + 0.09, 0.08, { trait: false }));
         if (!moderne && g > 0.45) {
           // (le garde-corps : deux lisses et ses barreaux)
           for (const [yy, ep] of [[-0.18, 0.06], [-0.62, 0.05]]) a.boite(lf + 0.3, ep, 0.05, BOIS_C, F(u, y + yy, 0.215, { trait: false }));
@@ -375,17 +381,22 @@ export function facadeImmeuble(k, a, F, B, vers, etages, n, moderne, graine) {
   a.boite(large - 0.04, 0.14, 0.1, moderne ? GRANIT_F : BOIS, F(0, 3.42, 0.035));
   // le bas : le fond des travées, les pierres du pied (sauf devant la porte)
   // (chaque pièce a sa profondeur derrière et son bout au coin : à la même place, deux faces de deux couleurs scintillent)
-  a.boite(large - 0.15, 3.0, 0.05, moderne ? '#8f8a80' : BOIS_C, F(0, 1.55, 0.013, { nuance: 0.03 }));
+  a.boite(large - 0.15, 3.0, 0.05, LAMBRIS, F(0, 1.55, 0.013, { nuance: 0.03 }));
   soubassement(a, B, -0.04, 0.38, [PIERRE_F, PIERRE, '#a39c90'], { cotes: vers, avance: 0.13, sauf: (c, u) => Math.abs(u - uP) < xp + 0.35, graine });
   // la porte : ses montants, son linteau, une marche, son noren à trois pans
-  a.boite(1.7, 2.2, 0.03, moderne ? P.vitreVille : P.shoji, F(uP, 1.12, 0.045, { trait: false }));
+  a.boite(1.7, 2.2, 0.03, moderne ? P.vitreVille : AMBRE, F(uP, 1.12, 0.045, { trait: false, ...(moderne ? {} : { sorte: 'lampe' }) }));
   for (const s of [-1, 1]) a.boite(0.15, 2.4, 0.15, cadre, F(uP + s * 0.92, 1.18, 0.065));
   a.boite(2.1, 0.16, 0.22, cadre, F(uP, 2.4, 0.1)).boite(2.0, 0.07, 0.22, GRANIT_F, F(uP, 0.025, 0.12));
-  for (let j = 0; j < 3; j++) a.boite(0.53, 0.52, 0.015, noren, F(uP + (j - 1) * 0.56, 2.05, 0.165, { trait: false }));
+  for (let j = 0; j < 3; j++) a.boite(0.53, 0.66, 0.015, noren, F(uP + (j - 1) * 0.56, 1.98, 0.165, { trait: false }));
   a.niveau(3, () => {
     a.boite(0.05, 2.1, 0.045, cadre, F(uP, 1.1, 0.06, { trait: false }));
     for (const s of [-1, 1]) for (const yy of [0.55, 1.05, 1.5]) a.boite(0.8, 0.035, 0.03, cadre, F(uP + s * 0.42, yy, 0.062, { trait: false }));
-    a.cylindre(0.09, 0.09, 0.012, 10, '#f4efe2', F(uP, 2.06, 0.176, { rx: PI / 2, trait: false }));
+    a.cylindre(0.12, 0.12, 0.012, 12, '#f4efe2', F(uP, 1.98, 0.176, { rx: PI / 2, trait: false }));
+    // (deux lanternes sous l'auvent, de part et d'autre de la porte : bien au-dessus des têtes)
+    if (!moderne) for (const s of [-1, 1]) {
+      a.piece(new k.THREE.SphereGeometry(0.17, 10, 6), h0(2, 9) > 0.5 ? '#c8402c' : '#f0dcae', F(uP + s * 1.32, 2.62, 0.5, { sy: 1.2, trait: false, sorte: 'lampe' }));
+      for (const y of [2.42, 2.82]) a.cylindre(0.085, 0.085, 0.05, 8, '#2f2c30', F(uP + s * 1.32, y, 0.5, { trait: false }));
+    }
   });
   // les travées, de la porte aux deux bouts
   for (const [u0, u1] of [[-large / 2 + 0.12, uP - 1.06], [uP + 1.06, large / 2 - 0.12]]) {
@@ -397,16 +408,27 @@ export function facadeImmeuble(k, a, F, B, vers, etages, n, moderne, graine) {
       const u = u0 + (j + 0.5) * l, b = l - 0.2, g = h0(j + (u0 > uP ? 9 : 0), 3);
       if (g < (moderne ? 0.2 : 0.5)) {
         // (la claire-voie : le papier derrière, des barreaux serrés, une lisse en bas et en haut)
-        a.boite(b, 1.35, 0.03, P.shoji, F(u, 1.52, 0.04, { trait: false }));
+        a.boite(b, 1.35, 0.03, AMBRE, F(u, 1.52, 0.04, { trait: false, sorte: 'lampe' }));
         a.boite(b, 0.1, 0.12, cadre, F(u, 2.25, 0.06)).boite(b, 0.1, 0.11, cadre, F(u, 0.8, 0.055));
         // (une rue est un grand morceau, dessiné « de près » jusqu'à 40 m : des vides étroits, que les barreaux bouchent quand on longe la rue ; plus larges, le papier
         // blanc y faisait des lignes d'un point d'écran, qui grésillaient ; la version allégée, celle du profil Économie dès les premiers mètres : moins de barreaux, plus larges, 2026-12-24)
-        a.niveau(1, () => { for (let i = 0, m = Math.round(b / 0.2); i < m; i++) a.boite((0.6 * b) / m, 1.4, 0.06, cadre, F(u - b / 2 + (b * (i + 0.5)) / m, 1.52, 0.077, { trait: false })); });
-        a.niveau(2, () => { for (let i = 0, m = Math.max(3, Math.round(b / 0.36)); i < m; i++) a.boite((0.68 * b) / m, 1.4, 0.06, cadre, F(u - b / 2 + (b * (i + 0.5)) / m, 1.52, 0.077, { trait: false })); });
+        a.niveau(1, () => { for (let i = 0, m = Math.round(b / 0.2); i < m; i++) a.boite((0.6 * b) / m, 1.4, 0.06, LATTE, F(u - b / 2 + (b * (i + 0.5)) / m, 1.52, 0.077, { trait: false })); });
+        a.niveau(2, () => { for (let i = 0, m = Math.max(3, Math.round(b / 0.36)); i < m; i++) a.boite((0.68 * b) / m, 1.4, 0.06, LATTE, F(u - b / 2 + (b * (i + 0.5)) / m, 1.52, 0.077, { trait: false })); });
       } else if (g < (moderne ? 0.62 : 0.68)) {
         // (la vitrine : la glace, son cadre, sa tablette)
         a.boite(b, 1.62, 0.03, P.vitreVille, F(u, 1.5, 0.04, { trait: false })).boite(b, 0.12, 0.12, cadre, F(u, 2.37, 0.06)).boite(b, 0.09, 0.115, cadre, F(u, 0.64, 0.058));
-        a.niveau(3, () => a.boite(0.06, 1.62, 0.05, cadre, F(u, 1.5, 0.06, { trait: false })));
+        // (derrière la glace, une étagère éclairée et ce qu'on y vend)
+        a.boite(b - 0.02, 0.62, 0.03, VITRINE, F(u, 1.0, 0.05, { trait: false, sorte: 'lampe' })).boite(b, 0.05, 0.07, LATTE, F(u, 1.33, 0.06, { trait: false }));
+        a.niveau(3, () => {
+          a.boite(0.06, 1.62, 0.05, cadre, F(u, 1.5, 0.075, { trait: false }));
+          // (des boîtes, des pots, des flacons, de tailles et d'écarts inégaux : tous pareils, la nuit, ils faisaient des créneaux ; « illumine » : l'étagère les éclaire aussi)
+          for (let i = 0, m = Math.floor(b / 0.34); i < m; i++) {
+            const t = h0(i + j * 7, 4), hb = 0.1 + 0.2 * h0(i, j + 6), lb = 0.1 + 0.11 * h0(i + 9, j + 2), ub = u - b / 2 + ((i + 0.3 + 0.4 * h0(i + 2, j + 8)) * b) / m, cb = ETALAGE[Math.floor(t * 37) % ETALAGE.length];
+            if (t < 0.24) continue;
+            a.boite(lb, hb, 0.03, cb, F(ub, 0.69 + hb / 2, 0.075, { trait: false, sorte: 'illumine' }));
+            if (t > 0.6) a.boite(lb * 0.42, 0.07, 0.03, cb, F(ub, 0.72 + hb, 0.075, { trait: false, sorte: 'illumine' }));
+          }
+        });
       } else if (moderne) {
         // (le rideau de fer : ses lames, son coffre)
         a.boite(b, 2.2, 0.05, ALU, F(u, 1.45, 0.045, { trait: false })).boite(b, 0.26, 0.16, '#8f9296', F(u, 2.62, 0.08));
@@ -420,7 +442,9 @@ export function facadeImmeuble(k, a, F, B, vers, etages, n, moderne, graine) {
   }
   // l'auvent, penché, ses chevrons, ses tuiles de rive (sa hauteur varie d'un immeuble à l'autre, comme en « encre »)
   const ya = 3.12 + (hasard(graine, 17) - 0.5) * 0.09, ang = 0.24, d = 1.0, la = large - 0.2;
-  a.boite(la, 0.09, d + 0.06, moderne ? NOIR : TUILE, F(0, ya, 0.45, { rx: ang, nuance: 0.03 })).boite(la + 0.05, 0.11, 0.07, moderne ? '#4a474c' : TUILE_B, F(0, ya - 0.12, 0.965, { rx: ang }));
+  a.boite(la, 0.09, d + 0.06, moderne ? NOIR : TUILE, F(0, ya, 0.45, { rx: ang, nuance: 0.03 })).boite(la + 0.05, 0.15, 0.08, moderne ? '#4a474c' : TUILE_B, F(0, ya - 0.13, 0.965, { rx: ang }));
+  // (son épaisseur : la planche de rive sous les tuiles, et la sablière contre le mur)
+  if (!moderne) a.boite(la - 0.02, 0.13, 0.06, LATTE, F(0, ya - 0.235, 0.915)).boite(la - 0.1, 0.16, 0.12, BOIS, F(0, ya - 0.07, 0.07));
   a.niveau(1, () => {
     for (let i = 0, m = Math.round(la / 1.05); i <= m; i++) a.boite(0.09, 0.1, d - 0.08, moderne ? '#5d5a57' : BOIS_CLAIR, F(-la / 2 + 0.12 + (i * (la - 0.24)) / m, ya - 0.09, 0.42, { rx: ang, trait: false }));
     if (!moderne) for (let i = 0, m = Math.round(la / 0.34); i <= m; i++) {
@@ -428,5 +452,34 @@ export function facadeImmeuble(k, a, F, B, vers, etages, n, moderne, graine) {
       a.boite(0.1, 0.045, d, TUILE2, F(u, ya + 0.063, 0.455, { rx: ang, trait: false })).cylindre(0.062, 0.062, 0.04, 6, TUILE2, F(u, ya - 0.057, 1.0, { rx: PI / 2, trait: false }));
     }
   });
+  return a;
+}
+
+/** Les flancs d'un immeuble qu'aucun autre ne cache : B : son emprise, vers : sa face sur la rue, autres : les emprises voisines ([x0, x1, z0, z1, …]). */
+export function flancsLibres(B, vers, autres) {
+  const [x0, x1, z0, z1] = B, enX = vers === 'e' || vers === 'o';
+  const cache = (x, z) => autres.some(([a, b, c, d]) => x > a && x < b && z > c && z < d);
+  return (enX ? ['n', 's'] : ['e', 'o']).filter((c) => [0.2, 0.5, 0.8].some((t) => {
+    const x = enX ? x0 + (x1 - x0) * t : c === 'e' ? x1 + 0.7 : x0 - 0.7, z = enX ? (c === 's' ? z1 + 0.7 : z0 - 0.7) : z0 + (z1 - z0) * t;
+    return !cache(x, z);
+  }));
+}
+
+/** (V4) Le flanc nu d'un immeuble, au bout d'une rangée : son pied de pierre, ses bandeaux d'étage, ses poteaux d'angle, deux petites fenêtres par étage, une descente d'eau. */
+export function flancImmeuble(k, a, F, h, etages, moderne, graine) {
+  const { P, BOIS, PIERRE_F, GRANIT_F } = k, l = F.l, h0 = (i, j) => hasard(graine * 2.1 + i, j * 1.9 + 0.7), cadre = moderne ? '#5d5a57' : BOIS, bande = moderne ? GRANIT_F : BOIS;
+  a.boite(l - 0.06, 0.5, 0.09, PIERRE_F, F(0, 0.24, 0.03, { nuance: 0.04 }));
+  for (const s of [-1, 1]) a.boite(0.2, h - 0.5, 0.08, bande, F(s * (l / 2 - 0.13), 0.49 + (h - 0.5) / 2, 0.026));
+  for (let e = 0; e <= etages; e++) if (3.42 + e * 2.9 < h - 0.4) a.boite(l - 0.46, 0.13, 0.07, bande, F(0, 3.4 + e * 2.9, 0.022));
+  const n = l > 6.5 ? 2 : 1;
+  for (let e = -1; e < etages; e++) for (let i = 0; i < n; i++) {
+    if (h0(i, e + 3) < 0.18) continue;
+    const u = n > 1 ? (i - 0.5) * l * 0.46 : 0, y = e < 0 ? 1.95 : 4.4 + e * 2.9, w = 1.25, hf = e < 0 ? 0.8 : 1.15;
+    a.boite(w, hf, 0.04, h0(i + 5, e) > 0.45 ? P.shoji : P.vitreVille, F(u, y, 0.012, { trait: false }));
+    for (const s of [-1, 1]) a.boite(0.09, hf + 0.14, 0.12, cadre, F(u + s * (w / 2 + 0.03), y, 0.045));
+    a.boite(w + 0.14, 0.09, 0.13, cadre, F(u, y + hf / 2 + 0.04, 0.05)).boite(w + 0.3, 0.07, 0.17, GRANIT_F, F(u, y - hf / 2 - 0.05, 0.055));
+    a.niveau(3, () => a.boite(0.045, hf, 0.04, cadre, F(u, y, 0.045, { trait: false })));
+  }
+  a.cylindre(0.05, 0.05, h - 0.3, 6, '#8f8a80', F(l / 2 - 0.5, h / 2, 0.075, { trait: false }));
   return a;
 }

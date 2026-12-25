@@ -2682,6 +2682,21 @@ export function construire(ctx) {
       a.boite(3.0, 2.6, 0.03, '#b8bec2', R(-1.2, y + 1.3, Dr / 2 + 0.03, { trait: false }));
       for (let k = 0; k < 13; k++) a.boite(3.0, 0.02, 0.012, '#9aa0a4', R(-1.2, y + 0.1 + k * 0.2, Dr / 2 + 0.05, { trait: false }));
       a.pignon(Wr + 0.5, 0.8, Dr + 0.6, '#6f7a80', R(0, y + 3.2, 0));
+      if (ctx.perso?.doux) {
+        // (le style doux, V4 : le pignon qu'on voit du quai était un mur nu de 5 m ; ses ondes de tôle, sa lisse, son pied goudronné, une petite fenêtre et son auvent,
+        // et ce que les pêcheurs y accrochent : une bouée, un rouleau de corde, trois flotteurs ; rien ne sort de plus de 13 cm)
+        const F = (u, yy, e, q) => ({ x: Q.x0 + 3.9 + Wr / 2 + e, y: y + yy, z: Q.z1 - 1.4 - u, ry: PI / 2, ...q });
+        a.boite(Dr - 0.02, 0.46, 0.06, '#5d5a57', F(0, 0.22, 0.012)).boite(Dr + 0.02, 0.07, 0.09, '#7f8a90', F(0, 1.72, 0.025));
+        for (const s of [-1, 1]) a.boite(0.12, 3.16, 0.08, '#7f8a90', F(s * (Dr / 2 - 0.05), 1.58, 0.03));
+        a.niveau(3, () => { for (let k = 0; k < 17; k++) if (Math.abs(k - 11) > 1) a.boite(0.1, 2.72, 0.035, k % 2 ? '#a7b0b3' : '#8f9a9f', F(-Dr / 2 + 0.3 + (k * (Dr - 0.6)) / 16, 1.82, 0.012, { trait: false })); });
+        a.boite(0.92, 0.72, 0.05, P.vitreVille, F(0.82, 2.2, 0.02, { trait: false })).boite(1.08, 0.08, 0.1, '#5d5a57', F(0.82, 2.6, 0.035)).boite(1.12, 0.07, 0.13, '#5d5a57', F(0.82, 1.82, 0.05)).boite(0.05, 0.72, 0.06, '#5d5a57', F(0.82, 2.2, 0.035, { trait: false }));
+        for (const s of [-1, 1]) a.boite(0.08, 0.86, 0.1, '#5d5a57', F(0.82 + s * 0.5, 2.21, 0.035));
+        a.boite(1.4, 0.05, 0.42, '#a35a40', F(0.82, 2.78, 0.2, { rx: 0.35, ordre: 'YXZ' }));
+        a.anneau(0.27, 0.065, '#f0782a', F(-0.62, 1.36, 0.075)).anneau(0.2, 0.05, '#d8c48a', F(-1.5, 1.3, 0.06, { trait: false })).anneau(0.235, 0.032, '#c9b48a', F(-1.5, 1.25, 0.092, { trait: false }));
+        for (const t of [0.785, 2.356, 3.927, 5.498]) a.boite(0.15, 0.13, 0.142, '#f4efe2', F(-0.62 + Math.cos(t) * 0.27, 1.36 + Math.sin(t) * 0.27, 0.075, { rz: t, trait: false }));
+        for (const [u, yy] of [[1.75, 1.12], [1.98, 1.3], [1.9, 0.98]]) a.ovale(0.09, '#f08a2a', F(u, yy, 0.05, { sy: 1.4, sz: 0.8 }), 6);
+        a.baton([F(1.75, 0, 0.05).x, y + 1.62, F(1.75, 0, 0).z], [F(1.75, 0, 0.05).x, y + 1.2, F(1.75, 0, 0).z], 0.012, '#d8c48a', 4, { trait: false }).baton([F(1.98, 0, 0.05).x, y + 1.62, F(1.98, 0, 0).z], [F(1.98, 0, 0.05).x, y + 1.38, F(1.98, 0, 0).z], 0.012, '#d8c48a', 4, { trait: false });
+      }
       a.boite(2.6, 0.5, 0.04, '#f4efe2', R(2.0, y + 2.6, Dr / 2 + 0.03));
       ecrire({ ...R(2.0, y, Dr / 2 + 0.055), ry: 0 }, { texte: '吹毛井漁港', x: 0, y: 2.6, z: 0, l: 2.3, h: 0.4, fond: null, encre: '#2a4a7a' });
       monde.surface(Q.x0 + 0.3 - 0.27, Q.x0 + 7.5 + 0.27, Q.z1 - 1.4 - Dr / 2 - 0.27, Q.z1 + 2, y + 3.6, { plein: true });

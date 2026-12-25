@@ -19,6 +19,7 @@
 import { GROUPES_GLSL, DECOR_MOUILLE_GLSL, HUMIDE_GLSL } from './vivant-glsl.js';
 import { C } from '../modeles3d.js';
 import { MATIERES, ECHELLES, texturesDetail } from './textures.js';
+import { MATIERES_DOUX, FAMILLES_MOUSSE, FONDUES } from './matieres-doux.js';
 
 const PALETTE = {
   vermillon: '#dd5638', vermillonFonce: '#b8422b', blanc: '#fbf6ea', bois: '#c49564', bois2: '#bb8b5a', bois3: '#cb9f6f', boisFonce: '#946541',
@@ -95,7 +96,7 @@ function repeindre(P) {
 }
 
 /** La matière peinte (textures.js) de chaque couleur des objets du décor : le bois, les tuiles, la pierre… */
-function matieres(P) {
+function matieres(P, doux = false) {
   const M = MATIERES, t = { rangs: [M.tuiles, M.chaume] };
   const mettre = (m, ...noms) => { for (const n of noms) t[n.startsWith('#') ? n : P[n]] = m; };
   mettre(M.bois, 'bois', 'bois2', 'bois3', 'boisFonce', 'tronc');
@@ -136,6 +137,16 @@ function matieres(P) {
   mettre(M.sable, '#dcc595', '#ceb583', '#efe0bd', '#b39868', '#86704a');
   // (Iiyama : la neige des congères, des sculptures, des kamakura, des toits)
   mettre(M.neige, 'neige', 'neigeTassee', 'neigeOmbre', 'neigeTaillee', 'neigeSale');
+  // (le style doux, V4 : les couleurs propres à chaque lieu, matieres-doux.js. naturel : les roches, les écorces et les mousses, dont l'atelier fond les teintes d'un
+  // triangle à l'autre — modeles3d.js, fondre — ; à chaque mousse, sa famille)
+  if (doux) {
+    for (const [nom, couleurs] of Object.entries(MATIERES_DOUX)) mettre(nom === 'rocher' ? M.pierre : M[nom], ...couleurs);
+    mettre(M.ecorce, 'tronc');
+    t.naturel = new Map([...MATIERES_DOUX.ecorce, ...MATIERES_DOUX.rocher, ...FONDUES, P.tronc, P.basalte, P.basalteFonce, P.basalteClair, P.basalteMouille].map((c) => [c, 0]));
+    FAMILLES_MOUSSE.forEach((f, i) => f.forEach((c) => t.naturel.set(c, i + 1)));
+    t.mousse = M.mousse;
+    t.fil = M.bois; // (ses fibres suivent la longueur de chaque pièce : modeles3d.js, axeDuFil)
+  }
   return t;
 }
 
@@ -186,9 +197,10 @@ const DOUX = {
 
 /** Le style (options de la page : ciel ; doux : le style doux, sinon le style « encre » d'origine). */
 export function creerStyle({ ciel, doux = false } = {}) {
-  const palette = { ...PALETTE, ...(ciel === 'parchemin' ? PARCHEMIN : {}) };
+  // (ravine : dans le style doux, les creux des flancs de Maruyama, à Aogashima, d'un vert voisin de l'herbe ; plus sombres, le petit volcan avait l'air en treillis)
+  const palette = { ...PALETTE, ...(ciel === 'parchemin' ? PARCHEMIN : {}), ...(doux ? { ravine: '#74b04c' } : {}) };
   return {
-    palette, repeindre: repeindre(palette), matieres: matieres(palette),
+    palette, repeindre: repeindre(palette), matieres: matieres(palette, doux),
     // la lumière : le ciel (bleuté, d'en haut) et le sol (sable chaud, d'en bas) éclairent les ombres ; le
     // soleil (chaud) éclaire les faces tournées vers lui, avec un passage doux vers l'ombre
     lumiere: { ciel: '#d4e4ff', sol: '#e6d6b0', ambiance: 1.85, soleil: '#fff3dc', force: 2.0 },
@@ -481,6 +493,11 @@ const REFLETS_DECOR = `#include <aomap_fragment>
       vec3 c = diffuseColor.rgb;
       // (le métal renvoie peu de lumière diffuse : la face qui reflète la terre s'assombrit, celle qui reflète le ciel s'éclaire)
       float sombre = mix(0.52, 1.0, e);
+      #ifdef STYLE_DOUX
+        // (V4, 2026-12-25 : le bas du pavillon renvoie aussi l'étang et le sable, clairs : l'or reste de l'or à l'ombre, au lieu de virer au brun)
+        sombre = mix(0.78, 1.04, e);
+        totalEmissiveRadiance += c * vec3(0.27, 0.2, 0.07) * smoothstep(0.15, -0.5, ciel) * Lc;
+      #endif
       reflectedLight.directDiffuse *= sombre;
       reflectedLight.indirectDiffuse *= sombre;
       totalEmissiveRadiance += c * vec3(0.3, 0.26, 0.15) * e * e * Lc;
@@ -638,7 +655,12 @@ const BRUIT_GLSL = `
  */
 const PEINDRE_GLSL = `
   uniform highp sampler2DArray details;
-  uniform float echelles[${ECHELLES.length}];
+  // (l'écorce, la dernière, n'existe que dans le style doux ; un tableau plus long change les arrondis de la carte graphique, et l'autre style doit rester au pixel près)
+  #ifdef STYLE_DOUX
+    uniform float echelles[${ECHELLES.length}];
+  #else
+    uniform float echelles[${ECHELLES.length - 1}];
+  #endif
   // la part de [a, b] sous un pixel de largeur w (dans la même unité) centré en v
   float couvre(float v, float a, float b, float w) { return clamp((min(v + 0.5 * w, b) - max(v - 0.5 * w, a)) / w, 0.0, 1.0); }
   vec3 peindre(vec3 base, float couche, vec3 p, vec3 n, vec2 pan) {
@@ -650,6 +672,12 @@ const PEINDRE_GLSL = `
       // longueur le long de la pente sans sa pente : 0,96 à plat + 0,4 en hauteur, à 4 % près jusqu'à 45°, 17 % à 60°
       vec2 d = normalize(pan);
       uv = vec2(dot(p.xz, vec2(-d.y, d.x)), 0.96 * dot(p.xz, d) - 0.4 * p.y);
+  #ifdef STYLE_DOUX
+    // (le fil du bois, V4 : le long d'une poutre, d'une lisse, des lames d'un plancher ; pan : ce que sa direction a d'horizontal, elle monte toujours. Aux deux bouts : le bois debout)
+    } else if (couche == ${MATIERES.bois}.0 && dot(pan, pan) > 0.02) {
+      vec3 d = vec3(pan.x, sqrt(max(0.0, 1.0 - dot(pan, pan))), pan.y), h = normalize(vec3(-pan.y, 0.0, pan.x)), v = cross(d, h);
+      uv = abs(dot(n, d)) > 0.72 ? vec2(dot(p, h), p.y) : vec2(abs(dot(n, v)) > abs(dot(n, h)) + 0.01 ? dot(p, h) : dot(p, v), dot(p, d));
+  #endif
     // (un rien de préférence : une face à 45° pile, la normale de l'écran qui tremble, passait d'une projection à l'autre d'un
     // carré de 2 × 2 pixels au suivant)
     } else if (a.y > max(a.x, a.z) + 0.01) uv = p.xz;
@@ -728,6 +756,25 @@ const FEUILLES_GLSL = `
       }
     } else c = peindre(base, couche, vCoupe, nf, vPan);
     return c;
+  }`;
+
+/**
+ * La mousse d'une pierre ou d'un tronc (le style doux, la V4) : l'atelier donne à chaque sommet la part de mousse autour de lui (modeles3d.js, fondre ; saison.z, avec
+ * deux fois le numéro de sa famille), et un bruit la découpe : un bord irrégulier, un peu d'ombre dessous, plus claire au milieu, plus gourmande sur le dessus des
+ * pierres. Avant, elle s'arrêtait net au bord d'un triangle.
+ */
+const MOUSSE_GLSL = (THREE) => `
+  const vec3 MOUSSES[${FAMILLES_MOUSSE.length}] = vec3[](${FAMILLES_MOUSSE.map(([c]) => { const v = new THREE.Color(c); return `vec3(${[v.r, v.g, v.b].map((k) => k.toFixed(4)).join(', ')})`; }).join(', ')});
+  vec3 mousseSur(vec3 c, vec3 nf) {
+    float i = floor(vSaison.z * 0.5), part = vSaison.z - 2.0 * i;
+    if (part < 0.02) return c;
+    vec2 u = vec2(dot(vRepos, vec3(2.3, 1.5, 0.7)), dot(vRepos, vec3(-0.9, 1.9, 2.2)));
+    float q = part + 0.62 * (bruitLisse(u) - 0.5) + 0.3 * (bruitLisse(u * 3.7 + 5.3) - 0.5) + 0.2 * nf.y;
+    c *= 1.0 - 0.3 * smoothstep(0.26, 0.5, q);
+    float a = smoothstep(0.47, 0.54, q);
+    if (a <= 0.0) return c;
+    vec3 m = peindre(MOUSSES[int(i)] * mix(0.72, 1.12, smoothstep(0.5, 0.92, q)), ${MATIERES.mousse}.0, vCoupe, nf, vec2(0.0));
+    return mix(c, m, a);
   }`;
 
 /**
@@ -1060,7 +1107,7 @@ export function matieresStyle(THREE, style, { anisotropie = 4, vivant = false, d
   const doux = !!style.doux;
   vivant = vivant && doux;
   const details = texturesDetail(THREE, anisotropie, doux, prepare);
-  const communs = { details: { value: details }, echelles: { value: ECHELLES } };
+  const communs = { details: { value: details }, echelles: { value: doux ? ECHELLES : ECHELLES.slice(0, -1) } };
   // l'œil et la poitrine du joueur (balade.js les met à jour à chaque image), communs à toutes les matières du décor
   const coupe = { oeil: { value: new THREE.Vector3(0, -1e4, 0) }, cible: { value: new THREE.Vector3(0, -1e4, 0) } };
   // (le style doux : jusqu'à combien de mètres les arêtes sont adoucies, balade.js, qualite.js)
@@ -1196,14 +1243,17 @@ export function matieresStyle(THREE, style, { anisotropie = 4, vivant = false, d
             float cl = dot(objectNormal, contour) / lc;
             if (cl > 0.74) objectNormal = contour / lc;
           }
-        }`)
+        }${doux ? `
+        // (le bois : la direction de son fil, modeles3d.js, poserFil ; saison.y = 5 : une pièce moussue, qui n'en a pas)
+        bool auFil = abs(matiere - ${MATIERES.bois}.0) < 0.5 && saison.x < 0.5 && abs(saison.y) < 1.5;
+        if (auFil) vPan = (mat3(modelMatrix) * vec3(saison.y, 0.0, saison.z)).xz;` : ''}`)
       // (doux : vRepos, la place du sommet dans le monde sans le vent ; les feuilles peintes y tiennent, elles ne glissent pas sur l'arbre qui bouge)
       .replace('#include <begin_vertex>', `#include <begin_vertex>${doux ? '\nvRepos = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvArete = vec2(areteA, areteB);' : ''}${serres ? MOTIF_GLSL : ''}\ntransformed += souffleObjet(transformed, saison);\nif (tombee(saison)) transformed = vec3(0.0);`)
-      .replace('#include <project_vertex>', '#include <project_vertex>\nvLisse = mat3(modelMatrix) * contour;\nvSaison = saison;\nvMatiere = matiere;\nvLueur = abs(saison.x - 8.0) < 0.5 ? 1.0 : abs(saison.x - 9.0) < 0.5 ? 2.0 : abs(saison.x - 10.0) < 0.5 ? 3.0 : abs(saison.x - 14.0) < 0.5 ? 4.0 : 0.0;\nvCoupe = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+      .replace('#include <project_vertex>', `#include <project_vertex>\nvLisse = mat3(modelMatrix) * contour;\nvSaison = saison;${doux ? '\nif (auFil) vSaison.z = 0.0;' : ''}\nvMatiere = matiere;\nvLueur = abs(saison.x - 8.0) < 0.5 ? 1.0 : abs(saison.x - 9.0) < 0.5 ? 2.0 : abs(saison.x - 10.0) < 0.5 ? 3.0 : abs(saison.x - 14.0) < 0.5 ? 4.0 : 0.0;\nvCoupe = (modelMatrix * vec4(transformed, 1.0)).xyz;`);
     eclairerParLampes(s, lampes);
     const li = vivant ? 'lueurIci' : 'lueur';
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', `#include <common>${doux ? '\n#define STYLE_DOUX' : ''}\nvarying float vMatiere;\nvarying float vLueur;\nvarying vec3 vLisse;\nvarying vec3 vSaison;\nvarying vec2 vPan;\nuniform float lueur;${COUPE_GLSL}${PEINDRE_GLSL}${SAISONS_GLSL}${ABRI_GLSL}${doux ? `\nvarying vec3 vRepos;\n${FEUILLES_GLSL}${ARETES_GLSL}` : ''}${serres ? BARREAUX_GLSL : ''}${vivant ? GROUPES_GLSL + DECOR_MOUILLE_GLSL : ''}`)
+      .replace('#include <common>', `#include <common>${doux ? '\n#define STYLE_DOUX' : ''}\nvarying float vMatiere;\nvarying float vLueur;\nvarying vec3 vLisse;\nvarying vec3 vSaison;\nvarying vec2 vPan;\nuniform float lueur;${COUPE_GLSL}${PEINDRE_GLSL}${SAISONS_GLSL}${ABRI_GLSL}${doux ? `\nvarying vec3 vRepos;\n${FEUILLES_GLSL}${ARETES_GLSL}${BRUIT_GLSL}${MOUSSE_GLSL(THREE)}` : ''}${serres ? BARREAUX_GLSL : ''}${vivant ? GROUPES_GLSL + DECOR_MOUILLE_GLSL : ''}`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>${doux ? '\nif (dot(areteVue, areteVue) > 0.0) normal = normalize(normal + (viewMatrix * vec4(areteVue, 0.0)).xyz);' : ''}`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         // (les croisillons des shōji, la nuit : de loin, ils prennent un peu de la lumière du papier, la fenêtre devient
@@ -1230,6 +1280,7 @@ export function matieresStyle(THREE, style, { anisotropie = 4, vivant = false, d
           ${doux ? `vec3 peint = feuilles(diffuseColor.rgb, couche, nf);
           // (la roche : le dessus clair, un peu chaud, les flancs plus froids ; le relief se lit de loin)
           if (couche == ${MATIERES.roche}.0) peint *= mix(vec3(0.84, 0.85, 0.94), vec3(1.2, 1.16, 1.1), smoothstep(-0.15, 0.9, nf.y));
+          if (vSaison.x < 0.5 && couche != ${MATIERES.tuiles}.0 && couche != ${MATIERES.chaume}.0) peint = mousseSur(peint, nf);
           peint *= adoucir(nf);` : 'vec3 peint = peindre(diffuseColor.rgb, couche, vCoupe, nf, vPan);'}
           diffuseColor.rgb = neigeFeuillage(peint, vSaison.x, nf, vLisse, vCoupe, saisons.z > 0.001 ? ${serres ? 'max(abrite(vCoupe), 0.85 * dessin)' : 'abrite(vCoupe)'} : 0.0);
           ${vivant ? `diffuseColor.rgb = decorMouille(diffuseColor.rgb, vSaison.x > 20.5 ? floor(vSaison.x + 0.5) - 20.0 : floor(vSaison.x + 0.5), vCoupe, nf);` : ''}
