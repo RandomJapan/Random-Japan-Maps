@@ -32,14 +32,14 @@ if len(A) < 2: sys.exit(__doc__)
 LIEU, VUES = A[0], A[1:]
 ESSAIS = {'tel quel': ''}
 if CAUSES: ESSAIS.update({'sans ombre': 'M.soleil.castShadow = false;', 'sans creux': '', 'détails de près': 'window.PALIER = "pres";', 'détails de loin': 'window.PALIER = "loin";', 'sans effacement': 'window.SANSCOUPE = true;'})
-SERIE = """(P) => { const M = balade.monde(), R = balade.rendu, q = M.mats.coupe, C = R.domElement, pr = R.getPixelRatio(), focale = M.focale, l = C.width, h = C.height;
+SERIE = """(P) => { const M = balade.monde(), R = balade.rendu, q = M.mats.coupe, C = R.domElement, pr = R.getPixelRatio(), focale = M.focale, motifs = M.mats.motifs?.value.clone(), l = C.width, h = C.height;
   const T = window.toile2D ||= document.createElement('canvas'); T.width = l; T.height = h; const g = T.getContext('2d', { willReadFrequently: true }); g.imageSmoothingQuality = 'high';
   const vue = ([de, vers, champ]) => { balade.jeu.cadrer({ de, vers, champ }); window.__pas(0);
     if (window.PALIER) for (const p of M.paliersDecor) p.geo.setDrawRange(...p.paliers[PALIER]);
     if (window.SANSCOUPE) { q.oeil.value.set(0, -1e4, 0); q.cible.value.set(0, -1e4, 0); }
     if (window.PALIER || window.SANSCOUPE) M.finale.rendre(R, balade.scene, balade.camera);
     g.drawImage(C, 0, 0, l, h); return g.getImageData(0, 0, l, h).data; };
-  const taille = (n) => { R.setPixelRatio(n); dispatchEvent(new Event('resize')); M.focale = focale; if (M.mats.focale) M.mats.focale.value = focale; };
+  const taille = (n) => { R.setPixelRatio(n); dispatchEvent(new Event('resize')); M.focale = focale; if (M.mats.focale) M.mats.focale.value = focale; if (motifs) { M.mats.focale.value = focale * n / pr; M.mats.motifs.value.copy(motifs); M.mats.motifs.value.x *= n / pr; M.mats.motifs.value.y *= n / pr; } }; // (les barreaux peints au loin : le même regroupement dans l'image deux fois plus fine)
   let N, F;
   if (!VIVANT) { vue(P[0]); N = P.map(vue); taille(pr * 2); vue(P[0]); F = P.map(vue); taille(pr); }
   else { N = []; F = []; for (const c of P) { balade.jeu.cadrer({ de: c[0], vers: c[1], champ: c[2] }); window.__pas(1 / 30); N.push(vue(c)); taille(pr * 2); F.push(vue(c)); taille(pr); } }

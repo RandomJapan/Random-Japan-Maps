@@ -206,6 +206,8 @@ export function matieresLueur(THREE, rayonSol = 1.6) {
 
 const lisse = (b0, b1, v) => { const t = Math.min(1, Math.max(0, (v - b0) / (b1 - b0))); return t * t * (3 - 2 * t); };
 /** Un nombre de 0 à 1 qui dépend du point (toujours le même : les modèles ne changent pas d'une visite à l'autre). */
+/** L'axe i (0 : x, 1 : y, 2 : z) d'un morceau une fois posé, d'après sa matrice : une direction de longueur 1. */
+const direction = (e, i) => { const l = Math.hypot(e[i * 4], e[i * 4 + 1], e[i * 4 + 2]); return [e[i * 4] / l, e[i * 4 + 1] / l, e[i * 4 + 2] / l]; };
 const hasard = (x, y, z) => { const s = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return s - Math.floor(s); };
 /** Un contour irrégulier pour parcelle() : rayon moyen r, bosses de ± ecart, toujours le même pour une graine. */
 const bosses = (r, ecart = 0.12, graine = 1) => (ang) => r * (1 + ecart * (Math.sin(ang * 3 + graine) * 0.6 + Math.sin(ang * 5 + graine * 2.3) * 0.4));
@@ -370,9 +372,11 @@ export function ateliers(THREE, repeindre = null, matieres = null, sortes = null
        *   reflets des personnages du style doux de la balade, 2026-12-22) ;
        * - boules, reunis : (bouquet) la petite boule de chaque triangle, et ses sommets communs déjà trouvés (reunir) ;
        * - trait: false : pas de trait d'encre (fumée, petits détails) ; nuance : écart de peinture d'un triangle à l'autre ;
-       * - fondu : { axe: 'x' | 'y' | 'z', haut, pas, c: [couleur A, couleur B, part de A] } (doux) : ce morceau fait partie d'un motif serré (des barreaux devant leur panneau, des rangs de
-       *   tuiles sur leur pan), espacé de pas mètres. Quand le motif devient trop fin pour l'écran, ses reliefs rentrent de haut mètres dans leur fond (l'axe du morceau qui en sort ;
-       *   0 : le fond lui-même) et tout prend la couleur moyenne (pas compté plus grand : il tient plus loin) : styles.js, MOTIF_GLSL (la balade V3.1, 2026-12-24 : ces motifs grésillaient) ;
+       * - fondu : { axe: 'x' | 'y' | 'z', haut, pas, peint } (doux) : ce morceau fait partie d'un motif serré (des barreaux devant leur panneau, des rangs de tuiles sur leur pan), espacé
+       *   de pas mètres. Quand le motif devient trop fin pour l'écran, ses reliefs rentrent de haut mètres dans leur fond (axe : celui du morceau qui en sort), et le fond les peint à leur
+       *   place : c'est lui qui a peint : { c, x0, part }, la couleur d'un barreau, la place de l'un d'eux en travers du morceau (son axe x, depuis son milieu) et la part de l'écart
+       *   qu'il prend (haut : de combien ils dépassent). styles.js, MOTIF_GLSL et BARREAUX_GLSL (la balade V3.1, 2026-12-24 et 25 : ces motifs grésillaient, puis devenaient unis). Le lieu doit
+       *   aussi exporter motifsSerres = true ;
        * - sorte : ce que la saison en fait (SORTES) ; sinon, d'après la couleur de chaque triangle (SORTE_COULEUR).
        */
       piece(geo, c, o = {}) {
@@ -398,7 +402,7 @@ export function ateliers(THREE, repeindre = null, matieres = null, sortes = null
           q[k + 1] = (e[1] * x + e[5] * y + e[9] * z + e[13]) * w;
           q[k + 2] = (e[2] * x + e[6] * y + e[10] * z + e[14]) * w;
         }
-        morceaux.push({ pos: q, c, teinte: o.teinte, couleurs: o.couleurs, parSommet: o.parSommet, trait: o.trait !== false, nuance: o.nuance ?? 0.05, sorte: o.sorte, graine: o.graine, volume: o.volume, ombres: o.ombres, rond: o.arrondi, boules: o.boules, reunis: o.reunis, niveau, fondu: doux && o.fondu ? { ...o.fondu, n: ((i) => { const l = Math.hypot(e[i], e[i + 1], e[i + 2]); return [e[i] / l, e[i + 1] / l, e[i + 2] / l]; })('xyz'.indexOf(o.fondu.axe) * 4) } : null });
+        morceaux.push({ pos: q, c, teinte: o.teinte, couleurs: o.couleurs, parSommet: o.parSommet, trait: o.trait !== false, nuance: o.nuance ?? 0.05, sorte: o.sorte, graine: o.graine, volume: o.volume, ombres: o.ombres, rond: o.arrondi, boules: o.boules, reunis: o.reunis, niveau, fondu: doux && o.fondu ? { ...o.fondu, n: direction(e, 'xyz'.indexOf(o.fondu.axe)), t: direction(e, 0), o: [e[12], e[13], e[14]] } : null });
         return a;
       },
       boite: (l, h, p, c, o) => a.piece(forme(`b${l},${h},${p}`, () => new THREE.BoxGeometry(l, h, p)), c, o),
@@ -1097,7 +1101,7 @@ export function ateliers(THREE, repeindre = null, matieres = null, sortes = null
         const saison = new Float32Array(n); // par sommet : sorte (SORTES), peinture (lavis × ombre du pied), hasard du triangle
         const matiere = matieres ? new Float32Array(n / 3) : null, ronds = [];
         const lieux = doux && matiere ? new Int32Array(n / 3) : null;
-        const fondus = lieux && morceaux.some((m) => m.fondu), motifN = fondus ? new Int8Array((n / 3) * 4) : null, motifC = fondus ? new Uint8Array((n / 3) * 4) : null;
+        const fondus = lieux && morceaux.some((m) => m.fondu), motifN = fondus ? new Int8Array((n / 3) * 4) : null, motifC = fondus ? new Uint8Array((n / 3) * 4) : null, motifU = fondus ? new Int16Array((n / 3) * 2) : null;
         // (Math.hypot, exact mais lent, là où l'image ne doit pas changer d'un bit ; une racine pour le style doux)
         const long = doux ? (x, y, z) => Math.sqrt(x * x + y * y + z * z) : Math.hypot;
         let i = 0, nLieux = 0, derniere = null, sorteDe = 0, matiereDe = 0, r = 0, g = 0, b = 0;
@@ -1155,12 +1159,16 @@ export function ateliers(THREE, repeindre = null, matieres = null, sortes = null
           // tout entier —, à la place de la force de la peinture, dont la balade ne se sert pas)
           const graine = m.graine ?? hasard(p[0] * 0.37 + 1.3, p[2] * 0.41 - 2.1, p[1] * 0.23 + 7.7);
           const vol = m.volume;
-          let moyenne = null;
+          const peintures = m.fondu?.peint && fondus ? rvb(m.fondu.peint.c).slice() : null;
           if (m.fondu && fondus) {
-            const [cA, cB, part] = m.fondu.c, A = rvb(cA).slice(), B = rvb(cB);
-            moyenne = A.map((v, q) => v * part + B[q] * (1 - part));
-            const N = [...m.fondu.n.map((v) => Math.round(v * 127)), Math.round((m.fondu.haut / 0.254) * 127)], pas = Math.min(255, Math.round((m.fondu.pas / 2.55) * 255));
-            for (let q = (i / 3) * 4; q < ((i + p.length) / 3) * 4; q += 4) { motifN.set(N, q); motifC[q + 3] = pas; }
+            const { n: N, t, o, pas, haut, peint: B } = m.fondu, h = Math.round((haut / 0.254) * 127), e = Math.min(255, Math.round((pas / 2.55) * 255));
+            for (let k = 0, q = i / 3; k < p.length; k += 3, q++) {
+              // (la hauteur : en négatif pour le fond, qui ne bouge pas)
+              motifN[q * 4] = Math.round(N[0] * 127); motifN[q * 4 + 1] = Math.round(N[1] * 127); motifN[q * 4 + 2] = Math.round(N[2] * 127); motifN[q * 4 + 3] = B ? -h : h;
+              motifC[q * 4 + 3] = e;
+              // (la place du sommet en travers des barreaux, comptée en écarts depuis l'un d'eux)
+              if (B) { motifU[q * 2] = Math.round((((p[k] - o[0]) * t[0] + (p[k + 1] - o[1]) * t[1] + (p[k + 2] - o[2]) * t[2] - B.x0) / pas / 64) * 32767); motifU[q * 2 + 1] = Math.round(B.part * 32767); }
+            }
           }
           let bouleDe = null, tirageDe = 0; // (le tirage d'une petite boule, gardé d'un triangle à l'autre)
           for (let k = 0, t = 0; k < p.length; k += 9, t++) {
@@ -1202,7 +1210,7 @@ export function ateliers(THREE, repeindre = null, matieres = null, sortes = null
                 col[i + k + s + 1] = g * peint * sol;
                 col[i + k + s + 2] = b * peint * sol;
               }
-              if (moyenne) for (let q = 0; q < 3; q++) motifC[((i + k + s) / 3) * 4 + q] = Math.min(255, Math.round(Math.sqrt(moyenne[q] * peint * sol) * 255));
+              if (peintures) for (let q = 0; q < 3; q++) motifC[((i + k + s) / 3) * 4 + q] = Math.min(255, Math.round(Math.sqrt(peintures[q] * peint * sol) * 255));
               saison[i + k + s] = sorte;
               saison[i + k + s + 1] = matiere ? graine : lavis * sol;
               saison[i + k + s + 2] = tirage;
@@ -1217,7 +1225,7 @@ export function ateliers(THREE, repeindre = null, matieres = null, sortes = null
         geo.setAttribute('contour', new THREE.BufferAttribute(contour, 3));
         geo.setAttribute('saison', new THREE.BufferAttribute(saison, 3));
         if (matiere) geo.setAttribute('matiere', new THREE.BufferAttribute(matiere, 1));
-        if (fondus) geo.setAttribute('motifN', new THREE.BufferAttribute(motifN, 4, true)).setAttribute('motifC', new THREE.BufferAttribute(motifC, 4, true));
+        if (fondus) geo.setAttribute('motifN', new THREE.BufferAttribute(motifN, 4, true)).setAttribute('motifC', new THREE.BufferAttribute(motifC, 4, true)).setAttribute('motifU', new THREE.BufferAttribute(motifU, 2, true));
         if (decalage) for (let k = 1; k < n; k += 3) pos[k] += decalage;
         // chaque triangle a ses propres sommets : facettes nettes, style maquette (computeVertexNormals et computeBoundingBox de three.js, sans leurs détours : les mêmes nombres)
         const normales = new Float32Array(n), rond = Math.fround;

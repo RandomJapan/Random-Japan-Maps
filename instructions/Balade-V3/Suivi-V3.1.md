@@ -11,7 +11,7 @@ Toutes les mesures viennent du PC du propriétaire, ou d'un téléphone simulé 
 - **On marche environ deux fois plus tôt** à la première visite des lieux lourds : Tsubosaka passe de 19,3 à 9,2 s, Beppu de 17,3 à 8,4 s (téléphone simulé). **Quatre à six fois plus tôt au retour.** Rien n'est repoussé après le premier pas.
 - **Les objectifs.** Retour en 2 s : atteint dans quatre lieux prioritaires sur cinq. Première promenade en 3 s : **pas atteint**, 5,4 à 9,2 s (4,2 à 5,9 s chez les visiteurs).
 - **Les ombres des visiteurs sont corrigées** : les fausses ombres passent de 9,5 à 0,7 % de l'image sur un écran de téléphone. Le petit toit de Himeji est remis à l'endroit.
-- **Le grésillement du style doux baisse nettement** à Beppu, Udo et Yakushima. Isaniwa n'est réglé qu'en Économie.
+- **Le grésillement du style doux baisse nettement** à Beppu, Udo et Yakushima. Isaniwa n'est réglé qu'en Économie. Depuis le 25/12, les façades gardent leurs barreaux de loin (lot 7).
 - **Le prix** : 1 à 4 % de carte graphique en plus dans le style doux, presque rien chez les visiteurs, et plus de mémoire pour la page pendant l'ouverture chez les visiteurs.
 - **Pas vérifié** : les 30 images par seconde sur un vrai téléphone, et l'iPhone.
 - **Mon avis** : bon pour la mise en ligne après ton essai sur téléphone, style doux toujours en mode développeur.
@@ -297,6 +297,46 @@ Rien ne ralentit avec le temps. La pause (un dixième de seconde) tombe vers 1 m
 
 **Outils nouveaux** (`outils/balade/`) : `jalons.py` (quand peut-on marcher ?), `chantier_essais.py` (pannes, gestes, allers-retours, lectures), `poids_chantier.py`, `gresille.py`, `telephone.py` (l'essai sur un vrai téléphone). `biais_ombres.py` mesure aussi le style des visiteurs.
 
+## Lot 7 : garder les barreaux au loin (25/12, style doux seulement)
+
+Demande du propriétaire du 25/12/2026 : il valide globalement la baisse du grésillement, mais « notamment à Beppu, certaines fenêtres et devantures perdent trop rapidement leurs détails et deviennent des surfaces marron uniformes ». Il veut une solution intermédiaire, le relief de près et la fluidité préservés, et plus de richesse en Élevé qu'en Économie.
+
+**La cause.** De loin, la V3.1 rentrait les barreaux dans leur panneau et donnait à celui-ci leur couleur moyenne : un panneau brun.
+
+**La solution retenue.** De loin, le panneau dessine lui-même ses barreaux, à la même place et de la même couleur. Le dessin est filtré : chaque point de l'écran prend la part de barreau qu'il couvre. Plus loin encore, les barreaux se regroupent deux par deux, puis quatre par quatre, pour rester lisibles sans devenir plus fins que l'écran. Les toits de tuiles d'Udo et de Yakushima en profitent aussi.
+
+| | Économie | Élevé |
+|---|---|---|
+| Le relief commence à céder la place au dessin | quand deux barreaux sont à 10 points d'écart | à 8 points |
+| Il a fini, et les barreaux commencent à se regrouper | à 6 points | à 4,5 points (des barreaux plus fins et plus nombreux) |
+| Contraste au plus loin | 70 % | 100 % |
+
+**Le grésillement.** Caméra lente, points qui changent puis reviennent :
+
+| Vue | Élevé : V3 | V3.1 | Maintenant | Économie : V3 | V3.1 | Maintenant |
+|---|---:|---:|---:|---:|---:|---:|
+| Beppu, un sens de la rue | 890 | 530 | 569 | 672 | 462 | 446 |
+| Beppu, l'autre sens | 2 355 | 1 448 | 1 441 | 1 227 | 564 | 564 |
+| Beppu à 4 m | 765 | 701 | 811 | 510 | 503 | 526 |
+| Beppu à 10 m | 1 834 | 1 005 | **893** | 1 574 | 966 | **632** |
+| Beppu à 23 m | 973 | 573 | 827 | 893 | 396 | 379 |
+| Udo | 5 898 | 1 750 | **1 269** | 3 935 | 1 099 | **757** |
+| Yakushima | 4 785 | 1 884 | **1 741** | 3 378 | 923 | 888 |
+| Udo en hiver | 8 143 | 2 508 | **1 813** | 4 941 | 1 483 | **1 162** |
+
+- Le gain de la V3.1 est gardé presque partout, et dépassé à Udo et à Yakushima. **Deux vues de Beppu en Élevé remontent** : à 23 m (573 → 827, toujours sous la V3) et à 4 m (701 → 811, un peu au-dessus de la V3). La part de l'image qui change, elle, reste la même à 23 m et baisse à 4 m (0,58 → 0,49 %).
+- À la vitesse du jeu, l'écart avec la V3.1 est petit : Beppu 0,90 → 0,94 % en Élevé et 1,12 → 1,14 % en Économie, Udo et Yakushima pareils. Toujours sous la V3.
+- Avec la vie active (passants, vent, bêtes), à Beppu et à Yakushima : mêmes résultats.
+- Films avant / après synchronisés, aller et retour, Élevé et Économie : les barreaux avancent en lignes continues, sans clignoter.
+
+**Le coût par image** (carte graphique de ce PC, trois tours alternés) : Beppu + 2,4 % en Élevé et + 3,5 % en Économie, Udo + 2,1 et + 1,5 %, Yakushima − 1 %, Himeji (sans barreaux de ce genre) − 1 %. Le calcul n'existe plus que dans les trois lieux qui en ont besoin.
+
+**Trouvé en chemin, et corrigé avant de finir :** une bande pâle dans la fenêtre du café d'Udo, là où le relief s'effaçait avant que le dessin n'arrive ; des toits gris unis en hiver, la neige recouvrait le dessin.
+
+**Vérifié** : l'image des visiteurs, comparée au pixel dans les trois lieux, est identique, et le décor des 17 lieux aussi dans leur style ; vues de près, les façades sont identiques à la V3.1 (une vue par lieu, dans les deux qualités) ; les positions et les couleurs du décor n'ont pas bougé ; les modèles de la carte sont les mêmes ; les 17 lieux s'ouvrent sans erreur (14 pour les visiteurs) ; les treize essais de panne passent à Beppu.
+
+**Pas vérifié** : un vrai téléphone. Une piste pour plus tard : les claires-voies d'Isaniwa pourraient recevoir le même dessin (pas essayé).
+
 ## Avis sur la consigne, point par point
 
 | Demande | Avis |
@@ -334,3 +374,5 @@ Rien ne ralentit avec le temps. La pause (un dixième de seconde) tombe vers 1 m
 
 - 24 et 25/12/2026 : la V3.1 est finie sur la branche locale `balade-v3.1` (ouverture, ombres des visiteurs, toit de Himeji, grésillement), contrôlée sur ce PC. Rien en ligne, rien envoyé.
 - Prochaine étape : ton essai sur téléphone (`Essai-telephone-V3.1.md`), puis ton feu vert ou non pour la mise en ligne.
+- 25/12/2026 : le propriétaire valide globalement la baisse du grésillement ; les façades de Beppu, d'Udo et de Yakushima gardent maintenant leurs barreaux au loin (lot 7), sur la branche locale. Rien en ligne.
+- Prochaine étape : son avis sur les films du lot 7, puis toujours l'essai sur téléphone et le feu vert.

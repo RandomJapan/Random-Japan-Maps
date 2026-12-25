@@ -423,10 +423,10 @@ function compacter(geo) {
   geo.setAttribute('matiere', new THREE.InterleavedBufferAttribute(couleurs, 1, 3));
   geo.setAttribute('saison', new THREE.Float16BufferAttribute(sai, 4));
   // (les motifs serrés, s'il y en a : quatre petits nombres par sommet, les mêmes dans tout le morceau ou à la même place)
-  for (const nom of ['motifN', 'motifC']) if (A[nom]) {
-    const t = A[nom].array, r = new t.constructor(m * 4);
-    for (let u = 0; u < m; u++) for (let c = 0; c < 4; c++) r[u * 4 + c] = t[source[u] * 4 + c];
-    geo.setAttribute(nom, new THREE.BufferAttribute(r, 4, true));
+  for (const nom of ['motifN', 'motifC', 'motifU']) if (A[nom]) {
+    const t = A[nom].array, k = A[nom].itemSize, r = new t.constructor(m * k);
+    for (let u = 0; u < m; u++) for (let c = 0; c < k; c++) r[u * k + c] = t[source[u] * k + c];
+    geo.setAttribute(nom, new THREE.BufferAttribute(r, k, true));
   }
 }
 

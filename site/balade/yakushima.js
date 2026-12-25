@@ -577,6 +577,8 @@ export const infos = {
 
 /** La nuit : les fenêtres et les lanternes s'allument. */
 export const sortesNuit = (P) => ({ [P.shoji]: 'lumiere', [P.shojiCadre]: 'treillis', [PELAGE_CERF.base]: 'lumiere', [PELAGE_CERF.fonce]: 'lumiere', [PELAGE_CERF.clair]: 'lumiere' });
+/** Des barreaux serrés, à garder lisibles au loin (modeles3d.js, fondu ; styles.js, MOTIF_GLSL). */
+export const motifsSerres = true;
 
 /** Un triangle A, B, C ajouté à pos, tourné vers n (retourné s'il regarde de l'autre côté). */
 function tri(pos, A, B, C, n) {
@@ -909,16 +911,16 @@ export function construire(ctx) {
           a.boite(l + 0.02, 1.95, 0.14, PLATRE, R(xm, F + 0.975, D / 2 - 0.1, { nuance: 0.03 })).boite(l + 0.02, 0.9, 0.02, KOSHI, R(xm, F + 0.45, D / 2 - 0.02, { nuance: 0.05 }));
         } else {
           a.boite(l + 0.02, 0.9, 0.14, PLATRE, R(xm, F + 0.45, D / 2 - 0.1)).boite(l + 0.02, 0.9, 0.02, KOSHI, R(xm, F + 0.45, D / 2 - 0.02, { nuance: 0.05 }));
-          const grille = { axe: 'z', haut: 0, pas: 0.075 * 2, c: [P.boisFonce, VITRE, 0.85] }; // (vus de la rue, en enfilade, les barreaux cachent la vitre : au loin, c'est elle qui prend leur couleur)
-          a.boite(l + 0.02, 1.02, 0.02, VITRE, R(xm, F + 1.44, D / 2 - 0.13, { trait: false, fondu: grille })).boite(l + 0.02, 0.06, 0.08, P.boisFonce, R(xm, F + 0.93, D / 2 - 0.08));
-          for (let k = 0, n = Math.round(l / 0.075); k <= n; k++) a.boite(0.025, 1.0, 0.03, P.boisFonce, R(x0 + (k / n) * l, F + 1.44, D / 2 - 0.1, { trait: false, fondu: grille }));
+          const n = Math.round(l / 0.075), grille = (peint) => ({ axe: 'z', haut: peint ? 0.03 : 0.045, pas: l / n, peint });
+          a.boite(l + 0.02, 1.02, 0.02, VITRE, R(xm, F + 1.44, D / 2 - 0.13, { trait: false, fondu: grille({ c: P.boisFonce, x0: -l / 2, part: (0.025 * n) / l }) })).boite(l + 0.02, 0.06, 0.08, P.boisFonce, R(xm, F + 0.93, D / 2 - 0.08));
+          for (let k = 0; k <= n; k++) a.boite(0.025, 1.0, 0.03, P.boisFonce, R(x0 + (k / n) * l, F + 1.44, D / 2 - 0.1, { trait: false, fondu: grille() }));
         }
       }
       const ang = Math.atan2(RH, D / 2), co = Math.cos(ang), si = Math.sin(ang), Lp = (D / 2 + EV) / co, larg = W + 2 * VG;
       const yb = (z) => F + HW + RH * (1 - Math.abs(z) / (D / 2));
       for (const sens of [1, -1]) {
-        const zc = (sens * (D / 2 + EV)) / 2, yc = yb(zc) + EP / (2 * co), q = { rx: sens * ang }, rangs = (haut) => ({ axe: 'y', haut, pas: 0.3, c: ['#616676', '#616676', 1] }); // (la teinte moyenne des rangs avec leur ombre, mesurée à l'écran)
-        a.boite(larg, EP, Lp, TUILE, R(0, yc, zc, { ...q, nuance: 0.04, fondu: rangs(0) }));
+        const zc = (sens * (D / 2 + EV)) / 2, yc = yb(zc) + EP / (2 * co), q = { rx: sens * ang }, rangs = (haut, peint) => ({ axe: 'y', haut, pas: 0.3, peint }); // (au loin, ce qu'on peint, ce sont les creux entre les rangs, dans leur ombre)
+        a.boite(larg, EP, Lp, TUILE, R(0, yc, zc, { ...q, nuance: 0.04, fondu: rangs(0, { c: '#454a5a', x0: -larg / 2 + 0.31, part: 0.6 }) }));
         const dy = (EP / 2 + 0.02) * co, dz = sens * (EP / 2 + 0.02) * si;
         for (let x = -larg / 2 + 0.16; x < larg / 2 - 0.1; x += 0.3) a.boite(0.1, 0.05, Lp - 0.04, TUILE2, R(x, yc + dy, zc + dz, { ...q, trait: false, fondu: rangs(0.055) }));
         const ze = sens * (D / 2 + EV), ye = yb(ze);

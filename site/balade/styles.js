@@ -1016,7 +1016,7 @@ function rampe(THREE, bas, haut, debut, fin) {
  * Les matières du style : le corps des objets du décor (couleurs des sommets, matières peintes), celui des
  * personnages (deux tons nets), leur trait, et le sol (la carte du sol, les matières peintes).
  */
-export function matieresStyle(THREE, style, { anisotropie = 4, vivant = false, details: prepare = null } = {}) {
+export function matieresStyle(THREE, style, { anisotropie = 4, vivant = false, details: prepare = null, motifsSerres = false } = {}) {
   const doux = !!style.doux;
   vivant = vivant && doux;
   const details = texturesDetail(THREE, anisotropie, doux, prepare);
@@ -1073,21 +1073,54 @@ export function matieresStyle(THREE, style, { anisotropie = 4, vivant = false, d
 
   /**
    * Les motifs serrés (doux ; la balade V3.1, 2026-12-24) : des barreaux devant leur panneau, des rangs de tuiles en relief. Quand leur écart ne fait plus que quelques points
-   * d'écran, chacun tombait tantôt sur un point, tantôt entre deux, et la façade grésillait dès qu'on bougeait. Alors, peu à peu, leurs reliefs rentrent dans leur fond et tout prend la
-   * couleur moyenne ; de près, rien ne change. L'écart vu, en points d'écran (8 : net ; 4 : fondu) : pas mètres à cette distance, raccourci quand on regarde le motif en enfilade (il se répète à l'horizontale, le long de son fond).
+   * d'écran, chacun tombait tantôt sur un point, tantôt entre deux, et la façade grésillait dès qu'on bougeait. Alors, peu à peu, leurs reliefs rentrent dans leur fond
+   * (MOTIF_GLSL, aux sommets), qui les peint à la même place (BARREAUX_GLSL, à chaque point ; 2026-12-25 : avant, il prenait leur couleur moyenne, et les devantures devenaient
+   * des panneaux bruns). De près, rien ne change. Le dessin est filtré : chaque point prend la part de barreau qu'il couvre vraiment. Et quand même le dessin devient trop fin, les
+   * barreaux se regroupent, un sur deux s'amincit pendant que son voisin s'élargit : leur écart à l'écran ne descend pas sous motifs.x points, d'aussi loin qu'on les voie.
+   * motifs (qualite.js) : l'écart, en points d'écran, où le relief a fini de rentrer (et sous lequel on regroupe) ; celui où il commence ; combien de regroupements au plus
+   * (2 : un barreau sur quatre) ; le contraste qui reste au dernier. focale : un mètre à un mètre, en points d'écran.
+   * Seulement dans les lieux qui en ont (motifsSerres, exporté par le lieu) : ailleurs, ce calcul coûtait 2 % de l'image pour rien.
    */
-  const focale = { value: 600 };
-  const MOTIF_ATTRIBUTS = '\nattribute vec4 motifN;\nattribute vec4 motifC;\nuniform float focale;\nvarying float vMotif;';
+  const serres = doux && motifsSerres, focale = { value: 600 }, motifs = { value: new THREE.Vector4(4.5, 8, 2, 1) };
+  const MOTIF_ATTRIBUTS = '\nattribute vec4 motifN;\nattribute vec4 motifC;\nattribute vec2 motifU;\nuniform float focale;\nuniform vec4 motifs;\nvarying vec3 vBarreaux;\nvarying vec3 vBarreauxC;';
   const MOTIF_GLSL = `
-    vMotif = 0.0;
+    vBarreaux = vec3(0.0);
+    vBarreauxC = vec3(0.0);
     if (dot(motifN.xyz, motifN.xyz) > 0.25) {
-      vec3 mf = mat3(modelMatrix) * motifN.xyz, mo = cameraPosition - (modelMatrix * vec4(transformed, 1.0)).xyz, ml = vec3(mf.z, 0.0, -mf.x);
-      float md = max(length(mo), 0.01), mc = dot(mo, ml) / (md * max(length(ml), 0.001));
-      float vu = motifC.w * 2.55 * focale / md * sqrt(max(0.0, 1.0 - mc * mc));
-      vu = 1.0 - smoothstep(4.0, 8.0, vu);
-      transformed -= motifN.xyz * (motifN.w * 0.254 * vu);
-      vColor.rgb = mix(vColor.rgb, motifC.rgb * motifC.rgb, vu);
-      vMotif = vu;
+      // (l'écart entre deux barreaux à l'écran, compté droit d'un barreau à l'autre : mT, en travers des barreaux, mB, le long, vus par la caméra ; juste jusqu'aux bords d'un écran large)
+      vec3 mf = normalize(mat3(modelMatrix) * motifN.xyz), mt = normalize(vec3(mf.z, 0.0, -mf.x)), mv = (modelViewMatrix * vec4(transformed, 1.0)).xyz;
+      vec3 mT = mat3(viewMatrix) * mt, mB = mat3(viewMatrix) * cross(mf, mt);
+      float mz = max(-mv.z, 0.1);
+      vec2 ma = mT.xy * mz + mv.xy * mT.z, mb = mB.xy * mz + mv.xy * mB.z;
+      float rentre = 1.0 - smoothstep(motifs.x, motifs.y, motifC.w * 2.55 * focale / (mz * mz) * abs(ma.x * mb.y - ma.y * mb.x) / max(length(mb), 1e-4));
+      transformed -= motifN.xyz * (max(motifN.w, 0.0) * 0.254 * rentre);
+      // (le fond : la place en travers, en écarts ; la part d'un barreau ; de combien ils dépassent, en écarts)
+      if (motifU.y > 0.0) { vBarreaux = vec3(motifU.x * 64.0, motifU.y, -motifN.w * 0.0996 / motifC.w); vBarreauxC = motifC.rgb * motifC.rgb; }
+    }`;
+  const BARREAUX_GLSL = `
+    uniform vec4 motifs;
+    varying vec3 vBarreaux;
+    varying vec3 vBarreauxC;
+    float dessin = 0.0; // (la part de barreau peinte à ce point : la neige ne s'y pose presque pas, ce sont les creux entre les rangs de tuiles)
+    vec3 barreaux(vec3 fond, vec3 N) {
+      vec2 du = vec2(dFdx(vBarreaux.x), dFdy(vBarreaux.x));
+      vec3 T = vec3(N.z, 0.0, -N.x), V = cameraPosition - vCoupe;
+      T *= sign(du.x * dot(dFdx(vCoupe), T) + du.y * dot(dFdy(vCoupe), T)) / max(length(T), 0.001); // (en travers des barreaux, dans le sens où on les compte)
+      float e = max(length(du), 1e-4); // (un point d'écran, en écarts : la même mesure que le relief, MOTIF_GLSL)
+      // (peints en entier dès que le relief commence à rentrer : il les cache encore, on ne les voit pas arriver)
+      float pose = 1.0 - smoothstep(mix(motifs.x, motifs.y, 0.65), motifs.y, 1.0 / e);
+      if (vBarreaux.y < 0.01 || pose <= 0.0) return fond;
+      // (vus de côté, les vrais barreaux cachent une partie du fond derrière eux : ceux qu'on peint s'élargissent autant, du même côté ; il reste toujours un peu de vide,
+      // pour que le dessin se lise : un tiers s'il est sombre, un septième s'il est clair, une vitre)
+      float libre = max(0.0, (dot(fond - vBarreauxC, vec3(1.0)) > 0.0 ? 0.86 : 0.68) - vBarreaux.y);
+      float cache = clamp(vBarreaux.z * dot(V, T) / max(dot(V, N), 0.001), -libre, libre), large = vBarreaux.y + abs(cache), u = vBarreaux.x + 0.5 * cache;
+      // (s : combien de barreaux n'en font plus qu'un ; f : où en est le regroupement suivant ; d : la distance au plus proche de ceux qui restent)
+      float o = clamp(log2(e * motifs.x), 0.0, motifs.z), k = floor(o), f = smoothstep(0.15, 0.85, o - k), s = exp2(k), g = 0.65 * e;
+      float d = abs(fract(u / (2.0 * s) + 0.5) - 0.5) * 2.0 * s;
+      vec2 h = 0.5 * large * s * vec2(1.0 + f, 1.0 - f), c = max(min(vec2(d, s - d) + g, h) - max(vec2(d, s - d) - g, -h), 0.0) / (2.0 * g);
+      float part = mix(large, min(1.0, c.x + c.y), mix(1.0, motifs.w, o / max(motifs.z, 1.0)));
+      dessin = part * pose;
+      return mix(fond, vBarreauxC, dessin);
     }`;
 
   // le décor : la position et la normale dans le monde (la coupe, les matières), et la matière de chaque sommet
@@ -1095,10 +1128,10 @@ export function matieresStyle(THREE, style, { anisotropie = 4, vivant = false, d
   corps.onBeforeCompile = (s) => {
     if (doux) ombreLegere(s);
     ombreAttachee(s);
-    Object.assign(s.uniforms, uniformesCoupe(0.6, 0), communs, vent, abri, { lueur, saisons, versSoleil, aretes, focale });
+    Object.assign(s.uniforms, uniformesCoupe(0.6, 0), communs, vent, abri, { lueur, saisons, versSoleil, aretes, focale, motifs });
     if (vivant) Object.assign(s.uniforms, { humide: humide.humide, allume });
     s.vertexShader = s.vertexShader
-      .replace('#include <common>', `#include <common>\nattribute float matiere;\nattribute vec3 saison;\nattribute vec3 contour;\nuniform vec3 saisons;\nuniform vec3 versSoleil;\nvarying float vMatiere;\nvarying float vLueur;\nvarying vec3 vCoupe;\nvarying vec3 vCoupeN;\nvarying vec3 vLisse;\nvarying vec3 vSaison;\nvarying vec2 vPan;${doux ? '\nattribute float areteA;\nattribute float areteB;\nvarying vec2 vArete;\nvarying vec3 vRepos;\nvarying vec3 vTouffe;' + MOTIF_ATTRIBUTS : ''}${VENT_GLSL}${CHUTE_GLSL}`)
+      .replace('#include <common>', `#include <common>\nattribute float matiere;\nattribute vec3 saison;\nattribute vec3 contour;\nuniform vec3 saisons;\nuniform vec3 versSoleil;\nvarying float vMatiere;\nvarying float vLueur;\nvarying vec3 vCoupe;\nvarying vec3 vCoupeN;\nvarying vec3 vLisse;\nvarying vec3 vSaison;\nvarying vec2 vPan;${doux ? '\nattribute float areteA;\nattribute float areteB;\nvarying vec2 vArete;\nvarying vec3 vRepos;\nvarying vec3 vTouffe;' : ''}${serres ? MOTIF_ATTRIBUTS : ''}${VENT_GLSL}${CHUTE_GLSL}`)
       // (les tuiles et le chaume : leur normale arrive telle qu'est leur face (balade.js, lisser ne la lisse pas) ; vCoupeN la
       // garde, et la lumière la lisse ici, comme lisser le fait pour le reste : même règle, même rendu. Les autres arrivent déjà
       // lissées : vCoupeN, comme avant. vPan : la direction de son pan pour peindre leurs rangs (modeles3d.js, pansDeRangs)
@@ -1116,12 +1149,12 @@ export function matieresStyle(THREE, style, { anisotropie = 4, vivant = false, d
           }
         }`)
       // (doux : vRepos, la place du sommet dans le monde sans le vent ; les feuilles peintes y tiennent, elles ne glissent pas sur l'arbre qui bouge)
-      .replace('#include <begin_vertex>', `#include <begin_vertex>${doux ? '\nvRepos = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvArete = vec2(areteA, areteB);' + MOTIF_GLSL : ''}\ntransformed += souffleObjet(transformed, saison);\nif (tombee(saison)) transformed = vec3(0.0);`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>${doux ? '\nvRepos = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvArete = vec2(areteA, areteB);' : ''}${serres ? MOTIF_GLSL : ''}\ntransformed += souffleObjet(transformed, saison);\nif (tombee(saison)) transformed = vec3(0.0);`)
       .replace('#include <project_vertex>', '#include <project_vertex>\nvLisse = mat3(modelMatrix) * contour;\nvSaison = saison;\nvMatiere = matiere;\nvLueur = abs(saison.x - 8.0) < 0.5 ? 1.0 : abs(saison.x - 9.0) < 0.5 ? 2.0 : abs(saison.x - 10.0) < 0.5 ? 3.0 : abs(saison.x - 14.0) < 0.5 ? 4.0 : 0.0;\nvCoupe = (modelMatrix * vec4(transformed, 1.0)).xyz;');
     eclairerParLampes(s, lampes);
     const li = vivant ? 'lueurIci' : 'lueur';
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying float vMatiere;\nvarying float vLueur;\nvarying vec3 vLisse;\nvarying vec3 vSaison;\nvarying vec2 vPan;\nuniform float lueur;${COUPE_GLSL}${PEINDRE_GLSL}${SAISONS_GLSL}${ABRI_GLSL}${doux ? `\nvarying vec3 vRepos;\nvarying float vMotif;${FEUILLES_GLSL}${ARETES_GLSL}` : ''}${vivant ? GROUPES_GLSL + DECOR_MOUILLE_GLSL : ''}`)
+      .replace('#include <common>', `#include <common>\nvarying float vMatiere;\nvarying float vLueur;\nvarying vec3 vLisse;\nvarying vec3 vSaison;\nvarying vec2 vPan;\nuniform float lueur;${COUPE_GLSL}${PEINDRE_GLSL}${SAISONS_GLSL}${ABRI_GLSL}${doux ? `\nvarying vec3 vRepos;\n${FEUILLES_GLSL}${ARETES_GLSL}` : ''}${serres ? BARREAUX_GLSL : ''}${vivant ? GROUPES_GLSL + DECOR_MOUILLE_GLSL : ''}`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>${doux ? '\nif (dot(areteVue, areteVue) > 0.0) normal = normalize(normal + (viewMatrix * vec4(areteVue, 0.0)).xyz);' : ''}`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         // (les croisillons des shōji, la nuit : de loin, ils prennent un peu de la lumière du papier, la fenêtre devient
@@ -1143,17 +1176,18 @@ export function matieresStyle(THREE, style, { anisotropie = 4, vivant = false, d
         {
           vec3 nf = normalize(cross(dFdx(vCoupe), dFdy(vCoupe)));
           float couche = floor(vMatiere + 0.5);
+          ${serres ? 'diffuseColor.rgb = barreaux(diffuseColor.rgb, normalize(vCoupeN));' : ''}
           diffuseColor.rgb = feuillageSaison(diffuseColor.rgb, vSaison.x, vSaison.z, vSaison.y, vCoupe, true);
           ${doux ? `vec3 peint = feuilles(diffuseColor.rgb, couche, nf);
           // (la roche : le dessus clair, un peu chaud, les flancs plus froids ; le relief se lit de loin)
           if (couche == ${MATIERES.roche}.0) peint *= mix(vec3(0.84, 0.85, 0.94), vec3(1.2, 1.16, 1.1), smoothstep(-0.15, 0.9, nf.y));
           peint *= adoucir(nf);` : 'vec3 peint = peindre(diffuseColor.rgb, couche, vCoupe, nf, vPan);'}
-          diffuseColor.rgb = neigeFeuillage(peint, vSaison.x, nf, vLisse, vCoupe, saisons.z > 0.001 ? ${doux ? '/* (un toit fondu : les flancs nus de ses rangs manquent, un peu moins de blanc) */ max(abrite(vCoupe), 0.7 * vMotif)' : 'abrite(vCoupe)'} : 0.0);
+          diffuseColor.rgb = neigeFeuillage(peint, vSaison.x, nf, vLisse, vCoupe, saisons.z > 0.001 ? ${serres ? 'max(abrite(vCoupe), 0.85 * dessin)' : 'abrite(vCoupe)'} : 0.0);
           ${vivant ? `diffuseColor.rgb = decorMouille(diffuseColor.rgb, vSaison.x > 20.5 ? floor(vSaison.x + 0.5) - 20.0 : floor(vSaison.x + 0.5), vCoupe, nf);` : ''}
           ${doux ? 'if (partVue < 0.12) discard;\n          diffuseColor.a = partVue;' : ''}
         }`);
   };
-  corps.customProgramCacheKey = () => (vivant ? 'corps-decor-vivant' : doux ? 'corps-decor-doux' : 'corps-decor');
+  corps.customProgramCacheKey = () => (vivant ? 'corps-decor-vivant' : doux ? 'corps-decor-doux' : 'corps-decor') + (serres ? '-motifs' : '');
   // l'ombre du décor bouge avec lui (les feuillages)
   const profondeur = new THREE.MeshDepthMaterial();
   profondeur.onBeforeCompile = (s) => {
@@ -1171,8 +1205,8 @@ export function matieresStyle(THREE, style, { anisotropie = 4, vivant = false, d
       sansTrou(s);
       s.vertexShader = s.vertexShader
         // (les reliefs des motifs serrés, plus fins qu'un point de la carte d'ombre, n'en jettent pas : elle ne pouvait qu'en faire des pointillés)
-        .replace('#include <common>', '#include <common>\nvarying vec3 vTrou;\nattribute vec4 motifN;')
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\nif (dot(motifN.xyz, motifN.xyz) > 0.25) transformed -= motifN.xyz * (motifN.w * 0.254);')
+        .replace('#include <common>', '#include <common>\nvarying vec3 vTrou;\n' + (serres ? '\nattribute vec4 motifN;' : ''))
+        .replace('#include <begin_vertex>', '#include <begin_vertex>' + (serres ? '\nif (dot(motifN.xyz, motifN.xyz) > 0.25) transformed -= motifN.xyz * (max(motifN.w, 0.0) * 0.254);' : ''))
         .replace('#include <project_vertex>', `#include <project_vertex>
           {
             float so = floor(saison.x + 0.5);
@@ -1194,7 +1228,7 @@ export function matieresStyle(THREE, style, { anisotropie = 4, vivant = false, d
           }`)
         .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif (vTrou.z > 0.5 && trouee(vTrou.xy)) discard;');
     };
-    profondeur.customProgramCacheKey = () => 'profondeur-vent-ajouree';
+    profondeur.customProgramCacheKey = () => 'profondeur-vent-ajouree' + (serres ? '-motifs' : '');
   }
   // les personnages : deux tons nets (la rampe par défaut de three.js, adoucie sur un pixel), jamais effacés ;
   // les lampes les éclairent aussi
@@ -1386,7 +1420,7 @@ export function matieresStyle(THREE, style, { anisotropie = 4, vivant = false, d
   };
   return {
     versSoleil,
-    aretes, focale,
+    aretes, focale, motifs,
     corps, corpsPerso, corpsPersoPlie, sol, trait: creerTrait(true, epaisseurs.decor), traitPerso: creerTrait(false, epaisseurs.perso),
     vivant, humide, allume,
     brume, coupe, ecran, epaisseurs, carte, canopee, ombreSol, abri, eauSol, dunes, details, vent, profondeur, persoMouille, lueur, lampes, saisons,

@@ -405,6 +405,8 @@ export const infos = {
 
 /** La nuit : les lanternes, le papier des lampes et les fenêtres des ryokan s'allument. */
 export const sortesNuit = (P) => ({ [P.shoji]: 'lumiere', [P.shojiCadre]: 'treillis', [P.vitreVille]: 'lumiere' });
+/** Des barreaux serrés, à garder lisibles au loin (modeles3d.js, fondu ; styles.js, MOTIF_GLSL). */
+export const motifsSerres = true;
 
 /** Un triangle A, B, C ajouté à pos (et sa couleur à cols), tourné vers n (retourné s'il regarde de l'autre côté). */
 function tri(pos, cols, A, B, C, c, n) {
@@ -521,10 +523,10 @@ export function construire(ctx) {
     a.boite(l + 0.04, 0.25, p + 0.04, B, R(0, y + 0.2 + h1 - 0.135, 0));
     // la façade : le treillis de bois sur un fond sombre, la porte et son noren au milieu
     const pl = l - 0.6, porte = Math.min(1.8, l * 0.25);
-    const [pas, large, ep] = DX ? [0.2, 0.09, 0.024] : [0.13, 0.045, 0.05], treillis = (haut) => ({ axe: 'z', haut, pas: pas * 2, c: [P.bois2, '#3a2c22', large / pas] });
-    a.boite(pl, h1 - 0.6, 0.04, '#3a2c22', R(0, y + 0.2 + (h1 - 0.6) / 2 + 0.1, p / 2 + 0.01, { fondu: treillis(0) }));
+    const [pas, large, ep] = DX ? [0.2, 0.09, 0.024] : [0.13, 0.045, 0.05], treillis = (haut, peint) => ({ axe: 'z', haut, pas, peint });
+    a.boite(pl, h1 - 0.6, 0.04, '#3a2c22', R(0, y + 0.2 + (h1 - 0.6) / 2 + 0.1, p / 2 + 0.01, { fondu: treillis(0.018, { c: P.bois2, x0: -pl / 2 + 0.06, part: large / pas }) }));
     // (le style doux, 2026-12-24 : des barreaux plus larges, plus espacés et plus plats, comme ceux des fenêtres ; les fins n'avaient qu'un point d'écran à 20 m, leurs côtés
-    // bouchaient les vides, et la façade grésillait. Pas de niveaux de détail ici : toute la rue est un seul morceau, toujours dessiné comme de près ; la V3.1 les fond au loin (fondu : l'écart compté double, des barreaux contrastés se lisent plus loin que des rangs de tuiles))
+    // bouchaient les vides, et la façade grésillait. Pas de niveaux de détail ici : toute la rue est un seul morceau, toujours dessiné comme de près ; la V3.1 les peint au loin, sur leur fond (fondu))
     for (let lx = -pl / 2 + 0.06; lx <= pl / 2 - 0.05; lx += pas) {
       if (Math.abs(lx) < porte / 2 + 0.05) continue;
       a.boite(large, h1 - 0.62, ep, P.bois2, R(lx, y + 0.2 + (h1 - 0.6) / 2 + 0.1, p / 2 + (DX ? 0.036 : 0.045), { trait: false, fondu: treillis(0.026) }));
@@ -573,8 +575,8 @@ export function construire(ctx) {
       for (let k = 1; k < np; k++) a.boite(0.14, h1 - 0.02, 0.06, B, Rf(-lf / 2 + (k * lf) / np, y + 0.19 + h1 / 2, 0.02));
       for (const k of lf > 5.5 && np > 1 ? [0, np - 1] : [Math.floor((np - 1) / 2)]) {
         const u = travee(k);
-        const grille = (haut) => ({ axe: 'z', haut, pas: 0.12 * 2, c: [P.bois2, '#3a2c22', 0.29] });
-        a.boite(1.0, 0.8, 0.06, '#3a2c22', Rf(u, y + 0.2 + 1.55, 0.02, { fondu: grille(0) }));
+        const grille = (haut, peint) => ({ axe: 'z', haut, pas: 0.12, peint });
+        a.boite(1.0, 0.8, 0.06, '#3a2c22', Rf(u, y + 0.2 + 1.55, 0.02, { fondu: grille(0.032, { c: P.bois2, x0: 0, part: 0.29 }) }));
         for (let b = -0.36; b < 0.37; b += 0.12) a.boite(0.035, 0.74, 0.035, P.bois2, Rf(u + b, y + 0.2 + 1.55, 0.065, { trait: false, fondu: grille(0.04) }));
       }
       if (etages > 1) {

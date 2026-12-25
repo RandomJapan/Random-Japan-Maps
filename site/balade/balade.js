@@ -153,6 +153,7 @@ const REGARD = new THREE.Vector3(), CHAMP = new THREE.Frustum(), MAT_CHAMP = new
 // triangles de l'image)
 const TRAIT_DECOR = 75;
 // le décor à deux niveaux de détail (atelier.niveau) : fin à moins de tant de mètres de la caméra (le bord de son morceau), léger au-delà
+const MOTIFS = params.get('motifs')?.split(',').map(Number); // (?motifs=lo,hi,octaves,contraste : pour les essais)
 const DETAIL_DECOR = [11, 26]; // (le style doux : selon la qualité de l'image, qualite.js)
 // au-delà, un passant ne porte plus d'ombre (Takachiho, 2026-10-25)
 const OMBRE_PASSANT = 28;
@@ -235,7 +236,7 @@ async function construire() {
   outiller(THREE);
   const style = creerStyle({ ciel: params.get('ciel'), doux: DOUX });
   const P = style.palette;
-  const mats = matieresStyle(THREE, style, { anisotropie: Math.min(8, rendu.capabilities.getMaxAnisotropy()), vivant: !!VIE, details: DETAILS });
+  const mats = matieresStyle(THREE, style, { anisotropie: Math.min(8, rendu.capabilities.getMaxAnisotropy()), vivant: !!VIE, details: DETAILS, motifsSerres: !!LIEUX[LIEU].motifsSerres });
   const groupe = new THREE.Group();
   // Le chantier (chantier.js, la V3.1) : R, le registre du décor que les ouvriers fabriquent ou relisent à côté pendant qu'on pose ici le reste ; ce que la page
   // dessine elle-même (les mouettes, posées sur le décor) passe par ici.
@@ -4492,6 +4493,7 @@ function appliquerQualite(q) {
   M.sansReflet = !q.reflet;
   [DETAIL_DECOR[0], DETAIL_DECOR[1]] = q.detail;
   M.mats.aretes.value = q.aretes; // (jusqu'où les arêtes du bois, de la pierre, du métal sont adoucies)
+  M.mats.motifs.value.fromArray(MOTIFS || q.motifs); // (les barreaux et les rangs de tuiles au loin)
   M.finale.trait(q.trait);
   dimensionner();
 }
