@@ -20,7 +20,7 @@ import { creerMonde, interactionsBancs, lisse, hasard, bruitDoux, surLaLigne } f
 import { panneau, trepied, PAPIER_PANNEAU } from './decor.js';
 import { MATIERES as M } from './textures.js';
 import { secretTrouve } from './tresors.js';
-import { cadreSaillant, mechesChaume, soubassement } from './assemblages.js';
+import { cadreSaillant, riveChaume, soubassement } from './assemblages.js';
 
 const PI = Math.PI;
 const TAN60 = Math.sqrt(3), SIN60 = Math.sqrt(3) / 2;
@@ -619,6 +619,10 @@ export function construire(ctx) {
         if (DX) { const f = lisse(0.9, 1, Math.abs(z) / (Lr / 2)); y -= f * (y > 0 ? 0.13 : -0.05); }
         return [x, y, z];
       };
+      // (la V4 : le damier des morceaux refaits se lisait de partout. Une seule paille, dont la couleur change lentement : un âge par grande travée, du bord au faîte, un peu plus
+      // sombre et plus humide vers le bas ; la tranche et le dessous, bruns)
+      const age = (z) => { const v = (z / Lr + 0.5) * (petite ? 1.5 : 3) + graine * 1.7, i = Math.floor(v), f = lisse(0.3, 0.7, v - i); return hasard(i * 3.1 + s, graine) * (1 - f) + hasard((i + 1) * 3.1 + s, graine) * f; };
+      const paille = (x, y, z) => ['#94764a', '#d3b17c', Math.min(1, Math.max(0, 0.42 + 0.5 * (age(z) - 0.5) + 0.14 * Math.sin(z * 0.7 + y * 1.1 + graine))), 0.94 + 0.1 * lisse(0, 0.7, (y - yE) / (yR - yE))];
       if (DX) {
         // (le bloc est une grille : entre deux points, il est droit ; on lit sa hauteur sur ses cases, sinon les mèches y entraient par endroits)
         const lire = (x, z, y0) => {
@@ -626,19 +630,23 @@ export function construire(ctx) {
           const h = (p, q) => bosses(-S / 2 + (p * S) / nS, y0, -Lr / 2 + (q * Lr) / nL)[1];
           return Math.max((1 - fx) * ((1 - fz) * h(i, j) + fz * h(i, j + 1)) + fx * ((1 - fz) * h(i + 1, j) + fz * h(i + 1, j + 1)), -9);
         };
-        mechesChaume(THREE, a, { S, Lr, s, graine: graine * 3 + s, pas: petite ? 0.95 : 1.3, dessus: (x, z) => lire(x, z, ep / 2), dessous: (x, z) => lire(x, z, -ep / 2),
-          teinte: (x, z, coupe) => {
-            if (coupe) return hasard(x * 3.7, z + graine) < 0.3 ? P.chaume : P.chaumeFonce;
-            // (la couleur du morceau de toit où elle est ; une sur sept, d'un autre âge)
-            const u = Math.floor(Math.floor(((x + S / 2) / S) * nS) / 2), v = Math.floor(Math.floor(((z + Lr / 2) / Lr) * nL) / 3), k = hasard(x * 1.9 + graine, z * 2.7);
-            const h = k < 0.14 ? k / 0.14 : hasard(u * 3.1 + s * 7 + graine, v * 1.7 + graine * 3);
-            return h < 0.18 ? P.chaumeClair : h > 0.85 ? P.chaumeFonce : P.chaume;
-          }, pose: { x: cx, y: cy, rz: -s * PI / 3 } });
+        riveChaume(THREE, a, { S, Lr, s, graine: graine * 3 + s, petite, c: P.chaume, parSommet: paille, dessus: (x, z) => lire(x, z, ep / 2), dessous: (x, z) => lire(x, z, -ep / 2), pose: { x: cx, y: cy, rz: -s * PI / 3 } });
       }
-      a.piece(new THREE.BoxGeometry(S, ep, Lr + (s > 0 ? 0.02 : 0), nS, 1, nL), P.chaume, { x: cx, y: cy, rz: -s * PI / 3, teinte, deformer: bosses });
+      const parSommet = (x, y, z) => (n[0] * (x - E[0]) + n[1] * (y - E[1]) < -0.3 ? ['#80673f', '#80673f', 0, 1] : paille(x, y, z));
+      a.piece(new THREE.BoxGeometry(S, ep, Lr + (s > 0 ? 0.02 : 0), nS, 1, nL), P.chaume, { x: cx, y: cy, rz: -s * PI / 3, ...(DX ? { parSommet } : { teinte }), deformer: bosses });
     }
     // le faîtage : le chaume serré, deux perches de bois et, tous les 1,5 m, une paire de bâtons croisés qui les tient
-    a.boite(1.5, 0.75, Lr + 0.1, P.chaumeFonce, { y: yR + 0.12 });
+    if (DX) {
+      // (la V4 : un gros boudin de paille, bombé, un peu plus haut à ses deux bouts ; c'était une boîte)
+      const tour = [[-0.88, -0.32], [-0.86, 0.06], [-0.66, 0.36], [-0.3, 0.52], [0.3, 0.52], [0.66, 0.36], [0.86, 0.06], [0.88, -0.32]], nz = Math.max(6, Math.round(Lr / 0.9)), pts = [], omb = [];
+      const F = (i, j) => { const f = Math.abs((2 * i) / nz - 1), g = 1 + 0.07 * lisse(0.7, 1, f) + 0.03 * Math.sin(i * 2.3 + graine), [x, y] = tour[j]; return [x * g, yR + 0.06 + y * g + 0.1 * lisse(0.6, 1, f), ((2 * i) / nz - 1) * (Lr / 2 + 0.16), 0.8 + 0.3 * lisse(-0.3, 0.5, y)]; };
+      const T = (...q) => { for (const p of q) { pts.push(p[0], p[1], p[2]); omb.push(p[3]); } };
+      for (let i = 0; i < nz; i++) for (let j = 0; j < 7; j++) { const A = F(i, j), B = F(i, j + 1), C = F(i + 1, j), D = F(i + 1, j + 1); T(A, C, B); T(B, C, D); }
+      for (let j = 1; j < 7; j++) { T(F(0, 0), F(0, j), F(0, j + 1)); T(F(nz, 0), F(nz, j + 1), F(nz, j)); }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+      a.piece(g, P.chaume, { ombres: omb, parSommet: () => ['#b39260', '#b39260', 0] });
+    } else a.boite(1.5, 0.75, Lr + 0.1, P.chaumeFonce, { y: yR + 0.12 });
     for (const s of [-1, 1]) a.cylindre(0.08, 0.08, Lr + 0.2, 6, '#6a5240', { x: s * 0.42, y: yR + 0.52, rx: PI / 2 });
     for (let z = -Lr / 2 + 0.6; z < Lr / 2 - 0.3; z += 1.5) {
       for (const s of [-1, 1]) a.baton([s * 0.62, yR + 0.25, z], [-s * 0.15, yR + 0.95, z], 0.035, '#5a4436', 4);
@@ -1964,7 +1972,17 @@ export function construire(ctx) {
    */
   function creerEssai() {
     const groupe = new THREE.Group(), forme = atelier();
-    forme.boite(1.3, 1.9, 1.3, '#6a5040', { y: 0.95 })
+    if (DX) {
+      // (la V4 : c'était une boîte brune sous un prisme. Des planches de deux tons, quatre poteaux, le linteau et le seuil de sa porte, et deux vraies épaisseurs de chaume)
+      forme.piece(new THREE.BoxGeometry(1.3, 1.9, 1.3, 1, 9, 1), '#6a5040', { y: 0.95, teinte: (x, y) => (Math.floor(y / 0.211 + 0.01) % 2 ? '#6a5040' : '#7a5a40') });
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) forme.boite(0.13, 1.9, 0.13, '#3e2f25', { x: sx * 0.62, y: 0.951, z: sz * 0.62 });
+      const pente = Math.atan2(1.1, 0.95), paille = { parSommet: (x, y) => ['#94764a', '#d3b17c', 0.3 + 0.4 * lisse(1.8, 3.1, y)] };
+      forme.boite(1.36, 0.12, 1.36, '#4a3626', { y: 0.06 }).boite(1.44, 0.1, 1.44, '#3e2f25', { y: 1.86 }).pignon(1.5, 1.08, 1.86, '#6a5040', { y: 1.89, ry: PI / 2 });
+      for (const s of [-1, 1]) forme.boite(1.62, 0.27, 2.02, P.chaume, { y: 2.41 + 0.135 * Math.cos(pente), x: s * (0.51 + 0.135 * Math.sin(pente)), rz: -s * pente, ...paille });
+      forme.cylindre(0.19, 0.19, 2.1, 8, P.chaume, { y: 3.12, rx: PI / 2, ...paille });
+      for (const z of [-0.7, 0, 0.7]) forme.boite(0.62, 0.07, 0.07, '#5a4436', { y: 3.32, z });
+      forme.boite(0.92, 1.4, 0.04, '#4a3626', { y: 0.82, z: 0.66, trait: false });
+    } else forme.boite(1.3, 1.9, 1.3, '#6a5040', { y: 0.95 })
       .boite(1.34, 0.12, 1.34, '#4a3626', { y: 0.06 })
       .pignon(1.9, 1.1, 1.9, P.chaume, { y: 1.9, ry: PI / 2 })
       .boite(0.92, 1.4, 0.04, '#4a3626', { y: 0.82, z: 0.66, trait: false });

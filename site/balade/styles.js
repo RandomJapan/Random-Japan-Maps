@@ -403,6 +403,11 @@ export const SAISONS_GLSL = `
     // ôtait la neige des flancs de la pierre ; 2026-10-25)
     if (abs(s - 13.0) < 0.5) {
       float o = sin(p.x * 2.1 + p.z * 1.7) * 0.05 + (hasardSaison(floor(p.xz * 3.0)) - 0.5) * 0.06;
+      #ifdef STYLE_DOUX
+        // (la V4 : le manteau était d'un blanc uni, comme du plastique. De larges creux bleutés, à peine, et son bord qui s'arrondit dans l'ombre)
+        float k = smoothstep(0.08, 0.3, nf.y + o), creux = sin(p.z * 0.95 + 1.4 * sin(p.y * 0.62 + p.x * 0.3)) * sin(p.y * 0.9 + p.x * 0.4 + 0.8 * sin(p.z * 0.5));
+        return mix(c, mix(vec3(0.84, 0.87, 0.93), vec3(0.7, 0.78, 0.92), 0.55 * smoothstep(-0.1, 0.95, creux) + 0.5 * (1.0 - smoothstep(0.35, 0.95, k))), k * saisons.z * 0.97);
+      #endif
       return mix(c, vec3(0.93, 0.95, 1.0) * (0.92 + 0.08 * nf.y), smoothstep(0.08, 0.3, nf.y + o) * saisons.z * 0.97);
     }
     float hiver = saisons.z * (1.0 - abri);
@@ -961,10 +966,23 @@ const SOL_SAISON_GLSL = `
     }
     if (ab < 0.0) ab = saisons.z > 0.001 ? abrite(p) : 0.0;
     float couvre = (couche == ${MATIERES.estran}.0 ? 0.0 : (couche == ${MATIERES.dalles}.0 || couche == ${MATIERES.route}.0) ? 0.5 + 0.4 * bruitLisse(p.xz * 0.9) : 1.0) * (1.0 - ab);
-    float pente = n.y + (bruitLisse(p.xz * 0.45) - 0.5) * 0.22 + (bruitLisse(p.xz * 2.3) - 0.5) * 0.08;
+    #ifdef STYLE_DOUX
+      // (la V4 : la neige tient sur les flancs des montagnes ; au-delà de 45°, ils restaient verts tout l'hiver)
+      vec2 q = p.xz + p.y * vec2(0.7, 0.45);
+      float pente = n.y + 0.17 + (bruitLisse(q * 0.45) - 0.5) * 0.22 + (bruitLisse(q * 2.3) - 0.5) * 0.08;
+    #else
+      float pente = n.y + (bruitLisse(p.xz * 0.45) - 0.5) * 0.22 + (bruitLisse(p.xz * 2.3) - 0.5) * 0.08;
+    #endif
     // (à l'abri, sous un avant-toit, l'herbe n'a pas de neige : elle est sèche, pas verte d'été)
-    vec3 sec = couche == ${MATIERES.herbe}.0 ? mix(c, c * vec3(1.02, 0.9, 0.62), ab) : c;
-    vec3 hi = mix(sec, vec3(0.92, 0.94, 0.99) * (0.94 + 0.06 * bruitLisse(p.xz * 3.0)), smoothstep(0.5, 0.78, pente) * couvre * 0.95);
+    #ifdef STYLE_DOUX
+      // (et là où elle ne tient pas, l'herbe est rousse, un peu saupoudrée : plus de vert d'été en face de la neige)
+      vec3 sec = couche == ${MATIERES.herbe}.0 || couche == ${MATIERES.sousBois}.0 ? c * vec3(1.04, 0.8, 0.62) : c;
+      float tient = max(smoothstep(0.5, 0.78, pente), 0.5 * smoothstep(0.1, 0.5, pente));
+    #else
+      vec3 sec = couche == ${MATIERES.herbe}.0 ? mix(c, c * vec3(1.02, 0.9, 0.62), ab) : c;
+      float tient = smoothstep(0.5, 0.78, pente);
+    #endif
+    vec3 hi = mix(sec, vec3(0.92, 0.94, 0.99) * (0.94 + 0.06 * bruitLisse(p.xz * 3.0)), tient * couvre * 0.95);
     return c + (pr - c) * saisons.x + (au - c) * saisons.y + (hi - c) * saisons.z;
   }`;
 
@@ -1309,7 +1327,7 @@ export function matieresStyle(THREE, style, { anisotropie = 4, vivant = false, d
           if (couche == ${MATIERES.neige}.0) diffuseColor.rgb = min(diffuseColor.rgb, vec3(0.8, 0.84, 0.93));` : ''}
           ${style.verdure ? 'coucheSol = couche;' : ''}
           // de grandes taches plus ou moins claires : la texture ne se voit pas se répéter
-          ${doux ? `float tache = bruitLisse(vMonde.xz * 0.13);
+          ${doux ? `float tache = bruitLisse((vMonde.xz + vMonde.y * vec2(0.8, 0.5)) * 0.13); // (la hauteur en plus : sur une pente raide, les taches coulaient en longues traînées)
           // (la V4 : une pelouse a ses coins jaunis de soleil et ses coins frais ; et une épaisseur : son bord s'éclaire, et son ombre tombe sur le chemin)
           if (couche == ${MATIERES.herbe}.0) diffuseColor.rgb *= mix(vec3(0.82, 0.95, 0.92), vec3(1.16, 1.05, 0.98), tache) * mix(vec3(1.14, 1.09, 1.0), vec3(1.0), smoothstep(0.52, 0.72, bordSol));
           else diffuseColor.rgb *= (0.94 + 0.12 * tache) * mix(1.0, 0.66, presHerbe * (1.0 - smoothstep(0.5, 0.74, bordSol)));` : 'diffuseColor.rgb *= 0.94 + 0.12 * bruitLisse(vMonde.xz * 0.13);'}
@@ -1318,7 +1336,7 @@ export function matieresStyle(THREE, style, { anisotropie = 4, vivant = false, d
           vec3 peint = peindreSol(diffuseColor.rgb, couche, vMonde, nl);
           if (dunes.x > 0.5 && couche > 0.5 && couche < 1.5) peint = sableDunes(peint, vMonde, nl);
           diffuseColor.rgb = solSaison(peint, couche, vMonde, nl);
-          ${doux ? 'if (saisons.z > 0.001) diffuseColor.rgb = min(diffuseColor.rgb, vec3(0.8, 0.84, 0.93));' : ''}
+          ${doux ? 'if (saisons.z > 0.001) diffuseColor.rgb = min(diffuseColor.rgb, vec3(0.8, 0.84, 0.93) * (0.88 + 0.1 * tache));' : ''}
           diffuseColor.rgb *= lireOmbreSol(vMonde.xz);
           ${vivant ? 'diffuseColor.rgb = sableRive(solMouille(diffuseColor.rgb, couche, vMonde, nl), couche, vMonde);' : ''}
         }`)

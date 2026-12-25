@@ -164,53 +164,47 @@ export function rangsPignon(THREE, a, l, h, p, o = {}) {
 }
 
 /**
- * Les mèches d'un pan de chaume : le long du bord, un rang de mèches larges de 60 à 95 cm, le bas en pointe douce, qui dépassent et couvrent la tranche ;
- * aux pignons, des mèches l'une sur l'autre le long de la coupe. (rangs : d'autres rangs, vers le faîte ; 1 par défaut, le bord seul : essayés sur tout
- * le pan, ils faisaient des écailles de poisson, surtout sous la neige, et le vrai chaume de Gokayama est lisse.) Tout dans le
- * repère du bloc du pan, que `pose` met en place. S : la longueur de la pente (le bord en x = s·S/2) ; Lr : la longueur du toit (z) ;
- * dessus(x, z), dessous(x, z) : les hauteurs des deux faces ; teinte(x, z) : la couleur du chaume là ; graine : ses tirages.
+ * Le bord d'un pan de chaume (la V4, 2026-12-25, à la place des mèches en dents de scie) : un gros bourrelet de paille, coupé rond, le long du bord du toit et des
+ * deux pignons. Son épaisseur et sa coupe ondulent doucement ; sa tranche va du clair (les bouts frais, en haut) au sombre (dessous). Le grand pan reste calme : essayées partout, les mèches faisaient des écailles sous la neige (V3). Tout dans le repère du bloc du pan, que pose met en place. S : la longueur de la pente (le bord en x = s·S/2) ; Lr : celle du toit (z) ;
+ * dessus(x, z), dessous(x, z) : les hauteurs des deux faces ; graine : ses tirages.
  */
-export function mechesChaume(THREE, a, { S, Lr, s, dessus, dessous, teinte, graine = 0, pas = 1.3, rangs = 1, pose }) {
-  const pos = [], cols = [], tri = (A, B, C, n, c) => {
-    const u = [0, 1, 2].map((k) => B[k] - A[k]), v = [0, 1, 2].map((k) => C[k] - A[k]);
-    const q = (u[1] * v[2] - u[2] * v[1]) * n[0] + (u[2] * v[0] - u[0] * v[2]) * n[1] + (u[0] * v[1] - u[1] * v[0]) * n[2];
-    pos.push(...(q >= 0 ? [A, B, C] : [A, C, B]).flat());
-    cols.push(c);
-  };
-  const nr = Math.max(2, Math.floor((S - 1.1) / pas));
-  for (let j = 0; j < Math.min(rangs, nr); j++) {
-    const b = j * pas + (j ? 0.12 : 0);   // (la distance au bord, le long de la pente, du bas du rang)
-    for (let z = -Lr / 2, i = 0; z < Lr / 2 - 0.01; i++) {
-      let l = 0.6 + 0.35 * hasard(i * 2.3 + graine, j * 4.1 + s);
-      if (Lr / 2 - z - l < 0.45) l = Lr / 2 - z;
-      const q = hasard(i * 5.1 + j, graine + s * 3), lg = pas * 0.8, bas = b - (j ? 0.1 : 0.03) - 0.1 * q, ep = (k) => 0.045 + 0.03 * hasard(k, j + graine);
-      // (x : du bord vers le faîte, le long de la pente ; borné au pan pour lire sa hauteur)
-      const X = (m) => s * (S / 2 - m), H = (m, zz) => dessus(X(Math.max(0, m)), zz), P = (m, zz, e) => [X(m), H(m, zz) + e, zz];
-      // (deux voisines partagent leur bord : une fente entre elles faisait un trait sombre dans la neige)
-      const z0 = z - (i ? 0 : 0.012), z1 = z + l + (Lr / 2 - z - l > 0.01 ? 0 : 0.012), zm = (z0 + z1) / 2 + (q - 0.5) * 0.2, c = teinte(X(b + 0.3), zm);
-      const HG = P(b + lg, z0, 0.004), HD = P(b + lg, z1, 0.004), G = P(b, z0, ep(i)), M = P(bas, zm, 0.075), D = P(b, z1, ep(i + 1));
-      tri(HG, G, M, [0, 1, 0], c); tri(HG, M, HD, [0, 1, 0], c); tri(HD, M, D, [0, 1, 0], c);
-      // (la tranche du bas : au bord du toit, elle descend sur la coupe du chaume)
-      const f = j ? 0.03 : 0.3, g = [G, M, D].map(([x, y, zz], k) => [x - (j ? 0 : s * 0.02), y - (j ? 0.09 : f + 0.1 * (k === 1 ? q : 0)), zz]), n = [s, 0.2, 0];
-      tri(G, g[0], g[1], n, c); tri(G, g[1], M, n, c); tri(M, g[1], g[2], n, c); tri(M, g[2], D, n, c);
-      // (aux deux bouts du toit, la mèche se ferme)
-      if (!i) tri(HG, G, g[0], [0, 0, -1], c);
-      if (z1 > Lr / 2 - 0.01) tri(HD, D, g[2], [0, 0, 1], c);
-      z += l;
+export function riveChaume(THREE, a, { S, Lr, s, dessus, dessous, c, parSommet, graine = 0, petite = false, pose }) {
+  const pos = [], ombres = [], k0 = petite ? 0.62 : 1;
+  const bruit = (v, q) => { const i = Math.floor(v), f = v - i, u = f * f * (3 - 2 * f); return (hasard(i * 1.7 + q, graine + q) * (1 - u) + hasard((i + 1) * 1.7 + q, graine + q) * u) * 2 - 1; };
+  const tri = (A, B, C, sens) => { for (const p of sens < 0 ? [A, B, C] : [A, C, B]) { pos.push(p[0], p[1], p[2]); ombres.push(p[3]); } };
+  const X = (m) => s * (S / 2 - m), haut = (m, z) => dessus(X(Math.max(0, m)), z), bas = (m, z) => dessous(X(Math.max(0, m)), z);
+  // une bande tendue d'une coupe à la suivante ; sens : de quel côté elle regarde
+  const tendre = (coupes, sens) => {
+    for (let i = 0; i < coupes.length - 1; i++) for (let j = 0; j < coupes[i].length - 1; j++) {
+      const A = coupes[i][j], B = coupes[i][j + 1], C = coupes[i + 1][j], D = coupes[i + 1][j + 1];
+      tri(A, B, C, sens); tri(B, D, C, sens);
     }
+    for (const [q, w] of [[coupes[0], -sens], [coupes[coupes.length - 1], sens]]) for (let j = 1; j < q.length - 1; j++) tri(q[0], q[j], q[j + 1], w);
+  };
+  // le bord du toit : la coupe, du dessus au dessous (m : la distance au bord le long de la pente ; négative : au-delà)
+  const n = Math.max(6, Math.round(Lr / 0.55)), bord = Lr / 2 + 0.07 * k0, coupes = [];
+  for (let i = 0; i <= n; i++) {
+    const z = -bord + (2 * bord * i) / n, zi = Math.max(-Lr / 2, Math.min(Lr / 2, z)), p = bruit(z * 0.8, 1), q = bruit(z * 1.9, 5), r = i === 0 || i === n ? 0.6 : 1;
+    const h = haut(0, zi), b = bas(0, zi), e = h - b;
+    coupes.push([[X(1.25 * k0), haut(1.25 * k0, zi) - 0.05, z, 1], [X(0.7 * k0), haut(0.7 * k0, zi) + (0.05 + 0.02 * p) * k0 * r, z, 1.02], [X(0.2 * k0), h + (0.045 + 0.02 * q) * k0 * r, z, 1.05], [X(-0.03 * k0), h + 0.01, z, 1.08],
+      [X(-(0.14 + 0.03 * p) * k0 * r), h - 0.2 * e, z, 1.02], [X(-(0.18 + 0.05 * q) * k0 * r), h - 0.52 * e, z, 0.86], [X(-(0.08 + 0.05 * p) * k0 * r), b - 0.03, z, 0.7],
+      [X(0.12 * k0), b - (0.11 + 0.05 * q) * k0 * r, z, 0.58], [X(0.6 * k0), b + 0.02, z, 0.62]]);
   }
-  // aux pignons, sur la coupe : une mèche par rang, en travers de l'épaisseur
-  for (const cz of [-1, 1]) for (let j = 0; j < nr * 1.6; j++) {
-    const p = pas / 1.6, b = 0.12 + j * p, q = hasard(j * 3.3 + graine, cz + s), zf = (cz * Lr) / 2, X = (m) => s * (S / 2 - m), lg = p * (0.75 + 0.3 * q), e = 0.045 + 0.03 * q;
-    const h0 = dessous(X(b), zf) + 0.05, h1 = dessus(X(b), zf) - 0.03, k0 = dessous(X(b + lg), zf) + 0.05, k1 = dessus(X(b + lg), zf) - 0.03, hm = (h0 + h1) / 2 + (q - 0.5) * 0.25, c = teinte(X(b), zf, true);
-    const T0 = [X(b + lg), k0, zf + cz * 0.004], T1 = [X(b + lg), k1, zf + cz * 0.004], A = [X(b), h0, zf + cz * e], M = [X(b - 0.09 - 0.06 * q), hm, zf + cz * e * 1.2], B = [X(b), h1, zf + cz * e], n = [0, 0, cz];
-    tri(T0, A, M, n, c); tri(T0, M, T1, n, c); tri(T1, M, B, n, c);
-    const [a0, m0, b0] = [A, M, B].map(([x, y]) => [x, y, zf - cz * 0.02]), v = [s, 0, 0];
-    tri(A, a0, m0, v, c); tri(A, m0, M, v, c); tri(M, m0, b0, v, c); tri(M, b0, B, v, c);
+  tendre(coupes, s);
+  // les pignons : le même bourrelet, qui monte le long de la coupe jusque sous le faîtage
+  const ng = Math.max(5, Math.round((S - 0.4) / 0.6));
+  for (const cz of [-1, 1]) {
+    const zf = (cz * Lr) / 2, R = [];
+    for (let i = 0; i <= ng; i++) {
+      const m = 0.05 + ((S - 0.45) * i) / ng, p = bruit(m * 0.9 + cz * 7, 3), q = bruit(m * 2.1 + cz * 3, 8), h = haut(m, zf) - (i ? 0 : 0.12), b = bas(m, zf), e = h - b, x = X(m), zi = (d) => zf - cz * d;
+      R.push([[x, haut(m, zi(0.8 * k0)) - (i ? 0.05 : 0.14), zi(0.8 * k0), 1], [x, haut(m, zi(0.36 * k0)) - (i ? 0 : 0.12) + (0.05 + 0.02 * p) * k0, zi(0.36 * k0), 1.03], [x, h + (0.05 + 0.02 * q) * k0, zi(0.12 * k0), 1.06], [x, h + 0.015, zi(-0.03 * k0), 1.08],
+        [x, h - 0.22 * e, zi(-(0.12 + 0.03 * p) * k0), 1.0], [x, h - 0.55 * e, zi(-(0.15 + 0.04 * q) * k0), 0.86], [x, b, zi(-(0.06 + 0.03 * p) * k0), 0.7], [x, b - (0.1 + 0.03 * q) * k0, zi(0.1), 0.6], [x, b + 0.02, zi(0.5 * k0), 0.62]]);
+    }
+    tendre(R, s * cz);
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  a.niveau(3, () => a.piece(g, teinte(0, 0), { ...pose, couleurs: cols, nuance: 0.07 }));
+  a.niveau(3, () => a.piece(g, c, { ...pose, ombres, parSommet })); // (c : sa matière ; parSommet : la couleur du pan, pour qu'il s'y fonde)
   return a;
 }
 
