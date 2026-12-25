@@ -285,6 +285,7 @@ export function construire(ctx) {
       const hx = A[0] + (B[0] - A[0]) * u, hz = A[1] + (B[1] - A[1]) * u, px = A2[0] + (B2[0] - A2[0]) * u, pz = A2[1] + (B2[1] - A2[1]) * u, k = f(v);
       return [hx + (px - hx) * k, yHaut + (yPied - yHaut) * v, hz + (pz - hz) * k];
     };
+    if (DX) { pierresTaillees(a, pt, n, { v0, v1, L, H, dessus, g0: A[0] * 0.31 + A[1] * 0.27 + yHaut }); return; }
     const pos = [], couleurs = [];
     for (let j = 0; j < nv; j++) {
       const va = v0 + ((v1 - v0) * j) / nv, vb = v0 + ((v1 - v0) * (j + 1)) / nv;
@@ -308,6 +309,48 @@ export function construire(ctx) {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     a.piece(g, P.pierre, { couleurs, nuance: 0.06 });
+  }
+  /**
+   * (V4) Les pierres d'une bande, taillées : des rangs inégaux, plus hauts au pied ; chaque pierre a sa face, 2 à 4 cm en avant, et son pourtour qui rentre en s'assombrissant
+   * jusqu'au joint. Des rectangles de couleur posés à plat faisaient un carrelage. Quatre tons voisins (un sur huit plus sombre), au lieu de quatre tons écartés. De loin,
+   * les mêmes pierres, à plat. pt(u, v) : un point de la bande ; L, H : sa longueur et sa hauteur.
+   */
+  function pierresTaillees(a, pt, n, { v0, v1, L, H, dessus, g0 }) {
+    const pres = [], loin = [], omb = [], cPres = [], cLoin = [], T4 = [P.pierre, '#b2ab9b', P.pierre, '#c5beae'], N = dessus ? [0, 1, 0] : [n[0], 0, n[1]];
+    const nv = dessus ? 1 : Math.max(1, Math.round(H / 0.5)), poids = Array.from({ length: nv }, (_, j) => 0.82 + 0.3 * (j / nv) + 0.3 * hasard(j * 2.7 + g0, 3.1)), tot = poids.reduce((s, p) => s + p, 0);
+    // (le sens des triangles : vers dehors, ou vers le haut)
+    const p0 = pt(0, v0), p1 = pt(Math.min(1, 1 / L), v0), p2 = pt(0, v1), U = p1.map((v, i) => v - p0[i]), V = p2.map((v, i) => v - p0[i]);
+    const endroit = (U[1] * V[2] - U[2] * V[1]) * N[0] + (U[2] * V[0] - U[0] * V[2]) * N[1] + (U[0] * V[1] - U[1] * V[0]) * N[2] > 0;
+    const quad = (pos, A, B, C, D) => { for (const q of endroit ? [A, B, C, A, C, D] : [A, C, B, A, D, C]) pos.push(q[0], q[1], q[2]); return endroit ? [A, B, C, A, C, D] : [A, C, B, A, D, C]; };
+    let v = v0;
+    for (let j = 0; j < nv; j++) {
+      const vb = j === nv - 1 ? v1 : v + ((v1 - v0) * poids[j]) / tot, hr = (H * (vb - v)) / (v1 - v0) || 0.4;
+      // (d : le biais du joint, partagé par les deux pierres voisines ; droit aux deux bouts du mur)
+      let u = 0, k = 0, d = 0, l = 0.25 + 0.5 * hasard(j * 1.7 + g0, j + 0.5);
+      while (u < 1 - 1e-6) {
+        let ub = Math.min(1, u + l / L);
+        if ((1 - ub) * L < 0.35) ub = 1;
+        const db = ub === 1 || dessus ? 0 : ((hasard(k * 2.9 + g0, j * 1.3 + 4) - 0.5) * 0.17) / L;
+        const w = (ub - u) * L, q = (i) => hasard(k * 1.93 + i * 3.1 + g0, j * 2.17 + i), O = [pt(u + d, v), pt(ub + db, v), pt(ub - db, vb), pt(u - d, vb)];
+        const e = dessus ? 0.012 : 0.018 + 0.026 * q(1), c = q(2) < 0.12 ? P.pierreFonce : T4[Math.floor(q(3) * 4) % 4], t = 0.94 + 0.1 * q(4);
+        const pu = (i) => Math.min(0.3, (0.055 + 0.07 * q(i)) / w) * (ub - u), pv = (i) => Math.min(0.3, (0.045 + 0.06 * q(i)) / hr) * (vb - v);
+        const I = [pt(u + d + pu(5), v + pv(6)), pt(ub + db - pu(7), v + pv(8)), pt(ub - db - pu(9), vb - pv(10)), pt(u - d + pu(11), vb - pv(12))].map((s) => [s[0] + N[0] * e, s[1] + N[1] * e, s[2] + N[2] * e, t]);
+        const B = O.map((s) => [s[0], s[1], s[2], 0.56]);
+        for (const s of quad(pres, ...I)) omb.push(s[3]);
+        for (let i = 0; i < 4; i++) for (const s of quad(pres, B[i], B[(i + 1) % 4], I[(i + 1) % 4], I[i])) omb.push(s[3]);
+        for (let i = 0; i < 10; i++) cPres.push(c);
+        quad(loin, ...O);
+        cLoin.push(c, c);
+        u = ub;
+        d = db;
+        k++;
+        l = 0.5 + 0.6 * hasard(k * 2.3 + j, g0 + k);
+      }
+      v = vb;
+    }
+    const forme = (pos) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); return g; };
+    a.niveau(3, () => a.piece(forme(pres), P.pierre, { couleurs: cPres, ombres: omb, nuance: 0.06 }));
+    a.niveau(4, () => a.piece(forme(loin), P.pierre, { couleurs: cLoin, nuance: 0.06 }));
   }
   /** Le profil en éventail (ōgi-no-kōbai) : presque droit en haut, il s'évase vers le pied. */
   const EVENTAIL = (v) => v ** 1.6;
@@ -374,7 +417,7 @@ export function construire(ctx) {
     // soubassements, le dessous de leurs toits et leurs faîtes ne sont pas dans le même plan)
     const pair = nDobei++ % 2, k = (Math.abs(x1 - x0) >= Math.abs(z1 - z0) ? 0 : 0.012) + pair * 0.004;
     a.boite(long(0.03) + 0.01, 0.42, 0.62 + pair * 0.012, P.pierreFonce, R(mil(0.03), y + 0.13 + k, 0, { teinte: pierres }))
-      .boite(L, h - 0.34, 0.4, P.platre, R(0, y + 0.34 + (h - 0.34) / 2, 0))
+      .piece(new THREE.BoxGeometry(L, h - 0.34, 0.4, 1, DX ? 3 : 1, 1), P.platre, R(0, y + 0.34 + (h - 0.34) / 2, 0, DX ? { parSommet: (px, py) => ['#cfc6b4', P.platre, lisse(y + 0.3, y + 1.2, py)] } : {}))
       .pignon(long(0.12) + 0.01, 0.34, 0.86, P.tuileShiro, R(mil(0.12), y + h - 0.02 + k, 0))
       .boite(long(0.13), 0.09, 0.14, P.mortier, R(mil(0.13), y + h + 0.33 + k, 0, { trait: false }));
     if (DX && arrete) rangsPignon(THREE, a, long(0.12) - 0.05, 0.34, 0.86, R(mil(0.12), y + h - 0.02 + k, 0, { c: P.tuileShiroClaire, bout: '#a9aeb4' }));
@@ -460,6 +503,14 @@ export function construire(ctx) {
     // le fond, sombre (on le devine sous l'eau), et quelques pierres qui affleurent près des murs (les aigrettes s'y posent)
     a.boite(D.x1 - D.x0, 0.1, D.z1 - D.z0 - 2, '#3e4a36', { x: (D.x0 + D.x1) / 2, y: D.fond + 0.02, z: (D.z0 + D.z1) / 2, trait: false });
     for (const [x, z] of ROCHERS) a.rocher(x, D.eau + 0.05, z, 0.55, P.pierreFonce, { sy: 0.45 });
+    if (DX) {
+      // (V4 : une rangée de pierres plates couronne les deux murs ; le bord de la terre y faisait une ligne noire déchiquetée)
+      for (const [z, s] of [[D.z0 + 0.03, 1], [D.z1 - 0.03, -1]]) for (let x = -62, k = 0; x < 62; k++) {
+        const l = 0.9 + 0.6 * hasard(k * 1.7, z), xm = x + l / 2;
+        if (Math.abs(xm) > PONT.x1 + l / 2) a.boite(l - 0.025, 0.22, 0.66, [P.pierre, '#c5beae', '#b2ab9b'][k % 3], { x: xm, y: 0.03 + 0.02 * hasard(k, z + 1), z: z - s * 0.2 });
+        x += l;
+      }
+    }
     poser(a.fin(0, peinture), 0, 0, { y: 0, ombre: false });
   }
   {
@@ -468,9 +519,19 @@ export function construire(ctx) {
     const a = atelier(), B = PONT, l = B.x1 - B.x0, y = B.y;
     for (const [x, z] of PILES) a.cylindre(0.17, 0.19, y - DOUVES.fond + 0.2, 8, '#5a4636', { x, y: (y + DOUVES.fond) / 2 - 0.12, z });
     for (const z of [29, 32.5, 36, 39.5]) a.boite(l - 0.2, 0.26, 0.3, '#5a4636', { y: y - 0.32, z });
+    if (DX) {
+      // (V4 : les piles sont liées par une traverse, et leur pied est noirci par l'eau)
+      for (const z of [29, 32.5, 36, 39.5]) a.boite(l - 0.5, 0.2, 0.12, '#5a4636', { y: -1.05, z });
+      for (const [x, z] of PILES) a.cylindre(0.185, 0.197, 0.75, 8, '#33291f', { x, y: DOUVES.eau + 0.05, z });
+    }
     for (const x of [-1.5, 0, 1.5]) a.boite(0.26, 0.3, B.z1 - B.z0, '#6a5240', { x, y: y - 0.2, z: (B.z0 + B.z1) / 2 });
     const n = Math.round((B.z1 - B.z0) / 0.36);
-    for (let k = 0; k < n; k++) a.boite(l, 0.08, (B.z1 - B.z0) / n - 0.02, k % 2 ? P.bois : P.bois2, { y: y - 0.04, z: B.z0 + ((k + 0.5) * (B.z1 - B.z0)) / n });
+    // (V4 : chaque planche a son ton, qui change le long du fil ; plus claires au milieu, où l'on marche, plus sombres sous les garde-corps)
+    if (DX) for (let k = 0; k < n; k++) {
+      const h = hasard(k * 3.3, 7.1), h2 = hasard(k * 1.9, 2.3), usee = (x) => 1 - lisse(0.5, 2.3, Math.abs(x + 0.3 * (h2 - 0.5)));
+      a.piece(new THREE.BoxGeometry(l, 0.08, (B.z1 - B.z0) / n - 0.03, 6, 1, 1), P.bois, { y: y - 0.04, z: B.z0 + ((k + 0.5) * (B.z1 - B.z0)) / n,
+        parSommet: (x) => ['#a87a4c', '#d3a878', Math.min(1, Math.max(0, 0.12 + 0.5 * h + 0.2 * Math.sin(x * (1.1 + h2) + k * 2.1) + 0.24 * usee(x))), 0.86 + 0.14 * usee(x * 0.8)] });
+    } else for (let k = 0; k < n; k++) a.boite(l, 0.08, (B.z1 - B.z0) / n - 0.02, k % 2 ? P.bois : P.bois2, { y: y - 0.04, z: B.z0 + ((k + 0.5) * (B.z1 - B.z0)) / n });
     for (const s of [-1, 1]) {
       const x = s * (l / 2 - 0.12), np = 8;
       for (let k = 0; k <= np; k++) {
@@ -481,7 +542,9 @@ export function construire(ctx) {
       if (DX) {
         // (V3 : la lisse posée sur les planches, une main courante plus large, un chapeau sur chaque poteau)
         a.boite(0.2, 0.13, B.z1 - B.z0 - 0.06, '#5a4636', { x, y: y + 0.06, z: (B.z0 + B.z1) / 2 }).boite(0.19, 0.07, B.z1 - B.z0 - 0.44, '#7a5e48', { x, y: y + 1.08, z: (B.z0 + B.z1) / 2 });
-        a.niveau(3, () => { for (let k = 1; k < np; k++) a.boite(0.24, 0.05, 0.24, '#5a4636', { x, y: y + 1.14, z: B.z0 + 0.15 + (k * (B.z1 - B.z0 - 0.3)) / np }); });
+        // (V4 : un manchon de bronze sous le pommeau des bouts, un autre au joint des mains courantes)
+        for (const k of [0, np / 2, np]) a.boite(0.215, 0.13, k % np ? 0.34 : 0.215, P.bronze, { x, y: y + (k % np ? 1.075 : 0.84), z: B.z0 + 0.15 + (k * (B.z1 - B.z0 - 0.3)) / np });
+        a.niveau(3, () => { for (let k = 1; k < np; k++) if (k !== np / 2) a.boite(0.24, 0.05, 0.24, '#5a4636', { x, y: y + 1.14, z: B.z0 + 0.15 + (k * (B.z1 - B.z0 - 0.3)) / np }); });
       }
       a.boite(0.12, 0.1, B.z1 - B.z0 - 0.2, '#6a5240', { x, y: y + 1.0, z: (B.z0 + B.z1) / 2 })
         .boite(0.08, 0.08, B.z1 - B.z0 - 0.2, '#6a5240', { x, y: y + 0.55, z: (B.z0 + B.z1) / 2, trait: false });
@@ -2676,7 +2739,7 @@ export function construire(ctx) {
     secret: 'okiku', marchand: MARCHAND, sons: ['assiette', 'plouf', 'cloche', 'claque', 'papier'],
     feux: { x: 0, y: 0, z: -125, large: 60, haut: [50, 74] },
     // les douves : une eau calme, verte, où l'on voit passer les carpes ; le long des bords, le reflet gris des murs
-    eauxCalmes, eauCalme: { boue: '#4d6a54', bord: '#5b5d55', clarte: 0.48 },
+    eauxCalmes, eauCalme: DX ? { boue: '#7a9c76', bord: '#7d9a80', clarte: 0.42 } : { boue: '#4d6a54', bord: '#5b5d55', clarte: 0.48 },
     // les bêtes (betes.js) : des aigrettes blanches (les « hérons blancs » qui ont donné son nom au château) sur les
     // pelouses, des libellules le long des douves
     betes: {
