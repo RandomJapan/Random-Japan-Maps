@@ -408,7 +408,7 @@ export function ateliers(THREE, repeindre = null, matieres = null, sortes = null
     if (!g) {
       const q = faire();
       if (formes.size > 1500) formes.clear();
-      formes.set(cle, g = { gardee: true, index: q.index && { array: q.index.array }, attributes: { position: { array: q.attributes.position.array } } });
+      formes.set(cle, g = { gardee: true, type: q.type, index: q.index && { array: q.index.array }, attributes: { position: { array: q.attributes.position.array } } });
     }
     return g;
   };
@@ -471,7 +471,10 @@ export function ateliers(THREE, repeindre = null, matieres = null, sortes = null
           const d = axe.length ? axe : axe >= 0 ? direction(e, axe) : null;
           if (d && Math.abs(d[1]) < 0.985) fil = d[1] < 0 ? [-d[0], -d[2]] : [d[0], d[2]];
         }
-        morceaux.push({ fil, pos: q, c, teinte: o.teinte, couleurs: o.couleurs, parSommet: o.parSommet, trait: o.trait !== false, nuance: o.nuance ?? 0.05, sorte: o.sorte, graine: o.graine, volume: o.volume, mousse: o.mousse, ombres: o.ombres, rond: o.arrondi, boules: o.boules, reunis: o.reunis, niveau, fondu: doux && o.fondu ? { ...o.fondu, n: direction(e, 'xyz'.indexOf(o.fondu.axe)), t: direction(e, 0), o: [e[12], e[13], e[14]] } : null });
+        // (doux : une boîte est une chose construite : d'une couleur de tronc, elle est en planches, pas en écorce ; et peinte au damier, chacun de ses rectangles a une teinte, pas chacun
+        // de ses triangles, qui faisaient des losanges. La balade, V4, 2026-12-25)
+        const caisse = !!matieres?.fil && geo.type === 'BoxGeometry';
+        morceaux.push({ caisse, planche: caisse && !o.teinte && !o.couleurs && !o.sorte && !o.mousse, fil, pos: q, c, teinte: o.teinte, couleurs: o.couleurs, parSommet: o.parSommet, trait: o.trait !== false, nuance: o.nuance ?? 0.05, sorte: o.sorte, graine: o.graine, volume: o.volume, mousse: o.mousse, ombres: o.ombres, rond: o.arrondi, boules: o.boules, reunis: o.reunis, niveau, fondu: doux && o.fondu ? { ...o.fondu, n: direction(e, 'xyz'.indexOf(o.fondu.axe)), t: direction(e, 0), o: [e[12], e[13], e[14]] } : null });
         return a;
       },
       boite: (l, h, p, c, o) => a.piece(forme(`b${l},${h},${p}`, () => new THREE.BoxGeometry(l, h, p)), c, o, matieres?.fil && [l, h, p]),
@@ -1250,7 +1253,9 @@ export function ateliers(THREE, repeindre = null, matieres = null, sortes = null
           const manchon = lieux && m.mousse && matieres.naturel?.get(m.c) ? { ...m.mousse, famille: 2 * (matieres.naturel.get(m.c) - 1) } : null;
           let bouleDe = null, tirageDe = 0; // (le tirage d'une petite boule, gardé d'un triangle à l'autre)
           for (let k = 0, t = 0; k < p.length; k += 9, t++) {
-            const cx = (p[k] + p[k + 3] + p[k + 6]) / 3, cy = (p[k + 1] + p[k + 4] + p[k + 7]) / 3, cz = (p[k + 2] + p[k + 5] + p[k + 8]) / 3;
+            let cx = (p[k] + p[k + 3] + p[k + 6]) / 3, cy = (p[k + 1] + p[k + 4] + p[k + 7]) / 3, cz = (p[k + 2] + p[k + 5] + p[k + 8]) / 3;
+            // (les deux triangles d'un rectangle, A B D puis B C D : son milieu est celui de B et D)
+            if (m.caisse && m.teinte) { cx = (p[k + (t % 2 ? 0 : 3)] + p[k + 6]) / 2; cy = (p[k + (t % 2 ? 1 : 4)] + p[k + 7]) / 2; cz = (p[k + (t % 2 ? 2 : 5)] + p[k + 8]) / 2; }
             const teinte = manchon ? manchon.sur : fondu ? fondu.socle ?? fondu.teintes[t] : m.couleurs ? m.couleurs[t] : m.teinte ? m.teinte(cx, cy, cz) : m.c;
             // (le volume d'une touffe de feuillage, houppe : son dessous dans l'ombre, son dessus dans la lumière)
             const ombreTouffe = vol && !lieux ? 0.72 + 0.36 * lisse(-1, 0.9, (cy - vol[1]) / vol[3]) : 1;
@@ -1260,7 +1265,7 @@ export function ateliers(THREE, repeindre = null, matieres = null, sortes = null
               derniere = teinte;
               const v = rvb(teinte); r = v[0]; g = v[1]; b = v[2];
               sorteDe = SORTES[m.sorte ?? sortes?.[teinte] ?? SORTE_COULEUR[teinte]] || 0;
-              if (matiere) matiereDe = matieres[repeindre?.[teinte] ?? teinte] || 0;
+              if (matiere) { matiereDe = matieres[repeindre?.[teinte] ?? teinte] || 0; if (m.planche && matiereDe === matieres.ecorces) matiereDe = matieres.fil; }
             }
             const sorte = sorteDe;
             // (doux : le même tirage pour toute une petite boule de feuilles, ou toute la pièce : elle tombe et se colore d'un coup, et ses triangles partagent leurs sommets)

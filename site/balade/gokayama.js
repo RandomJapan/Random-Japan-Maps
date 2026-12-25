@@ -20,7 +20,7 @@ import { creerMonde, interactionsBancs, lisse, hasard, bruitDoux, surLaLigne } f
 import { panneau, trepied, PAPIER_PANNEAU } from './decor.js';
 import { MATIERES as M } from './textures.js';
 import { secretTrouve } from './tresors.js';
-import { cadreSaillant, riveChaume, soubassement } from './assemblages.js';
+import { cadreSaillant, pierresTaillees, riveChaume, soubassement } from './assemblages.js';
 
 const PI = Math.PI;
 const TAN60 = Math.sqrt(3), SIN60 = Math.sqrt(3) / 2;
@@ -1505,7 +1505,14 @@ export function construire(ctx) {
     // couronnement, 8 cm plus haut que l'esplanade (à fleur, son dessus était dans le plan du sol)
     const yBas = niveau(SA.x1 + 1, -27);
     for (const [z0, z1] of [[SA.z0, mz - 1.4], [mz + 1.4, SA.z1]]) {
-      a.piece(new THREE.BoxGeometry(0.9, yS - yBas + 1.2, z1 - z0, 1, 4, Math.round((z1 - z0) / 0.5)), P.pierre, { x: SA.x1 + 0.2, y: (yS + yBas - 1.2) / 2, z: (z0 + z1) / 2, teinte: pierres })
+      // (le style doux, la V4 : des pierres taillées sur le devant et au bout, contre l'escalier ; un bloc uni derrière, sa face 4 cm en retrait ; un couronnement de pierres une à une)
+      if (DX) {
+        const xF = SA.x1 + 0.65, H = yS - yBas + 0.6, L = z1 - z0, bout = z1 < mz ? z1 : z0, s = z1 < mz ? 1 : -1, tons = [P.pierre, '#b2ab9b', P.pierre, '#c5beae'], sombre = P.pierreFonce;
+        a.boite(0.86, yS - yBas + 1.2, L - 0.04, P.pierreFonce, { x: SA.x1 + 0.18, y: (yS + yBas - 1.2) / 2, z: (z0 + z1) / 2 });
+        pierresTaillees(THREE, a, (u, v) => [xF, yS - 0.02 - H * v, z1 - L * u], [1, 0], { L, H, tons, sombre, g0: z0 });
+        pierresTaillees(THREE, a, (u, v) => [s > 0 ? xF - 0.9 * u : xF - 0.9 * (1 - u), yS - 0.02 - H * v, bout], [0, s], { L: 0.9, H, tons, sombre, g0: z1 + 3 });
+        for (let k = 0, m = Math.round(L / 0.75); k < m; k++) a.boite(1.02, 0.12, L / m - 0.02, k % 3 ? P.pierre : '#b2ab9b', { x: SA.x1 + 0.2, y: yS + 0.03 + 0.004 * (k % 2), z: z0 + (k + 0.5) * (L / m) });
+      } else a.piece(new THREE.BoxGeometry(0.9, yS - yBas + 1.2, z1 - z0, 1, 4, Math.round((z1 - z0) / 0.5)), P.pierre, { x: SA.x1 + 0.2, y: (yS + yBas - 1.2) / 2, z: (z0 + z1) / 2, teinte: pierres })
         .piece(new THREE.BoxGeometry(1.0, 0.1, z1 - z0 + 0.04, 1, 1, Math.round((z1 - z0) / 0.7)), P.pierreFonce, { x: SA.x1 + 0.2, y: yS + 0.03, z: (z0 + z1) / 2, teinte: pierres });
     }
     // l'escalier (ESC_S, refait le 2026-10-24) : huit marches de pierre pleines (une largeur sur deux, 1 cm de moins :
@@ -1559,7 +1566,7 @@ export function construire(ctx) {
       .boite(HL, 2.4, HP, '#7a5a40', { x: xS, y: yS + 0.5 + 1.2, z: zS });
     for (const [dx, dz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) a.boite(0.22, 2.5, 0.22, '#4a3626', { x: xS + dx * HL / 2, y: yS + 0.5 + 1.25, z: zS + dz * HP / 2 });
     a.boite(0.6, 0.08, HP + 0.4, P.bois, { x: xS + HL / 2 + 0.3, y: yS + 0.95, z: zS })
-      .toitJapon(HL + 1.8, HP + 1.6, 1.5, 0.35, { x: xS, y: yS + 2.9, z: zS, releve: 0.3, rangs: 18, murs: { l: HL / 2, p: HP / 2, y: 0, c: '#7a5a40' } })
+      .toitJapon(HL + 1.8, HP + 1.6, 1.5, 0.35, { x: xS, y: yS + 2.9, z: zS, releve: 0.3, rangs: 18, murs: { l: HL / 2, p: HP / 2, y: 0, c: DX ? '#7a5a3e' : '#7a5a40' } })
       .boite(0.3, 0.25, 1.4, P.or, { x: xS, y: yS + 4.45, z: zS });
     // la façade (à l'est) : les portes à claire-voie, la cloche (suzu) et sa corde rouge et blanche, la boîte des offrandes
     shoji(a, 2.4, 1.6, 6, 4, { x: xS + HL / 2 + 0.03, y: yS + 1.75, z: zS, ry: PI / 2 });
@@ -1622,8 +1629,10 @@ export function construire(ctx) {
     // (ceux du sud, écartés de la vue du belvédère : ils cachaient la moitié du village)
     for (const [x, z, h] of [[-60, -38, 26], [-59, -20, 24], [-53, -43.5, 22], [-61, -30, 28], [-60.5, -45.5, 23], [-48, -18.5, 20], [-63, -24, 25], [-42, -17, 18]]) {
       const y = terrain(x, z);
-      a.cylindre(0.38, 0.55, h * 0.45, 8, '#6a4a32', { x, y: y + h * 0.2, z });
-      for (const [r, hh, k] of [[0.26, 0.4, 0.4], [0.21, 0.34, 0.6], [0.14, 0.3, 0.8]]) a.cone(h * r, h * hh, 9, k > 0.5 ? P.cedre : P.cedreFonce, { x, y: y + h * k, z, ry: hasard(x, z) * 3, sorte: 'conifere' });
+      // (le style doux, la V4 : des sugi à branches, comme la forêt derrière eux ; en trois cônes lisses, ils avaient l'air d'une autre forêt)
+      if (DX) a.sugi(x, z, h, { y, bas: y - 0.4, rot: hasard(x, z) * 6.28, rTronc: 0.42, vert: P.cedre, vertFonce: P.cedreFonce, tronc: '#6a4632', l0: 0.25 });
+      else a.cylindre(0.38, 0.55, h * 0.45, 8, '#6a4a32', { x, y: y + h * 0.2, z });
+      if (!DX) for (const [r, hh, k] of [[0.26, 0.4, 0.4], [0.21, 0.34, 0.6], [0.14, 0.3, 0.8]]) a.cone(h * r, h * hh, 9, k > 0.5 ? P.cedre : P.cedreFonce, { x, y: y + h * k, z, ry: hasard(x, z) * 3, sorte: 'conifere' });
       monde.cercle(x, z, 0.6);
     }
     poser(a.fin(0, peinture), 0, 0, { y: 0 });

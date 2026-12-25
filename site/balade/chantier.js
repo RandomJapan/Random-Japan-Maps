@@ -835,9 +835,9 @@ export function placerTouffes(lieu, carte, style) {
       // (le style doux, style.lisere : au contraire, l'herbe d'une pelouse est plus drue à son bord, où ses touffes débordent un peu sur le
       // chemin : le liseré feuillu des pelouses, sur les captures du propriétaire ; plus d'une case de bord sur deux en a une)
       const lisere = bord && bordure && m === MATIERES.herbe;
-      // (le style doux, la V4 : les touffes de la pelouse poussent par bouquets, un tous les quatre mètres environ, et laissent entre eux l'herbe rase ; semées partout pareil,
+      // (le style doux, la V4 : les touffes de la pelouse poussent par bouquets, un tous les trois mètres environ, et de rares brins entre eux ; semées partout pareil,
       // elles la criblaient. Pas plus nombreuses : la même part en tout)
-      const bouquet = herbeDouce && m === MATIERES.herbe ? 0.62 * Math.max(0, vague(i * carte.pas / 4.2, j * carte.pas / 4.2) - 0.52) / 0.48 + 0.035 : 0.2;
+      const bouquet = herbeDouce && m === MATIERES.herbe ? 0.66 * Math.max(0, vague(i * carte.pas / 2.8, j * carte.pas / 2.8) - 0.46) / 0.54 + 0.09 : 0.2;
       if (hasard(i, j, 1) > (lisere ? bordure : m === MATIERES.herbe ? bouquet : 0.14) || (bord && !lisere)) continue;
       const x = carte.x0 + (i + hasard(i, j, 2) - 0.5) * carte.pas, z = carte.z0 + (j + hasard(i, j, 3) - 0.5) * carte.pas;
       if (!libre(x, z)) continue;

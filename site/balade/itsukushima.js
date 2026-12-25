@@ -643,12 +643,12 @@ export function construire(ctx) {
       const z = -8.6 + Math.sin(x * 0.35) * 0.5 + (hasard(x, 3) - 0.5) * 0.6;
       a.ruban([[x, terrain(x, z) + 0.05, z], [x + 0.8, terrain(x + 0.8, z + 0.2) + 0.05, z + 0.2], [x + 1.4, terrain(x + 1.4, z - 0.1) + 0.05, z - 0.1]], 0.1, P.algue);
     }
-    // (V4 : des galets ronds et chauds, couchés, en petits groupes le long de la laisse de mer ; des éclats gris anguleux semés partout)
-    if (DX) for (let g = 0; g < 26; g++) {
-      const gx = 15 + hasard(g, 1) * 46, gz = -9.5 + hasard(g, 2) ** 1.6 * 12, n = 1 + Math.floor(hasard(g, 5) * 5);
+    // (V4 : des galets ronds et chauds, couchés, en petits groupes, de la laisse de mer jusqu'au haut de la plage ; c'étaient des éclats gris anguleux semés partout)
+    if (DX) for (let g = 0; g < 34; g++) {
+      const gx = 15 + hasard(g, 1) * 46, gz = -9.5 + hasard(g, 2) ** 1.3 * 11.3, n = 2 + Math.floor(hasard(g, 5) * 4);
       for (let i = 0; i < n; i++) {
-        const an = i * 2.4 + g, d = i ? 0.22 + 0.12 * i : 0, x = gx + Math.cos(an) * d, z = gz + Math.sin(an) * d, rr = (i ? 0.05 : 0.1) + 0.08 * hasard(g, i + 3);
-        a.boule(rr, ['#b9aa94', '#a59a8c', '#cbbda4', '#97908a'][Math.floor(hasard(i, g) * 4) % 4], { x, y: terrain(x, z) + rr * 0.18, z, sx: 1.25, sy: 0.55, ry: an, trait: false }, 1);
+        const an = i * 2.4 + g, d = i ? 0.26 + 0.14 * i : 0, x = gx + Math.cos(an) * d, z = gz + Math.sin(an) * d, rr = (i ? 0.07 : 0.14) + 0.09 * hasard(g, i + 3);
+        a.boule(rr, ['#a3937e', '#8a8078', '#e9dfcc', '#77706c'][Math.floor(hasard(i, g) * 4) % 4], { x, y: terrain(x, z) + rr * 0.18, z, sx: 1.25, sy: 0.55, ry: an, trait: false }, 1);
       }
     } else for (let i = 0; i < 90; i++) {
       const x = 15 + hasard(i, 1) * 46, z = -11 + hasard(i, 2) * 14;

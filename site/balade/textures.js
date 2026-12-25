@@ -429,10 +429,10 @@ const COUCHES_DOUX = {
       for (let i = 0; i < q; i++) {
         if (h() < 0.22) continue;
         const cx = (i + 0.5 + (h() - 0.5) * 0.8) * N / q, cy = (j + 0.5 + (h() - 0.5) * 0.8) * N / q, t0 = h() * 6.283, n = 3 + Math.floor(h() * 3);
-        // (la V4 : des brins plus longs et plus clairs que la pelouse, leur pied à peine sombre ; en étoiles sombres, ils la criblaient de points)
+        // (la V4 : des brins plus longs, sombres au pied, plus clairs que la pelouse au bout ; en étoiles toutes sombres, ils la criblaient de points)
         for (let k = 0; k < n; k++) {
           const t = t0 + (k - (n - 1) / 2) * 0.42 + (h() - 0.5) * 0.2;
-          f.lame(cx, cy, 12 + h() * 9, 2 + h() * 0.9, t, (x, y, couv, s) => f.mul(x, y, [0.9 + 0.3 * s, 0.92 + 0.22 * s, 0.9 + 0.06 * s], couv * 0.85));
+          f.lame(cx, cy, 12 + h() * 9, 2 + h() * 0.9, t, (x, y, couv, s) => f.mul(x, y, [0.72 + 0.62 * s, 0.8 + 0.42 * s, 0.76 + 0.2 * s], couv * 0.9));
         }
       }
     }

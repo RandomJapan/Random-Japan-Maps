@@ -145,6 +145,7 @@ function matieres(P, doux = false) {
     t.naturel = new Map([...MATIERES_DOUX.ecorce, ...MATIERES_DOUX.rocher, ...FONDUES, P.tronc, P.basalte, P.basalteFonce, P.basalteClair, P.basalteMouille].map((c) => [c, 0]));
     FAMILLES_MOUSSE.forEach((f, i) => f.forEach((c) => t.naturel.set(c, i + 1)));
     t.mousse = M.mousse;
+    t.ecorces = M.ecorce; // (une planche, une caisse d'une couleur de tronc : du bois, pas de l'écorce ; modeles3d.js, planche)
     t.fil = M.bois; // (ses fibres suivent la longueur de chaque pièce : modeles3d.js, axeDuFil)
   }
   return t;
@@ -167,10 +168,11 @@ const DOUX = {
   trait: null,
   // l'herbe du sol et ses touffes : leur vert, quel qu'il soit dans le lieu, tiré vers le vert clair et jaune des captures (au soleil #94c343
   // à #a6c64d ; celle du style « encre » : #61a838). Ce par quoi on multiplie sa couleur : rouge, vert, bleu
-  // (la V4, 2026-12-25 : elle virait au vert fluo, #78c635 ; un peu plus de jaune et moins de vert pur : #95c545, la planche de la V4)
-  herbe: [2.3, 1.17, 1.9],
+  // (la V4, 2026-12-25 : elle virait au vert fluo ; un premier essai, plus pâle, la délavait à midi, #b8d874. Un vert plus posé : #a5cb5d au soleil de 10 h à Gokayama ; la planche de la V4 : #97bc3b.
+  // Le bleu, le dernier nombre, règle aussi le grésillement, gresille.py : à 1,05, l'ombre des arbres tranche plus sur l'herbe et grésille 8 % de plus que dans la V3.1 ; à 1,35, 8 % de moins)
+  herbe: [1.9, 1.04, 1.35],
   // (ses touffes en 3D : d'un vert plus frais et un peu plus sombre que ce sol clair, où elles se détachent)
-  touffes: [1.72, 1.14, 1.2],
+  touffes: [1.36, 1.13, 1.0],
   // (et le liseré des pelouses : la part des cases du bord de l'herbe, au demi-mètre, qui portent une touffe ; ailleurs, une sur cinq)
   lisere: 0.6,
   // la verdure à l'ombre : ce que la lumière du ciel (celle qui reste à l'ombre) donne à l'herbe et aux feuillages — moins de rouge, un peu

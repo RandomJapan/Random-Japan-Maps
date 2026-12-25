@@ -1,0 +1,288 @@
+# Balade V4 : suivi
+
+Demande du propriétaire du 25/12/2026 : « Je souhaite une amélioration graphique réellement perceptible pendant le gameplay. Aucune mise en production sans mon accord. » Consigne : `Prompt-Opus-V4.md`, avec une planche d'intention. Les bilans d'avant : `../Balade-V3/Suivi-V3.md` et `../Balade-V3/Suivi-V3.1.md`.
+
+La V4 reste en essai : branche locale `balade-v4`, issue de la fin de la V3.1 (`0a2994f`). Rien en ligne, rien envoyé, rien fusionné, aucun indicateur changé. Tout est dans le style doux, réservé au mode développeur.
+
+Toutes les mesures viennent du PC du propriétaire, ou d'un téléphone simulé sur ce PC. **Aucun vrai téléphone n'a été essayé.**
+
+## En bref
+
+- **Ce qui se voit en jouant.** Les boutiques de Beppu ont des portes en creux et des lattes en relief. Les toits de chaume de Gokayama pèsent. Les murs de Himeji et du sanctuaire de Gokayama sont en pierres taillées. La baie d'Itsukushima a de la profondeur. Dans les forêts, les troncs ont une écorce et les conifères de vraies branches.
+- **Pour les visiteurs, rien ne change** : 0 pixel d'écart avec la V3.1, sur les 14 lieux publics.
+- **La fluidité tient sur ce PC et sur le téléphone simulé.** Une image coûte de 1 à 6 % de plus à la carte graphique dans presque toutes les vues, jusqu'à 25 % au sanctuaire de Gokayama selon la mesure.
+- **La première ouverture d'un lieu prend 0,2 à 0,7 seconde de plus.** Le retour dans un lieu déjà visité est aussi rapide qu'avant.
+- **Ce qui manque** : un essai sur un vrai téléphone. Les 30 images par seconde ne sont pas prouvées.
+- **Mon avis** : le gain est net dans les rues, les forêts et sur la pierre. Il est faible à Tottori, Iiyama, Nagoro et Tsubosaka.
+
+## Voir la V3.1 et la V4 l'une après l'autre
+
+Deux fenêtres PowerShell, une par version :
+
+```powershell
+python -m http.server 8141 --directory "D:\Business\Claude Code\Maps Japon\.claude\worktrees\balade-v3.1\site"
+```
+
+```powershell
+python -m http.server 8142 --directory "D:\Business\Claude Code\Maps Japon\.claude\worktrees\balade-v4\site"
+```
+
+Puis, dans le navigateur, la même adresse avec un seul chiffre qui change (8141 : V3.1 ; 8142 : V4) :
+
+`http://localhost:8142/balade/?lieu=beppu&style=doux&heure=10&meteo=clair&saison=ete`
+
+- Le mode développeur doit être allumé dans chaque version (une fois suffit).
+- `lieu=` : itsukushima, aogashima, gokayama, himeji, takachiho, kinkakuji, beppu, motonosumi, sanjubutsu, udo, yakushima, tottori, tsubosaka, iiyama, dogo, isaniwa, nagoro.
+- `heure`, `meteo` et `saison` figent le temps : les deux versions montrent la même lumière.
+- `&style=encre` montre le style des visiteurs : il doit être identique dans les deux.
+
+## Les étapes
+
+| Étape | Ce qui a changé | Enregistrement |
+|---|---|---|
+| 1 | Beppu : devantures bâties en épaisseur (porte en creux, lattes en relief, muret, étal) | `d89351b` |
+| 2 | Matières et lumière communes : bois, tuiles, pierre, chaume, dalles, pelouses, ombres moins bleues, cerisiers, nuages | `2388dac` |
+| 3 | Gokayama : toits de chaume lourds, d'une seule paille, bords en bourrelet | `1e08a23` |
+| 4 | Himeji : murs en pierres taillées, pont, douves de jade | `67ab540` |
+| 5 | Itsukushima : côte en trois plans, reflet du torii, pilotis mouillés | `0f47037` |
+| 6 | Daim refait, attente debout vivante | `14e6702` |
+| 7 | Les treize autres lieux : écorce, mousse, rochers, conifères, fil du bois, façades, or | `6561293` |
+| 8 | Mesures, contrôles, films, bilan ; et les défauts trouvés en filmant : cuivre mat, pelouses, grands cèdres et mur du sanctuaire de Gokayama, planches, galets d'Itsukushima | `4f7333b`, puis cet enregistrement |
+
+## La revue des 17 lieux
+
+« Vue de contrôle » : l'endroit (x, z, cap) où la comparaison a été faite, à la caméra du jeu.
+
+| Lieu | Intention | Ce qui a été gardé | Vue de contrôle |
+|---|---|---|---|
+| Beppu | Des boutiques où l'on a envie d'entrer | Porte en creux sous son noren, lattes en relief, papier ambré, étals | rue des boutiques, dans les deux sens |
+| Gokayama | Le poids de la neige et de la paille | Chaume épais d'une seule teinte, faîtage bombé, cabanes bâties, neige sur les pentes raides | départ ; rivière |
+| Himeji | Une forteresse qui pèse | Pierres taillées en éventail, couronnement, pont nuancé, eau de jade ; dans le donjon, un plancher dont les fibres suivent les lames | 0, 38,5 ; −2,1, −57,1 |
+| Itsukushima | La profondeur de la baie | Trois plans de côte, reflets rompus du torii et des pilotis, bois mouillé, daim refait | départ ; au pied du torii |
+| Yakushima | Une forêt ancienne et humide | Écorce, mousse aux bords irréguliers, rochers ronds, vrais jeunes cèdres | 88,9, 83,6 ; −38,3, 58,7 |
+| Takachiho | Des falaises de roche, pas de facettes | Roche fondue, écorce, grotte plus lisible | grotte ; allée |
+| Trente Bouddhas | La pierre lisible dans le sombre | Mousse en plaques sur les statues et les marches, jeunes cèdres, troncs avec écorce | 1,2, 16 ; −0,9, 32,4 |
+| Udo | Un port habité | Remise des pêcheurs habillée (tôle, fenêtre, bouée, cordage), falaises fondues, écorce | −52, −31 |
+| Aogashima | Des verts qui se distinguent | La petite montagne n'est plus tachetée comme un treillis ; route plus chaude | départ |
+| Kinkaku-ji | De l'or, même à l'ombre | L'or renvoie l'étang et le sable au lieu de virer au brun ; conifères | 29,7, 53 |
+| Dōgo | Une rue de maisons différentes | Un bois par maison, papier ambré, stores, lanternes, auvents épaissis | −47, 88,1 ; départ |
+| Isaniwa | Le soir au pied de l'escalier | Vitrines garnies et éclairées, flancs avec fenêtres au lieu d'un mur nu | −82, 0,6 |
+| Motonosumi | La côte de grès | Rochers fondus, sans triangles ; la cadence des torii n'a pas bougé | 2ᵉ rocher ; allée des torii |
+| Tsubosaka | La pierre et le bois du temple | Matières communes, fil du bois, conifères ; aucune retouche propre : le lieu est déjà le plus lourd à fabriquer | départ |
+| Nagoro | Un village simple | Matières communes, fil du bois sur l'école ; rien de propre : l'équilibre était bon | départ |
+| Iiyama | La neige sur la neige | Écorce des arbres nus, nuages ; rien d'autre : les ombres bleues donnent déjà le relief | entrée du parc |
+| Tottori | Le sable d'abord | Presque rien, exprès : les rides sans moiré de la V3.1 sont le bon réglage | départ |
+
+## Les mesures
+
+### L'ouverture
+
+Téléphone simulé (processeur divisé par 4, ouvriers ralentis aussi, 9 Mbit/s, 85 ms), trois passages par version, à tour de rôle dans chaque lieu, style doux. Le chronomètre part du choix du lieu et s'arrête au premier pas visible. Médiane, et entre parenthèses les extrêmes.
+
+| Lieu | première visite, V3.1 | V4 | retour, V3.1 | V4 | A → B → A, V3.1 | V4 |
+|---|---:|---:|---:|---:|---:|---:|
+| Tsubosaka | 9,1 (8,8–9,4) s | 9,5 (9,1–9,5) s | 2,5 (2,5–2,6) s | 2,7 (2,5–2,7) s | 1,8 (1,8–1,8) s | 1,8 (1,8–1,9) s |
+| Beppu | 8,2 (8,1–8,3) s | 8,5 (8,5–9,1) s | 3,3 (3,2–3,4) s | 3,2 (3,2–3,3) s | 2,4 (2,3–2,4) s | 2,4 (2,4–2,5) s |
+| Gokayama | 7,9 (7,7–8,1) s | 8,6 (8,2–8,9) s | 2,7 (2,7–2,7) s | 2,8 (2,7–2,9) s | 1,8 (1,8–1,9) s | 1,8 (1,8–1,9) s |
+| Himeji | 6,0 (6,0–6,2) s | 6,4 (6,4–6,5) s | 2,2 (2,1–2,3) s | 2,2 (2,2–2,3) s | 1,5 (1,5–1,5) s | 1,6 (1,5–1,7) s |
+| Itsukushima | 4,4 (4,2–5,3) s | 4,6 (4,6–5,8) s | 1,7 (1,7–1,7) s | 1,7 (1,7–1,8) s | 1,1 (1,1–1,4) s | 1,2 (1,1–1,2) s |
+
+- **Le décor essentiel et le lieu complet** arrivent ensemble, 0,1 à 0,2 s avant le premier pas : rien n'est repoussé après.
+- **Au retour, la V4 s'ouvre aussi vite que la V3.1.** À la première visite, elle prend 0,2 à 0,7 s de plus, le plus à Gokayama. Dans cette dernière mesure, le trajet A → B → A de Gokayama n'a pas été refait.
+- **Les objectifs de la V3.1** : la première marche en 3 s n'est atteinte nulle part, comme avant. Le décor essentiel en 5 s : à Itsukushima seulement (4,5 s). Le retour en 2 s : à Itsukushima, et dans quatre lieux sur cinq en A → B → A.
+
+Gokayama a été remesuré à la toute fin, après les retouches de l'étape 8. Les quatre autres lieux l'ont été juste avant elles.
+
+### Pendant la marche
+
+Le voyageur suit tout seul le même chemin pendant 45 secondes (marche, course, tours de caméra), environ 210 m. Téléphone simulé : 390 × 844, processeur divisé par 4, image vraiment dessinée de **624 × 1350 points**, Edge sans écran, sans réseau (site servi par ce PC). Un passage par version et par condition.
+
+**Conditions fixes** : 10 h, temps clair, été, qualité Élevé, sans rencontre.
+
+| Lieu | | médiane | 95e | 99e | images de plus de 33,3 ms | pauses de plus de 100 ms | processeur par image |
+|---|---|---:|---:|---:|---:|---:|---:|
+| Beppu | V3.1 | 6,6 ms | 7,3 | 13,4 | 0,0 % | 0 | 6,11 ms |
+|  | V4 | 6,6 ms | 7,3 | 13,1 | 0,05 % | 3 | 5,98 ms |
+| Tsubosaka | V3.1 | 6,6 ms | 12,7 | 13,7 | 0,0 % | 0 | 6,8 ms |
+|  | V4 | 6,6 ms | 13 | 13,8 | 0,02 % | 0 | 6,92 ms |
+| Himeji | V3.1 | 6,6 ms | 7,2 | 7,5 | 0,06 % | 2 | 4,8 ms |
+|  | V4 | 6,5 ms | 7,1 | 7,4 | 0,01 % | 0 | 5,0 ms |
+| Itsukushima | V3.1 | 6,6 ms | 7,2 | 7,5 | 0,0 % | 0 | 5,34 ms |
+|  | V4 | 6,6 ms | 7,2 | 7,5 | 0,03 % | 0 | 5,24 ms |
+| Gokayama | V3.1 | 6,5 ms | 7,1 | 7,5 | 0,01 % | 0 | 5,48 ms |
+|  | V4 | 6,5 ms | 7,2 | 8,1 | 0,01 % | 0 | 5,74 ms |
+
+**Avec la vie** : 17 h, pluie, habitants qui s'abritent, rencontres possibles, qualité « Auto ».
+
+| Lieu | | médiane | 95e | 99e | images de plus de 33,3 ms | pauses de plus de 100 ms | processeur par image |
+|---|---|---:|---:|---:|---:|---:|---:|
+| Beppu | V3.1 | 6,6 ms | 7,3 | 13,4 | 0,03 % | 1 | 6,2 ms |
+|  | V4 | 6,6 ms | 7,4 | 13,5 | 0,0 % | 0 | 6,53 ms |
+| Tsubosaka | V3.1 | 6,6 ms | 12,7 | 13,7 | 0,02 % | 0 | 6,78 ms |
+|  | V4 | 6,7 ms | 12,5 | 13,7 | 0,0 % | 0 | 6,75 ms |
+| Himeji | V3.1 | 6,6 ms | 7,1 | 7,5 | 0,04 % | 2 | 4,82 ms |
+|  | V4 | 6,6 ms | 7,1 | 7,4 | 0,03 % | 1 | 4,71 ms |
+| Itsukushima | V3.1 | 6,6 ms | 7,2 | 7,5 | 0,0 % | 0 | 5,37 ms |
+|  | V4 | 6,6 ms | 7,2 | 7,5 | 0,0 % | 0 | 5,39 ms |
+| Gokayama | V3.1 | 6,5 ms | 7,2 | 12,8 | 0,01 % | 0 | 5,82 ms |
+|  | V4 | 6,6 ms | 7,2 | 7,6 | 0,01 % | 1 | 5,66 ms |
+
+- **Pas d'écart entre les deux versions.** La finesse de l'image n'a jamais baissé, la qualité « Auto » non plus.
+- **Les pauses.** Sur tous les essais (ouvertures et marche), la V3.1 en montre 14 de plus de 100 ms, la V4 en montre 10. À ces moments, le jeu ne calcule rien de long : elles viennent du navigateur sans écran. À Beppu, où la V4 semblait en avoir plus, quatre ouvertures à neuf par version n'en ont montré aucune.
+- **La limite de cet essai** : la carte graphique de ce PC cache le coût du dessin. Il dit que le processeur suit, pas qu'un téléphone tiendra 30 images par seconde.
+- Mémoire du jeu (JavaScript) : de 34 à 66 Mo pour la V3.1, de 40 à 63 Mo pour la V4, selon le moment.
+- Ces marches ont été faites juste avant les dernières retouches de l'étape 8 (pelouses, cèdres et mur du sanctuaire de Gokayama, galets). Le coût d'une image, plus bas, est celui de la version finale.
+
+### Le coût d'une image
+
+Carte graphique de ce PC (AMD Radeon RX 7900 GRE), image de téléphone (624 × 1350 points en Élevé, 468 × 1012 en Économie), scène figée, médiane de 60 images. **C'est le rapport qui compte, pas les millisecondes** : un téléphone est 20 à 50 fois plus lent.
+
+| Vue | V3.1, Élevé | V4, Élevé | |
+|---|---:|---:|---:|
+| Beppu, rue | 0,727 ms | 0,736 ms | × 1,01 |
+| Himeji, pont | 0,734 ms | 0,748 ms | × 1,02 |
+| Himeji, cour | 0,697 ms | 0,730 ms | × 1,05 |
+| Himeji, salle du donjon | 0,617 ms | 0,641 ms | × 1,04 |
+| Gokayama, village | 0,805 ms | 0,811 ms | × 1,01 |
+| Gokayama, sanctuaire | 0,66 à 0,75 ms | 0,73 à 0,83 ms | × 0,99 à 1,25 |
+| Itsukushima, départ | 0,434 ms | 0,452 ms | × 1,04 |
+| Itsukushima, pelouse | 0,429 ms | 0,446 ms | × 1,04 |
+| Dōgo, départ | 0,675 ms | 0,710 ms | × 1,05 |
+| Dōgo, statue | 0,624 ms | 0,661 ms | × 1,06 |
+| Isaniwa, rue | 0,682 ms | 0,705 ms | × 1,03 |
+| Yakushima, grand cèdre | 0,313 ms | 0,317 ms | × 1,01 |
+| Yakushima, pont | 0,376 ms | 0,391 ms | × 1,04 |
+| Trente Bouddhas, escalier | 0,639 ms | 0,677 ms | × 1,06 |
+| Takachiho, départ | 1,123 ms | 1,191 ms | × 1,06 |
+| Kinkaku-ji, départ | 1,181 ms | 1,198 ms | × 1,01 |
+| Udo, quai * | 0,679 ms | 0,705 ms | × 1,04 |
+
+\* Udo : mesuré juste avant les dernières retouches.
+
+- **Le sanctuaire de Gokayama** : cinq mesures, des résultats très dispersés (× 0,99 ; 0,99 ; 1,10 ; 1,25 ; 1,25). La carte de ce PC y saute d'un palier à l'autre, dans les deux versions. C'est la vue à surveiller sur un vrai téléphone.
+- **Triangles** : de −1 % (Beppu) à +5,5 % (Himeji, cour).
+- **Appels de dessin** : les mêmes presque partout ; 9 de plus à Beppu.
+
+### Le grésillement
+
+Part des pixels qui se trompent d'une image à l'autre quand la caméra avance (`gresille.py`, Élevé). Plus bas est mieux.
+
+| Vue | au ralenti, V3.1 → V4 | à la marche, V3.1 → V4 |
+|---|---:|---:|
+| Beppu, rue | 0,362 → **0,294** | 1,227 → **0,897** |
+| Beppu, retour | 0,324 → **0,290** | 0,839 → 0,852 |
+| Gokayama, toit | 0,895 → **0,743** | 5,771 → **5,335** |
+| Gokayama, village | 0,453 → **0,396** | 1,702 → **1,598** |
+| Gokayama, sanctuaire | 1,277 → **1,198** | 4,903 → **4,525** |
+| Himeji, pont | 0,313 → **0,303** | 1,467 → **1,256** |
+| Himeji, cour | 0,812 → **0,714** | 4,943 → **4,598** |
+| Himeji, mur | 0,418 → **0,376** | 2,359 → **2,194** |
+| Itsukushima, pelouse | 0,441 → **0,412** | 1,510 → **1,426** |
+| Itsukushima, plage | 0,341 → **0,326** | 1,208 → 1,212 |
+| Yakushima, pont | 0,747 → **0,577** | 6,269 → **4,928** |
+| Yakushima, grand cèdre | 0,089 → 0,104 | 0,309 → 0,381 |
+| Trente Bouddhas, escalier | 0,195 → **0,182** | 0,242 → 0,266 |
+| Kinkaku-ji, départ | 0,400 → **0,367** | 2,977 → **2,660** |
+| Dōgo, statue | 0,498 → **0,476** | 1,225 → **1,149** |
+| Dōgo, départ | 0,376 → 0,381 | 1,100 → 1,140 |
+| Isaniwa, rue | 0,229 → 0,238 | 0,443 → 0,448 |
+| Udo, quai | 0,229 → 0,234 | 1,095 → **1,081** |
+
+En gras : la V4 fait mieux. Elle monte nettement à un seul endroit, le pied du grand cèdre de Yakushima, dont l'écorce a plus de détails. Aux Trente Bouddhas elle monte de 0,02 à la marche ; ailleurs, l'écart à la hausse est de 0,04 au plus.
+
+## Les contrôles
+
+| Contrôle | Résultat |
+|---|---|
+| Image des visiteurs, au pixel, 14 lieux publics, 42 vues, contre la V3.1 | **0 pixel différent** |
+| Décor des visiteurs, 17 lieux, et les 30 modèles de la carte | identiques, à l'octet près |
+| Les 11 accès spéciaux (secrets, barque, étages, tronc) | 11 sur 11, comme la V3.1 |
+| Toits | aucun ne flotte |
+| Ouvriers du décor : ce qui se calcule sur le décor | pareil dans les 17 lieux, deux styles |
+| Marche : pieds qui glissent, pieds dans le sol | rien |
+| Profils de qualité | tous tiennent leur règle |
+| Trajets de caméra des 17 lieux (`travelling.py --controle`) | libres, ce qu'on regarde reste visible |
+| Kappa, Yuki-onna, kasa-obake | scènes complètes, silhouettes lisibles |
+| Daims : au repos, qui regarde, qui s'enfuit | bons, sur un sol libre |
+| Himeji : pont, porte, cour, en marchant | pas de tache noire, pas de saut, ombres attachées |
+| Les 14 lieux publics, ouverts comme un visiteur | aucune erreur, aucun fichier manquant ; Dōgo, Isaniwa et Nagoro lui restent invisibles |
+| Les 17 lieux, en mode développeur | aucune erreur, aucun fichier manquant, 25 tableaux de Sumi |
+| Pieds dans le décor (`pieds_dedans.py`), dix lieux | sept lieux font pareil ou mieux que la V3.1 (Gokayama : 1 039 → 1 009). Trois comptent plus d'endroits : Takachiho 178 → 207, Itsukushima 346 → 358, Aogashima 597 → 605. Ce sont des touffes d'herbe : sans elles, 118, 229 et 498 |
+| Tottori, même outil | **non vérifié** : la page de l'outil plante, avec la V3.1 aussi |
+| Surfaces superposées visibles, autour du départ de dix lieux et du sanctuaire de Gokayama | rien, ou des surfaces de même couleur, invisibles |
+| Poutres et poteaux qui se touchent, dont les fibres se croisent | grésillement égal ou plus faible, rien à l'œil |
+| Cadrages horizontal et vertical des 17 trajets de caméra | bons ; à Himeji, le haut de la porte passe devant l'image une seconde, comme avant |
+| Plein vent, automne, pluie, neige | regardés à Gokayama, Yakushima, Takachiho et aux Trente Bouddhas |
+
+## Les essais écartés
+
+| Essai | Pourquoi non |
+|---|---|
+| Beppu : grosses lattes groupées au loin | Les façades changeaient d'allure en approchant. Le dessin filtré, avec le cadre, la porte et le noren en vrai relief, reste le même de près et de loin |
+| Un morceau par étage de conifère | 22 000 morceaux aux Trente Bouddhas et 4 secondes de fabrication. La cime d'un seul morceau donne le même arbre |
+| Une seule mousse pour tous les lieux | Fluo sur les vieilles statues. Il y en a trois : vive, sombre, sèche |
+| Des marchandises égales dans les vitrines d'Isaniwa | La nuit, on voyait des créneaux noirs. Elles ont maintenant des tailles et des écarts différents |
+| Une pelouse d'un vert plus soutenu, tout près de la planche | Les bords d'ombre y grésillaient 8 % de plus que dans la V3.1. Le vert gardé est un peu plus doux, et grésille moins |
+| Copier le flou de maquette de la planche | Interdit par la consigne, et cela gênerait le jeu |
+| Une seconde image de la scène pour les reflets | Trop cher sur téléphone : les reflets d'Itsukushima sont calculés dans l'eau |
+
+## Les défauts corrigés en route
+
+- **Le Pavillon d'or des visiteurs changeait de 14 pixels** (3 niveaux sur 255, invisible) : une liste de nombres plus longue dans le programme de dessin suffisait. Corrigé : 0 pixel.
+- **Des traînées sombres en éventail sur le plancher du donjon d'Himeji** : les fibres du bois passaient en travers des lames. Elles suivent maintenant chaque pièce de bois, dans tous les lieux.
+- **L'or du pavillon virait au brun le matin**, côté ombre.
+- **Un trait crème au bord des toits de cuivre de Yakushima** : le vert-de-gris brillait comme une laque.
+- **Des pelouses pâles et trop vides** : le vert est de nouveau franc, et l'herbe aussi fournie que dans la V3.1.
+- **La plage d'Itsukushima paraissait vide** : mes premiers galets étaient trop petits et couleur sable. Ils sont plus gros, plus contrastés, et remontent jusqu'en haut de la plage.
+- **Au sanctuaire de Gokayama**, les grands cèdres étaient restés en « parapluies », le mur de l'esplanade en losanges, et une cloison portait un dessin d'écorce.
+
+## Ce qui reste faible
+
+**Déjà là dans la V3.1 :**
+
+- Trente Bouddhas : des rayures en éventail sur le toit du temple.
+- Nagoro : quelques blocs de mousse trop carrés dans les murs.
+- Himeji au printemps : à l'ombre, les pétales au sol se répètent un peu.
+- Des bords d'ombre en escalier sur le sable au coucher du soleil.
+- Itsukushima : quelques lignes droites sous l'eau peu profonde.
+- Sur les collines d'hiver lointaines, des troncs nus qui font penser à des poteaux.
+
+**Propre à la V4 :**
+
+- Un peu plus de grésillement au pied du grand cèdre (0,309 → 0,381) : l'écorce a plus de détails.
+- 1 à 6 % de carte graphique en plus en qualité Élevé, et jusqu'à 25 % au sanctuaire de Gokayama selon la mesure.
+- Tottori, Iiyama, Nagoro et Tsubosaka changent peu. Pour Tottori et Iiyama, c'est voulu. Tsubosaka mériterait un vrai passage, avec un allègement en même temps.
+
+## À vérifier sur un vrai téléphone
+
+**Les 30 images par seconde pendant dix minutes ne sont pas vérifiées.** Un film à 30 images par seconde ne prouve rien là-dessus.
+
+L'outil de la V3.1 compare deux versions par le Wi-Fi de la maison. Depuis le dossier de la V4 :
+
+```powershell
+python outils/balade/telephone.py --ref "D:\Business\Claude Code\Maps Japon\.claude\worktrees\balade-v3.1\site"
+```
+
+Il donne l'adresse à ouvrir sur le téléphone. Dans l'ordre :
+
+1. **L'ouverture** de Tsubosaka, puis de Beppu : V3.1 et V4 à la suite, tout seul.
+2. **Dix minutes de marche automatique** à Beppu, en qualité « Auto ». C'est l'essai le plus important.
+3. **La marche libre** à Himeji (pont, porte, cour), Itsukushima (plage, torii) et Yakushima (pont, grand cèdre).
+4. À l'œil : le téléphone chauffe-t-il ? L'image devient-elle floue ? Une page se recharge-t-elle toute seule ?
+
+Les résultats reviennent seuls sur le PC ; `python outils/balade/telephone.py --bilan` les affiche.
+
+## Avis sur la consigne
+
+| Demande | Avis |
+|---|---|
+| Une direction, pas une image à copier | Juste. La planche a surtout servi pour les couleurs, le poids des toits et l'épaisseur des façades |
+| Commencer par Beppu | Juste : tout ce qui a été appris là (lattes, papier ambré, portes en creux) a resservi à Dōgo et Isaniwa |
+| Visiteurs identiques au pixel | Exigeant et très utile : c'est ce qui a trouvé l'écart du Pavillon d'or |
+| Revoir les 17 lieux | Utile, mais pas à égalité : les forêts et les rues y gagnent beaucoup, le sable et la neige presque rien |
+| Des fichiers de référence importés | Pas nécessaire : tout reste fabriqué par le code, aucune ressource ajoutée |
+
+## Journal
+
+- 25/12/2026 : la V4 est finie sur la branche locale `balade-v4`, contrôlée sur ce PC, dans le style doux seulement. Rien en ligne, rien envoyé.
+- Prochaine étape : ton avis sur les planches et les films, puis l'essai sur téléphone. La mise en ligne attend ton feu vert.

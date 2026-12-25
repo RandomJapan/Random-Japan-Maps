@@ -123,6 +123,50 @@ const piece = (THREE, a, pos, cols, c, o) => {
 };
 
 /**
+ * (V4) Les pierres d'une bande, taillées : des rangs inégaux, plus hauts au pied ; chaque pierre a sa face, 2 à 4 cm en avant, et son pourtour qui rentre en s'assombrissant
+ * jusqu'au joint. Des rectangles de couleur posés à plat faisaient un carrelage. Quatre tons voisins (un sur huit plus sombre), au lieu de quatre tons écartés. De loin,
+ * les mêmes pierres, à plat. pt(u, v) : un point de la bande ; L, H : sa longueur et sa hauteur ; n : [x, z], vers dehors ; tons : quatre couleurs, sombre :
+ * celle des pierres foncées ; g0 : la graine. (Himeji ; le mur de l'esplanade de Gokayama.)
+ */
+export function pierresTaillees(THREE, a, pt, n, { v0 = 0, v1 = 1, L, H, dessus = false, g0 = 0, tons, sombre }) {
+  const pres = [], loin = [], omb = [], cPres = [], cLoin = [], N = dessus ? [0, 1, 0] : [n[0], 0, n[1]];
+  const nv = dessus ? 1 : Math.max(1, Math.round(H / 0.5)), poids = Array.from({ length: nv }, (_, j) => 0.82 + 0.3 * (j / nv) + 0.3 * hasard(j * 2.7 + g0, 3.1)), tot = poids.reduce((s, p) => s + p, 0);
+  // (le sens des triangles : vers dehors, ou vers le haut)
+  const p0 = pt(0, v0), p1 = pt(Math.min(1, 1 / L), v0), p2 = pt(0, v1), U = p1.map((v, i) => v - p0[i]), V = p2.map((v, i) => v - p0[i]);
+  const endroit = (U[1] * V[2] - U[2] * V[1]) * N[0] + (U[2] * V[0] - U[0] * V[2]) * N[1] + (U[0] * V[1] - U[1] * V[0]) * N[2] > 0;
+  const quad = (pos, A, B, C, D) => { for (const q of endroit ? [A, B, C, A, C, D] : [A, C, B, A, D, C]) pos.push(q[0], q[1], q[2]); return endroit ? [A, B, C, A, C, D] : [A, C, B, A, D, C]; };
+  let v = v0;
+  for (let j = 0; j < nv; j++) {
+    const vb = j === nv - 1 ? v1 : v + ((v1 - v0) * poids[j]) / tot, hr = (H * (vb - v)) / (v1 - v0) || 0.4;
+    // (d : le biais du joint, partagé par les deux pierres voisines ; droit aux deux bouts du mur)
+    let u = 0, k = 0, d = 0, l = 0.25 + 0.5 * hasard(j * 1.7 + g0, j + 0.5);
+    while (u < 1 - 1e-6) {
+      let ub = Math.min(1, u + l / L);
+      if ((1 - ub) * L < 0.35) ub = 1;
+      const db = ub === 1 || dessus ? 0 : ((hasard(k * 2.9 + g0, j * 1.3 + 4) - 0.5) * 0.17) / L;
+      const w = (ub - u) * L, q = (i) => hasard(k * 1.93 + i * 3.1 + g0, j * 2.17 + i), O = [pt(u + d, v), pt(ub + db, v), pt(ub - db, vb), pt(u - d, vb)];
+      const e = dessus ? 0.012 : 0.018 + 0.026 * q(1), c = q(2) < 0.12 ? sombre : tons[Math.floor(q(3) * 4) % 4], t = 0.94 + 0.1 * q(4);
+      const pu = (i) => Math.min(0.3, (0.055 + 0.07 * q(i)) / w) * (ub - u), pv = (i) => Math.min(0.3, (0.045 + 0.06 * q(i)) / hr) * (vb - v);
+      const I = [pt(u + d + pu(5), v + pv(6)), pt(ub + db - pu(7), v + pv(8)), pt(ub - db - pu(9), vb - pv(10)), pt(u - d + pu(11), vb - pv(12))].map((s) => [s[0] + N[0] * e, s[1] + N[1] * e, s[2] + N[2] * e, t]);
+      const B = O.map((s) => [s[0], s[1], s[2], 0.56]);
+      for (const s of quad(pres, ...I)) omb.push(s[3]);
+      for (let i = 0; i < 4; i++) for (const s of quad(pres, B[i], B[(i + 1) % 4], I[(i + 1) % 4], I[i])) omb.push(s[3]);
+      for (let i = 0; i < 10; i++) cPres.push(c);
+      quad(loin, ...O);
+      cLoin.push(c, c);
+      u = ub;
+      d = db;
+      k++;
+      l = 0.5 + 0.6 * hasard(k * 2.3 + j, g0 + k);
+    }
+    v = vb;
+  }
+  const forme = (pos) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); return g; };
+  a.niveau(3, () => a.piece(forme(pres), tons[0], { couleurs: cPres, ombres: omb, nuance: 0.06 }));
+  a.niveau(4, () => a.piece(forme(loin), tons[0], { couleurs: cLoin, nuance: 0.06 }));
+}
+
+/**
  * Les rangs de tuiles rondes (本瓦葺き) d'un toitJapon, en relief sur ses pans : droits, du bord jusqu'à l'arête ou au faîte, chacun fini à la rive par
  * son bout rond. T : { largeur, profondeur, h, ratio, creux, releve } ; o : la pose, c, bout (les couleurs), pas (l'écart, 0.32), r (leur rayon, 0.06),
  * haut (jusqu'où ils montent : 1, tout le pan ; 0.2 : la rive seulement). Près et à mi-distance (24 triangles par rang).
