@@ -20,7 +20,7 @@
 //  Repère : x vers l'est, z vers le sud, y vers le haut, en mètres ; la ville descend vers l'est, vers la baie de Beppu ;
 //  Shibaseki, au nord-ouest, 5 m plus haut. ctx : { THREE, atelier, P (palette), peinture, perso, maillage }.
 // ================================================================
-import { fenetreCreuse, soubassement } from './assemblages.js';
+import { cadreSaillant, devanture, fenetreCreuse, soubassement } from './assemblages.js';
 import { creerMonde, interactionsBancs, lisse, hasard, bruitDoux, surLaLigne } from './monde.js';
 import { panneau, PAPIER_PANNEAU } from './decor.js';
 import { MATIERES as M } from './textures.js';
@@ -185,18 +185,20 @@ const BATIS = [
   autour(BOUTIQUE_UMI, BOUTIQUE_UMI.l / 2 + 1.5, BOUTIQUE_UMI.p / 2 + 1.5), autour(BOUTIQUE_CHI, BOUTIQUE_CHI.l / 2 + 1.5, BOUTIQUE_CHI.p / 2 + 1.5),
   autour(ONI, 3.2), autour(ARRET, 3.4, 2), autour(TAKAIBIKI, 2.6), autour(MARCHAND, 2.2), [GEYSER.x - 7, GEYSER.x + 7, GEYSER.z - 6, GEYSER.z + 4],
 ];
+// (le style doux, la balade V4 : le bois des lattes, miel, roux ou brun fumé, celui des poteaux et des linteaux ; d, plus bas : ce que chaque devanture a à elle, assemblages.js)
+const BOIS_MIEL = '#d0914a', BOIS_ROUX = '#b57440', BOIS_BRUN = '#94663f', BOIS_POTEAU = '#6a4633', BOIS_COTE = '#75492b';
 // les maisons de la rue (le milieu, les dimensions, le tour : 0 au nord de la rue, la façade vers elle ; π au sud) : leur
 // façade au bord du caniveau, sauf le bain de vapeur, le ryokan et le four, derrière leur placette (avant le 2026-10-27, trois à
 // huit mètres de terre battue entre la rue et les façades : une rue vide, deux fois trop large)
 const MAISONS_RUE = [
-  { x: 23.0, z: -7.84, ry: 0, l: 7.6, p: 6, noren: '#3f6a4a', enseigne: { texte: 'おみやげ', l: 2.2 }, lanternes: true, cheminee: [2.2, -1] },
-  { x: 44.7, z: -6.66, ry: 0, l: 4.2, p: 5.6, etages: 1, noren: '#7a4a2a', enseigne: { texte: '甘味処', l: 1.6 } },
-  { x: 64.6, z: -6.19, ry: 0, l: 8.4, p: 7, noren: '#7a3a2e', cheminee: [2.4, 0] },
-  { x: 75.0, z: -5.36, ry: 0, l: 7.0, p: 6.4, etages: 1, noren: '#4a4a5a' },
-  { x: 35.5, z: 9.08, ry: PI, l: 5.4, p: 6, noren: '#5a3a6a', enseigne: { texte: 'たまご', l: 1.8 } },
-  { x: 56.0, z: 10.73, ry: PI, l: 8.6, p: 7, noren: '#2f4a6a', cheminee: [-2.5, 1] },
-  { x: 66.0, z: 12.5, ry: PI, l: 7.2, p: 6.4, etages: 1, noren: '#6a4a2a' },
-  { x: 77.0, z: 11.51, ry: PI, l: 7.4, p: 6.4, enseigne: { texte: '地獄饅頭', l: 2.0 }, lanternes: true, cheminee: [1.6, 0.5] },
+  { x: 23.0, z: -7.84, ry: 0, l: 7.6, p: 6, noren: '#3f6a4a', enseigne: { texte: 'おみやげ', l: 2.2 }, lanternes: true, cheminee: [2.2, -1], d: { sorte: 'etal' } },
+  { x: 44.7, z: -6.66, ry: 0, l: 4.2, p: 5.6, etages: 1, noren: '#7a4a2a', enseigne: { texte: '甘味処', l: 1.6 }, d: { noren: '#a8483a', pans: 2, marque: 'bande' } },
+  { x: 64.6, z: -6.19, ry: 0, l: 8.4, p: 7, noren: '#7a3a2e', cheminee: [2.4, 0], d: { latte: BOIS_ROUX, sorte: 'allege', chute: 0.95, pans: 4, marque: 'bande' } },
+  { x: 75.0, z: -5.36, ry: 0, l: 7.0, p: 6.4, etages: 1, noren: '#4a4a5a', d: { latte: BOIS_BRUN, chute: 0.5, marque: null } },
+  { x: 35.5, z: 9.08, ry: PI, l: 5.4, p: 6, noren: '#5a3a6a', enseigne: { texte: 'たまご', l: 1.8 }, d: { noren: '#6a4682', pans: 3, marque: 'rond', latte: BOIS_ROUX } },
+  { x: 56.0, z: 10.73, ry: PI, l: 8.6, p: 7, noren: '#2f4a6a', cheminee: [-2.5, 1], d: { noren: '#2f4c8c', pans: 4, chute: 0.6, marque: 'bande' } },
+  { x: 66.0, z: 12.5, ry: PI, l: 7.2, p: 6.4, etages: 1, noren: '#6a4a2a', d: { noren: '#8a5a2c', latte: BOIS_BRUN, sorte: 'allege', marque: null } },
+  { x: 77.0, z: 11.51, ry: PI, l: 7.4, p: 6.4, enseigne: { texte: '地獄饅頭', l: 2.0 }, lanternes: true, cheminee: [1.6, 0.5], d: { noren: '#a8382c', sorte: 'etal', marque: 'rond' } },
 ];
 // au bout de la rue, la route qui la croise (on ne la traverse pas : la barrière des piétons) ; ses maisons, de l'autre côté
 const ROUTE = { x0: 83.6, x1: 90.6 };
@@ -513,23 +515,27 @@ export function construire(ctx) {
    */
   const maison = (a, x, z, ry, o) => {
     const { l, p, etages = 2, noren = '#2f4a6a', h1 = 2.9, h2 = 2.4 } = o;
-    const y = o.y ?? solSous(x, z, ry, l, p), R = repere(x, z, ry), B = P.boisNoir;
+    const y = o.y ?? solSous(x, z, ry, l, p), R = repere(x, z, ry), B = DX ? BOIS_POTEAU : P.boisNoir;
     a.boite(l + 0.3, 1.3, p + 0.3, P.pierreFonce, R(0, y - 0.45, 0, { nuance: 0.08 }));
-    a.boite(l, h1, p, P.crepi, R(0, y + 0.2 + h1 / 2, 0));
+    if (!DX) a.boite(l, h1, p, P.crepi, R(0, y + 0.2 + h1 / 2, 0));
+    else {
+      // (le style doux, V4 : le mur du devant s'arrête 36 cm plus tôt, la devanture a son épaisseur ; assemblages.js)
+      a.boite(l, h1, p - 0.36, P.crepi, R(0, y + 0.2 + h1 / 2, -0.18));
+      for (const u of [-1, 1]) a.boite(0.22, h1, 0.36, P.crepi, R(u * (l / 2 - 0.11), y + 0.2 + h1 / 2, p / 2 - 0.18));
+    }
     // (le style doux, 2026-12-24 : le pied des façades en rangs de pierres, sauf au seuil)
     if (DX) soubassement(a, [-l / 2 - 0.15, l / 2 + 0.15, -p / 2 - 0.15, p / 2 + 0.15], y - 0.3, 0.485, [P.pierre, P.pierreFonce, '#c4beb0', P.pierreFonce], { R, avance: 0.06, graine: x, sauf: (c, u) => c === 's' && Math.abs(u) < Math.min(1.8, l * 0.25) / 2 + 0.25 });
     // les poteaux, la poutre au-dessus du rez-de-chaussée
-    for (const u of [-1, 1]) for (const v of [-1, 1]) a.boite(0.22, h1 + 0.02, 0.22, B, R((u * (l - 0.2)) / 2, y + 0.2 + h1 / 2, (v * (p - 0.2)) / 2));
+    for (const u of [-1, 1]) for (const v of [-1, 1]) a.boite(DX ? 0.25 : 0.22, h1 + 0.02, DX ? 0.25 : 0.22, B, R((u * (l - 0.2)) / 2, y + 0.2 + h1 / 2, (v * (p - 0.2)) / 2));
     a.boite(l + 0.04, 0.25, p + 0.04, B, R(0, y + 0.2 + h1 - 0.135, 0));
     // la façade : le treillis de bois sur un fond sombre, la porte et son noren au milieu
     const pl = l - 0.6, porte = Math.min(1.8, l * 0.25);
-    const [pas, large, ep] = DX ? [0.2, 0.09, 0.024] : [0.13, 0.045, 0.05], treillis = (haut, peint) => ({ axe: 'z', haut, pas, peint });
-    a.boite(pl, h1 - 0.6, 0.04, '#3a2c22', R(0, y + 0.2 + (h1 - 0.6) / 2 + 0.1, p / 2 + 0.01, { fondu: treillis(0.018, { c: P.bois2, x0: -pl / 2 + 0.06, part: large / pas }) }));
-    // (le style doux, 2026-12-24 : des barreaux plus larges, plus espacés et plus plats, comme ceux des fenêtres ; les fins n'avaient qu'un point d'écran à 20 m, leurs côtés
-    // bouchaient les vides, et la façade grésillait. Pas de niveaux de détail ici : toute la rue est un seul morceau, toujours dessiné comme de près ; la V3.1 les peint au loin, sur leur fond (fondu))
-    for (let lx = -pl / 2 + 0.06; lx <= pl / 2 - 0.05; lx += pas) {
+    if (DX) devanture(THREE, a, (u, yy, e, q) => R(u, yy, p / 2 + e, q), { l, y0: y + 0.2, h1, porte, B, latte: BOIS_MIEL, cote: BOIS_COTE, fond: '#3d281c', crepi: P.crepi, pierres: [P.pierre, P.pierreFonce, '#c4beb0'], noren, graine: x, boites: ['#c8483a', '#e0b050', '#5a7a9a', '#f0e6d0', '#7a9a5a'], ...o.d });
+    else {
+    a.boite(pl, h1 - 0.6, 0.04, '#3a2c22', R(0, y + 0.2 + (h1 - 0.6) / 2 + 0.1, p / 2 + 0.01));
+    for (let lx = -pl / 2 + 0.06; lx <= pl / 2 - 0.05; lx += 0.13) {
       if (Math.abs(lx) < porte / 2 + 0.05) continue;
-      a.boite(large, h1 - 0.62, ep, P.bois2, R(lx, y + 0.2 + (h1 - 0.6) / 2 + 0.1, p / 2 + (DX ? 0.036 : 0.045), { trait: false, fondu: treillis(0.026) }));
+      a.boite(0.045, h1 - 0.62, 0.05, P.bois2, R(lx, y + 0.2 + (h1 - 0.6) / 2 + 0.1, p / 2 + 0.045, { trait: false }));
     }
     a.boite(porte, h1 - 0.7, 0.05, '#2a201a', R(0, y + 0.2 + (h1 - 0.7) / 2, p / 2 + 0.03, { trait: false }));
     // le noren : trois pans de tissu, fendus
@@ -537,6 +543,7 @@ export function construire(ctx) {
     {
       const q1 = R(-porte / 2 - 0.1, 0, p / 2 + 0.1), q2 = R(porte / 2 + 0.1, 0, p / 2 + 0.1), yb = y + 0.2 + h1 - 0.58;
       a.baton([q1.x, yb, q1.z], [q2.x, yb, q2.z], 0.025, B, 5);
+    }
     }
     // l'auvent de tuiles au-dessus du rez-de-chaussée : un pan qui penche vers la rue, son bord de tuiles rondes
     // (pas sur une maison basse : son grand toit avance déjà au-dessus de la porte)
@@ -556,6 +563,13 @@ export function construire(ctx) {
       for (const u of [-1, 1]) for (const v of [-1, 1]) a.boite(0.22, h2 + 0.02, 0.22, B, R(u * ((l - 0.4) / 2 - 0.06), yt + h2 / 2, -0.1 + v * ((p - 0.4) / 2 - 0.06)));
       // les fenêtres de papier de l'étage, leur cadre, la rambarde
       const nf = Math.max(1, Math.floor((l - 1) / 1.9));
+      if (DX) {
+        // (le style doux, V4 : des fenêtres de papier en retrait dans leur cadre de bois, une poutre au pied et en haut de l'étage, un garde-corps moins serré et plus épais)
+        for (let k = 0; k < nf; k++) fenetreCreuse(a, (u, yy, e, q) => R(u, yy, p / 2 - 0.3 + e, q), -((nf - 1) * 1.9) / 2 + k * 1.9, yt + 1.32, 1.28, 0.92, { c: B, vitre: P.shoji, n: 3, haut: 0.12, creux: 0.07, cadre: 0.1 });
+        a.boite(l - 0.42, 0.16, 0.1, B, R(0, yt + h2 - 0.12, p / 2 - 0.285)).boite(l - 0.42, 0.14, 0.1, B, R(0, yt + 0.24, p / 2 - 0.285));
+        a.boite(l - 0.36, 0.08, 0.09, B, R(0, yt + 0.7, p / 2 - 0.1)).boite(l - 0.4, 0.06, 0.06, B, R(0, yt + 0.4, p / 2 - 0.1));
+        for (let i = 0, n = Math.round((l - 0.6) / 0.62); i <= n; i++) a.boite(0.055, 0.6, 0.055, B, R(-(l - 0.5) / 2 + (i * (l - 0.5)) / n, yt + 0.38, p / 2 - 0.1, { trait: false }));
+      } else {
       for (let k = 0; k < nf; k++) {
         const lx = -((nf - 1) * 1.9) / 2 + k * 1.9;
         a.boite(1.4, 1.1, 0.05, P.shojiCadre, R(lx, yt + 1.25, p / 2 - 0.27))
@@ -564,6 +578,7 @@ export function construire(ctx) {
       }
       a.boite(l - 0.5, 0.06, 0.06, B, R(0, yt + 0.62, p / 2 - 0.12)).boite(l - 0.5, 0.05, 0.05, B, R(0, yt + 0.3, p / 2 - 0.12));
       for (let lx = -(l - 0.6) / 2; lx <= (l - 0.6) / 2 + 0.01; lx += 0.5) a.boite(0.035, 0.6, 0.035, B, R(lx, yt + 0.33, p / 2 - 0.12, { trait: false }));
+      }
       yt += h2;
     }
     // les côtés et l'arrière (ce qu'on voit des ruelles, des enfers, entre deux maisons : avant le 2026-10-27, du crépi tout nu,
@@ -575,9 +590,16 @@ export function construire(ctx) {
       for (let k = 1; k < np; k++) a.boite(0.14, h1 - 0.02, 0.06, B, Rf(-lf / 2 + (k * lf) / np, y + 0.19 + h1 / 2, 0.02));
       for (const k of lf > 5.5 && np > 1 ? [0, np - 1] : [Math.floor((np - 1) / 2)]) {
         const u = travee(k);
-        const grille = (haut, peint) => ({ axe: 'z', haut, pas: 0.12, peint });
-        a.boite(1.0, 0.8, 0.06, '#3a2c22', Rf(u, y + 0.2 + 1.55, 0.02, { fondu: grille(0.032, { c: P.bois2, x0: 0, part: 0.29 }) }));
-        for (let b = -0.36; b < 0.37; b += 0.12) a.boite(0.035, 0.74, 0.035, P.bois2, Rf(u + b, y + 0.2 + 1.55, 0.065, { trait: false, fondu: grille(0.04) }));
+        // (le style doux, V4 : la fenêtre en retrait dans un cadre de bois, ses barreaux moins nombreux et plus larges, de la couleur des lattes de la façade)
+        if (DX) {
+          const pas = 0.155, grille = (haut, peint) => ({ axe: 'z', haut, pas, peint }), latte = o.d?.latte ?? BOIS_MIEL;
+          a.boite(0.94, 0.8, 0.04, '#3d281c', Rf(u, y + 0.2 + 1.55, 0.0, { trait: false, fondu: grille(0.05, { c: latte, x0: 0, part: 0.5, cotes: true }) }));
+          for (let b = -2; b < 3; b++) a.boite(pas * 0.5, 0.8, 0.045, latte, Rf(u + b * pas, y + 0.2 + 1.55, 0.05, { trait: false, fondu: { ...grille(0.06), epais: true }, couleurs: [BOIS_COTE, BOIS_COTE, BOIS_COTE, BOIS_COTE, ...Array(8).fill(latte)] }));
+          cadreSaillant(a, 0.94, 0.8, Rf(u, y + 0.2 + 1.55, 0.02), B, 0.09, 0.09);
+          continue;
+        }
+        a.boite(1.0, 0.8, 0.06, '#3a2c22', Rf(u, y + 0.2 + 1.55, 0.02));
+        for (let b = -0.36; b < 0.37; b += 0.12) a.boite(0.035, 0.74, 0.035, P.bois2, Rf(u + b, y + 0.2 + 1.55, 0.065, { trait: false }));
       }
       if (etages > 1) {
         const out2 = rf === PI ? -0.1 : -0.2, u2 = rf === PI ? 0 : 0.1 * Math.sin(rf);
@@ -650,10 +672,14 @@ export function construire(ctx) {
   };
   {
     // au nord de la rue (la façade vers le sud) ; au sud (vers le nord)
+    // (le style doux, V4 : chaque maison son morceau — en un seul, long de 64 m, toute la rue se dessinait comme de près, même vue de loin ou de dos)
     const a = atelier();
-    maison(a, RYOKAN.x, RYOKAN.z, 0, { l: RYOKAN.l, p: RYOKAN.p, noren: '#2f4a6a', h1: 3.1, h2: 2.6, enseigne: { texte: '湯の宿 かんなわ', l: 3.6, fond: '#2a2018', encre: '#f2e6c8' }, lanternes: true, cheminee: [-3.6, -1.5] });
-    for (const m of MAISONS_RUE) maison(a, m.x, m.z, m.ry, m);
-    poser(a.fin(), 0, 0, { y: 0 });
+    for (const m of [{ ...RYOKAN, ry: 0, noren: '#2f4a6a', h1: 3.1, h2: 2.6, enseigne: { texte: '湯の宿 かんなわ', l: 3.6, fond: '#2a2018', encre: '#f2e6c8' }, lanternes: true, cheminee: [-3.6, -1.5], d: { noren: '#2f4c8c', pans: 4, chute: 0.85 } }, ...MAISONS_RUE]) {
+      const b = DX ? atelier() : a;
+      maison(b, m.x, m.z, m.ry, m);
+      if (DX) poser(b.fin(), 0, 0, { y: 0 });
+    }
+    if (!DX) poser(a.fin(), 0, 0, { y: 0 });
   }
 
   /**

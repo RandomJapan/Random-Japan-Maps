@@ -41,6 +41,20 @@
       "runtimeArgs": ["-X", "utf8", "outils/balade/serveur.py", "--port", "8127"],
       "port": 8127,
       "autoPort": false
+    },
+    {
+      "name": "balade-v3.1",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["-X", "utf8", "../balade-v3.1/outils/balade/serveur.py", "--port", "8141"],
+      "port": 8141,
+      "autoPort": false
+    },
+    {
+      "name": "balade-v4",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["-X", "utf8", "outils/balade/serveur.py", "--port", "8142"],
+      "port": 8142,
+      "autoPort": false
     }
   ]
 }

@@ -130,6 +130,7 @@ function matieres(P) {
   mettre(M.laque, 'oniRouge', 'oniFonce', 'tigre');
   mettre(M.pierre, 'fonte', 'fonteClair', 'depot');
   mettre(M.enduit, 'crepi', 'crepiGris');
+  mettre(M.bois, '#d0914a', '#b57440', '#94663f', '#6a4633', '#75492b', '#7d5038'); // (V4, les devantures : assemblages.js)
   mettre(M.bois, 'caillebotis', 'caillebotisClair', 'caillebotisFonce', 'planche', 'plancheFonce');
   // (Tottori : les sculptures de sable du musée, le grain du sable)
   mettre(M.sable, '#dcc595', '#ceb583', '#efe0bd', '#b39868', '#86704a');
@@ -1092,16 +1093,24 @@ export function matieresStyle(THREE, style, { anisotropie = 4, vivant = false, d
       vec3 mT = mat3(viewMatrix) * mt, mB = mat3(viewMatrix) * cross(mf, mt);
       float mz = max(-mv.z, 0.1);
       vec2 ma = mT.xy * mz + mv.xy * mT.z, mb = mB.xy * mz + mv.xy * mB.z;
-      float rentre = 1.0 - smoothstep(motifs.x, motifs.y, motifC.w * 2.55 * focale / (mz * mz) * abs(ma.x * mb.y - ma.y * mb.x) / max(length(mb), 1e-4));
+      // (motifU.x, pour un barreau : 1, une latte épaisse, V4 : peinte avec son côté et son décalage, elle a le même aspect qu'en relief, et rentre d'un coup ; peu à peu, on la voyait double)
+      float rentre = 1.0 - smoothstep(mix(motifs.x, motifs.y, motifN.w > 0.0 ? 0.4 * motifU.x : 0.0), mix(motifs.x, motifs.y, motifN.w > 0.0 ? 1.0 - 0.45 * motifU.x : 1.0), motifC.w * 2.55 * focale / (mz * mz) * abs(ma.x * mb.y - ma.y * mb.x) / max(length(mb), 1e-4));
       transformed -= motifN.xyz * (max(motifN.w, 0.0) * 0.254 * rentre);
       // (le fond : la place en travers, en écarts ; la part d'un barreau ; de combien ils dépassent, en écarts)
       if (motifU.y > 0.0) { vBarreaux = vec3(motifU.x * 64.0, motifU.y, -motifN.w * 0.0996 / motifC.w); vBarreauxC = motifC.rgb * motifC.rgb; }
+      else if (motifU.y < 0.0) { vBarreaux = vec3(motifU.x * 64.0, -motifU.y, motifN.w * 0.0996 / motifC.w); vBarreauxC = motifC.rgb * motifC.rgb; } // (dépassement négatif : leurs côtés sont peints plus sombres)
     }`;
   const BARREAUX_GLSL = `
     uniform vec4 motifs;
     varying vec3 vBarreaux;
     varying vec3 vBarreauxC;
     float dessin = 0.0; // (la part de barreau peinte à ce point : la neige ne s'y pose presque pas, ce sont les creux entre les rangs de tuiles)
+    // (la part d'un point que couvrent les barreaux de largeur l autour de u ; s : combien n'en font plus qu'un ; f : où en est le regroupement suivant ; g : la demi-largeur du point)
+    float couvreBarreau(float u, float l, float s, float f, float g) {
+      float d = abs(fract(u / (2.0 * s) + 0.5) - 0.5) * 2.0 * s;
+      vec2 h = 0.5 * l * s * vec2(1.0 + f, 1.0 - f), c = max(min(vec2(d, s - d) + g, h) - max(vec2(d, s - d) - g, -h), 0.0) / (2.0 * g);
+      return min(1.0, c.x + c.y);
+    }
     vec3 barreaux(vec3 fond, vec3 N) {
       vec2 du = vec2(dFdx(vBarreaux.x), dFdy(vBarreaux.x));
       vec3 T = vec3(N.z, 0.0, -N.x), V = cameraPosition - vCoupe;
@@ -1113,14 +1122,15 @@ export function matieresStyle(THREE, style, { anisotropie = 4, vivant = false, d
       // (vus de côté, les vrais barreaux cachent une partie du fond derrière eux : ceux qu'on peint s'élargissent autant, du même côté ; il reste toujours un peu de vide,
       // pour que le dessin se lise : un tiers s'il est sombre, un septième s'il est clair, une vitre)
       float libre = max(0.0, (dot(fond - vBarreauxC, vec3(1.0)) > 0.0 ? 0.86 : 0.68) - vBarreaux.y);
-      float cache = clamp(vBarreaux.z * dot(V, T) / max(dot(V, N), 0.001), -libre, libre), large = vBarreaux.y + abs(cache), u = vBarreaux.x + 0.5 * cache;
+      float cache = clamp(abs(vBarreaux.z) * dot(V, T) / max(dot(V, N), 0.001), -libre, libre), large = vBarreaux.y + abs(cache), u = vBarreaux.x + 0.5 * cache;
       // (s : combien de barreaux n'en font plus qu'un ; f : où en est le regroupement suivant ; d : la distance au plus proche de ceux qui restent)
       float o = clamp(log2(e * motifs.x), 0.0, motifs.z), k = floor(o), f = smoothstep(0.15, 0.85, o - k), s = exp2(k), g = 0.65 * e;
-      float d = abs(fract(u / (2.0 * s) + 0.5) - 0.5) * 2.0 * s;
-      vec2 h = 0.5 * large * s * vec2(1.0 + f, 1.0 - f), c = max(min(vec2(d, s - d) + g, h) - max(vec2(d, s - d) - g, -h), 0.0) / (2.0 * g);
-      float part = mix(large, min(1.0, c.x + c.y), mix(1.0, motifs.w, o / max(motifs.z, 1.0)));
+      float net = mix(1.0, motifs.w, o / max(motifs.z, 1.0)), part = mix(large, couvreBarreau(u, large, s, f, g), net);
       dessin = part * pose;
-      return mix(fond, vBarreauxC, dessin);
+      // (la V4 : des lattes dont on voit la face et le côté, plus sombre ; vues de biais, leurs côtés bouchent les vides, et sans eux le mur entier prenait la couleur du bois)
+      vec3 lattes = vBarreauxC;
+      if (vBarreaux.z < 0.0) lattes *= mix(0.34, 1.0, clamp(mix(vBarreaux.y, couvreBarreau(vBarreaux.x + cache, vBarreaux.y, s, f, g), net) / max(part, 0.01), 0.0, 1.0));
+      return mix(fond, lattes, dessin);
     }`;
 
   // le décor : la position et la normale dans le monde (la coupe, les matières), et la matière de chaque sommet

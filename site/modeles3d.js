@@ -375,7 +375,7 @@ export function ateliers(THREE, repeindre = null, matieres = null, sortes = null
        * - fondu : { axe: 'x' | 'y' | 'z', haut, pas, peint } (doux) : ce morceau fait partie d'un motif serré (des barreaux devant leur panneau, des rangs de tuiles sur leur pan), espacé
        *   de pas mètres. Quand le motif devient trop fin pour l'écran, ses reliefs rentrent de haut mètres dans leur fond (axe : celui du morceau qui en sort), et le fond les peint à leur
        *   place : c'est lui qui a peint : { c, x0, part }, la couleur d'un barreau, la place de l'un d'eux en travers du morceau (son axe x, depuis son milieu) et la part de l'écart
-       *   qu'il prend (haut : de combien ils dépassent). styles.js, MOTIF_GLSL et BARREAUX_GLSL (la balade V3.1, 2026-12-24 et 25 : ces motifs grésillaient, puis devenaient unis). Le lieu doit
+       *   qu'il prend (haut : de combien ils dépassent ; cotes : vrai, leurs côtés sont peints plus sombres que leur face ; et chacun de ces barreaux a epais : vrai). styles.js, MOTIF_GLSL et BARREAUX_GLSL (la balade V3.1, 2026-12-24 et 25 : ces motifs grésillaient, puis devenaient unis). Le lieu doit
        *   aussi exporter motifsSerres = true ;
        * - sorte : ce que la saison en fait (SORTES) ; sinon, d'après la couleur de chaque triangle (SORTE_COULEUR).
        */
@@ -1167,7 +1167,8 @@ export function ateliers(THREE, repeindre = null, matieres = null, sortes = null
               motifN[q * 4] = Math.round(N[0] * 127); motifN[q * 4 + 1] = Math.round(N[1] * 127); motifN[q * 4 + 2] = Math.round(N[2] * 127); motifN[q * 4 + 3] = B ? -h : h;
               motifC[q * 4 + 3] = e;
               // (la place du sommet en travers des barreaux, comptée en écarts depuis l'un d'eux)
-              if (B) { motifU[q * 2] = Math.round((((p[k] - o[0]) * t[0] + (p[k + 1] - o[1]) * t[1] + (p[k + 2] - o[2]) * t[2] - B.x0) / pas / 64) * 32767); motifU[q * 2 + 1] = Math.round(B.part * 32767); }
+              if (B) { motifU[q * 2] = Math.round((((p[k] - o[0]) * t[0] + (p[k + 1] - o[1]) * t[1] + (p[k + 2] - o[2]) * t[2] - B.x0) / pas / 64) * 32767); motifU[q * 2 + 1] = Math.round((B.cotes ? -1 : 1) * B.part * 32767); }
+              else if (m.fondu.epais) motifU[q * 2] = 32767;
             }
           }
           let bouleDe = null, tirageDe = 0; // (le tirage d'une petite boule, gardé d'un triangle à l'autre)

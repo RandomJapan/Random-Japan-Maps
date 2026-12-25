@@ -257,6 +257,92 @@ export function finirMaison(a, R, W, D, F, { HW, RH, EV, VG, EP, bois, boisClair
 }
 
 /**
+ * La devanture en bois d'une vieille maison de rue (la balade V4, 2026-12-25 ; Beppu), bâtie en épaisseur : avant, un panneau plat sur le mur, et de loin un aplat brun.
+ * Le mur du rez-de-chaussée s'arrête 36 cm derrière la façade ; devant, des poteaux, un linteau et un seuil de bois sombre, et entre eux des travées : un muret de deux rangs
+ * de pierres, un appui, le fond 10 cm en retrait, les lattes (des carrés de 6 cm, un peu plus larges que leur vide). La porte, au milieu, est un vrai creux : ses deux
+ * vantaux au fond, leur papier ambré, une pierre de seuil, le noren pendu devant à sa perche. Au-dessus du linteau, une bande de crépi clair : elle garde la façade lisible de loin.
+ * F(u, y, e, q) : la pose d'une pièce (u : le long de la façade, e : devant le mur) ; o : l, y0 (le sol de la maison), h1, porte (sa largeur), B (le bois sombre), latte, fond, crepi,
+ * pierres (deux tons), noren, pans, chute (la hauteur du noren), marque (« rond », « bande » ou rien), sorte (« lattes », « allege » : des planches sous une fenêtre à lattes,
+ * « etal » : un comptoir ouvert et ses marchandises), graine. Rien ne sort de plus de 14 cm entre 20 cm et 2 m du sol.
+ */
+const FACES_LATTE = (face, cote) => [cote, cote, cote, cote, face, face, face, face, face, face, face, face]; // (les faces d'une boîte : x, −x, y, −y, z, −z)
+export function devanture(THREE, a, F, o) {
+  const { l, y0, h1, porte, B, latte, cote, fond, crepi, pierres, noren, pans = 3, chute = 0.72, marque = 'rond', sorte = 'lattes', graine = 0, papier = '#b8742e', panneau = '#7d5038' } = o;
+  const LINTEAU = Math.min(2.14, h1 - 0.72), CREUX = 0.36, pied = 0.34, haut = h1 - 0.26, h0 = (i, j) => hasard(graine * 1.3 + i * 3.1, j * 2.7 + 0.6);
+  const bord = l / 2 - 0.23, jambe = porte / 2 + 0.08;
+  // le linteau, d'un bout à l'autre ; la bande de crépi au-dessus, ses petits montants
+  a.boite(2 * bord, 0.16, CREUX + 0.1, B, F(0, y0 + LINTEAU + 0.08, 0.1 - (CREUX + 0.1) / 2));
+  a.boite(2 * bord, haut - LINTEAU - 0.14, CREUX - 0.02, crepi, F(0, y0 + (LINTEAU + 0.14 + haut) / 2 + 0.01, -(CREUX - 0.02) / 2 - 0.005, { trait: false }));
+  // les montants de la porte
+  for (const s of [-1, 1]) a.boite(0.16, LINTEAU + 0.02, CREUX + 0.07, B, F(s * jambe, y0 + LINTEAU / 2, 0.07 - (CREUX + 0.07) / 2));
+  // les travées, de chaque côté
+  const L = bord - jambe - 0.08, nt = Math.max(1, Math.round(L / 2.3)), lt = L / nt;
+  for (const s of [-1, 1]) for (let i = 0; i < nt; i++) {
+    const u = s * (jambe + 0.08 + (i + 0.5) * lt), fin = i === nt - 1, b = lt - (fin ? 0 : 0.14), uc = u - (fin ? 0 : s * 0.07), etal = sorte === 'etal' && s > 0, bas = sorte === 'allege' ? 0.98 : etal ? 0.8 : pied + 0.09;
+    if (!fin) a.boite(0.14, haut - 0.02, CREUX + 0.04, B, F(s * (jambe + 0.08 + (i + 1) * lt) - s * 0.07, y0 + haut / 2, 0.04 - (CREUX + 0.04) / 2));
+    // (le muret : deux rangs de pierres en quinconce ; au loin, un bloc)
+    a.boite(b, pied, CREUX - 0.02, pierres[1], F(uc, y0 + pied / 2, 0.03 - (CREUX - 0.02) / 2, { trait: false }));
+    a.niveau(3, () => { for (let r = 0; r < 2; r++) {
+      const n = Math.max(2, Math.round(b / 0.56)), pas = b / n;
+      for (let k = 0, x = -b / 2; x < b / 2 - 0.02; k++) {
+        const g = Math.min(b / 2 - x, k || r ? pas * (0.86 + 0.28 * h0(k + r * 9, i + s)) : pas * 0.6), lg = b / 2 - x - g < 0.16 ? b / 2 - x : g;
+        a.boite(lg - 0.016, pied / 2 - 0.012, 0.1, pierres[Math.floor(h0(k, r + i * 3 + s) * 7.9) % pierres.length], F(uc + x + lg / 2, y0 + (r + 0.5) * (pied / 2) - 0.002, 0.012 + 0.012 * ((k + r) % 3), { nuance: 0.06 }));
+        x += lg;
+      }
+    } });
+    // l'appui, et ce qu'il porte
+    a.boite(b, 0.1, CREUX + 0.07, B, F(uc, y0 + pied + 0.045, 0.09 - (CREUX + 0.07) / 2));
+    if (sorte === 'allege') {
+      a.boite(b, bas - pied - 0.14, CREUX - 0.06, latte, F(uc, y0 + (bas + pied) / 2, -0.03 - (CREUX - 0.06) / 2, { trait: false }));
+      a.niveau(3, () => { for (let k = 1, n = Math.round(b / 0.3); k < n; k++) a.boite(0.035, bas - pied - 0.16, 0.03, B, F(uc - b / 2 + (k * b) / n, y0 + (bas + pied) / 2, -0.02, { trait: false })); });
+      a.boite(b, 0.09, CREUX + 0.05, B, F(uc, y0 + bas - 0.045, 0.075 - (CREUX + 0.05) / 2));
+    }
+    if (etal) {
+      // (l'étal : le fond clair d'une boutique, deux tablettes, des boîtes et des paniers)
+      a.boite(b, bas - pied - 0.14, CREUX - 0.04, latte, F(uc, y0 + (bas + pied) / 2 + 0.01, 0.0 - (CREUX - 0.04) / 2, { trait: false }));
+      a.boite(b, LINTEAU - bas, 0.05, papier, F(uc, y0 + (bas + LINTEAU) / 2, -CREUX + 0.03, { trait: false, sorte: 'lampe' }));
+      a.boite(b, 0.06, CREUX + 0.08, latte, F(uc, y0 + bas - 0.03, 0.09 - (CREUX + 0.08) / 2)).boite(b, 0.05, 0.2, B, F(uc, y0 + bas + 0.62, -CREUX + 0.12));
+      a.niveau(3, () => { for (const [r, y] of [[0, bas], [1, bas + 0.645]]) for (let k = 0, n = Math.floor(b / 0.27); k < n; k++) {
+        const t = h0(k + r * 5, 3.3), v = r ? 0.24 : 0.3, h = v * (0.55 + 0.45 * h0(k, r + 6)), x = uc - b / 2 + ((k + 0.5) * b) / n;
+        if (t < 0.55) a.boite(0.21, h, 0.16, o.boites[Math.floor(t * 40) % o.boites.length], F(x, y0 + y + h / 2, r ? -CREUX + 0.13 : -0.1));
+        else a.cylindre(0.11, 0.085, h * 0.7, 8, latte, F(x, y0 + y + h * 0.35, r ? -CREUX + 0.13 : -0.1)).cylindre(0.09, 0.1, 0.05, 8, o.boites[k % o.boites.length], F(x, y0 + y + h * 0.7 + 0.02, r ? -CREUX + 0.13 : -0.1));
+      } });
+      continue;
+    }
+    // les lattes sur leur fond
+    // (leurs côtés plus sombres que leur face : dans une rue, on les voit toujours de biais, et sans cela le mur entier prenait la couleur du bois)
+    const hb = LINTEAU - bas, yb = y0 + bas + hb / 2, n = Math.max(3, Math.round(b / 0.235)), pas = b / n, large = pas * 0.52, motif = (h, peint) => ({ axe: 'z', haut: h, pas, peint });
+    a.boite(b, hb, CREUX - 0.1, fond, F(uc, yb, -0.1 - (CREUX - 0.1) / 2, { trait: false, fondu: motif(0.1, { c: latte, x0: -b / 2 + pas / 2, part: large / pas, cotes: true }) }));
+    for (let k = 0; k < n; k++) a.boite(large, hb, 0.07, latte, F(uc - b / 2 + (k + 0.5) * pas, yb, -0.035, { trait: false, fondu: { ...motif(0.108), epais: true }, couleurs: FACES_LATTE(latte, cote) }));
+  }
+  // la porte, au fond de son creux : deux vantaux, le bas plein, le haut de papier
+  const hp = LINTEAU - 0.02, v = porte / 2, e = -CREUX + 0.05;
+  a.boite(porte, hp * 0.42, 0.06, B, F(0, y0 + hp * 0.21, e)).boite(porte, hp * 0.58, 0.03, papier, F(0, y0 + hp * 0.71, e - 0.005, { trait: false, sorte: 'lampe' }));
+  for (const s of [-1, 0, 1]) a.boite(s ? 0.09 : 0.12, hp, 0.09, B, F(s * (v - 0.045), y0 + hp / 2, e + 0.02));
+  a.boite(porte, 0.1, 0.085, B, F(0, y0 + hp * 0.42, e + 0.02)).boite(porte, 0.1, 0.085, B, F(0, y0 + hp - 0.05, e + 0.02));
+  a.niveau(3, () => {
+    for (const s of [-1, 1]) {
+      for (const q of [0.33, 0.67]) a.boite(0.03, hp * 0.55, 0.03, B, F(s * v * q, y0 + hp * 0.71, e + 0.02, { trait: false }));
+      a.boite(v - 0.3, hp * 0.42 - 0.3, 0.02, panneau, F(s * v * 0.5, y0 + hp * 0.2, e + 0.035, { trait: false }));
+    }
+    a.boite(porte, 0.03, 0.03, B, F(0, y0 + hp * 0.7, e + 0.02, { trait: false }));
+  });
+  // la pierre du seuil, à cheval sur le socle
+  a.boite(porte + 0.1, 0.12, CREUX + 0.12, pierres[0], F(0, y0 - 0.015, 0.12 - (CREUX + 0.12) / 2, { nuance: 0.03 }));
+  // le noren : sa perche de bambou, ses pans fendus qui ondulent, leurs attaches, la marque de la maison
+  const yp = y0 + LINTEAU - 0.05, w = porte / pans, ondule = (x, y, z) => [x * (1 - 0.03 * (0.5 - y / chute)), y, z + 0.016 * Math.sin((x / w) * 7 + 1.2) * (0.5 - y / chute)];
+  a.boite(porte + 0.12, 0.045, 0.045, '#d3a35c', F(0, yp, 0.115));
+  for (let k = 0; k < pans; k++) {
+    const u = -porte / 2 + (k + 0.5) * w;
+    a.piece(new THREE.BoxGeometry(w - 0.035, chute, 0.016, 4, 2, 1), noren, F(u, yp - 0.07 - chute / 2, 0.105, { deformer: ondule, nuance: 0.03 }));
+    if (marque === 'bande') a.boite(w - 0.045, 0.07, 0.022, '#f2ead8', F(u, yp - 0.07 - chute * 0.86, 0.106, { trait: false }));
+    a.niveau(3, () => { for (const s of [-0.32, 0, 0.32]) a.boite(0.06, 0.1, 0.02, noren, F(u + s * w, yp - 0.03, 0.12, { trait: false })); });
+  }
+  if (marque === 'rond') a.cylindre(0.16, 0.16, 0.012, 14, '#f2ead8', F(pans % 2 ? 0 : -w / 2, yp - 0.07 - chute * 0.46, 0.124, { rx: PI / 2, trait: false }));
+  return a;
+}
+
+/**
  * La face sur la rue d'un immeuble (dogo.js, immeuble : Dōgo et la rue d'Isaniwa), bâtie travée par travée au lieu de deux planches lisses.
  * F : sa face (faceDe), B : son emprise, vers : le côté ; etages, n : les rangs et les travées de fenêtres du haut (les mêmes places qu'en « encre »).
  * En bas, un rang de pierres, une porte en retrait sous son noren, et de chaque côté des travées de 2 à 2,6 m : une claire-voie de bois (格子), une vitrine,
