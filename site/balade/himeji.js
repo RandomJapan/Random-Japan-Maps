@@ -416,9 +416,11 @@ export function construire(ctx) {
     // (un mur en z un rien plus haut qu'un mur en x, et un mur sur deux de 4 mm : là où deux murs se croisent ou se suivent, leurs
     // soubassements, le dessous de leurs toits et leurs faîtes ne sont pas dans le même plan)
     const pair = nDobei++ % 2, k = (Math.abs(x1 - x0) >= Math.abs(z1 - z0) ? 0 : 0.012) + pair * 0.004;
-    a.boite(long(0.03) + 0.01, 0.42, 0.62 + pair * 0.012, P.pierreFonce, R(mil(0.03), y + 0.13 + k, 0, { teinte: pierres }))
-      .piece(new THREE.BoxGeometry(L, h - 0.34, 0.4, 1, DX ? 3 : 1, 1), P.platre, R(0, y + 0.34 + (h - 0.34) / 2, 0, DX ? { parSommet: (px, py) => ['#cfc6b4', P.platre, lisse(y + 0.3, y + 1.2, py)] } : {}))
-      .pignon(long(0.12) + 0.01, 0.34, 0.86, P.tuileShiro, R(mil(0.12), y + h - 0.02 + k, 0))
+    a.boite(long(0.03) + 0.01, 0.42, 0.62 + pair * 0.012, P.pierreFonce, R(mil(0.03), y + 0.13 + k, 0, { teinte: pierres }));
+    // (V4 : le plâtre plus sombre au pied, là où la pluie rejaillit)
+    if (DX) a.piece(new THREE.BoxGeometry(L, h - 0.34, 0.4, 1, 3, 1), P.platre, R(0, y + 0.34 + (h - 0.34) / 2, 0, { parSommet: (px, py) => ['#cfc6b4', P.platre, lisse(y + 0.3, y + 1.2, py)] }));
+    else a.boite(L, h - 0.34, 0.4, P.platre, R(0, y + 0.34 + (h - 0.34) / 2, 0));
+    a.pignon(long(0.12) + 0.01, 0.34, 0.86, P.tuileShiro, R(mil(0.12), y + h - 0.02 + k, 0))
       .boite(long(0.13), 0.09, 0.14, P.mortier, R(mil(0.13), y + h + 0.33 + k, 0, { trait: false }));
     if (DX && arrete) rangsPignon(THREE, a, long(0.12) - 0.05, 0.34, 0.86, R(mil(0.12), y + h - 0.02 + k, 0, { c: P.tuileShiroClaire, bout: '#a9aeb4' }));
     if (sama) {

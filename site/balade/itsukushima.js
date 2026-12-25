@@ -115,6 +115,8 @@ export function construire(ctx) {
   const { THREE, atelier, P, peinture } = ctx;
   const PI = Math.PI, DX = !!ctx.perso?.doux;
   const objets = []; // { fin, x, y, z, ry, ombre }
+  // (V4 : l'écorce de cyprès des toits, d'une seule teinte, sa tranche claire ; des colonnes de deux teintes en faisaient de la tôle ondulée)
+  const TOITS = DX ? { tuile: P.ecorce, tuile2: P.ecorce, avant: P.chaumeFonce } : {}, ECORCE = DX ? P.ecorce : P.toit;
   const bancs = []; // où l'on s'assoit (monde.js : pointDuBanc)
   const lumieres = []; // les lanternes allumées la nuit : leur halo, leur lumière au sol (lueurs.js)
   const monde = creerMonde({ terrain, cadre: [-56, 64, -80, 46] });
@@ -132,12 +134,17 @@ export function construire(ctx) {
   {
     const a = atelier();
     const { ecart: ex, appui: az } = TORII;
+    const MAREE = (x, y, z) => { const b = lisse(0.9, 1.5, y + 0.12 * Math.sin(3 * Math.atan2(z, x) + x)); return y < 1.5 ? ['#7c3426', '#c46a4c', b] : ['#c46a4c', P.vermillon, lisse(1.5, 3.4, y)]; };
     for (const s of [-1, 1]) {
-      a.cylindre(0.6, 0.72, 13.6, 16, P.vermillon, { x: s * ex, y: 6.3, rz: s * 0.018 })
-        .cylindre(0.8, 0.82, 1.0, 16, P.noir, { x: s * ex, y: -0.05 });
+      // (V4 : le tronc s'évase au pied ; mouillé et sombre jusqu'à la marée, une bande pâle de sel au-dessus)
+      if (DX) a.piece(new THREE.CylinderGeometry(0.6, 0.72, 13.6, 16, 14), P.vermillon, { x: s * ex, y: 6.3, rz: s * 0.018,
+        deformer: (x, y, z) => { const k = 1 + 0.16 * Math.exp(-(y + 6.8) / 1.1); return [x * k, y, z * k]; }, parSommet: MAREE });
+      else a.cylindre(0.6, 0.72, 13.6, 16, P.vermillon, { x: s * ex, y: 6.3, rz: s * 0.018 });
+      a.cylindre(0.8, 0.82, 1.0, 16, P.noir, { x: s * ex, y: -0.05 });
       for (const t of [-1, 1]) {
-        a.cylindre(0.3, 0.34, 8.8, 12, P.vermillon, { x: s * ex, y: 3.9, z: t * az })
-          .cylindre(0.4, 0.42, 0.8, 12, P.noir, { x: s * ex, y: -0.1, z: t * az })
+        if (DX) a.piece(new THREE.CylinderGeometry(0.3, 0.34, 8.8, 12, 9), P.vermillon, { x: s * ex, y: 3.9, z: t * az, parSommet: MAREE });
+        else a.cylindre(0.3, 0.34, 8.8, 12, P.vermillon, { x: s * ex, y: 3.9, z: t * az });
+        a.cylindre(0.4, 0.42, 0.8, 12, P.noir, { x: s * ex, y: -0.1, z: t * az })
           .boite(0.26, 0.4, az, P.vermillon, { x: s * ex, y: 3.0, z: (t * az) / 2 })
           .boite(0.26, 0.4, az, P.vermillon, { x: s * ex, y: 7.2, z: (t * az) / 2 })
           .boite(0.95, 0.22, 0.95, P.noir, { x: s * ex, y: 8.35, z: t * az });
@@ -158,7 +165,10 @@ export function construire(ctx) {
   }
 
   // ---------------------------------------------------------------- Les planchers sur pilotis
+  /** (V4) Un pilotis : le bois brun sous le plancher, une bande pâle de sel et de coquillages à la marée haute, le pied mouillé presque noir (tout noir, il se lisait comme un trou). */
+  const PILOTIS = (x, y, z) => { const v = y + 0.16 * (hasard(Math.round(x * 2), Math.round(z * 2)) - 0.5); return v < 0.55 ? ['#2c2726', '#7d7467', lisse(0.12, 0.5, v)] : ['#7d7467', '#5b4436', lisse(0.55, 0.95, v)]; };
   /** Un plancher [x0, x1, z0, z1] : planches, poutres, pilotis sombres jusqu'à l'estran. */
+  let nPoutres = 0;
   function plancher(a, [x0, x1, z0, z1], { pas = 2.4 } = {}) {
     const lx = x1 - x0, lz = z1 - z0, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
     a.boite(lx, 0.22, lz, P.boisFonce, { x: cx, y: PLANCHER - 0.13, z: cz });
@@ -169,11 +179,14 @@ export function construire(ctx) {
     if (lx >= lz) for (let x = x0; x < x1 - 0.01; x += 0.6) { const l = Math.min(0.57, x1 - x); a.boite(l, 0.04, lz - 0.1, teinte(x), { x: x + l / 2, y: PLANCHER, z: cz, trait: false, nuance: 0.03 }); }
     else for (let z = z0; z < z1 - 0.01; z += 0.6) { const l = Math.min(0.57, z1 - z); a.boite(lx - 0.1, 0.04, l, teinte(z), { x: cx, y: PLANCHER, z: z + l / 2, trait: false, nuance: 0.03 }); }
     const nx = Math.max(1, Math.round(lx / pas)), nz = Math.max(1, Math.round(lz / pas));
+    // (V4 : les poutres que portent les pilotis, sous le plancher : il paraissait posé sur le vide)
+    if (DX) for (let j = 0; j <= nz; j++) a.boite(lx - 0.14, 0.24, 0.2, P.boisFonce, { x: cx, y: PLANCHER - 0.36 - 0.006 * (nPoutres++ % 5), z: z0 + 0.2 + ((lz - 0.4) * j) / nz, parSommet: () => ['#5b4436', '#5b4436', 0] });
     for (let i = 0; i <= nx; i++) {
       for (let j = 0; j <= nz; j++) {
         const x = x0 + 0.2 + ((lx - 0.4) * i) / nx, z = z0 + 0.2 + ((lz - 0.4) * j) / nz;
         const sol = terrain(x, z);
-        a.boite(0.26, PLANCHER - sol + 0.1, 0.26, P.noir, { x, y: (PLANCHER + sol) / 2 - 0.1, z });
+        if (DX) a.piece(new THREE.BoxGeometry(0.28, PLANCHER - sol + 0.1, 0.28, 1, 6, 1), P.boisFonce, { x, y: (PLANCHER + sol) / 2 - 0.1, z, parSommet: PILOTIS });
+        else a.boite(0.26, PLANCHER - sol + 0.1, 0.26, P.noir, { x, y: (PLANCHER + sol) / 2 - 0.1, z });
       }
     }
   }
@@ -225,7 +238,7 @@ export function construire(ctx) {
     const r = dy ? 0.04 : 0; // (sa poutre un peu en retrait de celle de l'autre galerie)
     a.boite(x1 - x0 - r, 0.24, z1 - z0 - r, P.vermillon, { x: cx, y: PLANCHER + h + 0.05 + dy, z: cz })
       .boite(x1 - x0 - 0.3 - r, 0.06, z1 - z0 - 0.3 - r, P.blanc, { x: cx, y: PLANCHER + h + 0.2 + dy, z: cz, trait: false })
-      .pignon(L + 1.2, 1.1, l + 1.6, P.toit, { ry, x: cx, y: PLANCHER + h + 0.22 + dy, z: cz })
+      .pignon(L + 1.2, 1.1, l + 1.6, ECORCE, { ry, x: cx, y: PLANCHER + h + 0.22 + dy, z: cz })
       .boite(selonX ? L + 1.3 : 0.32, 0.24, selonX ? 0.32 : L + 1.3, P.toitBord, { x: cx, y: PLANCHER + h + 1.34 + dy, z: cz });
     const n = Math.round(L / 2.4);
     for (let i = 1; i < n; i += 2) {
@@ -278,7 +291,7 @@ export function construire(ctx) {
     poteaux(a, HARAIDEN, 3.0, { pas: 3 });
     gardeCorps(a, [[6, -8, 6, -4], [-6, -8, -6, -4]]);
     a.boite(12.2, 0.3, 8.2, P.vermillon, { y: PLANCHER + 3.05, z: -8 })
-      .toitJapon(15, 11, 3.2, 0.3, { y: PLANCHER + 3.2, z: -8, releve: 0.6, rangs: 20, epaisseur: 0.2, murs: { l: 6.1, p: 4.1, y: 0, c: P.vermillon } })
+      .toitJapon(15, 11, 3.2, 0.3, { y: PLANCHER + 3.2, z: -8, releve: 0.6, rangs: 20, epaisseur: 0.2, ...TOITS, murs: { l: 6.1, p: 4.1, y: 0, c: P.vermillon } })
       .boite(7.5, 0.4, 0.5, P.toitBord, { y: PLANCHER + 6.4, z: -8 });
     // la boîte à offrandes (saisen-bako), ses lattes, et la grosse cloche au bout de sa corde
     a.boite(2.2, 0.75, 0.9, P.boisFonce, { y: PLANCHER + 0.37, z: -4.75 });
@@ -305,7 +318,7 @@ export function construire(ctx) {
       }
     }
     a.boite(lx + 0.3, 0.3, lz + 0.3, P.vermillon, { x: cx, y: PLANCHER + h + 0.05, z: cz })
-      .toitJapon(toit[0], toit[1], toit[2], 0.25, { x: cx, y: PLANCHER + h + 0.2, z: cz, releve: 0.6, rangs: 20, epaisseur: 0.2, murs: { l: lx / 2 + 0.15, p: lz / 2 + 0.15, y: 0, c: P.vermillon } })
+      .toitJapon(toit[0], toit[1], toit[2], 0.25, { x: cx, y: PLANCHER + h + 0.2, z: cz, releve: 0.6, rangs: 20, epaisseur: 0.2, ...TOITS, murs: { l: lx / 2 + 0.15, p: lz / 2 + 0.15, y: 0, c: P.vermillon } })
       .boite(toit[0] * 0.5, 0.42, 0.5, P.toitBord, { x: cx, y: PLANCHER + h + 0.2 + toit[2], z: cz });
     poser(a.fin(0, peinture), 0, 0, { y: 0 });
     monde.bloc(x0, x1, z0, z1, PLANCHER - 3, PLANCHER + h + 0.2);
@@ -334,7 +347,7 @@ export function construire(ctx) {
       const x = s * 7.4, z = -15;
       for (const [dx, dz] of [[-1.2, -1.6], [1.2, -1.6], [-1.2, 1.6], [1.2, 1.6]]) a.boite(0.22, 2.4, 0.22, P.vermillon, { x: x + dx, y: PLANCHER + 1.2, z: z + dz });
       a.boite(2.8, 0.2, 3.6, P.vermillon, { x, y: PLANCHER + 2.45, z })
-        .toitJapon(4.2, 5, 1.4, 0.25, { x, y: PLANCHER + 2.5, z, releve: 0.3, rangs: 10, epaisseur: 0.12, murs: { l: 1.38, p: 1.78, y: 0.05, c: P.vermillon } });
+        .toitJapon(4.2, 5, 1.4, 0.25, { x, y: PLANCHER + 2.5, z, releve: 0.3, rangs: 10, epaisseur: 0.12, ...TOITS, murs: { l: 1.38, p: 1.78, y: 0.05, c: P.vermillon } });
       monde.toit(x - 2.1, x + 2.1, z - 2.5, z + 2.5, PLANCHER + 2.3, PLANCHER + 4.1);
     }
     poser(a.fin(0, peinture), 0, 0, { y: 0 });
@@ -436,7 +449,7 @@ export function construire(ctx) {
     for (const sz of [-1, 1]) {
       for (let i = 0; i < N; i++) {
         const za = (sz * i * Wt) / N, zb = (sz * (i + 1) * Wt) / N, ya = pan(za), yb = pan(zb);
-        const c = i % 2 ? P.toit : P.toitClair;
+        const c = DX ? P.ecorce : i % 2 ? P.toit : P.toitClair;
         quad([[x - Lt, ya, z + za], [x + Lt, ya, z + za], [x + Lt, yb, z + zb], [x - Lt, yb, z + zb]], [0, 1, sz * 0.4], c);
         quad([[x - Lt, ya - ep, z + za], [x + Lt, ya - ep, z + za], [x + Lt, yb - ep, z + zb], [x - Lt, yb - ep, z + zb]], [0, -1, 0], P.toitBord);
         for (const sx of [-1, 1]) quad([[x + sx * Lt, ya, z + za], [x + sx * Lt, yb, z + zb], [x + sx * Lt, yb - ep, z + zb], [x + sx * Lt, ya - ep, z + za]], [sx, 0, 0], P.toitBord);
@@ -630,7 +643,14 @@ export function construire(ctx) {
       const z = -8.6 + Math.sin(x * 0.35) * 0.5 + (hasard(x, 3) - 0.5) * 0.6;
       a.ruban([[x, terrain(x, z) + 0.05, z], [x + 0.8, terrain(x + 0.8, z + 0.2) + 0.05, z + 0.2], [x + 1.4, terrain(x + 1.4, z - 0.1) + 0.05, z - 0.1]], 0.1, P.algue);
     }
-    for (let i = 0; i < 90; i++) {
+    // (V4 : des galets ronds et chauds, couchés, en petits groupes le long de la laisse de mer ; des éclats gris anguleux semés partout)
+    if (DX) for (let g = 0; g < 26; g++) {
+      const gx = 15 + hasard(g, 1) * 46, gz = -9.5 + hasard(g, 2) ** 1.6 * 12, n = 1 + Math.floor(hasard(g, 5) * 5);
+      for (let i = 0; i < n; i++) {
+        const an = i * 2.4 + g, d = i ? 0.22 + 0.12 * i : 0, x = gx + Math.cos(an) * d, z = gz + Math.sin(an) * d, rr = (i ? 0.05 : 0.1) + 0.08 * hasard(g, i + 3);
+        a.boule(rr, ['#b9aa94', '#a59a8c', '#cbbda4', '#97908a'][Math.floor(hasard(i, g) * 4) % 4], { x, y: terrain(x, z) + rr * 0.18, z, sx: 1.25, sy: 0.55, ry: an, trait: false }, 1);
+      }
+    } else for (let i = 0; i < 90; i++) {
       const x = 15 + hasard(i, 1) * 46, z = -11 + hasard(i, 2) * 14;
       a.rocher(x, terrain(x, z) + 0.03, z, 0.07 + hasard(i, 3) * 0.15, P.pierreFonce);
     }
@@ -1266,7 +1286,26 @@ export function construire(ctx) {
     }
     poser(a.fin(0, peinture), 0, 0, { y: 0, ombre: false });
   }
-  {
+  if (DX) {
+    // (V4 : la côte d'Hiroshima en trois plans, du vert bleuté au bleu pâle ; chacun plus clair vers l'eau, où la brume se pose, et ses éperons à peine plus sombres. Deux
+    // découpes de la même couleur se fondaient en une seule masse pâle)
+    const a = atelier();
+    for (const [z, hMax, graine, bas, haut, ombre] of [[-640, 62, 5, '#8fc3c9', '#4f9b9a', '#3f8a90'], [-860, 128, 1, '#96cbdc', '#4c9cb8', '#3f8dad'], [-1130, 215, 2, '#a5d5ea', '#59abd4', '#4c9fcb']]) {
+      const crete = (x) => hMax * Math.max(0.06, 0.5 + 0.27 * Math.sin(x * 0.0041 + graine) + 0.19 * Math.sin(x * 0.0113 + graine * 3) * Math.sin(x * 0.0027) + 0.035 * Math.sin(x * 0.043 + graine) + 0.02 * Math.sin(x * 0.097));
+      const tri = [], N = 5, pt = (x, j) => [x, -28 + (crete(x) + 28) * (j / N), z];
+      for (let x = -2600; x < 2600; x += 26) for (let j = 0; j < N; j++) tri.push(pt(x, j), pt(x + 26, j), pt(x + 26, j + 1), pt(x, j), pt(x + 26, j + 1), pt(x, j + 1));
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(tri.flat(), 3));
+      const C = [bas, haut, ombre].map((c) => new THREE.Color(c)), t = new THREE.Color();
+      a.piece(g, P.montagneLoin, { trait: false, nuance: 0, parSommet: (x, y) => {
+        const v = Math.max(0, y) / hMax, e = 0.5 + 0.5 * Math.sin(x * 0.031 + y * 0.045 + graine * 2) * Math.sin(x * 0.0127 - y * 0.02);
+        t.copy(C[0]).lerp(C[1], lisse(0.0, 0.55, v)).lerp(C[2], 0.75 * e * lisse(0.1, 0.5, v));
+        const h = `#${t.getHexString()}`;
+        return [h, h, 0];
+      } });
+    }
+    poser(a.fin(0, false), 0, 0, { y: 0, ombre: false });
+  } else {
     const a = atelier();
     for (const [z, base, hMax, graine] of [[-760, -8, 120, 1], [-1050, -8, 190, 2]]) {
       const tri = [];
@@ -1493,7 +1532,7 @@ export function construire(ctx) {
     aspectSol: (x, z, h) => aspectSol(P, x, z, h),
     rive: -9, // les lignes d'eau suivent la rive de la plage (z)
     etendue: { x0: -320, x1: 320, z0: -320, z1: 140, pas: 4, fin: { x0: -70, x1: 75, z0: -100, z1: 60, pas: 1 } },
-    eau: { x0: -600, x1: 600, z0: -1400, z1: 30 },
+    eau: { x0: -600, x1: 600, z0: -1400, z1: 30 }, refletTorii: [TORII.x, TORII.z, TORII.ecart],
     nappe: 0.13, // (le temps vivant : la vague monte sur la plage de 13 cm, un mètre et demi de sable ; vivant-glsl.js, sableRive)
     // la brise de mer, qui pousse vers la terre (le sud) ; le milan noir tourne au-dessus de la baie, la
     // bouscarle chante dans les arbres de la colline

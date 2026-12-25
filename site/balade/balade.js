@@ -712,6 +712,33 @@ function planEauFin(e, niveau) {
 }
 
 /**
+ * (V4, le style doux) Les reflets sur la mer, rompus par les rides : ce qui sort de l'eau juste derrière le point (la carte des contacts : les pilotis, la barque)
+ * y laisse des traits sombres ; les piliers du grand torii (lieu.refletTorii : [x, z, demi-écart]), calculés dans leur plan, sans dessiner la scène une seconde fois.
+ */
+const REFLETS_CASSES = `
+          vec2 vue = vMonde.xz - cameraPosition.xz;
+          float loinV = length(vue);
+          vue /= max(loinV, 1e-3);
+          // (des tirets couchés, qui glissent avec l'eau)
+          float tirets = bruitE(vec2(dot(vMonde.xz, vec2(-vue.y, vue.x)) * 0.8 + n.x * 2.0, dot(vMonde.xz, vue) * 2.6 - temps * 0.35)).x;
+          if (zoneContact.w > 0.5 && loinV < 46.0) {
+            float dr = min(distContact(vMonde.xz + vue * 0.7), min(distContact(vMonde.xz + vue * 1.5), distContact(vMonde.xz + vue * 2.4)));
+            float k = (1.0 - smoothstep(0.02, 0.2, dr)) * smoothstep(0.34, 0.6, tirets) * (1.0 - smoothstep(26.0, 46.0, loinV)) * smoothstep(0.05, 0.2, vProf);
+            c = mix(c, c * vec3(0.42, 0.5, 0.56), 0.6 * k);
+            a = max(a, 0.72 * k);
+          }
+          if (refletTorii.z > 0.0) {
+            vec3 rt = reflect(normalize(vMonde - cameraPosition), normalize(vec3(n.x * 0.35, 1.0, n.z * 0.35)));
+            float st = (refletTorii.y - vMonde.z) / (abs(rt.z) < 1e-4 ? 1e-4 : rt.z), X = abs(vMonde.x + rt.x * st - refletTorii.x), Y = rt.y * st;
+            // (ses deux piliers seulement : plus près de l'œil, les poutres du haut ne faisaient que des taches roses éparses)
+            if (st > 0.0 && Y > 0.0 && Y < 10.0) {
+              float k = (1.0 - smoothstep(0.62, 0.74 + 0.04 * Y, abs(X - refletTorii.w))) * smoothstep(0.3, 0.6, tirets + 0.12 - 0.02 * Y) * 0.72 * (1.0 - smoothstep(2.0, 10.0, Y));
+              c = mix(c, mix(vec3(0.62, 0.13, 0.07), vec3(0.5, 0.13, 0.05), nuit), k);
+              a = max(a, 0.9 * k);
+            }
+          }`;
+
+/**
  * L'eau : claire sur l'estran (on voit le fond), plus bleue au large ; des lignes d'eau parallèles à la rive (comme la
  * houle de la carte). Refaite le 2026-10-24 (« améliorer les graphismes ») : de petites rides qui bougent, le ciel qui
  * s'y reflète d'autant plus qu'on la regarde de biais, des éclats de soleil nets (avant : des cases de 25 cm qui
@@ -739,6 +766,7 @@ function creerEau(lieu, P, lampes, ciel) {
       ecume: { value: new THREE.Color(P.ecume) }, temps: { value: 0 }, rive: { value: lieu.rive ?? 0 },
       centre: { value: new THREE.Vector3(...(lieu.centreRive || [0, 0]), lieu.centreRive ? 1 : 0) }, nuit: { value: 0 },
       zoneContact: { value: new THREE.Vector4(0, 0, 1, 0) }, tailleContact: { value: new THREE.Vector2(1, 1) },
+      ...(DOUX ? { refletTorii: { value: lieu.refletTorii ? new THREE.Vector4(lieu.refletTorii[0], lieu.refletTorii[1], 1, lieu.refletTorii[2]) : new THREE.Vector4() } } : {}),
     }]),
     vertexShader: `
       attribute float profondeur;
@@ -759,6 +787,7 @@ function creerEau(lieu, P, lampes, ciel) {
       uniform sampler2D contact;
       uniform vec4 zoneContact;
       uniform vec2 tailleContact;
+      ${DOUX ? 'uniform vec4 refletTorii;' : ''}
       varying float vProf;
       varying vec3 vMonde;
       #include <fog_pars_fragment>
@@ -774,6 +803,10 @@ function creerEau(lieu, P, lampes, ciel) {
       void main() {
         float t = smoothstep(0.05, fond, vProf);
         vec3 c = mix(clair, profond, t);
+        #ifdef EAU_ETOILES
+          // (V4 : au large, là où le fond disparaît, l'eau prend un bleu plus franc, par bandes au bord rompu)
+          c = mix(c, profond * vec3(0.72, 0.86, 1.14), smoothstep(1.7, 3.1, vProf + 1.1 * (bruitE(vMonde.xz * vec2(0.013, 0.05)).x - 0.5)) * 0.85);
+        #endif
         vec3 lampe = c * lumiereLampes(vMonde, vec3(0.0, 1.0, 0.0));
         float a = mix(0.42, 0.88, smoothstep(0.0, 0.45, vProf));
         // des lignes d'eau parallèles à la rive (ou en anneaux autour d'une île), qui avancent doucement
@@ -813,6 +846,9 @@ function creerEau(lieu, P, lampes, ciel) {
           c *= 1.0 - 0.2 * smoothstep(0.82, 1.0, vh) * zone * houle;
           mousse = max(mousse, max(crete, trainee * 0.85) * zone * houle);
         }
+        #ifdef EAU_ETOILES
+        ${REFLETS_CASSES}
+        #endif
         c = mix(c, ecume * mix(1.0, 0.32, nuit), mousse);
         a = max(a, mousse * 0.92);
         // (les lampes de la rive, la lanterne de la barque : leur lumière sur l'eau)
