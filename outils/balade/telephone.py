@@ -3,9 +3,9 @@
 glisse les mesures dans la page au moment de l'envoyer au téléphone. Les résultats reviennent tout seuls sur le PC (outils/balade/essais-telephone/, hors de git).
   python outils/balade/telephone.py                 donne l'adresse à ouvrir sur le téléphone ; Ctrl + C pour arrêter
   python outils/balade/telephone.py --bilan         le tableau de tout ce qui est revenu
-  [--port 8150] [--ref AUTRE/site]                  la version de comparaison (par défaut la V3, .claude/worktrees/balade-v3/site, si elle est là)
+  [--port 8150] [--ref AUTRE/site]                  la version de comparaison (par défaut la V3.1, .claude/worktrees/balade-v3.1/site, si elle est là)
   [--ici]                                           ce PC seulement (pour essayer l'outil : le téléphone ne le verrait pas)
-Trois essais : l'ouverture (première visite puis retour, V3 puis V3.1, tout s'enchaîne), dix minutes de marche automatique (toujours le même chemin, celui de parcours.py),
+Trois essais : l'ouverture (première visite puis retour, l'ancienne version puis celle d'ici, tout s'enchaîne), dix minutes de marche automatique (toujours le même chemin, celui de parcours.py),
 la marche libre. En haut de l'écran : images par seconde, 95e et 99e centiles, part des images de plus de 33,3 ms, pauses de plus de 100 ms, points vraiment dessinés.
 « Première visite » : des adresses neuves et le décor gardé effacé ; seul three.js (pris sur un autre site) peut rester en mémoire d'une fois sur l'autre."""
 import gzip, hashlib, json, mimetypes, re, socket, sys, threading, time
@@ -15,9 +15,10 @@ sys.stdout.reconfigure(encoding='utf-8'); mimetypes.add_type('text/javascript', 
 ARGS = sys.argv[1:]; opt = lambda n, d=None: ARGS[ARGS.index(n) + 1] if n in ARGS else d
 if '--help' in ARGS or '-h' in ARGS: sys.exit(__doc__)
 ICI = Path(__file__).resolve().parent; RACINE = ICI.parents[1]; SORTIE = ICI / 'essais-telephone'; PORT = int(opt('--port', '8150'))
-AUTRE = Path(opt('--ref')) if opt('--ref') else RACINE.parent / 'balade-v3' / 'site'
-SITES = {'v31': RACINE / 'site'} | ({'v3': AUTRE} if (AUTRE / 'balade/index.html').is_file() else {})
-NOMS = {'v31': 'V3.1', 'v3': 'V3'}; GENRES = {'ouverture': 'première visite', 'retour': 'retour', 'marche': 'marche seule', 'libre': 'marche libre'}
+AUTRE = Path(opt('--ref')) if opt('--ref') else RACINE.parent / 'balade-v3.1' / 'site'
+SITES = {'ici': RACINE / 'site'} | ({'avant': AUTRE} if (AUTRE / 'balade/index.html').is_file() and AUTRE.resolve() != (RACINE / 'site').resolve() else {})
+nom = lambda site: (site.resolve().parent.name.split('balade-')[1].upper() if 'balade-' in site.resolve().parent.name else site.resolve().parent.name)  # (le dossier balade-v4 : « V4 »)
+NOMS = {'ici': nom(RACINE / 'site'), 'avant': nom(AUTRE), 'v31': 'V3.1', 'v3': 'V3'}; GENRES = {'ouverture': 'première visite', 'retour': 'retour', 'marche': 'marche seule', 'libre': 'marche libre'}
 morceau = lambda fichier, nom: re.search(nom + r' = """(.*?)"""', (ICI / fichier).read_text(encoding='utf-8'), re.S).group(1)
 MESURE = r"""(() => {
   const Q = new URLSearchParams(location.search), genre = Q.get('mesure'); if (!genre) return;
@@ -92,7 +93,7 @@ def appareil(q):
 def ligne(q):
     s = lambda v: '–' if v is None else f'{v / 1000:.1f} s'; r = q.get('total') or (q['tranches'][-1] if q['tranches'] else q.get('dix')); T = q['tranches']
     etat = 'fini' if q['fini'] else f"interrompu après {len(T)} min"; evolution = f"{T[0]['ips']} → {T[-1]['ips']}" if len(T) > 1 else '–'
-    return [time.strftime('%d/%m %H:%M', time.localtime(q['numero'] / 1000)), appareil(q), NOMS.get(q['version'], q['version']), q['lieu'], 'visiteurs' if q['style'] == 'encre' else 'doux', q['qualite'], GENRES.get(q['genre'], q['genre']), etat, s(q['pret']), s(q['marche'])] + ([str(r[k]) for k in ('ips', 'p95', 'p99', 'plus33', 'pauses', 'points')] if r else ['–'] * 6) + [evolution, q['chaleur'] or '–', str(len(q['erreurs']))]
+    return [time.strftime('%d/%m %H:%M', time.localtime(q['numero'] / 1000)), appareil(q), q.get('site') or NOMS.get(q['version'], q['version']), q['lieu'], 'visiteurs' if q['style'] == 'encre' else 'doux', q['qualite'], GENRES.get(q['genre'], q['genre']), etat, s(q['pret']), s(q['marche'])] + ([str(r[k]) for k in ('ips', 'p95', 'p99', 'plus33', 'pauses', 'points')] if r else ['–'] * 6) + [evolution, q['chaleur'] or '–', str(len(q['erreurs']))]
 TITRES = ['Quand', 'Appareil', 'Version', 'Lieu', 'Style', 'Qualité', 'Essai', 'État', 'Ouvert', '1er pas', 'Images/s', '95e (ms)', '99e (ms)', '> 33,3 ms (%)', 'Pauses > 100 ms', 'Points dessinés', 'Images/s, 1re → dernière minute', 'Au dos', 'Erreurs']
 ACCUEIL = r"""<!DOCTYPE html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Essai de la balade</title>
 <style>body{font:17px/1.45 system-ui;margin:0;padding:18px;color:#1d2a36;background:#f5f1e8}h1{font-size:22px;margin:0 0 4px}label{display:block;margin:12px 0 4px;font-weight:600}select,button{font:inherit;width:100%;padding:13px;border-radius:10px;border:1px solid #b9b2a2;background:#fff}button{margin-top:12px;border:0;background:#1f4e6b;color:#fff;font-weight:600}button.b{background:#fff;color:#1f4e6b;border:1px solid #1f4e6b}small{color:#5c6670}table{border-collapse:collapse;font-size:12px;margin-top:8px}td,th{border:1px solid #cfc8b8;padding:4px 6px;white-space:nowrap}div.t{overflow-x:auto}</style>
@@ -109,7 +110,7 @@ for (const b of document.querySelectorAll('button')) b.onclick = async () => {
   const n = Date.now().toString(36), e = b.dataset.e;
   try { localStorage.setItem('modeDev', $('style').value === 'doux' ? 'oui' : 'non'); } catch {}
   if (e === 'ouverture') await new Promise((r) => { try { const q = indexedDB.deleteDatabase('balade-chantier'); q.onsuccess = q.onerror = q.onblocked = r; setTimeout(r, 1500); } catch { r(); } });
-  const S = e === 'ouverture' ? VERSIONS.flatMap((v) => [adresse(v, n, '&mesure=ouverture'), adresse(v, n, '&mesure=retour')]) : [adresse('v31', 'essai', e === 'jouer' ? '' : '&mesure=' + e)];
+  const S = e === 'ouverture' ? VERSIONS.flatMap((v) => [adresse(v, n, '&mesure=ouverture'), adresse(v, n, '&mesure=retour')]) : [adresse('ici', 'essai', e === 'jouer' ? '' : '&mesure=' + e)];
   const u = S.shift(); localStorage.setItem('essaiSuite', JSON.stringify(S)); location.href = u;
 };
 </script>"""
@@ -123,9 +124,9 @@ class S(BaseHTTPRequestHandler):
     def do_GET(self):
         c = self.path.split('?')[0].lstrip('/')
         if not c:
-            lieux = re.findall(r'^  (\w+): \{', (SITES['v31'] / 'balade/lieux-infos.js').read_text(encoding='utf-8'), re.M); premiers = ['beppu', 'tsubosaka', 'gokayama', 'itsukushima']; lieux = premiers + [l for l in lieux if l not in premiers]
+            lieux = re.findall(r'^  (\w+): \{', (SITES['ici'] / 'balade/lieux-infos.js').read_text(encoding='utf-8'), re.M); premiers = ['beppu', 'tsubosaka', 'gokayama', 'itsukushima']; lieux = premiers + [l for l in lieux if l not in premiers]
             t = '<table><tr>' + ''.join(f'<th>{x}</th>' for x in TITRES) + '</tr>' + ''.join('<tr>' + ''.join('<td>' + x.replace('&', '&amp;').replace('<', '&lt;') + '</td>' for x in ligne(q)) + '</tr>' for q in lire()[::-1]) + '</table>'
-            return self.rendre(200, ACCUEIL.replace('LIEUX', ''.join(f'<option>{l}</option>' for l in lieux)).replace('TABLEAU', t).replace('AVEC', json.dumps([v for v in ('v3', 'v31') if v in SITES])).encode('utf-8'), Cache_Control='no-store')
+            return self.rendre(200, ACCUEIL.replace('LIEUX', ''.join(f'<option>{l}</option>' for l in lieux)).replace('TABLEAU', t).replace('AVEC', json.dumps([v for v in ('avant', 'ici') if v in SITES])).encode('utf-8'), Cache_Control='no-store')
         v, _, reste = c.partition('/'); v = v.split('-')[0]; reste = reste + 'index.html' if reste == '' or reste.endswith('/') else reste; q = corps(v, reste) if v in SITES else None
         if not q: return self.rendre(404)
         b, gz, tag = q; garder = dict(ETag=tag, Cache_Control='max-age=600', Last_Modified='Tue, 01 Dec 2026 08:00:00 GMT')
@@ -134,9 +135,9 @@ class S(BaseHTTPRequestHandler):
     def do_POST(self):
         n = int(self.headers.get('Content-Length') or 0)
         if self.path != '/mesures' or not 0 < n < 200000: return self.rendre(400)
-        try: q = json.loads(self.rfile.read(n)); q['numero'] = int(q['numero']); ligne(q)
+        try: q = json.loads(self.rfile.read(n)); q['numero'] = int(q['numero']); q['site'] = NOMS.get(q['version'], q['version']); ligne(q)
         except Exception: return self.rendre(400)
-        SORTIE.mkdir(exist_ok=True); nom = '-'.join(re.sub(r'\W', '', str(q[k])) for k in ('numero', 'version', 'lieu', 'style', 'genre')); (SORTIE / f'{nom[:90]}.json').write_text(json.dumps(q, ensure_ascii=False, indent=1), encoding='utf-8')
+        SORTIE.mkdir(exist_ok=True); nom = '-'.join(re.sub(r'\W', '', str(q[k])) for k in ('numero', 'site', 'lieu', 'style', 'genre')); (SORTIE / f'{nom[:90]}.json').write_text(json.dumps(q, ensure_ascii=False, indent=1), encoding='utf-8')
         self.rendre(204)
         if DITS.get(q['numero']) != ligne(q): DITS[q['numero']] = ligne(q); print('  '.join(ligne(q)), flush=True)
 def bilan():

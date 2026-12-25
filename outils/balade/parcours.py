@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """La fluidité pendant une vraie promenade (la refonte graphique, 2026-12-22) : le voyageur suit tout seul un chemin (marche, course, arrêts, tours de
 caméra) entre des endroits du lieu, toujours le même ; on note chaque image. Un téléphone (390 × 844, ×2, processeur ÷ 4), la vraie carte graphique de ce PC.
-    python -X utf8 -u outils/balade/parcours.py nagoro,tsubosaka [--duree 60] [--passes 3] [--styles doux] [--cpu 4] [--port 8127] [--json sortie.json] [--profil]
+    python -X utf8 -u outils/balade/parcours.py nagoro,tsubosaka [--duree 60] [--passes 3] [--styles doux] [--cpu 4] [--port 8127] [--json sortie.json] [--profil] [--essai "heure=10&meteo=clair&graine=7&qualite=eleve"]
     --avant : chaque passe deux fois, à tour de rôle : le dernier commit, puis les fichiers d'ici (la comparaison reste juste même si le PC fait autre chose).
     --profil : les fonctions qui coûtent le plus de temps de processeur (leur temps propre), à la fin de chaque passe.
 Par passe : images par seconde (médiane), temps entre deux images (médiane, p95, le pire), temps de processeur par image, part des images de plus de 33,3 ms, pauses de plus de 100 ms, blocages (le jeu lui-même
@@ -69,7 +69,7 @@ with sync_playwright() as pw:
                 if version == 'avant':
                     for f, corps in AVANT.items(): ctx.route('**/' + f[len('site/'):] + '*', servir(corps))
                 p.on('pageerror', lambda e: print('ERREUR page :', e))
-                u = f'http://localhost:{PORT}/balade/?lieu={lieu}&perso=fille&langue=fr&compagnon=kon&style={style}'
+                u = f'http://localhost:{PORT}/balade/?lieu={lieu}&perso=fille&langue=fr&compagnon=kon&style={style}' + ('&' + opt('--essai') if opt('--essai') else '')
                 p.goto(u); p.evaluate("localStorage.clear(); localStorage.setItem('modeDev', 'oui'); localStorage.setItem('baladeYakushima', 'oui')"); p.goto(u)
                 p.wait_for_function('window.__pret === true', timeout=60000)
                 for _ in range(60):

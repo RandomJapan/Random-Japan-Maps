@@ -1108,7 +1108,7 @@ export function ateliers(THREE, repeindre = null, matieres = null, sortes = null
       /**
        * La cime d'un conifère du style doux (V4, 2026-12-25) : des masses de branches bombées qui se recouvrent, chacune un peu décalée, penchée et tournée,
        * ses rameaux de longueurs inégales, les plus longs retombant davantage. (Avant : cinq jupes creusées, toutes d'aplomb : des parapluies empilés.)
-       * pres : à moins de 26 m, un anneau de plus et des bouts ronds (56 triangles par masse) ; sinon 21. Les deux dessins ont les mêmes masses : rien ne saute
+       * pres : à moins de 26 m, un anneau de plus et des bouts en pointe ronde (63 triangles par masse) ; sinon 21. Les deux dessins ont les mêmes masses : rien ne saute
        * quand on passe de l'un à l'autre. o : loin (quatre masses), de et a (la première et la dernière masse, en part de h), l0 et l1 (leurs rayons, en part de h),
        * e0 et e1 (leurs épaisseurs, en part de h), masses (leur nombre), vert, vertFonce. Toute la cime est une seule pièce : une forêt se construit plus vite.
        */
@@ -1129,8 +1129,8 @@ export function ateliers(THREE, repeindre = null, matieres = null, sortes = null
             const B0 = pli(k), B3 = pli(k + 1);
             if (pres) {
               const M0 = [point(tour + k * pas, r * 0.52, hh * 0.36), 0.84], M1 = [point(tour + (k + 1) * pas, r * 0.52, hh * 0.36), 0.84], C = [point(tour + (k + 0.5) * pas, r * 0.72 * long[k], hh * 0.3), 1.02];
-              const B1 = bout(k, 0.34), B2 = bout(k, 0.66);
-              poser(ap, M0, C, ap, C, M1, M0, B0, B1, M0, B1, C, C, B1, B2, C, B2, M1, M1, B2, B3, fond, B3, B0);
+              const B1 = bout(k, 0.29, 0.97), P = bout(k, 0.5, 1.09), B2 = bout(k, 0.71, 0.97);
+              poser(ap, M0, C, ap, C, M1, M0, B0, B1, M0, B1, C, C, B1, P, C, P, B2, C, B2, M1, M1, B2, B3, fond, B3, B0);
             } else { const B = bout(k, 0.5, 1.02); poser(ap, B0, B, ap, B, B3, fond, B3, B0); }
           }
         }

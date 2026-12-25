@@ -473,6 +473,10 @@ const REFLETS_DECOR = `#include <aomap_fragment>
     vec3 Ls = directionalLights[0].direction, Lc = directionalLights[0].color;
     float m = floor(vMatiere + 0.5);
     float brille = m == ${MATIERES.laque}.0 ? 1.0 : m == ${MATIERES.tole}.0 ? 0.7 : m == ${MATIERES.tuiles}.0 ? 0.3 : 0.0;
+    #ifdef STYLE_DOUX
+      // (V4 : le cuivre vert-de-gris des toits est presque mat ; aussi brillant que la laque, le bord des toits de Yakushima devenait un trait crème)
+      if (m == ${MATIERES.laque}.0 && diffuseColor.g > diffuseColor.r) brille = 0.22;
+    #endif
     if (brille > 0.0) {
       float sp = pow(max(dot(geometryNormal, normalize(Ls + geometryViewDir)), 0.0), m == ${MATIERES.tuiles}.0 ? 20.0 : 56.0);
       totalEmissiveRadiance += Lc * brille * 0.2 * smoothstep(0.4, 0.62, sp);
