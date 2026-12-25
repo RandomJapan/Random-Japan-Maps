@@ -823,6 +823,8 @@ export function placerTouffes(lieu, carte, style) {
   };
   const hasard = (i, j, k) => { const v = Math.sin(i * 127.1 + j * 311.7 + k * 74.7) * 43758.5453; return v - Math.floor(v); };
   const CARRE = 24, cases = new Map(), c = new THREE.Color();
+  // (un bruit lisse : 0 à 1, une bosse par unité)
+  const vague = (x, y) => { const i = Math.floor(x), j = Math.floor(y), l = (t) => t * t * (3 - 2 * t), u = l(x - i), v = l(y - j); return (hasard(i, j, 11) * (1 - u) + hasard(i + 1, j, 11) * u) * (1 - v) + (hasard(i, j + 1, 11) * (1 - u) + hasard(i + 1, j + 1, 11) * u) * v; };
   for (let j = 0; j < carte.nz; j++) {
     for (let i = 0; i < carte.nx; i++) {
       const [teinte, m] = carte.lire(i, j);
@@ -833,7 +835,10 @@ export function placerTouffes(lieu, carte, style) {
       // (le style doux, style.lisere : au contraire, l'herbe d'une pelouse est plus drue à son bord, où ses touffes débordent un peu sur le
       // chemin : le liseré feuillu des pelouses, sur les captures du propriétaire ; plus d'une case de bord sur deux en a une)
       const lisere = bord && bordure && m === MATIERES.herbe;
-      if (hasard(i, j, 1) > (lisere ? bordure : m === MATIERES.herbe ? 0.2 : 0.14) || (bord && !lisere)) continue;
+      // (le style doux, la V4 : les touffes de la pelouse poussent par bouquets, un tous les quatre mètres environ, et laissent entre eux l'herbe rase ; semées partout pareil,
+      // elles la criblaient. Pas plus nombreuses : la même part en tout)
+      const bouquet = herbeDouce && m === MATIERES.herbe ? 0.62 * Math.max(0, vague(i * carte.pas / 4.2, j * carte.pas / 4.2) - 0.52) / 0.48 + 0.035 : 0.2;
+      if (hasard(i, j, 1) > (lisere ? bordure : m === MATIERES.herbe ? bouquet : 0.14) || (bord && !lisere)) continue;
       const x = carte.x0 + (i + hasard(i, j, 2) - 0.5) * carte.pas, z = carte.z0 + (j + hasard(i, j, 3) - 0.5) * carte.pas;
       if (!libre(x, z)) continue;
       const cle = `${Math.floor(x / CARRE)},${Math.floor(z / CARRE)}`;

@@ -156,9 +156,10 @@ const DOUX = {
   trait: null,
   // l'herbe du sol et ses touffes : leur vert, quel qu'il soit dans le lieu, tiré vers le vert clair et jaune des captures (au soleil #94c343
   // à #a6c64d ; celle du style « encre » : #61a838). Ce par quoi on multiplie sa couleur : rouge, vert, bleu
-  herbe: [1.75, 1.16, 1.25],
+  // (la V4, 2026-12-25 : elle virait au vert fluo, #78c635 ; un peu plus de jaune et moins de vert pur : #95c545, la planche de la V4)
+  herbe: [2.3, 1.17, 1.9],
   // (ses touffes en 3D : d'un vert plus frais et un peu plus sombre que ce sol clair, où elles se détachent)
-  touffes: [1.2, 1.12, 0.95],
+  touffes: [1.72, 1.14, 1.2],
   // (et le liseré des pelouses : la part des cases du bord de l'herbe, au demi-mètre, qui portent une touffe ; ailleurs, une sur cinq)
   lisere: 0.6,
   // la verdure à l'ombre : ce que la lumière du ciel (celle qui reste à l'ombre) donne à l'herbe et aux feuillages — moins de rouge, un peu
@@ -166,16 +167,17 @@ const DOUX = {
   // au lieu d'un vert olive
   verdure: [0.6, 1.0, 1.15],
   // le bitume tire vers le gris violet, la terre battue vers le beige rosé
-  solTeinte: { route: [0.92, 0.86, 1.05], terre: [1.12, 0.94, 0.9], neige: [1.12, 1.11, 1.12] },
+  solTeinte: { route: [0.95, 0.92, 1.01], terre: [1.12, 0.94, 0.9], neige: [1.12, 1.11, 1.12] },
   // le ciel d'un lieu qui n'a pas le sien : bien bleu, clair à l'horizon
   ciel: { haut: '#3a97f0', horizon: '#d8effc' },
   // l'ombre du soleil, bleu-violet (OMBRE_BLEUE) : franche au sol, plus légère sur les murs, les toits et les choses (les pièces, sans soleil, restent chaudes)
-  ombre: { sol: [0.6, 0.72, 1.3], decor: [0.8, 0.86, 1.16] },
+  // (la V4 : moins bleue ; sur le sable et les dalles, un bleu vif se lisait comme une tache d'encre)
+  ombre: { sol: [0.84, 0.82, 1.16], decor: [0.88, 0.89, 1.1] },
   // la rampe d'éclairage (rampe : l'ombre, la lumière, où le passage commence et finit, de 0 dos au soleil à 1 face à lui)
   rampe: { decor: [0.5, 1, 0.3, 0.72], perso: [0.62, 1, 0.36, 0.6] },
   // creux : l'ombre au creux des choses (passeFinale) ; halo : ce qui est clair au soleil déborde un peu (le seuil et la force, jour puis nuit)
   rendu: {
-    flou: { debut: 90, fin: 260, force: 0.85 }, saturation: 1.3, vignette: 0.08,
+    flou: { debut: 90, fin: 260, force: 0.85 }, saturation: 1.24, vignette: 0.08,
     // un contour fin autour des personnages et des animaux (la teinte dont il assombrit, sa force ; plus rien au-delà de fin mètres)
     contour: { teinte: [0.3, 0.2, 0.34], force: 0.85, debut: 14, fin: 34 },
     creux: { rayon: 0.85, force: 4, teinte: [0.42, 0.48, 0.62] }, halo: { seuil: [0.78, 0.55], force: [0.42, 0.82] },
@@ -358,8 +360,14 @@ export const SAISONS_GLSL = `
     if (abs(s - 12.0) < 0.5) {
       // la forêt persistante (les houppiers serrés des pentes, les palmes) : au printemps, des cerisiers sauvages
       // (yamazakura) çà et là ; à l'automne, quelques taches dorées ; l'hiver, vert sombre sous la neige
+      // (la V4, style doux : un sur seize, pas un sur cinq ; de loin, sans tronc ni branches, ces boules roses flottaient sur la colline comme de gros pétales)
       float b = graine;
-      vec3 pr = b < 0.2 ? mix(vec3(1.0, 0.82, 0.86), vec3(1.0, 0.95, 0.96), tirage) * (0.75 + 0.5 * l) : c * vec3(1.0, 1.12, 0.84) + vec3(0.03, 0.05, 0.0);
+      #ifdef STYLE_DOUX
+        float sauvages = 0.06;
+      #else
+        float sauvages = 0.2;
+      #endif
+      vec3 pr = b < sauvages ? mix(vec3(1.0, 0.82, 0.86), vec3(1.0, 0.95, 0.96), tirage) * (0.75 + 0.5 * l) : c * vec3(1.0, 1.12, 0.84) + vec3(0.03, 0.05, 0.0);
       vec3 au = b < 0.28 ? (b < 0.12 ? vec3(0.92, 0.48, 0.18) : vec3(0.93, 0.72, 0.25)) * (0.62 + 0.75 * l) : c * vec3(1.04, 0.98, 0.8);
       vec3 hi = c * vec3(0.8, 0.88, 0.86);
       return c + (pr - c) * saisons.x + (au - c) * saisons.y + (hi - c) * saisons.z;
@@ -667,7 +675,7 @@ const FEUILLES_GLSL = `
   float enFleur() {
     float s = floor(vSaison.x + 0.5);
     if (s > 20.5) s -= 20.0;
-    bool fleur = abs(s - 3.0) < 0.5 || (abs(s - 1.0) < 0.5 && vSaison.y < 0.5) || (abs(s - 12.0) < 0.5 && vSaison.y < 0.2);
+    bool fleur = abs(s - 3.0) < 0.5 || (abs(s - 1.0) < 0.5 && vSaison.y < 0.5) || (abs(s - 12.0) < 0.5 && vSaison.y < 0.06);
     return fleur ? saisons.x : 0.0;
   }
   // les trois tons (2026-12-22, la refonte) : la lumière douce (le dessus, le côté du soleil), décalée par le dessin de la couche, puis coupée net : le bord entre
@@ -702,8 +710,10 @@ const FEUILLES_GLSL = `
       float haut = smoothstep(0.42 - a, 0.42 + a, q), bas = 1.0 - smoothstep(-0.12 - a, -0.12 + a, q);
       // (le dessin des feuilles, adouci dans chaque ton)
       vec3 grain = mix(vec3(1.0), t.rgb * 2.0, 0.4);
-      vec3 vert = base * mix(mix(vec3(1.0), vec3(0.5, 0.72, 0.86), bas), vec3(1.5, 1.24, 0.72), haut) * grain;
-      vec3 fleur = base * mix(mix(vec3(1.1, 0.5, 0.86), vec3(0.92, 0.27, 0.62), bas), vec3(1.22, 1.12, 1.2), haut) * mix(vec3(1.0), t.rgb * 2.0, 0.3);
+      // (la V4 : moins de bleu au milieu et en haut ; les arbres au soleil viraient à la menthe)
+      vec3 vert = base * mix(mix(vec3(1.02, 1.0, 0.76), vec3(0.5, 0.74, 0.74), bas), vec3(1.52, 1.22, 0.5), haut) * grain;
+      // (la V4 : le ton du milieu plus tendre, celui de l'ombre moins violet : un cerisier est presque blanc, il ne vire au rose que dans ses creux)
+      vec3 fleur = base * mix(mix(vec3(1.14, 0.7, 0.96), vec3(1.0, 0.4, 0.7), bas), vec3(1.24, 1.17, 1.22), haut) * mix(vec3(1.0), t.rgb * 2.0, 0.34);
       c = mix(vert, mix(t.rgb, fleur, t.a), fl);
       if (sapin < 0.5) {
         // (les creux du dessin, entre deux grappes de pétales ou deux rosettes de feuilles, s'ouvrent les premiers : il reste des bords ronds)
@@ -772,12 +782,19 @@ const CARTE_SOL_GLSL = `
   uniform highp sampler2D carteSol;
   uniform vec4 zoneSol; // x0, z0, pas, 1 si la carte existe
   uniform vec2 tailleSol;
+  #ifdef STYLE_DOUX
+    float bordSol = 1.0, presHerbe = 0.0; // (la V4 : 0,5 au bord d'une matière, 1 un quart de mètre plus loin ; de l'herbe à côté ?)
+  #endif
   bool lireCarteSol(vec2 xz, out vec3 couleur, out float couche) {
     if (zoneSol.w < 0.5) return false;
     vec2 st = (xz - zoneSol.xy) / zoneSol.z;
     if (st.x < 0.0 || st.y < 0.0 || st.x > tailleSol.x - 1.0 || st.y > tailleSol.y - 1.0) return false;
     st += (vec2(bruitLisse(xz * 0.7), bruitLisse(xz * 0.7 + 17.3)) - 0.5) * 0.9
+    #ifdef STYLE_DOUX
+      + (vec2(bruitLisse(xz * 9.0 + 5.1), bruitLisse(xz * 9.0 + 9.7)) - 0.5) * 0.24;
+    #else
       + (vec2(bruitLisse(xz * 6.0 + 5.1), bruitLisse(xz * 6.0 + 9.7)) - 0.5) * 0.45;
+    #endif
     ivec2 i0 = clamp(ivec2(floor(st)), ivec2(0), ivec2(tailleSol) - 2);
     vec2 f = clamp(st - vec2(i0), 0.0, 1.0);
     vec4 a = texelFetch(carteSol, i0, 0), b = texelFetch(carteSol, i0 + ivec2(1, 0), 0);
@@ -792,6 +809,10 @@ const CARTE_SOL_GLSL = `
     if (poids.y > meilleur) { meilleur = poids.y; couche = m.y; }
     if (poids.z > meilleur) { meilleur = poids.z; couche = m.z; }
     if (poids.w > meilleur) { meilleur = poids.w; couche = m.w; }
+    #ifdef STYLE_DOUX
+      bordSol = meilleur;
+      presHerbe = max(max(step(abs(m.x - ${MATIERES.herbe}.0), 0.5), step(abs(m.y - ${MATIERES.herbe}.0), 0.5)), max(step(abs(m.z - ${MATIERES.herbe}.0), 0.5), step(abs(m.w - ${MATIERES.herbe}.0), 0.5)));
+    #endif
     w *= step(abs(m - couche), vec4(0.5));
     couleur = (a.rgb * w.x + b.rgb * w.y + c.rgb * w.z + d.rgb * w.w) / max(meilleur, 0.001);
     return true;
@@ -1164,7 +1185,7 @@ export function matieresStyle(THREE, style, { anisotropie = 4, vivant = false, d
     eclairerParLampes(s, lampes);
     const li = vivant ? 'lueurIci' : 'lueur';
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying float vMatiere;\nvarying float vLueur;\nvarying vec3 vLisse;\nvarying vec3 vSaison;\nvarying vec2 vPan;\nuniform float lueur;${COUPE_GLSL}${PEINDRE_GLSL}${SAISONS_GLSL}${ABRI_GLSL}${doux ? `\nvarying vec3 vRepos;\n${FEUILLES_GLSL}${ARETES_GLSL}` : ''}${serres ? BARREAUX_GLSL : ''}${vivant ? GROUPES_GLSL + DECOR_MOUILLE_GLSL : ''}`)
+      .replace('#include <common>', `#include <common>${doux ? '\n#define STYLE_DOUX' : ''}\nvarying float vMatiere;\nvarying float vLueur;\nvarying vec3 vLisse;\nvarying vec3 vSaison;\nvarying vec2 vPan;\nuniform float lueur;${COUPE_GLSL}${PEINDRE_GLSL}${SAISONS_GLSL}${ABRI_GLSL}${doux ? `\nvarying vec3 vRepos;\n${FEUILLES_GLSL}${ARETES_GLSL}` : ''}${serres ? BARREAUX_GLSL : ''}${vivant ? GROUPES_GLSL + DECOR_MOUILLE_GLSL : ''}`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>${doux ? '\nif (dot(areteVue, areteVue) > 0.0) normal = normalize(normal + (viewMatrix * vec4(areteVue, 0.0)).xyz);' : ''}`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         // (les croisillons des shōji, la nuit : de loin, ils prennent un peu de la lumière du papier, la fenêtre devient
@@ -1288,7 +1309,10 @@ export function matieresStyle(THREE, style, { anisotropie = 4, vivant = false, d
           if (couche == ${MATIERES.neige}.0) diffuseColor.rgb = min(diffuseColor.rgb, vec3(0.8, 0.84, 0.93));` : ''}
           ${style.verdure ? 'coucheSol = couche;' : ''}
           // de grandes taches plus ou moins claires : la texture ne se voit pas se répéter
-          diffuseColor.rgb *= 0.94 + 0.12 * bruitLisse(vMonde.xz * 0.13);
+          ${doux ? `float tache = bruitLisse(vMonde.xz * 0.13);
+          // (la V4 : une pelouse a ses coins jaunis de soleil et ses coins frais ; et une épaisseur : son bord s'éclaire, et son ombre tombe sur le chemin)
+          if (couche == ${MATIERES.herbe}.0) diffuseColor.rgb *= mix(vec3(0.82, 0.95, 0.92), vec3(1.16, 1.05, 0.98), tache) * mix(vec3(1.14, 1.09, 1.0), vec3(1.0), smoothstep(0.52, 0.72, bordSol));
+          else diffuseColor.rgb *= (0.94 + 0.12 * tache) * mix(1.0, 0.66, presHerbe * (1.0 - smoothstep(0.5, 0.74, bordSol)));` : 'diffuseColor.rgb *= 0.94 + 0.12 * bruitLisse(vMonde.xz * 0.13);'}
           // (la normale lissée du terrain, pas celle de chaque triangle : pas de facettes)
           vec3 nl = normalize(vMondeN);
           vec3 peint = peindreSol(diffuseColor.rgb, couche, vMonde, nl);

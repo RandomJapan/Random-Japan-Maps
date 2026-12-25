@@ -429,9 +429,10 @@ const COUCHES_DOUX = {
       for (let i = 0; i < q; i++) {
         if (h() < 0.22) continue;
         const cx = (i + 0.5 + (h() - 0.5) * 0.8) * N / q, cy = (j + 0.5 + (h() - 0.5) * 0.8) * N / q, t0 = h() * 6.283, n = 3 + Math.floor(h() * 3);
+        // (la V4 : des brins plus longs et plus clairs que la pelouse, leur pied à peine sombre ; en étoiles sombres, ils la criblaient de points)
         for (let k = 0; k < n; k++) {
-          const t = t0 + (k - (n - 1) / 2) * 0.5 + (h() - 0.5) * 0.2;
-          f.lame(cx, cy, 9 + h() * 7, 1.7 + h() * 0.8, t, (x, y, couv, s) => f.mul(x, y, [0.8 + 0.4 * s, 0.84 + 0.34 * s, 0.82 + 0.2 * s], couv * 0.9));
+          const t = t0 + (k - (n - 1) / 2) * 0.42 + (h() - 0.5) * 0.2;
+          f.lame(cx, cy, 12 + h() * 9, 2 + h() * 0.9, t, (x, y, couv, s) => f.mul(x, y, [0.9 + 0.3 * s, 0.92 + 0.22 * s, 0.9 + 0.06 * s], couv * 0.85));
         }
       }
     }
@@ -449,6 +450,75 @@ const COUCHES_DOUX = {
       }
     }
   },
+  // (la V4, 2026-12-25 : le bois, les tuiles, la pierre, le chaume et la roche du style doux ; ceux du style « encre », faits pour un trait noir, gardaient des veines en
+  // nouilles, des points et des rangs noirs)
+  // le bois : un fil presque droit, des bandes à peine plus claires ou plus foncées, de rares nœuds en amande
+  bois(f) {
+    // (tout ce qui s'étire le long du fil est une onde entière, ou rien : une demi-case se verrait à chaque répétition)
+    const g = f.grille(4), g2 = f.grille(8), h = f.hasard, n = 16, fil = Array.from({ length: n }, () => h());
+    f.partout((x, y) => {
+      const u = (x / N) * n + g(x, 0) * 0.9 + 0.35 * Math.sin((y / N + g(x, 64)) * 6.2832), i = ((Math.floor(u) % n) + n) % n, v = u - Math.floor(u), suite = fil[(i + 1) % n], k = v * v * (3 - 2 * v);
+      return (0.9 + 0.2 * (fil[i] * (1 - k) + suite * k)) * (1 + (g2(x, 0) - 0.5) * 0.05 + (g(x, y) - 0.5) * 0.05);
+    });
+    for (let i = 0; i < 20; i++) {
+      const x = h() * N, y = h() * N, l = 40 + h() * 90, k = h() < 0.7 ? 0.84 : 1.12;
+      f.trait(x, y, x + (h() - 0.5) * 5, y + l, 1.1, (px, py, couv, t) => f.mul(px, py, k, couv * Math.sin(t * 3.1416)));
+    }
+    for (let i = 0; i < 2; i++) { const x = h() * N, y = h() * N; for (const [q, k] of [[9, 0.94], [6, 0.9], [3, 0.74]]) f.ellipse(x, y, q * 0.42, q * 1.5, 0, (px, py, couv) => f.mul(px, py, k, couv)); }
+  },
+  // les tuiles : des rouleaux bien ronds (l'arête au soleil claire et bleutée, le creux sombre), chaque tuile un rien plus claire ou plus foncée que sa voisine
+  tuiles(f) {
+    const L = N / 4, g = f.grille(4), tons = Array.from({ length: 16 }, () => 0.93 + f.hasard() * 0.14);
+    f.partout((x, y) => {
+      const c = Math.floor(x / L), u = (x % L) / L, ton = tons[Math.floor(y / L) * 4 + c] * (1 + (g(x, y) - 0.5) * 0.06);
+      if (u < 0.5) { const r = u / 0.5, rond = Math.sin(r * Math.PI), eclat = Math.exp(-((r - 0.38) ** 2) / 0.02) * 0.2, v = ton * (0.68 + 0.42 * rond + eclat); return [v * 0.98, v, v * (1.04 + 0.08 * eclat)]; }
+      const v = ton * (0.6 + 0.2 * Math.sin(((u - 0.5) / 0.5) * Math.PI)); return [v * 0.97, v, v * 1.06];
+    });
+  },
+  // la pierre : de larges nuances, à peine de grain, quelques éclats clairs
+  pierre(f) {
+    marbrer(f, 0.075, 0.014, 4);
+    const h = f.hasard, g = f.grille(8);
+    for (let i = 0; i < 16; i++) f.disque(h() * N, h() * N, 5 + h() * 13, (px, py, couv) => f.mul(px, py, h() < 0.5 ? [1.05, 1.04, 1.01] : [0.95, 0.96, 0.98], couv * (0.25 + 0.5 * g(px, py))));
+    for (let i = 0; i < 26; i++) { const x = h() * N, y = h() * N, t = h() * 6.28, l = 3 + h() * 6; f.trait(x, y, x + Math.cos(t) * l, y + Math.sin(t) * l, 1.2, (px, py, couv) => f.mul(px, py, h() < 0.6 ? 0.9 : 1.1, couv * 0.7)); }
+  },
+  // le chaume : de longues mèches de paille le long de la pente, dorées ou brunes, sur un fond calme ; plus de rangs noirs en travers ni de taches vertes
+  chaume(f) {
+    const g = f.grille(8), g2 = f.grille(4), h = f.hasard;
+    f.partout((x, y) => (0.94 + (g2(x, y) - 0.5) * 0.12) * (1 + (g(x, 0) - 0.5) * 0.12));
+    for (let i = 0; i < 1500; i++) {
+      const x = h() * N, y = h() * N, l = 26 + h() * 44, k = 0.82 + h() * 0.36, penche = (h() - 0.5) * 7, chaud = 0.96 + h() * 0.08;
+      f.trait(x, y, x + penche, y + l, 1.4 + h() * 1.1, (px, py, couv, t) => f.mul(px, py, [k * chaud, k, k / chaud], couv * 0.6 * Math.min(1, 4 * t, 5 * (1 - t))));
+    }
+    // (des mèches entières, qui finissent en pointe : ce qu'on lit encore à dix mètres)
+    for (let i = 0; i < 34; i++) {
+      const x = h() * N, y = h() * N, L = 40 + h() * 34, t = Math.PI / 2 + (h() - 0.5) * 0.22, clair = h() < 0.55 ? 1.13 : 0.87;
+      f.lame(x + 1.4, y + 2, L, 6 + h() * 3, t, (px, py, couv, s) => f.mul(px, py, 0.88, couv * 0.5 * s));
+      f.lame(x, y, L, 5 + h() * 3, t, (px, py, couv, s) => f.mul(px, py, clair, couv * 0.55 * Math.min(1, 3 * s)));
+    }
+  },
+  // la roche : des strates larges, leur arête claire dessus, une ombre douce dessous ; plus de traits noirs
+  roche(f) {
+    const g = f.grille(4), g2 = f.grille(8), h = f.hasard, tons = Array.from({ length: 12 }, () => 0.9 + h() * 0.18);
+    f.partout((x, y) => {
+      const s = (y / N) * 6 + g(x, y) * 1.5 + 0.12 * Math.sin((x / N) * Math.PI * 6), v = s - Math.floor(s), i = ((Math.floor(s) % 6) + 6) % 6;
+      return tons[i] * (1 + (g2(x, y) - 0.5) * 0.16) * (v < 0.1 ? 0.78 + 1.4 * v : v < 0.24 ? 1.1 : v > 0.78 ? 1 - 0.7 * (v - 0.78) : 1);
+    });
+    for (let i = 0; i < 10; i++) {
+      let x = h() * N, y = h() * N;
+      for (let s = 0; s < 3; s++) { const x1 = x + (h() - 0.5) * 12, y1 = y + 8 + h() * 10; f.trait(x, y, x1, y1, 1.4, (px, py, couv) => f.mul(px, py, 0.86, couv * 0.8)); x = x1; y = y1; }
+    }
+  },
+  // les dalles : chacune sa teinte, un peu chaude ou un peu froide ; des joints doux
+  dalles(f) {
+    const h = f.hasard, rangs = 6, cols = 4, H = N / rangs, L = N / cols, g = f.grille(8);
+    const teintes = Array.from({ length: rangs * cols }, () => { const v = 0.88 + h() * 0.2, c = (h() - 0.5) * 0.05; return [v * (1 + c), v, v * (1 - c)]; });
+    f.partout((x, y) => {
+      const r = Math.floor(y / H), xx = (x + (r % 2) * L * 0.5) % N, c = Math.floor(xx / L), u = xx - c * L, v = y - r * H;
+      const bord = Math.min(u, v, L - u, H - v), k = (1 + (g(x, y) - 0.5) * 0.1) * (bord < 1.3 ? 0.68 : u < 4 || v < 4 ? 1.08 : bord < 4 ? 0.92 : 1);
+      return teintes[r * cols + c].map((t) => t * k);
+    });
+  },
   // la terre d'un chemin : unie, de larges taches douces, de rares petits cailloux ronds (plus le semis de cailloux serrés d'avant, qui la criblait de trous)
   terre(f) {
     marbrer(f, 0.07, 0.02, 4);
@@ -461,7 +531,8 @@ const COUCHES_DOUX = {
   fleurs(f) {
     const h = f.hasard;
     f.partout(() => [0.62, 0.6, 0.63]);
-    for (const [q, R, clair] of [[8, 19, 0.84], [8, 16, 1.02], [7, 14, 1.2]]) {
+    // (la V4 : des grappes d'un tiers plus petites, et sept fleurs entières de la taille d'une main ; il n'y en avait que deux, grandes comme une assiette)
+    for (const [q, R, clair] of [[11, 14, 0.86], [11, 12, 1.02], [9, 11, 1.18]]) {
       for (let j = 0; j < q; j++) for (let i = 0; i < q; i++) {
         const cx = (i + 0.5 + (h() - 0.5) * 0.9) * N / q, cy = (j + 0.5 + (h() - 0.5) * 0.9) * N / q, r = R * (0.8 + h() * 0.35), t0 = h() * 6.283, ton = clair * (0.95 + h() * 0.1);
         for (const [d, v] of [[2.2, 0.8], [0, 1]]) {
@@ -473,7 +544,7 @@ const COUCHES_DOUX = {
       }
     }
     const blanc = lineaire('#fff4f8'), rose = lineaire('#ffc4dc'), coeur = lineaire('#ffd447');
-    for (const [fx, fy, r] of [[58, 70, 13], [186, 176, 11.5]]) {
+    for (const [fx, fy, r] of [[58, 70, 6.6], [186, 176, 6], [130, 30, 5.6], [22, 200, 6.2], [214, 82, 5.8], [112, 142, 6.4], [84, 236, 5.6]]) {
       const t0 = h() * 6.283;
       for (let k = 0; k < 5; k++) f.disque(fx + Math.cos(t0 + k * 1.2566) * r + 1, fy + Math.sin(t0 + k * 1.2566) * r + 1.6, r * 0.7 + 1.4, (x, y, couv) => f.mul(x, y, 0.72, couv * 0.7));
       for (let k = 0; k < 5; k++) f.disque(fx + Math.cos(t0 + k * 1.2566) * r, fy + Math.sin(t0 + k * 1.2566) * r, r * 0.7, (x, y, couv) => f.poser(x, y, blanc, couv));
@@ -487,9 +558,10 @@ const COUCHES_DOUX = {
     const h = f.hasard, g = f.grille(4);
     f.partout((x, y) => { const v = 0.6 + (g(x, y) - 0.5) * 0.14; return [v * 0.86, v, v * 1.1]; });
     const rosette = (cx, cy, R, clair) => {
-      const n = 7 + Math.floor(h() * 3), t0 = h() * 6.283;
+      // (la V4 : moins de feuilles, plus larges ; en étoiles à neuf pointes, elles hérissaient les arbres)
+      const n = 5 + Math.floor(h() * 3), t0 = h() * 6.283;
       for (let k = 0; k < n; k++) {
-        const t = t0 + (k / n) * 6.283 + (h() - 0.5) * 0.35, L = R * (0.8 + h() * 0.35), l = L * (0.21 + h() * 0.06), ton = clair * (0.92 + h() * 0.16);
+        const t = t0 + (k / n) * 6.283 + (h() - 0.5) * 0.45, L = R * (0.78 + h() * 0.32), l = L * (0.3 + h() * 0.07), ton = clair * (0.92 + h() * 0.16);
         f.lame(cx + 1.2, cy + 1.7, L, l + 1.3, t, (x, y, couv) => f.mul(x, y, [0.78, 0.85, 0.93], couv * 0.6));
         f.lame(cx, cy, L, l, t, (x, y, couv, s, w) => {
           const v = ton * (1.2 - 0.32 * s) * (1 - 0.14 * w * w) * (Math.abs(w) < 0.14 ? 1.07 : 1);
