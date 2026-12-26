@@ -397,7 +397,12 @@ export const SAISONS_GLSL = `
     vec3 cerisierA = arbre < 0.4 ? vec3(0.86, 0.3, 0.16) : arbre < 0.75 ? vec3(0.93, 0.5, 0.18) : vec3(0.95, 0.7, 0.26);
     cerisierA = mix(cerisierA, vec3(0.8, 0.22, 0.13), step(0.8, tirage) * 0.55);
     vec3 au = s == 1.0 ? teinteA * (0.62 + 0.75 * l) * (0.92 + 0.16 * tirage) : s == 2.0 ? vec3(0.84, 0.17, 0.12) * (0.65 + 0.7 * l) : s == 3.0 ? cerisierA * (0.66 + 0.7 * l) * (0.94 + 0.12 * tirage) : c * vec3(1.18, 0.98, 0.55);
-    vec3 hi = s == 5.0 ? c * vec3(1.05, 0.95, 0.7) : mix(c, vec3(0.55, 0.48, 0.42) * (0.6 + 0.6 * l), 0.7);
+    #ifdef STYLE_DOUX
+      vec3 sec = mix(c, vec3(0.95, 0.66, 0.33) * (0.62 + 0.7 * l), 0.9); // (l'hiver, une herbe sèche, couleur de paille : verte, elle jurait sur la neige)
+    #else
+      vec3 sec = c * vec3(1.05, 0.95, 0.7);
+    #endif
+    vec3 hi = s == 5.0 ? sec : mix(c, vec3(0.55, 0.48, 0.42) * (0.6 + 0.6 * l), 0.7);
     return c + (pr - c) * saisons.x + (au - c) * saisons.y + (hi - c) * saisons.z;
   }
   // (hiver : la force de la neige à cet endroit, saisons.z, moins sous un toit)
@@ -722,6 +727,7 @@ const FEUILLES_GLSL = `
   // Et leur silhouette est festonnée (partVue : ce que le pixel garde ; la matière en fait une couverture des quatre points du pixel, sans escalier) : au ras du bord,
   // là où la touffe fuit le regard, des creux ronds la découpent ; juste avant, un liseré plus sombre la détache de la suivante. Aucun triangle de plus.
   uniform vec3 versSoleil;
+  uniform float fleurDouce; // (lieu.fleurDouce, 0 à 1 : à l'ombre, un cerisier rose pâle ; Gokayama, le grand arbre de l'arrivée, vu à contre-jour, virait au saumon)
   varying vec3 vTouffe;
   float partVue = 1.0, ombreVue = 1.0;
   vec3 feuilles(vec3 base, float couche, vec3 nf) {
@@ -738,11 +744,16 @@ const FEUILLES_GLSL = `
       float L = fl > 0.5 ? ${MATIERES.fleurs}.0 : ${MATIERES.feuilles}.0;
       float e = echelles[int(L)] * (sapin > 0.5 ? 0.6 : 1.0);
       w *= step(vec3(0.03), w);
+      // (au loin, le dessin des feuilles est plus fin que l'écran : passé 150 m, on ne le lit plus, il s'efface dès 90 m ; la montagne de Gokayama, une foule de cimes, 2026-12-26)
+      float loin = smoothstep(90.0, 150.0, distance(vCoupe, cameraPosition));
       vec4 t = vec4(0.0);
-      if (w.y > 0.0) t += w.y * texture(details, vec3(vRepos.xz / e, L));
-      if (w.x > 0.0) t += w.x * texture(details, vec3(vRepos.zy / e, L));
-      if (w.z > 0.0) t += w.z * texture(details, vec3(vRepos.xy / e, L));
-      t /= w.x + w.y + w.z;
+      if (loin < 1.0) {
+        if (w.y > 0.0) t += w.y * texture(details, vec3(vRepos.xz / e, L));
+        if (w.x > 0.0) t += w.x * texture(details, vec3(vRepos.zy / e, L));
+        if (w.z > 0.0) t += w.z * texture(details, vec3(vRepos.xy / e, L));
+        t /= w.x + w.y + w.z;
+      }
+      t = mix(t, vec4(0.5, 0.5, 0.5, 1.0), loin);
       float dessin = dot(t.rgb, vec3(0.6667)) - 1.0;
       float q = 0.5 * nt.y + 0.5 * dot(nt, versSoleil) + dessin * (fl > 0.5 ? 0.95 : 0.6);
       float a = clamp(fwidth(q) * 0.8, 0.03, 0.4);
@@ -752,7 +763,7 @@ const FEUILLES_GLSL = `
       // (la V4 : moins de bleu au milieu et en haut ; les arbres au soleil viraient à la menthe)
       vec3 vert = base * mix(mix(vec3(1.02, 1.0, 0.76), vec3(0.5, 0.74, 0.74), bas), vec3(1.52, 1.22, 0.5), haut) * grain;
       // (la V4 : le ton du milieu plus tendre, celui de l'ombre moins violet : un cerisier est presque blanc, il ne vire au rose que dans ses creux)
-      vec3 fleur = base * mix(mix(vec3(1.14, 0.7, 0.96), vec3(1.0, 0.4, 0.7), bas), vec3(1.24, 1.17, 1.22), haut) * mix(vec3(1.0), t.rgb * 2.0, 0.34);
+      vec3 fleur = base * mix(mix(mix(vec3(1.14, 0.7, 0.96), vec3(1.16, 0.88, 1.1), fleurDouce), mix(vec3(1.0, 0.4, 0.7), vec3(1.04, 0.62, 0.92), fleurDouce), bas), vec3(1.24, 1.17, 1.22), haut) * mix(vec3(1.0), t.rgb * 2.0, 0.34);
       c = mix(vert, mix(t.rgb, fleur, t.a), fl);
       if (sapin < 0.5) {
         // (les creux du dessin, entre deux grappes de pétales ou deux rosettes de feuilles, s'ouvrent les premiers : il reste des bords ronds)
@@ -986,11 +997,18 @@ const SOL_SAISON_GLSL = `
         // (2026-10-25, « au printemps des feuilles de cerisier au sol, en automne des feuilles d'automne par terre » :
         // plus grandes, plus serrées, et sous les arbres le sol prend un peu leur teinte, qu'on voit de loin)
         if (saisons.x > 0.001 && k.g > 0.02) {
+          #ifdef STYLE_DOUX
+            // (ce qu'un pixel couvre de sol, en mètres, dans le sens où il s'étire : en rasant, un pétale de 10 cm passe sous le pixel dès 10 m ; un à un, ils grésillaient, 2026-12-26)
+            float grain = max(length(dFdx(p.xz)), length(dFdy(p.xz)));
+            vec3 net = 1.0 - smoothstep(vec3(0.45), vec3(1.25), vec3(grain) / vec3(0.13, 0.095, 0.07));
+            float v = max(max(net.x * feuilleSol(p.xz, 0.13, k.r * k.g, 2.0, h), net.y * feuilleSol(p.xz + 0.031, 0.095, k.r * k.g * 0.8, 2.0, h2)), net.z * feuilleSol(p.xz + 0.071, 0.07, k.r * k.g * 0.6, 2.0, h3));
+          #else
           float v = max(max(feuilleSol(p.xz, 0.13, k.r * k.g, 2.0, h), feuilleSol(p.xz + 0.031, 0.095, k.r * k.g * 0.8, 2.0, h2)), feuilleSol(p.xz + 0.071, 0.07, k.r * k.g * 0.6, 2.0, h3));
+          #endif
           float teint = 0.45;
           // (STYLE_DOUX : au loin, les pétales trop petits pour l'écran deviennent un voile rose ; un à un, ils grésillaient en points blancs)
           #ifdef STYLE_DOUX
-            float auLoin = smoothstep(14.0, 38.0, distance(p, cameraPosition));
+            float auLoin = max(1.0 - net.y, smoothstep(14.0, 38.0, distance(p, cameraPosition)));
             v *= 1.0 - auLoin;
             teint = mix(0.45, 1.0, auLoin);
             petaleVu = max(v, k.r * k.g * 0.5 * auLoin) * saisons.x;
@@ -1119,7 +1137,7 @@ export function matieresStyle(THREE, style, { anisotropie = 4, vivant = false, d
   // (le style doux : jusqu'à combien de mètres les arêtes sont adoucies, balade.js, qualite.js)
   const aretes = { value: 24 };
   // (le style doux, la refonte du 2026-12-22 : versSoleil, dans le monde, balade.js ; ombreSol3, ombreDecor : ce que garde la lumière du ciel à l'ombre du soleil)
-  const versSoleil = { value: new THREE.Vector3(0.5, 0.7, 0.5) };
+  const versSoleil = { value: new THREE.Vector3(0.5, 0.7, 0.5) }, fleurDouce = { value: 0 };
   // Les ombres du soleil, pour toutes les matières (le sol, le décor, l'herbe, les personnages, les pancartes : la V3, 2026-12-24) :
   // - leur bord : three.js tourne ses cinq lectures d'un pixel à l'autre, au hasard ; ce semis de points se voyait sur les arbres et les murs à contre-jour. Le style
   //   doux les garde toutes dans le même sens : un bord doux et net ;
@@ -1230,7 +1248,7 @@ export function matieresStyle(THREE, style, { anisotropie = 4, vivant = false, d
   corps.onBeforeCompile = (s) => {
     if (doux) ombreLegere(s);
     ombreAttachee(s);
-    Object.assign(s.uniforms, uniformesCoupe(0.6, 0), communs, vent, abri, { lueur, saisons, versSoleil, aretes, focale, motifs });
+    Object.assign(s.uniforms, uniformesCoupe(0.6, 0), communs, vent, abri, { lueur, saisons, versSoleil, fleurDouce, aretes, focale, motifs });
     if (vivant) Object.assign(s.uniforms, { humide: humide.humide, allume });
     s.vertexShader = s.vertexShader
       .replace('#include <common>', `#include <common>\nattribute float matiere;\nattribute vec3 saison;\nattribute vec3 contour;\nuniform vec3 saisons;\nuniform vec3 versSoleil;\nvarying float vMatiere;\nvarying float vLueur;\nvarying vec3 vCoupe;\nvarying vec3 vCoupeN;\nvarying vec3 vLisse;\nvarying vec3 vSaison;\nvarying vec2 vPan;${doux ? '\nattribute float areteA;\nattribute float areteB;\nvarying vec2 vArete;\nvarying vec3 vRepos;\nvarying vec3 vTouffe;' : ''}${serres ? MOTIF_ATTRIBUTS : ''}${VENT_GLSL}${CHUTE_GLSL}`)
@@ -1528,7 +1546,7 @@ export function matieresStyle(THREE, style, { anisotropie = 4, vivant = false, d
     return { materiel: faire(), materielPlie: faire(), ...u };
   };
   return {
-    versSoleil,
+    versSoleil, fleurDouce,
     aretes, focale, motifs,
     corps, corpsPerso, corpsPersoPlie, sol, trait: creerTrait(true, epaisseurs.decor), traitPerso: creerTrait(false, epaisseurs.perso),
     vivant, humide, allume,

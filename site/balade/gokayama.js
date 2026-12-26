@@ -280,10 +280,59 @@ function terrainSansRuisseau(x, z) {
   return sous + (h - sous) * lisse(1.05, 1.2, e.d);
 }
 
-/** Le sol : terrainSansRuisseau, et le lit du ruisseau creusé dedans (sous ses murets, de 0,70 à 0,84 m de sa ligne). */
+/** Le sol : terrainSansRuisseau, et le lit du ruisseau creusé dedans (sous ses murets, de 0,70 à 0,84 m de sa ligne) ; le style doux : et celui du ruisselet. */
 function terrain(x, z) {
   const h = terrainSansRuisseau(x, z), r = versRuisseau(x, z, 0.9);
-  return r ? Math.min(h, r.fond + Math.max(0, h - r.fond) * lisse(0.7, 0.84, r.d)) : h;
+  if (r) return Math.min(h, r.fond + Math.max(0, h - r.fond) * lisse(0.7, 0.84, r.d));
+  const q = RUISSELET && versRuisselet(x, z);
+  return q ? Math.min(h, q.fond + Math.max(0, h - q.fond) * lisse(q.l - 0.1, q.l + 0.75, q.d)) : h;
+}
+
+/**
+ * L'arrivée au village, redessinée pour le style doux (la V4, « les formes de la planche », 2026-12-26 ; le propriétaire : « j'aimerais qu'on aille encore plus loin pour se rapprocher des
+ * rendus des planches ») : sur la planche, on marche entre un ruisseau bordé de pierres, un grand cerisier et deux grandes maisons toutes proches ; ici, le premier pas donnait sur un pré vide.
+ * Deux maisons de plus, fermées, de part et d'autre du chemin (à Ainokura il en reste une vingtaine ; il y en avait onze ici), et un ruisselet qui longe le chemin jusqu'à une petite mare.
+ * Le reste du village ne bouge pas. Les visiteurs (le style « encre ») gardent l'arrivée d'avant : rien de ceci n'existe tant que construire(ctx) ne l'a pas demandé.
+ */
+const MAISONS_DOUCES = [['g10', 12.4, -50, 8, 12, 'est'], ['g11', 30.8, -42, 7, 8.5, 'ouest']];
+const DEPART_DOUX = { x: 31.2, z: -55.2, vers: [18.6, -38.5] };
+// [x, z, demi-largeur de l'eau] : de la source (sous une pierre, près du chemin du minshuku) à la mare, le long du chemin
+const LIGNE_RUISSELET = [[15.7, -35.05, 0.4], [17.6, -37.5, 0.5], [19.9, -39.6, 0.58], [21.7, -42.2, 0.55], [23.9, -44.2, 0.62], [25.4, -46.6, 0.6], [27.6, -48.0, 0.75], [29.6, -49.9, 1.1], [31.4, -51.2, 1.5], [32.9, -52.0, 1.15]];
+let RUISSELET = null;
+function amenagerDoux() {
+  if (RUISSELET) return;
+  MAISONS.push(...MAISONS_DOUCES);
+  const Q = LIGNE_RUISSELET, pts = [], cr = (a, b, c, d, t) => 0.5 * (2 * b + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (-a + 3 * b - 3 * c + d) * t * t * t);
+  for (let k = 0; k < Q.length - 1; k++) {
+    const P4 = [Q[Math.max(0, k - 1)], Q[k], Q[k + 1], Q[Math.min(Q.length - 1, k + 2)]], n = Math.ceil(Math.hypot(Q[k + 1][0] - Q[k][0], Q[k + 1][1] - Q[k][1]) / 0.35);
+    for (let i = 0; i < n; i++) { const [x, z, l] = [0, 1, 2].map((c) => cr(...P4.map((p) => p[c]), i / n)); pts.push({ x, z, l }); }
+  }
+  { const [x, z, l] = Q[Q.length - 1]; pts.push({ x, z, l }); }
+  let s = 0, w = Infinity;
+  pts.forEach((p, i) => {
+    if (i) s += Math.hypot(p.x - pts[i - 1].x, p.z - pts[i - 1].z);
+    p.s = s;
+    const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], l = Math.hypot(b.x - a.x, b.z - a.z) || 1;
+    p.tx = (b.x - a.x) / l; p.tz = (b.z - a.z) / l;
+    // (l'eau : à 16 cm sous la berge la plus basse, et jamais plus haut que l'amont)
+    const e = p.l + 0.7;
+    p.berge = Math.min(terrainSansRuisseau(p.x - p.tz * e, p.z + p.tx * e), terrainSansRuisseau(p.x + p.tz * e, p.z - p.tx * e));
+    p.w = w = Math.min(w, p.berge - 0.16);
+  });
+  const xs = pts.map((p) => p.x), zs = pts.map((p) => p.z);
+  RUISSELET = { pts, x0: Math.min(...xs) - 3, x1: Math.max(...xs) + 3, z0: Math.min(...zs) - 3, z1: Math.max(...zs) + 3 };
+}
+/** Le ruisselet vu de x, z : la distance à sa ligne (d), sa demi-largeur (l), l'eau (w), le fond ; null au-delà de 3 m. */
+function versRuisselet(x, z) {
+  const R = RUISSELET;
+  if (x < R.x0 || x > R.x1 || z < R.z0 || z > R.z1) return null;
+  let best = null;
+  for (let i = 0; i < R.pts.length - 1; i++) {
+    const p = R.pts[i], q = R.pts[i + 1], dx = q.x - p.x, dz = q.z - p.z, f = Math.min(1, Math.max(0, ((x - p.x) * dx + (z - p.z) * dz) / (dx * dx + dz * dz || 1)));
+    const d = Math.hypot(x - p.x - f * dx, z - p.z - f * dz);
+    if (!best || d < best.d) best = { d, l: p.l + (q.l - p.l) * f, w: p.w + (q.w - p.w) * f };
+  }
+  return best.d > 3 ? null : { ...best, fond: best.w - 0.3 };
 }
 
 /**
@@ -455,6 +504,7 @@ export const sortesNuit = (P) => ({ [P.shoji]: 'lumiere', [P.shojiCadre]: 'treil
 export function construire(ctx) {
   const { THREE, atelier, P, peinture } = ctx;
   const DX = !!ctx.perso?.doux;   // (la balade V3, 2026-12-24 : les mèches du chaume, les cadres en saillie, les pierres du socle ; le style doux seulement)
+  if (DX) amenagerDoux();
   const objets = [];
   const monde = creerMonde({ terrain, cadre: dansLeCadre, profond: null, pente: 0.85 });
   const poser = (fin, x, z, o = {}) => objets.push({ fin, x, z, y: o.y ?? terrain(x, z), ry: o.ry || 0, ombre: o.ombre !== false, trait: o.trait !== false });
@@ -494,7 +544,7 @@ export function construire(ctx) {
     return a.piece(g, P.shoji, { ...o, couleurs, trait: false, nuance: 0.02 });
   }
   /** Un mur de planches de bois noirci (l × h × e), en rangs horizontaux de deux teintes. */
-  const planches = (a, l, h, e, o, c1 = P.boisNoir, c2 = '#523d30') => a.piece(new THREE.BoxGeometry(l, h, e, 1, Math.max(1, Math.round(h / 0.24)), 1), c1, { ...o, teinte: (x, y) => (Math.floor(y / 0.24 + 100) % 2 ? c1 : c2) });
+  const planches = (a, l, h, e, o, c1 = DX ? '#6d4a36' : P.boisNoir, c2 = DX ? '#5f402f' : '#523d30') => a.piece(new THREE.BoxGeometry(l, h, e, 1, Math.max(1, Math.round(h / 0.24)), 1), c1, { ...o, teinte: (x, y) => (Math.floor(y / 0.24 + 100) % 2 ? c1 : c2) });
   /** Les pierres d'un socle : des rangs de deux teintes, décalés. */
   const pierres = (x, y, z) => (Math.floor(x / 0.55 + 50) + Math.floor(z / 0.55 + 50) + Math.floor(y / 0.32 + 50)) % 2 ? P.pierre : P.pierreFonce;
 
@@ -574,7 +624,7 @@ export function construire(ctx) {
       const zf = s * l2, tri = new THREE.BufferGeometry();
       const pts = s > 0 ? [-w2 + 0.1, murH, zf, w2 - 0.1, murH, zf, 0, yA, zf] : [w2 - 0.1, murH, zf, -w2 + 0.1, murH, zf, 0, yA, zf];
       tri.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
-      a.piece(tri, P.boisGris, { nuance: 0.06 });
+      a.piece(tri, DX ? '#7a5540' : P.boisGris, { nuance: 0.06 });
       const etages = petite ? [[murH + 0.9, 0.55]] : [[murH + 1.0, 1.0], [murH + 2.75, 0.85], [murH + 4.3, 0.7]];
       for (const [y, h] of etages) {
         const lw = largeurA(y + h / 2 + 0.15) * 1.55;
@@ -585,7 +635,7 @@ export function construire(ctx) {
         // l'auvent sous la fenêtre (des planches en pente) et la poutre
         const la = largeurA(y - h / 2 - 0.12) * 2;
         a.boite(la, 0.16, 0.14, '#3e2f25', { y: y - h / 2 - 0.12, z: zf + s * 0.07 })
-          .boite(la * 0.96, 0.05, 0.62, P.boisGris, { y: y - h / 2 - 0.02, z: zf + s * 0.36, rx: s * 0.42 });
+          .boite(la * 0.96, 0.05, 0.62, DX ? '#8a6248' : P.boisGris, { y: y - h / 2 - 0.02, z: zf + s * 0.36, rx: s * 0.42 });
       }
     }
     // le grand toit : deux pans de chaume (des blocs épais posés à 60°), leurs morceaux plus ou moins neufs ; leurs
@@ -622,7 +672,7 @@ export function construire(ctx) {
       // (la V4 : le damier des morceaux refaits se lisait de partout. Une seule paille, dont la couleur change lentement : un âge par grande travée, du bord au faîte, un peu plus
       // sombre et plus humide vers le bas ; la tranche et le dessous, bruns)
       const age = (z) => { const v = (z / Lr + 0.5) * (petite ? 1.5 : 3) + graine * 1.7, i = Math.floor(v), f = lisse(0.3, 0.7, v - i); return hasard(i * 3.1 + s, graine) * (1 - f) + hasard((i + 1) * 3.1 + s, graine) * f; };
-      const paille = (x, y, z) => ['#94764a', '#d3b17c', Math.min(1, Math.max(0, 0.42 + 0.5 * (age(z) - 0.5) + 0.14 * Math.sin(z * 0.7 + y * 1.1 + graine))), 0.94 + 0.1 * lisse(0, 0.7, (y - yE) / (yR - yE))];
+      const paille = (x, y, z) => ['#a87f45', '#e4bd78', Math.min(1, Math.max(0, 0.42 + 0.5 * (age(z) - 0.5) + 0.14 * Math.sin(z * 0.7 + y * 1.1 + graine))), 0.94 + 0.1 * lisse(0, 0.7, (y - yE) / (yR - yE))];
       if (DX) {
         // (le bloc est une grille : entre deux points, il est droit ; on lit sa hauteur sur ses cases, sinon les mèches y entraient par endroits)
         const lire = (x, z, y0) => {
@@ -645,10 +695,13 @@ export function construire(ctx) {
       for (let j = 1; j < 7; j++) { T(F(0, 0), F(0, j), F(0, j + 1)); T(F(nz, 0), F(nz, j + 1), F(nz, j)); }
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
-      a.piece(g, P.chaume, { ombres: omb, parSommet: () => ['#b39260', '#b39260', 0] });
+      a.piece(g, P.chaume, { ombres: omb, parSommet: () => ['#c39a58', '#c39a58', 0] });
+      // (2026-12-26, les formes de la planche : de gros rouleaux de paille à cheval sur le faîte, qui le tiennent ; de loin, sa silhouette bosselée ; c'étaient deux perches et des bâtons croisés)
+      const nr = Math.max(3, Math.round(Lr / 1.55)), arc = [[-1.12, -0.62], [-0.97, 0.06], [-0.62, 0.48], [0, 0.66], [0.62, 0.48], [0.97, 0.06], [1.12, -0.62]];
+      for (let i = 0; i < nr; i++) { const f = nr > 1 ? i / (nr - 1) : 0.5, z = (f - 0.5) * (Lr - 0.3), e = 1 + 0.05 * Math.sin(i * 2.7 + graine), lev = 0.1 * lisse(0.6, 1, Math.abs(2 * f - 1)); a.tube(arc.map(([x, y]) => [x * e, yR + 0.02 + y * e + lev, z]), petite ? 0.2 : 0.27, i % 2 ? '#d0a663' : '#bd9250', { trait: false }); }
     } else a.boite(1.5, 0.75, Lr + 0.1, P.chaumeFonce, { y: yR + 0.12 });
-    for (const s of [-1, 1]) a.cylindre(0.08, 0.08, Lr + 0.2, 6, '#6a5240', { x: s * 0.42, y: yR + 0.52, rx: PI / 2 });
-    for (let z = -Lr / 2 + 0.6; z < Lr / 2 - 0.3; z += 1.5) {
+    if (!DX) for (const s of [-1, 1]) a.cylindre(0.08, 0.08, Lr + 0.2, 6, '#6a5240', { x: s * 0.42, y: yR + 0.52, rx: PI / 2 });
+    if (!DX) for (let z = -Lr / 2 + 0.6; z < Lr / 2 - 0.3; z += 1.5) {
       for (const s of [-1, 1]) a.baton([s * 0.62, yR + 0.25, z], [-s * 0.15, yR + 0.95, z], 0.035, '#5a4436', 4);
     }
     return { w2, l2, yE, yR, socle, murH, sP, xPorte: sP * (w2 + 0.7) };
@@ -2431,6 +2484,7 @@ export function construire(ctx) {
       return y;
     };
     for (const [x, z, h, sorte] of [[-3, -42, 7, 'c'], [30, -40, 6.5, 'c'], [-36, -32, 7, 'c'], [16, -16, 6, 'e'], [-6, 26, 6.5, 'c'], [26, 62, 7, 'c'], [-20, 64, 6, 'e'], [42, 8, 6, 'k'], [-30, 30, 5.5, 'k'], [-48, 26, 6.5, 'c'], [38, -48, 5.5, 'e'], [52, 20, 6, 'c'], [-12, 6, 5, 'e']]) {
+      if (DX && x === 30) continue; // (la maison g11 y est ; un grand cerisier l'attend au bord du chemin, plus bas)
       const s = { c: 'houppierCerisier', e: 'houppierErable', k: 'houppier' }[sorte];
       const y = feuillu(x, z, h, s, sorte === 'e' ? ['#6fa84a', '#5f9a40'] : [P.feuillage, P.herbeFonce, '#6aa34a']);
       // (les kakis, déjà orange, au bout des branches du plaqueminier)
@@ -2443,6 +2497,7 @@ export function construire(ctx) {
     const a = atelier();
     // (des haies qui débordaient sur les chemins : raccourcies ou reculées le 2026-10-24)
     for (const [x0, z0, x1, z1] of [[-12, -21, -2.6, -17.0], [8.7, 36, 7.7, 30], [-24.3, 41.06, -12, 41.5], [20, -36, 24, -44]]) {
+      if (DX && z1 === -44) continue; // (là passe le ruisselet)
       const n = Math.round(Math.hypot(x1 - x0, z1 - z0) / 1.3);
       for (let k = 0; k <= n; k++) {
         const x = x0 + ((x1 - x0) * k) / n, z = z0 + ((z1 - z0) * k) / n, r = 0.5 + hasard(x, z) * 0.25;
@@ -2462,6 +2517,8 @@ export function construire(ctx) {
   // (là-bas, il ne faisait plus qu'un pixel). C'est ce qui paie les arbres plus détaillés près du village.
   const FORET = new Map();
   const foret = (x, z) => {
+    // (le style doux : seize parts, près et loin. En quatre quarts, la forêt lointaine était dessinée presque en entier quand on n'en voyait qu'une tranche ; 2026-12-26)
+    if (DX) { const k = Math.floor(((Math.atan2(x, z) + PI) / (2 * PI)) * 16) % 16 + (Math.hypot(x, z) > 130 ? 16 : 0); if (!FORET.has(k)) FORET.set(k, atelier()); return FORET.get(k); }
     const s8 = Math.floor(((Math.atan2(x, z) + PI) / (2 * PI)) * 8) % 8, k = Math.hypot(x, z) > 130 ? 8 + (s8 >> 1) : s8;
     if (!FORET.has(k)) FORET.set(k, atelier());
     return FORET.get(k);
@@ -2519,10 +2576,45 @@ export function construire(ctx) {
         continue;
       }
       const pres = r < rT + 40;
+      // (le style doux : sur le versant, un arbre sur trois seulement, parmi les cimes rondes du couvert, plus bas ; la suite des tirages reste la même)
+      if (DX && !pres && hasard(x * 0.37, z * 0.53) > 0.34) { if (tire() < 0.62 - 0.2 * d) { tire(); tire(); } else { tire(); tire(); tire(); tire(); } continue; }
       if (tire() < 0.62 - 0.2 * d) cedre(x, z, 9 + tire() * 9, loin, tire() * 3, pres);
       else {
         const h = 6 + tire() * 5, c = [0, 1, 2].map(() => [P.feuillage, P.jungle, P.herbeFonce][Math.floor(tire() * 3)]);
         feuillu(x, z, h, loin, c, !loin && r < 140, pres);
+      }
+    }
+    // le couvert du versant (le style doux, 2026-12-26) : sur la planche, la montagne est une foule de cimes rondes et claires, avec des bandes de cèdres ; ici, des arbres épars sur une pente
+    // brune. Des cimes toutes simples (20 à 80 triangles), posées à intervalles égaux le long de la pente : elles coûtent moins que les arbres qu'elles remplacent
+    if (DX) {
+      const vertes = ['#5a9c40', '#74b04a', '#4a8a3c', '#8bbf50', '#659f43'], cime = (x, y, z, rr, pres) => {
+        const n = bruitDoux(x + 90, z - 40, 34), t = hasard(x * 0.7, z * 1.1), a = foret(x, z);
+        if (n > 0.58) { a.cone(rr * 0.78, rr * 3.0, pres ? 8 : 6, t < 0.5 ? '#3f7d3c' : '#4a8840', { x, y: y + rr * 0.9, z, ry: t * 6, sorte: 'conifere', trait: false, volume: [x, y + rr * 0.4, z, rr * 1.5] }); return; }
+        a.piece(new THREE.IcosahedronGeometry(rr, pres ? 1 : 0), vertes[Math.floor(t * 5)], { x, y: y + rr * 0.35, z, sy: 0.88, ry: t * 6, sorte: t < 0.45 ? 'houppier' : 'persistant', graine: t < 0.02 ? 0.2 : 0.55 + 0.4 * t, trait: false, nuance: 0.06, volume: [x, y + rr * 0.2, z, rr] });
+      };
+      for (const [r0, r1, pas] of [[26, 105, 7.6], [105, 360, 13]]) {
+        for (let gx = -410; gx <= 410; gx += pas) for (let gz = -410; gz <= 410; gz += pas) {
+          const x0 = gx + (hasard(gx * 0.71, gz * 1.31) - 0.5) * pas * 0.7, z0 = gz + (hasard(gz * 0.67, gx * 1.13) - 0.5) * pas * 0.7, u = Math.hypot(x0, z0) - rayonTerrasse(angle(x0, z0));
+          if (u < r0 || u >= r1) continue;
+          const riv = versRiviere(x0, z0);
+          if (riv.dedans ? riv.d < 40 : riv.d < 22) continue;
+          // (là où la pente est raide, plusieurs cimes l'une au-dessus de l'autre : vues d'en bas, elles se touchent partout)
+          const gX = (terrain(x0 + 2, z0) - terrain(x0 - 2, z0)) / 4, gZ = (terrain(x0, z0 + 2) - terrain(x0, z0 - 2)) / 4, p = Math.hypot(gX, gZ);
+          // (sur une falaise, une cime sur deux passe à côté de celle d'en dessous : l'une au-dessus de l'autre, elles rayaient la montagne de colonnes)
+          const planter = (x1, y1, z1, k) => {
+            let x = x1, y = y1, z = z1;
+            if (p >= 1.3) { const e = ((k % 2 ? 0.3 : -0.3) + 0.5 * (hasard(x1 + k, z1) - 0.5)) * pas / p, xe = x1 - gZ * e, ze = z1 + gX * e, ye = terrain(xe, ze); if (Math.abs(ye - y1) < pas * 0.6) { x = xe; y = ye; z = ze; } }
+            if (!sansArbre(x, z, y)) cime(x, y, z, pas * (0.5 + 0.16 * hasard(z + k, x)) * (p >= 1.3 ? 1.32 : 1), r0 < 50);
+          };
+          if (p < 1.3) { planter(x0, terrain(x0, z0), z0, 0); continue; }
+          // (on monte la pente d'un bout à l'autre de la case, et l'on pose une cime chaque fois qu'on a fait un pas, falaise comprise)
+          const m = Math.ceil(pas / 0.8), ec = pas * 0.66; let fait = ec * hasard(z0, x0), k = 0, A = null;
+          for (let j = 0; j <= m; j++) {
+            const q = (j / m - 0.5) * pas / p, x = x0 + gX * q, z = z0 + gZ * q, B = [x, terrain(x, z), z];
+            if (A) { const l = Math.hypot(B[0] - A[0], B[1] - A[1], B[2] - A[2]); let au = ec - fait; while (au <= l) { const f = au / l; planter(A[0] + (B[0] - A[0]) * f, A[1] + (B[1] - A[1]) * f, A[2] + (B[2] - A[2]) * f, k++); au += ec; } fait = l - (au - ec); }
+            A = B;
+          }
+        }
       }
     }
     // près du village, sur 30 m au-delà de la lisière, la forêt est serrée : des cèdres surtout (les plantations de
@@ -2558,6 +2650,150 @@ export function construire(ctx) {
         } else feuillu(x, z, 6 + 4 * hasard(z, x), loin, [P.feuillage, P.jungle, P.herbeFonce], false);
       }
     }
+  }
+
+  /** Le premier plan de l'arrivée (style doux) : l'eau du ruisselet, ses galets ronds, l'herbe haute et les grandes feuilles de ses bords, le grand cerisier, les buissons ronds. */
+  function avantScene() {
+    const R = RUISSELET.pts, N = R.length, a = atelier(), v = atelier();
+    // l'eau : un ruban, plus large à la mare ; elle coule, et mousse à peine sous la source
+    {
+      const pos = [], uv = [], ec = [], sens = [], idx = [];
+      // (au bout, la mare se referme en demi-cercle, jusque sous ses galets ; coupée droit, elle montrait son fond)
+      const fin = R[N - 1], bout = [0.35, 0.65, 0.87, 0.985].map((k) => ({ ...fin, x: fin.x + fin.tx * (fin.l + 0.16) * k, z: fin.z + fin.tz * (fin.l + 0.16) * k, s: fin.s + fin.l * k, l: (fin.l + 0.16) * Math.sqrt(1 - k * k) - 0.16 }));
+      [...R, ...bout].forEach((q, i) => {
+        for (const t of [0, 1]) { const o = (t - 0.5) * 2 * (q.l + 0.16); pos.push(q.x - q.tz * o, q.w, q.z + q.tx * o); uv.push(q.s, t); ec.push(Math.max(0, 0.5 - q.s * 0.5)); sens.push(q.tx, q.tz); }
+        if (i) { const k = (i - 1) * 2; idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); }
+      });
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+      g.setAttribute('ecume', new THREE.Float32BufferAttribute(ec, 1));
+      g.setAttribute('sens', new THREE.Float32BufferAttribute(sens, 2));
+      g.setIndex(idx);
+      g.userData = { couleur: '#2f8f9c', largeur: 2.1 };
+      courants.push(g);
+      courants[0].userData = { couleur: '#3a8a94' }; // (et le ruisseau du village, de la même eau)
+    }
+    /** Un galet rond, un peu écrasé, posé dans la terre. */
+    const galet = (x, y, z, rr, t) => a.piece(new THREE.IcosahedronGeometry(rr, 2), t < 0.35 ? P.pierreFonce : t < 0.75 ? P.pierre : '#b8b1a2', {
+      x, y, z, sy: 0.66 + 0.12 * t, sx: 1 + 0.35 * hasard(z, x), ry: t * 6.3, nuance: 0.03, volume: [x, y, z, rr],
+      deformer: (px, py, pz) => { const k = 1 + 0.1 * Math.sin(px / rr * 2.3 + t * 9) * Math.cos(pz / rr * 2.1 - t * 5); return [px * k, py * k, pz * k]; },
+    });
+    /** Une touffe d'herbes hautes : n lames arquées, plus claires vers la pointe. */
+    const lames = (x, z, h, n, large = 1, c0 = '#66ad3e', c1 = '#c0e872') => { // (large : loin de l'œil, moins de lames, plus larges ; plus fines qu'un pixel, elles clignotaient)
+      const y = terrain(x, z) - 0.03, pos = [], t0 = hasard(x, z) * 6.28;
+      for (let i = 0; i < n; i++) {
+        const an = t0 + i * 2.399, e = 0.03 + 0.24 * Math.sqrt(hasard(i, x)), hh = h * (0.7 + 0.5 * hasard(x + i, z)), p = hh * (0.3 + 0.45 * hasard(z, i)), l = (0.02 + 0.012 * hasard(i, z)) * large;
+        const cx = Math.sin(an), cz = Math.cos(an), bx = x + cx * e, bz = z + cz * e, ex = cz * l, ez = -cx * l;
+        const A = [bx - ex * 1.2, y, bz - ez * 1.2], B = [bx + ex * 1.2, y, bz + ez * 1.2], C = [bx + cx * p * 0.35 - ex, y + hh * 0.62, bz + cz * p * 0.35 - ez], D = [bx + cx * p * 0.35 + ex, y + hh * 0.62, bz + cz * p * 0.35 + ez], E = [bx + cx * p, y + hh, bz + cz * p];
+        pos.push(...A, ...B, ...D, ...A, ...D, ...C, ...C, ...D, ...E, ...B, ...A, ...D, ...D, ...A, ...C, ...D, ...C, ...E);
+      }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      v.piece(g, c0, { parSommet: (px, py) => [c0, c1, Math.min(1, Math.max(0, (py - y) / h))], sorte: hasard(x * 3.1, z * 2.3) < 0.24 ? 'herbe' : 'riz', trait: false, nuance: 0.05 }); // (riz : l'hiver, couchée sous la neige ; il reste une touffe sèche sur quatre)
+    };
+    /** Une plante aux grandes feuilles (un fuki, le pétasite qu'on cueille au printemps dans ces montagnes) : n feuilles rondes, creusées, sur leurs tiges. */
+    const fuki = (x, z, rr, n) => {
+      const y = terrain(x, z) - 0.02, pos = [], t0 = hasard(z, x) * 6.28;
+      for (let i = 0; i < n; i++) {
+        const an = t0 + i * 2.399, d = rr * (0.25 + 0.75 * Math.sqrt((i + 0.5) / n)), hh = rr * (1.05 - 0.5 * d / rr), fr = rr * (0.42 + 0.16 * hasard(i, z)), cx = Math.sin(an), cz = Math.cos(an), px = x + cx * d, pz = z + cz * d, m = 9;
+        const bord = (k) => { const q = an + PI + ((k + 0.5) / m) * 6.2832, u = 0.92 + 0.16 * Math.cos((k / m) * 6.28), ox = Math.sin(q) * fr * u, oz = Math.cos(q) * fr * u; return [px + ox, y + hh + 0.1 * fr - 0.35 * (ox * cx + oz * cz), pz + oz]; };
+        const c = [px, y + hh - 0.1 * fr, pz];
+        for (let k = 0; k < m; k++) { const A = bord(k), B = bord((k + 1) % m); pos.push(...c, ...A, ...B, ...c, ...B, ...A); }
+        const tx = cz * 0.022, tz = -cx * 0.022, b = [x + cx * d * 0.3, y, z + cz * d * 0.3];
+        pos.push(b[0] - tx, b[1], b[2] - tz, b[0] + tx, b[1], b[2] + tz, ...c, b[0] + tx, b[1], b[2] + tz, b[0] - tx, b[1], b[2] - tz, ...c);
+      }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      v.piece(g, '#6dbb3c', { parSommet: (px, py) => ['#4a9430', '#93d24e', Math.min(1, Math.max(0, (py - y) / rr))], sorte: 'riz', trait: false, nuance: 0.05 });
+    };
+    // les berges : des galets de toutes les tailles, l'herbe haute derrière eux ; on ne marche pas dans l'eau
+    for (const sg of [-1, 1]) {
+      let s = 0.2;
+      for (let i = 0; i < N - 1; i++) {
+        const q = R[i];
+        if (q.s < s) continue;
+        const t = hasard(q.x * 3.7 + sg, q.z * 2.9), rr = 0.15 + 0.3 * t * t * t + (q.l > 0.9 ? 0.1 : 0), d = q.l + 0.1 + rr * 0.35, x = q.x - q.tz * d * sg, z = q.z + q.tx * d * sg;
+        s = q.s + rr * 1.5 + 0.24 * hasard(q.z, sg + 3);
+        galet(x, Math.max(q.w - 0.02, terrain(x, z) - 0.02) + rr * 0.12, z, rr, t);
+        if (rr > 0.24) monde.cercle(x, z, rr * 0.95);
+        const e = d + rr + 0.16 + 0.3 * hasard(i, sg);
+        lames(q.x - q.tz * e * sg, q.z + q.tx * e * sg, 0.34 + 0.34 * hasard(i, 7 + sg), 12, 1.2);
+      }
+    }
+    // la mare se ferme par des galets en demi-cercle, l'eau sort d'une pierre plate à la source
+    { const q = R[N - 1], an = Math.atan2(q.tx, q.tz); for (let k = -3; k <= 3; k++) { const b = an + k * 0.42, x = q.x + Math.sin(b) * (q.l + 0.15), z = q.z + Math.cos(b) * (q.l + 0.15), t = hasard(k, 5); galet(x, q.w + 0.06, z, 0.24 + 0.14 * t, t); lames(q.x + Math.sin(b) * (q.l + 0.65), q.z + Math.cos(b) * (q.l + 0.65), 0.5, 14); } }
+    { const q = R[0]; a.boite(1.5, 0.16, 0.95, P.pierre, { x: q.x - q.tx * 0.25, y: q.w + 0.3, z: q.z - q.tz * 0.25, ry: Math.atan2(q.tx, q.tz) }); for (const sg of [-1, 1]) galet(q.x - q.tz * 0.62 * sg - q.tx * 0.2, q.w + 0.08, q.z + q.tx * 0.62 * sg - q.tz * 0.2, 0.32, 0.5); galet(q.x - q.tx * 0.75, q.w + 0.1, q.z - q.tz * 0.75, 0.42, 0.2); }
+    for (let i = 0; i < N - 1; i += 2) { const q = R[i], u = R[Math.min(N - 1, i + 2)]; monde.mur(q.x, q.z, u.x, u.z, Math.max(q.l, u.l) + 0.28); }
+    for (const [x, z, rr, n] of [[29.4, -52.2, 0.55, 9], [34.7, -52.9, 0.6, 10], [26.0, -44.6, 0.5, 8], [22.6, -40.0, 0.5, 8], [17.6, -35.4, 0.5, 8], [26.9, -57.4, 0.6, 10], [21.6, -52.9, 0.5, 8]]) { fuki(x, z, rr, n); monde.cercle(x, z, rr * 0.85); }
+    // le grand cerisier du bord du chemin
+    {
+      const [x, z, h] = [25.0, -54.6, 8.6], y = terrain(x, z);
+      a.arbreTouffu(x, z, h, [P.feuillage, P.herbeFonce, '#6aa34a'], { y, bas: y - 0.15, sorte: 'houppierCerisier', graine: 0.37, caduc: true, tronc: P.tronc, large: 1.25 });
+      monde.cercle(x, z, 0.5);
+    }
+    // deux autres cerisiers, plus loin sur le chemin : après le pont, puis avant la maison-musée
+    for (const [x, z, h, g] of [[6.2, -7.5, 6.8, 0.61], [6.4, 14.6, 7.2, 0.23]]) {
+      const y = terrain(x, z);
+      a.arbreTouffu(x, z, h, [P.feuillage], { y, bas: y - 0.15, sorte: 'houppierCerisier', graine: g, caduc: true, tronc: P.tronc, large: 1.15 });
+      monde.cercle(x, z, 0.45);
+    }
+    /** Un bouquet de marguerites blanches. */
+    const fleurs = (x, z) => {
+      const pos = [], tons = [], n = 6 + Math.floor(5 * hasard(x, z));
+      for (let i = 0; i < n; i++) {
+        const an = i * 2.399 + x, d = 0.34 * Math.sqrt((i + 0.4) / n), px = x + Math.sin(an) * d, pz = z + Math.cos(an) * d, y = terrain(px, pz), hh = 0.15 + 0.12 * hasard(i, z), rr = 0.045 + 0.018 * hasard(z, i), px2 = Math.sin(an) * 0.35, pz2 = Math.cos(an) * 0.35;
+        const p = (q, k, e) => [px + Math.sin(q) * k, y + hh + e - (Math.sin(q) * px2 + Math.cos(q) * pz2) * k, pz + Math.cos(q) * k];
+        for (let k = 0; k < 6; k++) { pos.push(px, y + hh - 0.012, pz, ...p((k / 6) * 6.2832, rr, 0), ...p(((k + 1) / 6) * 6.2832, rr, 0)); tons.push('#ffffff'); }
+        for (let k = 0; k < 3; k++) { pos.push(px, y + hh + 0.016, pz, ...p((k / 3) * 6.2832, rr * 0.42, 0.006), ...p(((k + 1) / 3) * 6.2832, rr * 0.42, 0.006)); tons.push('#f4c93a'); }
+        pos.push(px - 0.008, y - 0.02, pz, px + 0.008, y - 0.02, pz, px, y + hh - 0.01, pz, px + 0.008, y - 0.02, pz, px - 0.008, y - 0.02, pz, px, y + hh - 0.01, pz); tons.push('#5fa53a', '#5fa53a');
+      }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      v.piece(g, '#ffffff', { couleurs: tons, sorte: 'riz', trait: false, nuance: 0 });
+    };
+    // les bords du chemin, du parking à la maison g8 : l'herbe haute par bouquets, des marguerites, un buisson de temps en temps ; jamais sur un autre chemin, ni contre une chose posée
+    const degage = (x, z, m) => CHEMINS.every((l) => surLaLigne(l, x, z).d > 1.25 + m) && !(versRuisseau(x, z, 1.2 + m)) && (() => { const q = versRuisselet(x, z); return !q || q.d > q.l + 0.5 + m; })() && !RIZIERES.some(([x0, x1, z0, z1]) => x > x0 - 0.3 - m && x < x1 + 0.3 + m && z > z0 - 0.3 - m && z < z1 + 0.3 + m)
+      && !MAISONS.some(([, mx, mz, W, L]) => Math.abs(x - mx) < W / 2 + 1.1 + m && Math.abs(z - mz) < L / 2 + 1.2 + m) && !(x > PARKING.x0 - 1 && z < PARKING.z1 + 1)
+      && monde.cercles.every(([cx, cz, cr]) => Math.hypot(x - cx, z - cz) > cr + 0.25 + m) && monde.murs.every(([x0, z0, x1, z1, mr]) => surLaLigne([[x0, z0], [x1, z1]], x, z).d > mr + 0.2 + m);
+    for (const [k, C] of [CHEMIN, CHEMINS[1], CHEMINS[4], CHEMINS[6]].entries()) {
+      let reste = 0;
+      for (let i = 0; i < C.length - 1; i++) {
+        const [x0, z0] = C[i], [x1, z1] = C[i + 1], L = Math.hypot(x1 - x0, z1 - z0), ux = (x1 - x0) / L, uz = (z1 - z0) / L;
+        for (let t = reste; t < L; t += 0.95) for (const sg of [-1, 1]) {
+          const x = x0 + ux * t, z = z0 + uz * t, h1 = hasard(x * 2.1 + sg, z * 1.7), h2 = hasard(z * 3.3, x + sg * 5), d = 1.45 + 0.75 * h2, px = x - uz * d * sg, pz = z + ux * d * sg, amas = bruitDoux(px * 1.0 + 40, pz, 5);
+          if (h1 < 0.3 + 0.6 * amas) { if (degage(px, pz, 0.1)) lames(px, pz, 0.2 + 0.26 * h2, k ? 6 : 8, 1.55); }
+          const q = d + 0.7 + 1.6 * h1, fx = x - uz * q * sg, fz = z + ux * q * sg;
+          if (h2 > 0.74 && degage(fx, fz, 0.2)) fleurs(fx, fz);
+          if (h1 > 0.93 && !k && degage(fx, fz, 0.9)) { const rr = 0.42 + 0.3 * h2; v.buisson(fx, terrain(fx, fz) + rr * 0.5, fz, rr, h2 > 0.5 ? '#8cc63f' : '#6fb045', { touffu: true }); monde.cercle(fx, fz, rr * 0.8); }
+        }
+        reste = 0.3;
+      }
+    }
+    // le ruisseau du village, de part et d'autre du pont : ses murets droits se couvrent de galets et d'herbe haute, comme au bord d'un vrai ruisseau de pré
+    {
+      let s = 0;
+      for (const q of RU.pts) {
+        if (q.x < -30 || q.x > 40 || q.s < s) continue;
+        s = q.s + 0.5 + 0.35 * hasard(q.x, 9);
+        for (const sg of [-1, 1]) {
+          const t = hasard(q.x * 2.7 + sg, q.z * 3.1), rr = 0.2 + 0.24 * t * t, d = 0.86 + 0.14 * t, x = q.x - q.tz * d * sg, z = q.z + q.tx * d * sg;
+          if (PONTS.some((B) => Math.abs(x - B.x) < 1.35 && Math.abs(z - B.z) < 2.6)) continue;
+          galet(x, q.haut - 0.02, z, rr, t);
+          if (rr > 0.26) monde.cercle(x, z, rr * 0.95);
+          const e = 1.3 + 0.35 * t, ex = q.x - q.tz * e * sg, ez = q.z + q.tx * e * sg;
+          if (t > 0.3 && CHEMINS.every((l) => surLaLigne(l, ex, ez).d > 1.5)) lames(ex, ez, 0.3 + 0.32 * hasard(ez, ex), 7, 1.55);
+        }
+      }
+    }
+    // les buissons ronds au pied des deux maisons et le long du chemin
+    for (const [x, z, rr] of [[26.2, -39.6, 0.62], [26.0, -38.2, 0.5], [28.6, -47.9, 0.55], [34.9, -47.6, 0.66], [33.4, -48.1, 0.5], [18.3, -52.6, 0.68], [18.5, -54.2, 0.52], [18.1, -46.6, 0.5], [9.2, -42.4, 0.6], [22.2, -57.6, 0.6]]) {
+      v.buisson(x, terrain(x, z) + rr * 0.5, z, rr, '#8cc63f', { touffu: true });
+      buissons.push([x, z, rr]);
+      monde.cercle(x, z, rr * 0.8);
+    }
+    poser(a.fin(0, peinture), 0, 0, { y: 0 });
+    poser(v.fin(0, peinture), 0, 0, { y: 0 });
   }
 
   // ---------------------------------------------------------------- Le décor lointain : les Alpes du Nord enneigées
@@ -2939,7 +3175,7 @@ export function construire(ctx) {
     }
   }
   // les morceaux de la forêt et de la lisière ; l'anneau lointain (8 à 11) sans trait d'encre
-  for (const [k, a] of FORET) poser(a.fin(0, peinture), 0, 0, { y: 0, ombre: false, trait: k < 8 });
+  for (const [k, a] of FORET) poser(a.fin(0, peinture), 0, 0, { y: 0, ombre: false, trait: k < (DX ? 16 : 8) });
 
   // ---------------------------------------------------------------- Ce qu'on peut faire (tout passe par `jeu`)
   const parler = (id) => ({ id, passant: id, verbe: 'parler', action: (jeu) => jeu.dire(jeu.txn(id), id) });
@@ -3177,7 +3413,8 @@ export function construire(ctx) {
   };
 
   // ---------------------------------------------------------------- Pour la caméra et les captures
-  const depart = { x: DEPART.x, z: DEPART.z, cap: vers(DEPART.x, DEPART.z, 4, -20) };
+  if (DX) avantScene();
+  const depart = DX ? { x: DEPART_DOUX.x, z: DEPART_DOUX.z, cap: vers(DEPART_DOUX.x, DEPART_DOUX.z, ...DEPART_DOUX.vers) } : { x: DEPART.x, z: DEPART.z, cap: vers(DEPART.x, DEPART.z, 4, -20) };
   const heros = { x: BELVEDERE.x + 1.2, z: BELVEDERE.z + 1.2 };
   const capHeros = vers(heros.x, heros.z, 0, 0);
   return {
@@ -3188,7 +3425,7 @@ export function construire(ctx) {
     // (Sumi, le peintre d'Inkami, son étal et son tableau — inkami.js, 2026-11-19 : sous l'arbre du pré, à côté de l'arrêt du car ; le second tableau au carrefour du village)
     peintre: { x: 38.0, z: -51.0, cap: 3.14, tableau: 'kokiriko', autre: { x: 6.0, z: -18.0, cap: 3.14, tableau: 'paysan' } },
     // (le rôle du compagnon, en mode développeur : les talents en balade, talents.js, et le concours de fête, concours.js ; des endroits inventés pour le jeu)
-    talents: [{ id: 'pon', x: 19.5, z: -64.5 }, { id: 'saya', x: 24.0, z: -45.6 }, { id: 'kon', x: -2.5, z: -38.5 }],
+    talents: [{ id: 'pon', x: 19.5, z: -64.5 }, DX ? { id: 'saya', x: 20.6, z: -49.2 } : { id: 'saya', x: 24.0, z: -45.6 }, { id: 'kon', x: -2.5, z: -38.5 }],
     concours: { x: -8.7, z: -55.3, cap: -PI / 2 },
     secret: 'heike', marchand: MARCHAND, sons: ['jets', 'papier', 'cloche', 'claque'],
     feux: { x: 95, y: 6, z: 8, large: 44, haut: [42, 64] },
@@ -3202,6 +3439,7 @@ export function construire(ctx) {
     solDetaille: (x0, z0, x1, z1) => {
       const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
       if (versRuisseau(cx, cz, 2.1)) return true;
+      { const q = RUISSELET && versRuisselet(cx, cz); if (q && q.d < q.l + 1.3) return true; }
       const e = versEscalier(cx, cz);
       if (e && e.d < 2.0) return true;
       for (const [rx0, rx1, rz0, rz1] of RIZIERES) {
@@ -3231,10 +3469,10 @@ export function construire(ctx) {
     // une vallée abritée : peu de vent ; la bouscarle et le milan ; le héron ; la rivière en bas, le ruisseau, les
     // grenouilles et les insectes la nuit, la kokiriko
     vent: { dir: [0.35, 0.94], force: 0.75 }, oiseaux: ['uguisu', 'milan', 'aosagi'], ambiances: ['riviere', 'ruisseau', 'grenouilles', 'insectes', 'kokiriko'],
-    brume: [110, 1700],
+    brume: [110, 1700], fleurDouce: DX ? 1 : 0, nuagesLeve: DX ? 1750 : 0,
     // (2026-10-24) la brume posée au fond de la vallée, sur la rivière et au pied des forêts d'en face, d'où sortent les
     // montagnes ; les rais de soleil entre les cèdres du sanctuaire et autour du marchand (balade.js, creerRais)
-    brumeVallee: { bas: RIVIERE_Y, haut: 32, force: 0.58, debut: 50 },
+    brumeVallee: { bas: RIVIERE_Y, haut: 32, force: DX ? 0.26 : 0.58, debut: DX ? 75 : 50 },
     rais: [[-50, -21], [-56.5, -33], [-49, -29.5], [-59, -22.5], [-50.5, -39.5], [-55.5, -40.5]].map(([x, z], i) => ({ x, z, haut: 10, r0: 0.35, r1: 1.2 + 0.3 * (i % 3), force: 0.075 })),
     soleil: [-0.45, 0.72, 0.52],
     depart,
@@ -3359,11 +3597,15 @@ function aspectSol(P, x, z, h) {
     const ru = versRuisseau(x, z, 1.0);
     if (ru) return [ru.d < 0.62 ? (bruit > 0.5 ? P.pierreFonce : '#7d7466') : P.pierre, M.pierre];
   }
+  { const q = RUISSELET && versRuisselet(x, z); if (q && q.d < q.l + 0.05) return [bruit > 0.5 ? P.pierreFonce : '#8d8778', M.pierre]; if (q && q.d < q.l + 0.55) return [P.herbeFonce, M.herbe]; }
   // la montagne : la forêt, son sol de feuilles et de mousse, plus sombre sous les arbres (ARBRES_SOL)
   if (r > rT + 0.9 + 0.8 * bruitDoux(x + 7, z, 2) && !(riv.dedans && riv.d < 30) && !dansLeCadre(x, z)) {
     const o = ombreArbres(x, z), b2 = bruitDoux(x - 13, z + 29, 2.6);
+    if (RUISSELET && r > rT + 26 && o > 0.2) return ['#47803a', M.sousBois];
     if (o > 0.55) return ['#3f5636', M.sousBois];
     if (o > 0.2) return ['#4b6539', M.sousBois];
+    // (le style doux : entre les arbres du versant, le sol a la couleur de leurs cimes ; brun, il salissait toute la montagne)
+    if (RUISSELET && r > rT + 26) return [bruit > 0.6 ? '#5f9a45' : b2 > 0.5 ? '#4f8a3e' : '#558f41', M.sousBois];
     return [bruit > 0.62 ? '#66703f' : b2 > 0.5 ? '#557a3a' : '#5c7642', M.sousBois];
   }
   // les rizières : le fond (sous l'eau), la diguette d'herbe

@@ -332,6 +332,28 @@ Les résultats reviennent seuls sur le PC ; `python outils/balade/telephone.py -
 | Revoir les 17 lieux | Utile, mais pas à égalité : les forêts et les rues y gagnent beaucoup, le sable et la neige presque rien |
 | Des fichiers de référence importés | Pas nécessaire : tout reste fabriqué par le code, aucune ressource ajoutée |
 
+## L'essai de Gokayama : les formes et la caméra (26/12/2026)
+
+Demandé par le propriétaire (« j'aimerais qu'on aille encore plus loin pour se rapprocher des rendus des planches », puis « commencer Gokayama avec la nouvelle caméra »). Un seul lieu, dans le style doux, en essai. S'il ne convainc pas, on s'arrête là.
+
+| Ce qui change | Avant | Essai |
+|---|---|---|
+| La caméra, téléphone tenu droit | champ 62°, le sol prend près de la moitié de l'image, pas de ciel | champ 71°, plus basse, elle vise plus haut : maisons, montagne et ciel. Menu, « Caméra (essai) » : Avant / Nouvelle |
+| L'arrivée | un pré vide | deux grandes maisons de part et d'autre du chemin, un ruisselet bordé de galets, un grand cerisier |
+| Les toits | des perches croisées sur le faîte | des rouleaux de paille, un chaume plus clair, un pignon brun |
+| La montagne | une pente brune, des arbres épars | une forêt de cimes rondes et de cèdres, jusque sur les falaises |
+| Le bord des chemins | une herbe rase | herbes hautes, marguerites, buissons ronds, grandes feuilles, deux cerisiers de plus |
+| Le ciel | des nuages cachés par la montagne | des nuages au-dessus des crêtes |
+
+Mesures sur ce PC (écran de téléphone simulé, 624 × 1350, qualité Élevé), comparées au commit `4d64971` :
+
+- coût d'une image pour la carte graphique : ×0,97 au départ, ×1,04 et ×1,06 plus loin ; environ 15 % de triangles en moins ; une quinzaine d'appels de dessin en plus. La forêt lointaine était dessinée par quarts entiers : elle l'est par seizièmes ;
+- ouverture, processeur ralenti 4 fois : 4,2 s contre 4,0 s (trois essais de chaque) ;
+- grésillement en marchant, contre la V3.1 : 2,1 % contre 3,2 % ; 2,7 % contre 2,0 % ; 7,8 % contre 6,9 % à l'arrivée. Au ralenti, l'arrivée en a deux fois plus (1,5 % contre 0,7 %) : l'herbe haute et les pétales ;
+- contrôles : image des visiteurs identique au pixel près (5 lieux), 17 lieux ouverts sans erreur, 56 actions sur 56 atteignables, aucun toit qui flotte, aucune face superposée visible.
+
+Pas encore vérifié : un vrai téléphone. Ce qui reste faible : au milieu du village le terrain n'a pas changé de forme ; adossé à une maison, le voyageur remplit l'image (comme avant contre les autres murs).
+
 ## Journal
 
 - 25/12/2026 : la V4 est finie sur la branche locale `balade-v4`, contrôlée sur ce PC, dans le style doux seulement. Rien en ligne, rien envoyé.
@@ -340,3 +362,5 @@ Les résultats reviennent seuls sur le PC ; `python outils/balade/telephone.py -
 - 26/12/2026 : verdict du propriétaire, la différence avec la V3.1 ne saute pas aux yeux (voir « En bref »).
 - Prochaine étape, proposée et pas encore validée : changer les formes et la composition d'un seul lieu, jugé sur téléphone avant de toucher aux autres. Rien en ligne.
 - 26/12/2026 : essais sur un S21 et un ThinkBook ; la musique fabriquée d'avance, la mémoire libérée d'un lieu à l'autre. Le propriétaire demande de se rapprocher davantage des planches et accepte la nouvelle caméra pour l'essai de Gokayama.
+- 26/12/2026 : l'essai de Gokayama est fait (deux maisons, ruisselet, forêt, toits, nouvelle caméra), à poids à peu près égal, contrôlé sur ce PC. En local seulement, rien en ligne.
+- Prochaine étape : l'avis du propriétaire sur son téléphone, puis étendre à d'autres lieux ou s'arrêter là.

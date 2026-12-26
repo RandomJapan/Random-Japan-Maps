@@ -231,6 +231,13 @@ function suiteDePiste(x, z) {
 // la caméra voulue (le joueur la tourne) ; vue : celle qu'on a, rapprochée sous un toit ou devant un bâtiment
 const cam = { lacet: 0, tangage: 0.24, distance: 6.4 };
 const vue = { tangage: 0.24, distance: 6.4, leve: 0 };
+// Le nouveau cadre, au téléphone tenu droit (la V4, 2026-12-26 ; le propriétaire : « se rapprocher des rendus des planches », « avec la nouvelle caméra ») : le sol vide occupait près de la moitié de
+// l'image et l'on ne voyait pas le ciel. La caméra descend et vise plus haut : le voyageur, de la même taille, est plus bas dans l'image ; les maisons, les arbres et le ciel prennent la place du sol.
+// champ (degrés), distance (m), tangage (radians), haut (de combien de mètres elle vise au-dessus). Style doux, à Gokayama seulement (l'essai) ; le menu, en mode développeur, bascule de l'un à
+// l'autre ; ?cadre=avant ou ?cadre=nouveau l'impose, ?cadre=68,5.6,0.16,1 en essaie un.
+const NOUVEAU_CADRE = { champ: 71, distance: 5.6, tangage: 0.13, haut: 1.25 };
+const lireCadre = (v) => { const n = v?.split(',').map(Number); return n?.length === 4 && n.every(Number.isFinite) ? { champ: n[0], distance: n[1], tangage: n[2], haut: n[3] } : v === 'nouveau' ? NOUVEAU_CADRE : null; };
+let cadrePortrait = DOUX ? lireCadre(params.get('cadre') || memoire.lire('baladeCadre') || (LIEU === 'gokayama' ? 'nouveau' : 'avant')) : null;
 
 async function construire() {
   outiller(THREE);
@@ -307,6 +314,7 @@ async function construire() {
   if (toiles) groupe.add(toiles.groupe);
   // (les reflets du soleil au fond de l'eau : jusqu'au niveau de la mer ou de la rivière)
   mats.versSoleil.value.set(...lieu.soleil).normalize();
+  mats.fleurDouce.value = lieu.fleurDouce ?? 0;
   mats.eauSol.value.set(lieu.eau?.niveau || 0, lieu.eau ? 1 : 0, 0, 0);
   // (le sable d'une dune : ses rides, styles.js, sableDunes ; le sens du vent qui les dessine)
   if (lieu.dunes) mats.dunes.value.set(1, ...lieu.dunes.vent, 0);
@@ -341,7 +349,7 @@ async function construire() {
   // (le style doux : de gros nuages blancs, nuages.js ; aucun dans un ciel gris ou brumeux : on le voit à sa couleur)
   const bleu = style.doux ? new THREE.Color(jour.cielHaut) : null, clarte = bleu ? Math.min(1, Math.max(0, ((bleu.b - bleu.r) - 0.22) / 0.2)) : 0;
   const nuages = clarte > 0.05 ? creerNuages(THREE, clarte * (lieu.nuages ?? 1)) : null;
-  if (nuages) ciel.add(nuages);
+  if (nuages) { ciel.add(nuages); nuages.position.y = lieu.nuagesLeve ?? 0; } // (lieu.nuagesLeve : au fond d'une vallée, les montagnes les cachaient ; plus haut dans le ciel)
 
   // la lumière : le ciel (bleuté) et le sol éclairent les ombres ; le soleil porte les ombres autour du joueur
   const L = jour.lumiere;
@@ -2288,6 +2296,7 @@ function ouvrirMenu() {
     ${choix('menuVoyageur', [['garcon', t('garcon')], ['fille', t('fille')]], sorte)}
     ${choix('menuCompagnon', compagnonsDispo().map((e) => [e, tcDe(e, 'nom')]), espece)}
     ${paliers ? `<div class="menu-ligne"><span>${(TEXTES_QUALITE[langue] || TEXTES_QUALITE.en).titre}</span><div>${['auto', 'eco', 'equilibre', 'eleve'].map((k) => `<button type="button" data-menuqualite="${k}" class="${k === paliers.choix ? 'actif' : ''}">${(TEXTES_QUALITE[langue] || TEXTES_QUALITE.en)[k]}</button>`).join('')}</div></div>` : ''}
+    ${DOUX && modeDev() ? `<div class="menu-ligne"><span>${{ en: 'Camera (test)', fr: 'Caméra (essai)', ja: 'カメラ' }[langue] || 'Camera (test)'}</span><div>${[['avant', { en: 'Before', fr: 'Avant', ja: 'まえ' }], ['nouveau', { en: 'New', fr: 'Nouvelle', ja: 'あたらしい' }]].map(([k, n]) => `<button type="button" data-menucadre="${k}" class="${(k === 'nouveau') === !!cadrePortrait ? 'actif' : ''}">${n[langue] || n.en}</button>`).join('')}</div></div>` : ''}
     ${choix('menuSon', [['oui', t('sonOui')], ['non', t('sonNon')]], son.actif() ? 'oui' : 'non')}
     ${choix('menuMusique', [['oui', t('sonOui')], ['non', t('sonNon')]], M.musique.actif() ? 'oui' : 'non')}
     ${choix('menuLangue', [['en', 'EN'], ['fr', 'FR'], ['ja', '日本語']], langue)}
@@ -2320,6 +2329,7 @@ $('.menu').addEventListener('click', (e) => {
     return;
   }
   if (d.menuqualite) { paliers.choisir(d.menuqualite); ouvrirMenu(); return; }
+  if (d.menucadre) { memoire.ecrire('baladeCadre', d.menucadre); cadrePortrait = lireCadre(d.menucadre); dimensionner(); ouvrirMenu(); return; }
   if (d.menuvoyageur) {
     sorte = d.menuvoyageur;
     memoire.ecrire('baladePerso', sorte);
@@ -4245,7 +4255,8 @@ function dessiner(dt, temps) {
   vue.y = saut || vue.y == null ? etat.y : vue.y + (etat.y - vue.y) * (1 - Math.exp(-dt * 12));
   const vise = deux ? new THREE.Vector3((etat.x + ap.x) / 2, vue.y + 1.05, (etat.z + ap.z) / 2) : new THREE.Vector3(etat.x, vue.y + 1.15, etat.z);
   const abri = monde.abri(etat.x, etat.z, vise.y);
-  let distance = cam.distance * (deux && innerWidth < innerHeight ? 1.55 : 1), tangage = cam.tangage;
+  const droit = innerWidth < innerHeight, NC = droit && !deux ? cadrePortrait : null;
+  let distance = cam.distance * (deux && droit ? 1.55 : NC ? NC.distance / 6.4 : 1), tangage = NC ? Math.max(-0.05, cam.tangage + NC.tangage - 0.24) : cam.tangage;
   if (abri < Infinity) {
     distance = Math.min(distance, 4.8);
     tangage = Math.min(tangage, Math.asin(Math.min(1, Math.max(-0.25, (abri - 0.4 - vise.y) / distance))));
@@ -4269,6 +4280,8 @@ function dessiner(dt, temps) {
     }
   }
   if (saut) { camera.position.copy(voulu); camera.userData.place = true; } else camera.position.lerp(voulu, 1 - Math.exp(-dt * 12));
+  // (le nouveau cadre vise au-dessus de la tête ; de moins en moins quand on regarde d'en haut, ou de tout près, sous un toit)
+  if (NC) vise.y += NC.haut * (1 - THREE.MathUtils.smoothstep(vue.tangage, 0.35, 0.9)) * Math.min(1, vue.distance / NC.distance);
   camera.lookAt(vise);
   // (les feux d'artifice : elle lève les yeux vers le spectacle, le voyageur en bas de l'image ; s'il est devant)
   vue.leve += ((M.regardHaut ? 1 : 0) - vue.leve) * (1 - Math.exp(-dt * 2.2));
@@ -4388,7 +4401,7 @@ function dimensionner() {
   const l = innerWidth, h = innerHeight;
   rendu.setSize(l, h, false);
   // en portrait, un champ plus large : on voit à peu près autant de décor qu'en paysage
-  champBase = l < h ? 62 : 48;
+  champBase = l < h ? cadrePortrait?.champ ?? 62 : 48;
   camera.fov = M?.cadre?.champ ?? champBase;
   camera.aspect = l / h;
   camera.updateProjectionMatrix();
