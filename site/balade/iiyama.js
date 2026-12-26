@@ -24,10 +24,17 @@ import { MATIERES as M } from './textures.js';
 import { secretTrouve } from './tresors.js';
 import { aLeTampon } from './carnet.js';
 import { creerPersonnage } from './personnages.js';
+import { lireSculpture, poserSculpture } from './sculptures.js';
 
 // Ses arbres, sculptés dans Blender (le style doux ; arbres.js). Un raté du réseau : ceux de l'atelier.
+// (la V4, 2026-12-26 : ses sculptures de neige et ses kamakura, outils/balade/blender/iiyama.py ; et les arbres, qu'il charge lui-même de neige)
+let YUKIZO = null, FUTS = null, DOUX = false;
 export async function preparer() {
-  await (await import('./arbres.js')).planter(import('./sculptures/cerisiers.js'), import('./sculptures/cedres.js'));
+  const cerisiers = import('./sculptures/cerisiers.js'), cedres = import('./sculptures/cedres.js');
+  const neige = import('./sculptures/iiyama.js').then((m) => { YUKIZO = lireSculpture(m.default); }).catch(() => {});
+  await (await import('./arbres.js')).planter(cerisiers, cedres);
+  FUTS = { ...lireSculpture((await cerisiers).default), ...lireSculpture((await cedres).default) };
+  await neige;
 }
 
 const PI = Math.PI;
@@ -161,6 +168,11 @@ function surPiste(z) {
 }
 /** Les montagnes, loin : la chaîne de l'ouest (関田山脈), le mont Kuroiwa au nord-ouest du village, les hauteurs de l'est, au-delà de la rivière. */
 const KUROIWA = { x: -430, z: -960, h: 400 };
+/** Les plis des montagnes (la V4) : des arêtes et des ravins, 0 au fond, 1 sur l'arête ; trois tailles, la plus petite encore large de cinq cases du grand sol. */
+const plis = (x, z) => {
+  const u = x + 46 * (bruitDoux(x + 300, z, 120) - 0.5), v = z + 46 * (bruitDoux(x, z - 500, 120) - 0.5), a = (n) => 1 - Math.abs(2 * n - 1);
+  return 0.62 * a(bruitDoux(u, v, 190)) + 0.28 * a(bruitDoux(u + 91, v - 37, 88)) + 0.1 * a(bruitDoux(u - 13, v + 57, 46));
+};
 function montagnes(x, z) {
   const ondes = 0.72 + 0.28 * Math.sin(z * 0.0043 + 0.8) * Math.cos(x * 0.0031 - 0.4) + 0.2 * (bruitDoux(x, z, 210) - 0.5);
   const ouest = 560 * lisse(-150, -1150, x) ** 1.25 * ondes;
@@ -169,7 +181,9 @@ function montagnes(x, z) {
   const kuroiwa = KUROIWA.h * Math.exp(-((dk / 330) ** 2)) + 150 * Math.exp(-(((x + 120) / 240) ** 2 + ((z + 760) / 200) ** 2));
   const nord = 300 * lisse(-900, -1500, z) * (0.7 + 0.3 * Math.sin(x * 0.005));
   const sud = 120 * lisse(500, 1100, z) * (0.6 + 0.4 * Math.sin(x * 0.006 + 1.2)) * lisse(-200, -700, x - 300);
-  return Math.max(ouest, kuroiwa) + est + nord + sud + 22 * (bruitDoux(x, z, 90) - 0.5) * lisse(60, 400, ouest + est + kuroiwa + nord);
+  const lointain = Math.max(ouest, kuroiwa) + est + nord + sud + 22 * (bruitDoux(x, z, 90) - 0.5) * lisse(60, 400, ouest + est + kuroiwa + nord);
+  if (!DOUX || lointain < 1) return lointain;
+  return lointain + (plis(x, z) - 0.62) * Math.min(190, 0.75 * lointain);
 }
 /** Le sol tel qu'il serait sans rien de déneigé : la plaine de la ville, la butte du château, la crête, le plateau du village, les montagnes. */
 function relief(x, z) {
@@ -227,6 +241,13 @@ function tableDe(Z, formes, degage) {
       }
       const base = nat + (poids > 0 ? somme / Math.max(1, poids) : 0);
       H[k] = base + epaisseur(x, z) * talus(dn);
+      // (la V4 : le bord de la congère ne bouge pas ; derrière lui la neige redescend — de dos, on voit le voyageur, pas un talus, et les huttes sortent
+      // entières de la neige — ; plus loin, la neige rejetée fait de grosses bosses rondes)
+      if (DOUX && dn > 0.6) {
+        const huttes = z < Z_CRETE ? (1 - lisse(33, 38, Math.abs(x))) * lisse(-377, -372, z) * (1 - lisse(-321, -316, z)) : 0;
+        H[k] -= (0.42 + 0.2 * huttes) * lisse(0.6, 2.6, dn) * (z < Z_CRETE ? 1 : 1 - lisse(5, 9, dn));
+        if (z > Z_CRETE || Math.abs(x) > 36) H[k] += 1.15 * lisse(3.6, 7, dn) * Math.max(0, bruitDoux(x - 31, z + 12, 5.2) - 0.36) * (1 - 0.6 * lisse(11, 18, dn));
+      }
       D[k] = Math.min(dm, 30);
     }
   }
@@ -274,6 +295,43 @@ for (let k = 0; k < 24; k++) {
   TASSEES.push(hex(melange(0xbf, 0xdc, t), melange(0xcb, 0xe4, t), melange(0xdf, 0xf0, t)));
 }
 const table = (T, t) => T[Math.max(0, Math.min(23, Math.round(t * 23)))];
+// ---- la V4 (le style doux) : les passages les plus foulés, plus bleus et plus lisses que la neige à peine marchée autour d'eux : [demi-largeur, points…]
+const FOULEES = [
+  [1.9, [0, 47], [0.6, 36], [-0.4, 26], [0, 18], [0, -12], [0, -22], [0.6, -34], [0, -45.5]],
+  [1.5, [-19.4, 42], [-19.0, 33], [-18.6, 25], [-11, 24.6], [-0.4, 25]], [1.5, [19.4, 42], [19.2, 31], [12, 26.4], [0, 25.4]], [1.4, [-19, 40], [0, 41.5], [19, 40]],
+  [1.5, [0, -22], [-13, -25.5], [-26.6, -32.4]], [1.4, [-13, -25.5], [-30, -26], [-40, -26], [-54, -26.6], [-63, -28]], [1.4, [-26.6, -32.4], [-24.6, -44.2], [0, -44.6], [21.4, -44], [30, -49], [30.4, -56]],
+  [1.4, [0, -22], [10, -24.6], [24, -27.5]], [1.3, [28, -84], [14, -86], [0, -86]],
+  [1.7, [0, -291], [0, -374]], [1.0, [-29, -326], [29, -326]], [1.0, [-29, -340], [29, -340]], [1.0, [-29, -354], [29, -354]],
+];
+const foulee = (x, z) => {
+  let m = 9;
+  for (const [l, ...p] of FOULEES) for (let i = 0; i + 1 < p.length; i++) {
+    const [ax, az] = p[i], ux = p[i + 1][0] - ax, uz = p[i + 1][1] - az, t = Math.min(1, Math.max(0, ((x - ax) * ux + (z - az) * uz) / (ux * ux + uz * uz))), e = Math.hypot(x - ax - t * ux, z - az - t * uz) - l;
+    if (e < m) m = e;
+  }
+  return m;
+};
+const CHEMINS = [], CRETES = [], BOISEES = [];
+for (let k = 0; k < 24; k++) {
+  const t = k / 23;
+  CHEMINS.push(hex(melange(0x9d, 0xe6, t), melange(0xb2, 0xec, t), melange(0xd6, 0xf6, t)));
+  CRETES.push(hex(melange(0x92, 0xfb, t), melange(0xae, 0xfc, t), melange(0xe0, 0xff, t)));
+  BOISEES.push(hex(melange(0x2e, 0x78, t), melange(0x4c, 0x96, t), melange(0x5e, 0xb0, t)));
+}
+function aspectDoux(x, z, h, d) {
+  if (d < 0.12) {
+    const f = foulee(x + 0.7 * (bruitDoux(x, z, 3.1) - 0.5), z + 0.7 * (bruitDoux(x + 9, z - 4, 3.1) - 0.5)), b = bruitDoux(x, z, 6), b2 = bruitDoux(x + 13, z + 7, 1.7);
+    // (le passage, son bord un peu relevé, clair ; ailleurs, une neige foulée çà et là ; au pied de la congère, l'ombre)
+    const passage = 1 - lisse(-0.7, 0.35, f), bord = Math.max(0, 1 - Math.abs(f - 0.75) / 0.6);
+    return [table(CHEMINS, 0.78 + 0.34 * (b - 0.5) - passage * (0.42 + 0.3 * (b2 - 0.5)) + 0.2 * bord - 0.18 * lisse(-0.8, 0.1, d)), M.neige];
+  }
+  const m = plis(x, z);
+  if (x > -106 && x < 98 && z > -458 && z < 74) return [table(CRETES, 0.66 + 0.75 * (bruitDoux(x - 31, z + 12, 5.2) - 0.45) + 0.22 * (bruitDoux(x + 13, z + 7, 2.2) - 0.5) - 0.3 * (1 - lisse(0.1, 0.9, d))), M.neige];
+  // les montagnes : la forêt monte par les ravins et les versants, la neige tient les arêtes et les couloirs ; au-dessus, plus que la neige
+  const bois = 0.75 * (1 - m) + 0.55 * bruitDoux(x, z, 118) + 0.34 * bruitDoux(x + 70, z, 41) + 0.24 * (bruitDoux(x, z, 17) - 0.5) - 0.0009 * Math.max(0, h - 160) - 0.7 * (1 - lisse(24, 85, h));
+  if (bois > 0.6) return [table(BOISEES, 0.85 - 0.8 * lisse(0.6, 0.82, bois) + 0.6 * (bruitDoux(x, z, 21) - 0.5)), M.neige];
+  return [table(CRETES, melange(0.72, -0.1 + 1.25 * lisse(0.42, 0.9, m), lisse(30, 110, h)) + 0.2 * (bruitDoux(x, z, 60) - 0.5)), M.neige];
+}
 /** Le sol (sa couleur et sa matière, textures.js) en x, z, à la hauteur h. */
 function aspectSol(P, x, z, h) {
   const d = dTable(x, z), b = bruitDoux(x, z, 6), b2 = bruitDoux(x + 13, z + 7, 2.2);
@@ -286,6 +344,7 @@ function aspectSol(P, x, z, h) {
   if (z > 46.2 && z < 52.8 && x > -97 && x < 85) return [b2 > 0.5 ? '#6f7377' : '#666a6e', M.route];
   if (z > Z_FACADES - 2.0 && z < Z_FACADES + 0.5 && x > -97 && x < 85) return [b2 > 0.5 ? '#aaa9a2' : '#a2a19a', M.dalles];
   if (z < -286.2 && z > -291.8 && x > 16 && x < 150) return [b2 > 0.5 ? '#6f7377' : '#666a6e', M.route];
+  if (DOUX) return aspectDoux(x, z, h, d);
   // là où l'on marche : la neige tassée, plus grise au milieu des passages, des traînées
   if (d < 0.12) {
     const use = lisse(-0.2, -2.2, d);
@@ -396,6 +455,7 @@ function creerParticules(THREE, { n = 300, couleur = '#ffffff', additif = false,
 
 export function construire(ctx) {
   const { THREE, atelier, P } = ctx;
+  DOUX = !!ctx.perso?.doux; // (la V4 : ce que seul le style doux montre)
   const objets = [], bancs = [], lumieres = [], animes = [], etiquettes = [], vapeurs = [];
   const monde = creerMonde({ terrain, cadre: dansLeCadre, profond: null, pente: null });
   // (chaque partie ne se dessine que la caméra chez elle : dedans)
@@ -433,7 +493,7 @@ export function construire(ctx) {
   const PIERRE = '#8e8c84', PIERRE2 = '#7c7a73', PIERRE3 = '#a09d94';
   // (une lueur d'ambre : la niche d'une lanterne de neige, le dedans d'un kamakura ; le jour, une ombre chaude ; la nuit, elle s'allume)
   const AMBRE = '#d9a860', DEDANS_K = '#e6eaf2';
-  const outils = { THREE, P, NEIGE, TAILLEE, OMBRE, AMBRE, DEDANS_K, hasard, doux: !!ctx.perso?.doux };
+  const outils = { THREE, P, NEIGE, TAILLEE, OMBRE, AMBRE, DEDANS_K, hasard, doux: DOUX };
   // les lanternes de neige (雪灯ろう) : posées au fil du décor, allumées la nuit ; x, y (le pied), z, cap (vers où s'ouvre la niche)
   const LANTERNES = [];
   const lanterne = (x, z, cap = 0, o = {}) => {
@@ -538,9 +598,12 @@ export function construire(ctx) {
     // le grand panneau de la fête, à l'entrée de la place : deux mâts, la bannière entre eux, au-dessus des têtes
     // (assez bas pour tenir en entier dans l'image du départ, assez haut pour ne pas cacher la porte du château, au fond)
     const b = morceau(0, 39), zb = 38.6, yb = Y0 + 4.82;
+    if (DOUX) porteDeNeige(outils, morceau(0, 9), { x: 0, z: 9.6, y: terrain(0, 9.6), ecrire, lumieres });
+    else {
     for (const xm of [-9.6, 9.6]) { b.baton([xm, Y0 - 0.2, zb], [xm, Y0 + 5.45, zb], 0.075, BOIS, 8); b.cylindre(0.2, 0.26, 0.5, 8, NEIGE, { x: xm, y: Y0 + 0.2, z: zb }); monde.cercle(xm, zb, 0.42); }
     b.boite(19.1, 0.98, 0.05, '#f6f3ea', { x: 0, y: yb, z: zb }).boite(19.2, 0.07, 0.07, ROUGE, { x: 0, y: yb + 0.51, z: zb }).boite(19.2, 0.07, 0.07, ROUGE, { x: 0, y: yb - 0.51, z: zb });
     for (const sens of [1, -1]) ecrire({ x: 0, y: Y0, z: zb + sens * 0.04, ry: sens > 0 ? 0 : PI }, { texte: 'いいやま雪まつり', sous: 'IIYAMA SNOW FESTIVAL', x: 0, y: 4.82, z: 0, l: 9.2, h: 0.86, fond: null, encre: '#2f5aa0', pixels: 120 });
+    }
     // deux braseros (des bidons où brûle du bois) : on s'y chauffe les mains. Le bidon ouvert, les braises rouges dedans, les bûches en
     // croix ; le feu lui-même : des flammes qui montent et des braises qui volent, comme la torche du tengu (BRASEROS, plus bas ; jusqu'au
     // 2026-11-20, deux cônes jaunes immobiles : « si tu peux faire un vrai feu comme ce qu'on a avec la torche »)
@@ -561,24 +624,28 @@ export function construire(ctx) {
     monde.cercle(xp, zp, 0.32);
   }
 
+  // (loin de la piste de la bouée : rien au bord où l'on glisse)
+  const dPisteBord = (x, z) => (z > -95 || z < -170 ? 99 : Math.abs(x - surPiste(z)[0]));
+
   // ---------------------------------------------------------------- La montée et la porte du château (城門)
   {
     // des lanternes de neige des deux côtés de la montée, sur le haut de la congère, leur niche tournée vers le chemin
-    for (let z = 14; z > -8; z -= 3.1) for (const sx of [-1, 1]) lanterne(sx * 3.75, z, sx > 0 ? -PI / 2 : PI / 2, { mur: false });
+    for (let z = 14; z > -8; z -= 3.1) for (const sx of [-1, 1]) lanterne(sx * (DOUX ? 3.85 : 3.75), z, sx > 0 ? -PI / 2 : PI / 2, { mur: false, s: DOUX ? 1.5 : 1 });
     // La porte : rebâtie en bois d'après les archives, là où se dressait l'ancienne. Deux gros poteaux, deux poteaux de renfort derrière, un toit de
     // tuiles ; de part et d'autre, un bout de mur de pierre, tout ce qui reste du château d'Uesugi Kenshin (les murs de pierre, classés en 1965).
-    const zg = -10.6, a = morceau(0, zg), y = Y1;
+    // (la V4 : un mètre plus haute ; sur un téléphone, passé la porte, le dessous de son toit remplissait le haut de l'image)
+    const zg = -10.6, a = morceau(0, zg), y = Y1, PLUS = DOUX ? 1 : 0;
     for (const sx of [-1, 1]) {
-      a.boite(0.46, 3.5, 0.46, BOIS_F, { x: sx * 2.9, y: y + 1.6, z: zg }).boite(0.3, 2.9, 0.3, BOIS_F, { x: sx * 2.9, y: y + 1.3, z: zg - 1.7 });
-      a.boite(0.2, 0.2, 1.6, BOIS_F, { x: sx * 2.9, y: y + 2.5, z: zg - 0.85 });
+      a.boite(0.46, 3.5 + PLUS, 0.46, BOIS_F, { x: sx * 2.9, y: y + 1.6 + PLUS / 2, z: zg }).boite(0.3, 2.9 + PLUS, 0.3, BOIS_F, { x: sx * 2.9, y: y + 1.3 + PLUS / 2, z: zg - 1.7 });
+      a.boite(0.2, 0.2, 1.6, BOIS_F, { x: sx * 2.9, y: y + 2.5 + PLUS, z: zg - 0.85 });
       // (les vantaux, ouverts contre les poteaux de derrière)
       a.boite(0.09, 2.7, 1.55, BOIS, { x: sx * 2.62, y: y + 1.36, z: zg - 0.93, nuance: 0.03 });
       for (const yy of [0.5, 1.4, 2.3]) a.boite(0.11, 0.1, 1.57, NOIR, { x: sx * 2.6, y: y + yy, z: zg - 0.93, trait: false });
       monde.mur(sx * 2.9, zg + 0.15, sx * 2.9, zg - 1.9, 0.56);
     }
-    a.boite(6.5, 0.36, 0.42, BOIS_F, { x: 0, y: y + 3.1, z: zg }).boite(6.3, 0.24, 0.3, BOIS_F, { x: 0, y: y + 2.72, z: zg - 1.7 });
-    a.toitJapon(7.6, 3.6, 0.95, 0.12, { x: 0, y: y + 3.42, z: zg - 0.85, tuile: TUILE, tuile2: TUILE2, bord: TUILE_B, rangs: 10, murs: { l: 3.25, p: 1.06, y: -0.14, c: BOIS_F } });
-    manteauPente(outils, a, 0, y + 3.52, zg - 0.85, 7.9, 3.9, 0.95, 0.42);
+    a.boite(6.5, 0.36, 0.42, BOIS_F, { x: 0, y: y + 3.1 + PLUS, z: zg }).boite(6.3, 0.24, 0.3, BOIS_F, { x: 0, y: y + 2.72 + PLUS, z: zg - 1.7 });
+    a.toitJapon(7.6, 3.6, 0.95, 0.12, { x: 0, y: y + 3.42 + PLUS, z: zg - 0.85, tuile: TUILE, tuile2: TUILE2, bord: TUILE_B, rangs: 10, murs: { l: 3.25, p: 1.06, y: -0.14, c: BOIS_F } });
+    manteauPente(outils, a, 0, y + 3.52 + PLUS, zg - 0.85, 7.9, 3.9, 0.95, 0.42);
     // les deux bouts de mur de pierre (leurs pieds dans la neige), coiffés de neige
     for (const sx of [-1, 1]) {
       const cx = sx * 9.4;
@@ -586,6 +653,17 @@ export function construire(ctx) {
       manteau(outils, a, 11.2, 1.9, 0.5, { x: cx, y: y + 2.3, z: zg - 0.4 });
       murRect(cx, zg - 0.4, 5.8, 1.15, 0.3);
     }
+  }
+
+  // ---------------------------------------------------------------- Le bord des chemins (la V4) : ce qui dépasse de la neige, et ceux qui y sont passés
+  if (DOUX && YUKIZO && FUTS) {
+    // un chat de neige qui salue qui arrive (招き猫, le chat porte-bonheur), sur la congère, à gauche de la montée ; en face, un vieux cerisier qui se penche
+    const xc = -6.2, zc = 14.0;
+    chatDeNeige(outils, morceau(xc, zc), repere(xc, zc, 0.42), terrain(xc, zc) - 0.35);
+    lumieres.push({ x: xc + 1.6, y: terrain(xc, zc) + 2.2, z: zc + 3.2, halo: 0, sol: terrain(xc, zc), r: 6, c: '#6a583c' });
+    cerisierNeige(THREE, morceau(5.5, 12.4), 5.5, terrain(5.5, 12.4), 12.4, 10.4, { essence: 'B', ry: 2.4, large: 1.15 });
+    bordsDeNeige(outils, morceau, terrain, dTable, dPisteBord);
+    traces(outils, morceau, terrain);
   }
 
   // ---------------------------------------------------------------- La grande terrasse : les sculptures de neige, la scène, le cercle du tengu
@@ -638,7 +716,7 @@ export function construire(ctx) {
   {
     const S = SCULPTURES;
     // le grand dragon, au fond de la terrasse : vingt mètres de long (les plus grandes dépassent trois mètres de haut et vingt de large)
-    sculptureDragon(outils, morceau(S.dragon.x, S.dragon.z, 60), S.dragon.x, Y1, S.dragon.z);
+    sculptureDragon(outils, morceau(S.dragon.x, S.dragon.z, DOUX ? 40 : 60), S.dragon.x, Y1, S.dragon.z);
     murRect(S.dragon.x, S.dragon.z, S.dragon.l / 2, S.dragon.p / 2, 0.3);
     monde.bloc(S.dragon.x - S.dragon.l / 2, S.dragon.x + S.dragon.l / 2, S.dragon.z - S.dragon.p / 2, S.dragon.z + S.dragon.p / 2, Y1 - 1, Y1 + 2.6);
     // (une seule corde devant les trois sculptures du fond ; à ses deux bouts elle retourne jusqu'à la congère : on ne passe pas derrière)
@@ -897,6 +975,7 @@ export function construire(ctx) {
     if (!libreArbre(x, z)) return;
     const y = terrain(x, z);
     if (cacheLaVue(x, z, y + h * 1.05)) return;
+    if (DOUX && FUTS) { cerisierNeige(THREE, morceau(x, z), x, y, z, h); return; }
     morceau(x, z).arbreTouffu(x, z, h, ['#d8a8b8', '#e0b4c2'], { y, bas: y - 1.5, sorte: 'houppierCerisier', caduc: true, graine: hasard(x, z), tronc: '#4f3f38', large: 1.3 });
   };
   // (les feux d'artifice de la boutique de Bunbuku, vus de chez lui : ils montent à l'est-sud-est, au-dessus de la rivière ; pas d'arbre à
@@ -906,6 +985,7 @@ export function construire(ctx) {
     if (!libreArbre(x, z, 2.2)) return;
     const y = terrain(x, z);
     if (cacheLaVue(x, z, y + h) || cacheLesFeux(x, z)) return;
+    if (DOUX && FUTS) { cedreNeige(THREE, morceau(x, z, loin ? 80 : 40), x, y, z, h, loin); return; }
     // (un étage de branches sur deux est blanc : la neige qui charge les cèdres, tout l'hiver)
     morceau(x, z, loin ? 80 : 40).sugi(x, z, h, { y, bas: y - 1.6, loin, vert: '#e4ebf3', vertFonce: hasard(z, x) > 0.5 ? '#3f6a4c' : '#365f45' });
   };
@@ -1042,7 +1122,7 @@ export function construire(ctx) {
   // Celui où l'on s'installe pour la marmite : le premier à l'est de l'allée (un lampion rouge à sa porte).
   const MIEN = KAMAKURA.find((K) => K.id === 'k03');
   for (const K of KAMAKURA) {
-    const a = morceau(K.x, K.z, 30), y = YB;
+    const a = morceau(K.x, K.z, DOUX ? 40 : 30), y = YB;
     kamakura(outils, a, K, y);
     monde.cercle(K.x, K.z, K.R + 0.33);
     // (la caméra n'y entre pas : qui sortait de la porte la voyait passer dans le dôme)
@@ -1052,7 +1132,7 @@ export function construire(ctx) {
     { const c = Math.cos(K.ry || 0), s = Math.sin(K.ry || 0), d = 0.3; lumieres.push({ x: K.x + s * d, y: y + 0.95, z: K.z + c * d, halo: 0, sol: y, r: 4.2, c: '#f0a050' }); }
   }
   {
-    const y = YB, a = morceau(MIEN.x, MIEN.z, 30), xl = MIEN.x + 1.35, zl = MIEN.z + MIEN.R + 0.15;
+    const y = YB, a = morceau(MIEN.x, MIEN.z, DOUX ? 40 : 30), xl = MIEN.x + 1.35, zl = MIEN.z + MIEN.R + 0.15;
     a.baton([xl, y - 0.3, zl], [xl, y + 1.9, zl], 0.028, '#a89a5e', 6).chochin(xl, y + 1.68, zl + 0.05, 0.95);
     a.boite(0.05, 0.5, 0.26, '#efe6cf', { x: xl - 2.55, y: y + 1.15, z: zl + 0.1 }).baton([xl - 2.55, y - 0.3, zl + 0.1], [xl - 2.55, y + 1.42, zl + 0.1], 0.02, BOIS_F, 5);
     ecrire({ x: xl - 2.52, y, z: zl + 0.1, ry: PI / 2 }, { texte: 'ご予約席', x: 0, y: 1.15, z: 0, l: 0.22, h: 0.44, fond: null, encre: '#b8322a', vertical: true });
@@ -1061,7 +1141,7 @@ export function construire(ctx) {
 
   // ---------------------------------------------------------------- Le sanctuaire de neige (かまくら神社) : le torii rouge, la grande hutte où l'on entre, l'autel
   {
-    const S = SANCTUAIRE, y = YB, a = morceau(S.x, S.z, 30);
+    const S = SANCTUAIRE, y = YB, a = morceau(S.x, S.z, DOUX ? 40 : 30);
     kamakura(outils, a, { x: S.x, z: S.z, R: S.R, r: S.r, h: 3.9, ry: 0 }, y, S.porte + 0.12, 2.15, true);
     // (ce qui arrête : le tour du dôme, sauf la porte ; dedans, le cadre s'en charge)
     for (let k = 0; k < 22; k++) { const t = 0.42 + (k / 21) * (2 * PI - 0.84); monde.cercle(S.x + Math.sin(t) * (S.R - 0.2), S.z + Math.cos(t) * (S.R - 0.2), 0.62); }
@@ -1073,7 +1153,7 @@ export function construire(ctx) {
     manteau(outils, a, 4.6, 0.44, 0.2, { x: 0, y: y + 3.34, z: zt });
     // dedans, au fond : l'autel taillé dans la neige, la petite niche de bois de la divinité, sa corde de paille et ses papiers, le tronc à offrandes, deux bougies
     const za = S.z - S.r + 0.55;
-    a.boite(2.2, 0.85, 0.8, TAILLEE, { x: 0, y: y + 0.4, z: za, sorte: 'lumiere' });
+    a.boite(2.2, 0.85, 0.8, DOUX ? '#dcc196' : TAILLEE, { x: 0, y: y + 0.4, z: za, sorte: 'lumiere' });
     a.boite(0.7, 0.62, 0.5, BOIS, { x: 0, y: y + 1.14, z: za }).pignon(0.9, 0.3, 0.7, BOIS_F, { x: 0, y: y + 1.44, z: za }).boite(0.3, 0.36, 0.03, '#e8c860', { x: 0, y: y + 1.1, z: za + 0.26, trait: false });
     a.tube([[-0.95, y + 2.0, za + 0.15], [0, y + 1.86, za + 0.3], [0.95, y + 2.0, za + 0.15]], 0.04, '#c8b27a', { pas: 10, cotes: 5 });
     for (const dx of [-0.5, 0, 0.5]) a.boite(0.1, 0.24, 0.012, '#fbf6ea', { x: dx, y: y + 1.7, z: za + 0.27, trait: false });
@@ -1118,7 +1198,7 @@ export function construire(ctx) {
       for (let k = 0; k < Math.round(l / 3.4); k++) for (const yy of [2.6, 5.0]) m.boite(1.5, 1.1, 0.07, BOIS_N, R(-l / 2 + 1.8 + k * 3.3, ym + yy, -p / 2 - 0.02)).boite(1.34, 0.94, 0.06, P.shoji, R(-l / 2 + 1.8 + k * 3.3, ym + yy, -p / 2 - 0.05, { trait: false }));
     }
     // la forêt : les cèdres de la pente, à l'ouest et au nord (ceux du fond, plus simples) ; quelques-uns à l'est
-    const cedreB = (x, z, h, loin) => { if (dTable(x, z) < 2.4 || Math.hypot(x - CHANTIER.x, z - CHANTIER.z) < 6.5 || (z > -293 && z < -285 && x > 14)) return; const yy = terrain(x, z); morceau(x, z, loin ? 80 : 40).sugi(x, z, h, { y: yy, bas: yy - 1.6, loin, vert: '#e4ebf3', vertFonce: hasard(z, x) > 0.5 ? '#3f6a4c' : '#365f45' }); };
+    const cedreB = (x, z, h, loin) => { if (dTable(x, z) < 2.4 || Math.hypot(x - CHANTIER.x, z - CHANTIER.z) < 6.5 || (z > -293 && z < -285 && x > 14)) return; const yy = terrain(x, z); if (DOUX && FUTS) { const l = loin || dTable(x, z) > 24; cedreNeige(THREE, morceau(x, z, loin ? 80 : 40), x, yy, z, h, l); return; } morceau(x, z, loin ? 80 : 40).sugi(x, z, h, { y: yy, bas: yy - 1.6, loin, vert: '#e4ebf3', vertFonce: hasard(z, x) > 0.5 ? '#3f6a4c' : '#365f45' }); };
     for (let x = -112; x < -37; x += 7.4) for (let z = -456; z < -300; z += 7.8) cedreB(x + 4 * hasard(x, z), z + 4 * hasard(z, x), 10 + 8 * hasard(x + 2, z), x < -60);
     for (let x = -37; x < 100; x += 7.6) for (let z = -470; z < -390; z += 7.6) cedreB(x + 4 * hasard(x, z), z + 4 * hasard(z, x), 11 + 8 * hasard(x + 2, z), z < -410);
     for (let x = 64; x < 104; x += 8) for (let z = -390; z < -300; z += 9) cedreB(x + 4 * hasard(x, z), z + 4 * hasard(z, x), 9 + 6 * hasard(x + 2, z), true);
@@ -1828,7 +1908,8 @@ export function construire(ctx) {
   const actionBete = async (jeu, b) => jeu.dire(jeu.txn(b.id));
 
   finirDecor();
-  const depart = { x: DEPART.x, z: DEPART.z, cap: PI };
+  // (la V4 : au pied de la montée, un peu de biais ; tout de suite le grand chat de neige, l'arche, les lanternes, la porte du château)
+  const depart = DOUX ? { x: 3, z: 31, cap: PI + 0.245 } : { x: DEPART.x, z: DEPART.z, cap: PI };
   return {
     ...infos, textes: TEXTES,
     objets, monde, terrain, etiquettes, passants, daims: [], interactions, actionDaim: null, vapeurs, bancs, lumieres, actionBete, animes,
@@ -1837,10 +1918,11 @@ export function construire(ctx) {
     secret: 'noroshi', marchand: MARCHAND, conduite: glisse,
     // (Sumi, le peintre d'Inkami, son étal et son tableau — inkami.js : sur la place de la fête, à droite du chemin qui va du départ à la montée du
     // château, la toile tournée vers qui arrive ; le second tableau, seul, au village des kamakura : contre le talus, à gauche de l'arche)
-    peintre: { x: 4.6, z: 32.4, cap: -0.3, tableau: 'yukizo', autre: { x: -9.5, z: -309.6, cap: 0.25, tableau: 'kamakura' } },
+    peintre: { ...(DOUX ? { x: 3.6, z: 21.6, cap: 0.05 } : { x: 4.6, z: 32.4, cap: -0.3 }), tableau: 'yukizo', autre: { x: -9.5, z: -309.6, cap: 0.25, tableau: 'kamakura' } },
     // (le rôle du compagnon, en mode développeur : les talents en balade, talents.js, et le sumo des compagnons, sumo.js ; des endroits inventés pour le jeu)
     talents: [{ id: 'pon', x: 17.5, z: 19.5 }, { id: 'chapu', x: -13.5, z: 19.5 }, { id: 'gao', x: 13.5, z: -13.05 }],
-    sumo: { x: -2.5, z: 22.5, cap: PI / 2, cote: -1 },
+    sumo: DOUX ? { x: -10.4, z: 22.6, cap: PI / 2, cote: -1 } : { x: -2.5, z: 22.5, cap: PI / 2, cote: -1 },
+    cadre: DOUX ? { champ: 60, distance: 5.8, tangage: 0.145, haut: 0.95 } : null, // (la caméra d'un téléphone droit)
     get feux() { return zJoueur > Z_CRETE ? { x: 150, y: 0, z: -40, large: 90, haut: [70, 105], echelle: 1.5, loin: 150 } : { x: 0, y: YB, z: -490, large: 90, haut: [70, 105], echelle: 1.5, loin: 150 }; },
     sons: ['pelle', 'saisen', 'claque', 'slurp', 'pouf', 'oiseau/top', 'oiseau/depart', 'oiseau/rate', 'oiseau/arrivee', 'oiseau/torche', 'oiseau/feu', 'oiseau/glisse'],
     aspectSol: (x, z, h) => aspectSol(P, x, z, h),
@@ -1893,12 +1975,130 @@ function manteauPente(o, a, x, y, z, l, p, h, e, plat = 0.12, ry = 0) {
 /** Une lanterne de neige (雪灯ろう) : un petit dôme tassé dans un seau puis démoulé, une niche creusée où brûle une bougie ; s : sa taille (1 : 52 cm). */
 function lanterneNeige(o, a, x, y, z, cap, s = 1) {
   const { THREE } = o, V = (r, h) => new THREE.Vector2(r * s, h * s);
+  if (DOUX && YUKIZO) return coque(o, a, 'lampion', { x, y, z, ry: cap, s: 0.86 * s }, ['#f3f6fc', '#9db4e0', {}], [o.AMBRE, '#e8b064', { sorte: 'lumiere' }]);
   a.piece(new THREE.LatheGeometry([V(0.245, -0.06), V(0.25, 0.1), V(0.235, 0.28), V(0.19, 0.4), V(0.1, 0.49), V(0.001, 0.52)], 10), o.TAILLEE, { x, y, z, ry: cap, nuance: 0.02 });
   // (la niche : une petite arche d'ambre, à fleur de la neige, qui s'allume la nuit)
   const sx = Math.sin(cap), cz = Math.cos(cap);
   a.boite(0.19 * s, 0.17 * s, 0.05, o.AMBRE, { x: x + sx * 0.222 * s, y: y + 0.16 * s, z: z + cz * 0.222 * s, ry: cap, sorte: 'lumiere', trait: false })
     .ovale(0.095 * s, o.AMBRE, { x: x + sx * 0.222 * s, y: y + 0.245 * s, z: z + cz * 0.222 * s, ry: cap, sz: 0.27, sorte: 'lumiere', trait: false }, 8);
   return a;
+}
+// ---- la V4 : ce qui est sculpté dans Blender (outils/balade/blender/iiyama.py), et les arbres sous la neige
+const LISSE = { arrondi: 0.001, volume: [0, 0, 0, 1e6] }; // (une seule peau : la lumière tourne sans facettes)
+/** Pose une forme sculptée, de près et de loin ; c1 : la neige au soleil, c2 : dans ses creux. */
+function sculpter(o, a, nom, pose, c1 = '#dfe7f4', c2 = '#7f9bd4', q = { sorte: 'illumine' }) {
+  const L = YUKIZO[`loin_${nom}`], faire = (F) => poserSculpture(o.THREE, a, F, c1, c2, { ...LISSE, ...pose, ...q });
+  if (!L) return a.niveau(3, () => faire(YUKIZO[nom]));
+  a.niveau(3, () => faire(YUKIZO[nom])); a.niveau(4, () => faire(L));
+  return a;
+}
+/** Une coque (une hutte, une lanterne) : son dehors et son dedans, que la teinte sépare, chacun avec sa matière. */
+function coque(o, a, nom, pose, dehors, dedans) {
+  const faire = (F) => {
+    F.parts ??= [0, 1].map((k) => { const L = []; for (let t = 0; t < F.index.length; t += 3) { const n = (F.ton[F.index[t]] > 127) + (F.ton[F.index[t + 1]] > 127) + (F.ton[F.index[t + 2]] > 127); if ((n > 1) === !!k) L.push(F.index[t], F.index[t + 1], F.index[t + 2]); } return { ...F, index: new Uint16Array(L) }; });
+    F.parts.forEach((G, k) => { const [teinte, , q] = k ? dedans : dehors, { index, creux } = G, g = new o.THREE.BufferGeometry();
+      g.setAttribute('position', new o.THREE.BufferAttribute(G.sommets, 3)); g.setIndex(new o.THREE.BufferAttribute(index, 1));
+      // (la couleur de chaque sommet selon son propre côté : au bord des deux, elle passe de l'une à l'autre, sans dents)
+      a.piece(g, teinte, { nuance: 0, fil: false, ...LISSE, ...pose, ...q, parSommet: (x, y, z, n) => { const i = index[n], s = creux[i] / 200, d = F.ton[i] > 127, [c1, c2] = d ? dedans : dehors; return [c1, c2, Math.min(1, Math.max(0, (0.95 - s) * 1.8)), Math.max(d ? 1 : 0.72, s)]; } }); });
+  };
+  a.niveau(3, () => faire(YUKIZO[nom])); a.niveau(4, () => faire(YUKIZO[`loin_${nom}`]));
+  return a;
+}
+/** Ce que chaque sommet d'une forme regarde (1 : le ciel), et la forme chargée de neige : ses dessus épaissis de e (sa hauteur : 1). */
+function chargee(THREE, F, e) {
+  if (F.charge) return F.charge;
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(F.sommets, 3)); g.setIndex(new THREE.BufferAttribute(F.index, 1)); g.computeVertexNormals();
+  const N = g.attributes.normal.array, haut = new Float32Array(N.length / 3), sommets = F.sommets.slice();
+  for (let i = 0; i < haut.length; i++) { haut[i] = N[3 * i + 1]; sommets[3 * i + 1] += e * lisse(0.1, 0.7, haut[i]); }
+  return (F.charge = { ...F, sommets, haut });
+}
+const tire = (x, z, k) => { const v = Math.sin(x * 127.1 + z * 311.7 + k * 74.7) * 43758.5453; return v - Math.floor(v); };
+/** Un cerisier nu, l'hiver : son bois sculpté, un bourrelet de neige le long de chaque branche. */
+function cerisierNeige(THREE, a, x, y, z, h, { essence, ry, large = 1 } = {}) {
+  const E = essence ?? ['A', 'B', 'pompon', 'A', 'B', 'elance'][Math.floor(tire(x, z, 0) * 6)], c1 = '#6d5648', c2 = '#f4f7fd', pose = { x, y: y - 0.12, z, ry: ry ?? 6.2832 * tire(z, x, 1), s: h, sx: h * large, sz: h * large };
+  const faire = (F, e) => { const { sommets, index, creux, haut } = chargee(THREE, F, e), g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(sommets, 3)); g.setIndex(new THREE.BufferAttribute(index, 1));
+    a.piece(g, c1, { nuance: 0, fil: false, ...LISSE, ...pose, parSommet: (px, py, pz, n) => { const i = index[n], u = lisse(0.12, 0.42, haut[i]); return [c1, c2, u, Math.max(u, Math.min(1, creux[i] / 200))]; } }); };
+  a.niveau(3, () => faire(FUTS[`bois_${E}`], 0.012)); a.niveau(4, () => faire(FUTS[`loin_bois_${E}`], 0.012));
+}
+/** Un cèdre chargé de neige : le vert sombre dessous, la neige en paquets sur le dessus de chaque branche. */
+function cedreNeige(THREE, a, x, y, z, h, loin) {
+  const E = ['sugi', 'sugi2', 'sugi3'][Math.floor(tire(x, z, 0) * 3)], vert = tire(z, x, 2) > 0.5 ? '#3d6b57' : '#33604f', ici = { x, y, z, ry: 6.2832 * tire(z, x, 1), s: h }, gros = Math.min(1.6 * h, (0.15 + 0.014 * h) / 0.0175), base = tire(x, z, 5) * 0.16;
+  const faire = (de) => {
+    if (!de) poserSculpture(THREE, a, FUTS[`bois_${E}`], '#6a4a38', '#46332a', { ...LISSE, ...ici, sx: gros, sz: gros });
+    const { sommets, index, creux, ton, haut } = chargee(THREE, FUTS[`${de}cime_${E}`], 0.008), g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(sommets, 3)); g.setIndex(new THREE.BufferAttribute(index, 1));
+    a.piece(g, vert, { nuance: 0, fil: false, ...LISSE, ...ici, sorte: 'conifere', graine: 0.5, parSommet: (px, py, pz, n) => { const i = index[n], u = lisse(0.3 + base, 0.62 + base, haut[i] + 0.35 * (ton[i] / 255 - 0.5)); return [vert, '#f2f6fd', u, 0.5 + 0.5 * Math.min(1, creux[i] / 200) + 0.1 * u]; } });
+  };
+  if (loin) faire('loin_'); else { a.niveau(3, () => faire('')); a.niveau(4, () => faire('loin_')); }
+}
+/** Le grand chat de neige qui salue, son ruban rouge et son grelot ; R : son repère. */
+function chatDeNeige(o, a, R, Y) {
+  sculpter(o, a, 'chat', R(0, Y, 0)); sculpter(o, a, 'traits_chat', R(0, Y, 0), '#5876b4', '#5876b4');
+  sculpter(o, a, 'collier', R(0, Y, 0), '#d23a2e', '#8f2320', {}); sculpter(o, a, 'grelot', R(0, Y, 0), '#f0bc44', '#b07a20', {});
+}
+/** L'entrée de la fête : deux gros piliers de neige sur les congères, deux mâts, la bannière chargée de neige, une guirlande de lampions rouges et blancs. */
+function porteDeNeige(o, a, { x, z, y, ecrire, lumieres }) {
+  const X = 4.75, H = 7.05, V = (r, h) => new o.THREE.Vector2(r, h), PI = Math.PI;
+  for (const s of [-1, 1]) {
+    a.piece(new o.THREE.LatheGeometry([V(1.02, -0.4), V(1.0, 0.7), V(0.86, 1.5), V(0.78, 2.5), V(0.66, 2.95), V(0.36, 3.2), V(0.001, 3.28)], 12), o.TAILLEE, { x: x + s * X, y, z, ry: s, nuance: 0.02, ...LISSE, deformer: (px, py, pz) => { const k = 1 + 0.07 * Math.sin(py * 2.3 + s) * Math.cos(Math.atan2(px, pz) * 2 + s); return [px * k, py, pz * k]; } });
+    a.baton([x + s * X, y + 2.6, z], [x + s * X, y + H + 0.62, z], 0.11, '#8a5c3c', 8);
+    a.ovale(0.24, o.NEIGE, { x: x + s * X, y: y + H + 0.66, z, sy: 0.6 }, 8);
+  }
+  a.boite(2 * X + 0.5, 1.2, 0.07, '#f6f3ea', { x, y: y + H - 0.12, z }).boite(2 * X + 0.6, 0.1, 0.11, '#c8372d', { x, y: y + H + 0.5, z }).boite(2 * X + 0.6, 0.1, 0.11, '#c8372d', { x, y: y + H - 0.74, z });
+  manteau(o, a, 2 * X + 0.9, 0.52, 0.34, { x, y: y + H + 0.7, z });
+  for (const sens of [1, -1]) ecrire({ x, y, z: z + sens * 0.05, ry: sens > 0 ? 0 : PI }, { texte: 'いいやま雪まつり', sous: 'IIYAMA SNOW FESTIVAL', x: 0, y: H - 0.12, z: 0, l: 8.6, h: 1.02, fond: null, encre: '#2f5aa0', pixels: 120 });
+  // la guirlande : sept lampions sous la bannière, un rouge, un blanc
+  const fil = (u) => y + H - 1.0 - 0.34 * (1 - u * u);
+  a.tube([-1, -0.5, 0, 0.5, 1].map((u) => [x + u * (X - 0.1), fil(u), z + 0.12]), 0.018, '#5a4a3a', { pas: 12, cotes: 4, trait: false });
+  for (let k = 0; k < 7; k++) {
+    const u = -0.84 + k * 0.28, px = x + u * (X - 0.1), py = fil(u) - 0.3, c = k % 2 ? '#fbf3e4' : '#e0402f';
+    a.ovale(0.21, c, { x: px, y: py, z: z + 0.12, sy: 1.15, sorte: 'lumiere', nuance: 0.02 }, 8);
+    for (const s of [-1, 1]) a.cylindre(0.1, 0.1, 0.05, 8, '#2f2a28', { x: px, y: py + s * 0.24, z: z + 0.12, trait: false });
+    if (k % 2 === 0) lumieres.push({ x: px, y: py, z: z + 0.12, halo: 0.42, sol: null, r: 0, c: '#ff8a4a' });
+    if (k === 3) lumieres.push({ x, y: y + 3.2, z: z + 1.5, halo: 0, sol: y, r: 5, c: '#a8683c' }); // (leur lumière sur la neige du passage, sans rougir la bannière)
+  }
+}
+/** Ce qui perce la neige au bord des chemins : des pierres sous leur bonnet, des herbes sèches ; jamais à moins d'un mètre vingt du chemin, ni derrière l'endroit où l'on s'arrête. */
+function bordsDeNeige(o, morceau, terrain, dBord, dPiste) {
+  const { hasard } = o;
+  const pierre = (x, z, s, ry) => { const y = terrain(x, z) - 0.1 * s, a = morceau(x, z), q = { x, y, z, ry, s, sy: 0.9 * s }; sculpter(o, a, 'rocher', q, '#8b93a3', '#5c6478', {}); sculpter(o, a, 'bonnet', q, '#f6f9ff', '#a9bfe6', {}); };
+  const herbe = (x, z, s) => {
+    const y = terrain(x, z) - 0.06, a = morceau(x, z), pos = [], n = 9;
+    for (let k = 0; k < n; k++) { const t = (k / n) * 6.283 + hasard(x + k, z), l = s * (0.55 + 0.5 * hasard(z, x + k)), e = 0.34 * l, w = 0.035 * s + 0.012, c = Math.cos(t), d = Math.sin(t);
+      pos.push(-d * w, 0, c * w, d * w, 0, -c * w, c * e * 0.45 - d * w * 0.7, l * 0.62, d * e * 0.45 + c * w * 0.7, d * w, 0, -c * w, c * e * 0.45 + d * w * 0.7, l * 0.62, d * e * 0.45 - c * w * 0.7, c * e * 0.45 - d * w * 0.7, l * 0.62, d * e * 0.45 + c * w * 0.7,
+        c * e * 0.45 - d * w * 0.7, l * 0.62, d * e * 0.45 + c * w * 0.7, c * e * 0.45 + d * w * 0.7, l * 0.62, d * e * 0.45 - c * w * 0.7, c * e, l, d * e); }
+    const dos = []; for (let i = 0; i < pos.length; i += 9) dos.push(...pos.slice(i, i + 3), ...pos.slice(i + 6, i + 9), ...pos.slice(i + 3, i + 6));
+    const g = new o.THREE.BufferGeometry(); g.setAttribute('position', new o.THREE.Float32BufferAttribute([...pos, ...dos], 3));
+    a.niveau(3, () => a.piece(g, '#b8955a', { x, y, z, nuance: 0.05, fil: false, parSommet: (px, py) => ['#8f6f45', '#dcbc82', Math.min(1, (py - y) / s), 1] }));
+  };
+  // (les pierres : choisies une à une, là où l'on passe)
+  for (const [x, z, s, ry] of [[7.4, 14.6, 0.62, 0.4], [-4.7, 9.4, 0.5, 2.2], [5.6, 6.2, 0.7, 1.2], [-6.4, 0.6, 0.75, 0.2], [6.1, -2.6, 0.55, 2.8], [-13.6, 15.6, 0.8, 1.1], [14.8, 15.4, 0.7, 0.3], [-42.6, -33, 0.8, 0.6], [43, -29, 0.7, 2.1], [-47, -30.2, 0.7, 1.4], [-47.6, -22.6, 0.6, 0.4], [35, -64.4, 0.7, 0.9], [4.6, -308.6, 0.6, 0.5], [-4.9, -318, 0.6, 1.9], [5.3, -332.6, 0.7, 0.8], [-5.2, -346.4, 0.65, 2.6], [5.6, -361.5, 0.8, 0.2], [-6.3, -364.8, 0.7, 1.5]]) if (dBord(x, z) > 1.1 && dPiste(x, z) > 5) pierre(x, z, s, ry);
+  // (les herbes : en petits groupes, semées le long de tous les bords)
+  for (const [x0, x1, z0, z1, pas] of [[-30, 30, -10, 46, 3.4], [-46, 46, -62, -8, 4.4], [-34, 34, -378, -296, 4.2]]) for (let x = x0; x < x1; x += pas) for (let z = z0; z < z1; z += pas) {
+    const px = x + pas * hasard(x, z), pz = z + pas * hasard(z, x), d = dBord(px, pz);
+    if (d < 1.2 || d > 4.6 || hasard(px, pz) > 0.42 || dPiste(px, pz) < 6 || (pz > 30 && Math.abs(px) > 24)) continue;
+    for (let k = 0; k < 2; k++) { const qx = px + 0.7 * (hasard(px, k) - 0.5), qz = pz + 0.7 * (hasard(k, pz) - 0.5); if (dBord(qx, qz) > 1.05) herbe(qx, qz, 0.55 + 0.5 * hasard(qx, qz)); }
+  }
+}
+/** Les traces de pas sur la neige tassée, l'un après l'autre. */
+function traces(o, morceau, terrain) {
+  // (des creux : un bord de quatre centimètres, raide au-dedans, d'un bleu d'ombre, en pente douce au-dehors ; à plat, l'hiver les blanchissait)
+  const { hasard } = o, marche = (pts, pied = 0.13, foulee = 0.62) => {
+    let reste = 0, cote = 1;
+    for (let i = 0; i + 1 < pts.length; i++) {
+      const [ax, az] = pts[i], [bx, bz] = pts[i + 1], L = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / L, uz = (bz - az) / L;
+      for (let s = reste; s < L; s += foulee) {
+        cote = -cote; const x = ax + ux * s - uz * 0.14 * cote, z = az + uz * s + ux * 0.14 * cote, t = Math.atan2(ux, uz) + 0.12 * cote + 0.2 * (hasard(x, z) - 0.5), pos = [], c = Math.cos(t), d = Math.sin(t);
+        const q = (j, e, h) => { const w = (j / 8) * 6.283, px = Math.sin(w) * pied * 0.52 * e, pz = Math.cos(w) * pied * 1.4 * e, X = x + px * c + pz * d, Z = z - px * d + pz * c; return [X, terrain(X, Z) + h, Z]; };
+        for (let k = 0; k < 8; k++) { const A = q(k, 1, 0.062), B = q(k + 1, 1, 0.062), C = q(k + 1, 0.93, 0.02), D = q(k, 0.93, 0.02), E = q(k, 1.55, 0.02), F = q(k + 1, 1.55, 0.02); pos.push(...A, ...B, ...C, ...A, ...C, ...D, ...A, ...E, ...F, ...A, ...F, ...B); }
+        const g = new o.THREE.BufferGeometry(); g.setAttribute('position', new o.THREE.Float32BufferAttribute(pos, 3));
+        const a = morceau(x, z); a.niveau(1, () => a.piece(g, '#7f9ad2', { trait: false, nuance: 0, fil: false, parSommet: (X, Y, Z, n) => ['#7f9ad2', '#e4ebf8', n % 12 < 6 ? 0 : 1, 1] }));
+      }
+      reste = (reste + foulee - (L % foulee)) % foulee;
+    }
+  };
+  marche([[1.4, 44], [1.6, 34], [0.9, 24], [0.7, 14]]); marche([[-0.9, 16], [-1.0, 24], [-3.4, 31], [-9, 36]]); marche([[8, 27.6], [2.4, 25.4], [0.4, 20.5]], 0.09, 0.42);
+  marche([[0.8, -14], [1.2, -26], [2.6, -40]]); marche([[-0.9, -22], [-9, -26.6], [-24, -31.4]]); marche([[1.0, -299], [0.9, -326], [1.1, -350], [0.6, -371]]); marche([[-1.2, -318], [-1.0, -337], [-6.4, -340]], 0.1, 0.45);
 }
 /** Une barrière de chantier (un tréteau en A, sa planche rayée jaune et noire), large de 1,5 m, en travers de ry. */
 function barriere(o, a, x, y, z, ry) {
@@ -2054,6 +2254,10 @@ function kamakura(o, a, K, y, porte = 0.56, hp = 1.5, vide = false) {
   const haut = (Rr, H, y0) => { const pts = [new THREE.Vector2(rayonA(Rr, H, y0), y0)]; for (const [k, t] of FORME) if (H * t > y0 + 0.02) pts.push(new THREE.Vector2(Rr * k, H * t)); return pts; };
   const gD = 2 * Math.asin(Math.min(0.95, porte / R)), gI = 2 * Math.asin(Math.min(0.95, porte / r));
   const pose = { x, y, z, ry, nuance: 0.02 }, c = Math.cos(ry), s = Math.sin(ry), L = (lx, ly, lz, q = {}) => ({ ...q, x: x + lx * c + lz * s, y: y + ly, z: z - lx * s + lz * c, ry: ry + (q.ry || 0) });
+  if (DOUX && YUKIZO) {
+    const grand = vide, R0 = grand ? 3.9 : 2.62, h0 = grand ? 3.9 : 2.78;
+    coque(o, a, grand ? 'sanctuaire' : 'kamakura', { x, y, z, ry, s: R / R0, sy: h / h0 }, ['#f1f5fc', '#93add9', {}], ['#fff8ee', '#f7ebe0', { sorte: 'illumine' }]);
+  } else {
   // dehors : le tour, moins la porte ; au-dessus d'elle, le haut du dôme
   a.piece(new THREE.LatheGeometry(profil(R, h, -0.1), 14, gD / 2, 2 * PI - gD), TAILLEE, pose);
   a.piece(new THREE.LatheGeometry(haut(R, h, hp), 3, -gD / 2, gD), TAILLEE, pose);
@@ -2075,6 +2279,7 @@ function kamakura(o, a, K, y, porte = 0.56, hp = 1.5, vide = false) {
   }
   // (le linteau s'arrête 1 cm avant le dehors des deux montants : ses bouts et eux étaient dans le même plan)
   a.boite(2 * porte + 0.08, 0.08, ep, TAILLEE, L(0, hp + 0.03, zm, { trait: false, nuance: 0.02 }));
+  }
   if (vide) return a;
   // la natte de paille, la table basse, le réchaud à gaz et la marmite de fonte, les coussins autour
   a.cylindre(r * 0.82, r * 0.82, 0.03, 14, '#c8b27a', L(0, 0.03, 0, { trait: false }));
@@ -2102,6 +2307,7 @@ function eclatsPied(o, a, R, Y, rx, rz, n, graine, { t0 = 0, t1 = 2 * Math.PI } 
 /** Le grand dragon qui monte des vagues (昇り龍), vu de profil, la tête à l'ouest : vingt mètres de long ; X, Z : son milieu, Y : le sol ; sa face au sud. */
 function sculptureDragon(o, a, X, Y, Z) {
   const { THREE, TAILLEE, OMBRE } = o, S = { sorte: 'illumine', nuance: 0.025 }, PI = Math.PI, B = Y + 0.95;
+  if (DOUX && YUKIZO) { const q = { x: X, y: Y, z: Z, s: 2 }; sculpter(o, a, 'dragon', q); sculpter(o, a, 'traits_dragon', q, '#5876b4', '#5876b4'); return a; }
   // le socle : un long banc de neige au dessus inégal
   a.piece(new THREE.BoxGeometry(20.4, 1.1, 4.6, 20, 1, 5), TAILLEE, { ...S, x: X, y: Y + 0.45, z: Z, deformer: (x, y, z) => (y > 0 ? [x, y + 0.14 * Math.sin(x * 0.9) * Math.cos(z * 1.3) + 0.22 * (1 - (z / 2.3) ** 2), z] : [x, y, z]) });
   // (V3, le style doux : le fond de la frise en neige à l'ombre, pour que les vagues se lisent ; une moulure en haut, les éclats de la taille au pied)
@@ -2147,6 +2353,7 @@ function sculptureDragon(o, a, X, Y, Z) {
 /** Le vieil homme au chapeau de paille (celui qui coiffe les Jizō sous la neige, dans le conte) : sa tête, sa barbiche, son grand chapeau, sa botte de paille. */
 function sculptureVieux(o, a, R, Y) {
   const { THREE, TAILLEE, OMBRE } = o, S = { sorte: 'illumine', nuance: 0.025 }, PI = Math.PI;
+  if (DOUX && YUKIZO) { sculpter(o, a, 'vieux', R(0, Y, 0)); sculpter(o, a, 'traits_vieux', R(0, Y, 0), '#5876b4', '#5876b4'); return a; }
   a.ovale(1, TAILLEE, R(0, Y + 0.3, 0, { ...S, sx: 2.6, sy: 0.6, sz: 2.05 }), 12);
   eclatsPied(o, a, R, Y, 2.42, 1.95, 22, 1.7);
   a.ovale(1.12, TAILLEE, R(0.45, Y + 1.72, 0, { ...S, sy: 1.08, sz: 0.96 }), 14);
@@ -2169,6 +2376,11 @@ function sculptureVieux(o, a, R, Y) {
 /** Les six Jizō (六地蔵) en rang sur leur socle : cinq ont leur chapeau de paille ; le sixième, le linge du grand-père, noué sous le menton. */
 function sculptureJizo(o, a, R, Y) {
   const { THREE, TAILLEE, OMBRE } = o, S = { sorte: 'illumine', nuance: 0.025 }, PI = Math.PI, V = (r, h) => new THREE.Vector2(r, h);
+  if (DOUX && YUKIZO) {
+    manteau(o, a, 7.7, 3.4, 0.62, R(0, Y + 0.2, 0, { sorte: 'illumine', ...LISSE }));
+    for (let k = 0; k < 6; k++) { const e = 0.96 + 0.14 * ((k * 0.618) % 1), q = R(-3.05 + k * 1.22, Y + 0.46, 0.25 * Math.sin(k * 1.3), { s: e, ry: 0.22 * Math.sin(k * 2.7) }); sculpter(o, a, k < 5 ? 'jizo' : 'jizo_linge', q); sculpter(o, a, 'traits_jizo', q, '#5876b4', '#5876b4'); }
+    return a;
+  }
   a.boite(7.6, 0.55, 3.4, TAILLEE, R(0, Y + 0.22, 0, S));
   if (o.doux) for (let k = 0; k < 20; k++) { const r = 0.1 + 0.1 * o.hasard(k, 2.9), q = R(-3.8 + 7.6 * ((k + 0.6 * o.hasard(k, 8.1)) / 20), 0, 1.78 + 0.1 * o.hasard(k, 6.6)); a.rocher(q.x, Y + r * 0.2, q.z, r, [OMBRE, '#bfcfe6', TAILLEE][k % 3], { sx: 1.35, sy: 0.75, nuance: 0.03, trait: false }); }
   for (let k = 0; k < 6; k++) {
@@ -2187,6 +2399,7 @@ function sculptureJizo(o, a, R, Y) {
 /** Le lapin de neige (雪うさぎ) géant : un demi-œuf de neige, deux feuilles pour les oreilles, deux baies rouges pour les yeux. */
 function sculptureLapin(o, a, R, Y) {
   const { TAILLEE } = o, S = { sorte: 'illumine', nuance: 0.025 };
+  if (DOUX && YUKIZO) { sculpter(o, a, 'lapin', R(0, Y, 0)); sculpter(o, a, 'feuilles', R(0, Y, 0), '#5aa84e', '#2f6b3a', {}); sculpter(o, a, 'baies', R(0, Y, 0), '#d8352c', '#8f2320', {}); return a; }
   a.ovale(1, TAILLEE, R(0, Y + 0.55, 0, { ...S, sx: 1.3, sy: 1.25, sz: 2.05 }), 16);
   eclatsPied(o, a, R, Y, 1.3, 2.02, 20, 4.3);
   for (const s of [-1, 1]) {
@@ -2198,6 +2411,8 @@ function sculptureLapin(o, a, R, Y) {
 /** Celle qu'on finit encore : un grand daruma qui sort de son bloc de neige ; l'échelle, les pelles, la pelle-traîneau rouge, les seaux, les éclats de neige au pied. */
 function sculptureEnCours(o, a, R, Y) {
   const { THREE, TAILLEE, OMBRE, NEIGE, hasard } = o, S = { sorte: 'illumine', nuance: 0.03 }, PI = Math.PI;
+  if (DOUX && YUKIZO) { sculpter(o, a, 'daruma', R(0, Y, 0)); sculpter(o, a, 'traits_daruma', R(0, Y, 0), '#5876b4', '#5876b4'); }
+  else {
   // le bloc, encore brut en bas et à gauche ; le daruma, déjà rond en haut
   a.piece(new THREE.BoxGeometry(5.6, 2.3, 4.2, 5, 2, 4), TAILLEE, R(0, Y + 1.1, 0, { ...S, deformer: (x, y, z) => [x + 0.12 * Math.sin(y * 3 + z * 2), y, z + 0.1 * Math.sin(x * 2.2 + y * 2.7)] }));
   a.ovale(2.15, TAILLEE, R(0.35, Y + 2.7, -0.15, { ...S, sy: 0.98, sz: 0.96 }), 14);
@@ -2205,6 +2420,7 @@ function sculptureEnCours(o, a, R, Y) {
   // son visage, à peine dégrossi : le rond clair, les deux gros sourcils, les yeux encore vides
   a.ovale(1.3, OMBRE, R(0.5, Y + 2.85, 1.72, { ...S, sz: 0.22, sy: 0.88 }), 12);
   for (const s of [-1, 1]) a.boite(0.72, 0.2, 0.2, TAILLEE, R(0.5 + s * 0.55, Y + 3.42, 1.98, { ...S, rz: s * 0.3 })).ovale(0.26, TAILLEE, R(0.5 + s * 0.5, Y + 3.0, 1.98, { ...S, sz: 0.4 }), 8);
+  }
   // l'échelle, appuyée à droite ; un tréteau et sa planche, à gauche
   const E0 = R(2.15, 0, 2.95), E1 = R(1.75, 0, 1.75), dx = Math.cos(R(0, 0, 0).ry) * 0.22, dz = -Math.sin(R(0, 0, 0).ry) * 0.22;
   for (const s of [-1, 1]) a.baton([E0.x + s * dx, Y, E0.z + s * dz], [E1.x + s * dx, Y + 3.5, E1.z + s * dz], 0.03, '#b8935a', 5);
