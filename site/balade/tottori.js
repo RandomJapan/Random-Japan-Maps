@@ -24,6 +24,15 @@ import { MATIERES as M } from './textures.js';
 import { secretTrouve } from './tresors.js';
 import { creerPersonnage } from './personnages.js';
 
+// (le style doux, V4 : ses pins et ses chameaux, sculptés dans Blender — arbres.js, sculptures.js, outils/balade/blender/tottori.py. null : le style à l'encre, ou un raté du réseau ; les chameaux d'avant)
+let CHAMEAU = null;
+export async function preparer() {
+  const pins = import('./arbres.js').then(({ planter }) => planter(import('./sculptures/pins.js')));
+  const [{ lireSculpture, poserSculpture }, s] = await Promise.all([import('./sculptures.js'), import('./sculptures/tottori.js'), pins]);
+  CHAMEAU = { poser: poserSculpture, formes: lireSculpture(s.default) };
+}
+
+let DOUX = false; // (le lieu est construit dans le style doux : son sable peint, sa mer moins profonde)
 const PI = Math.PI;
 const melange = (a, b, t) => a + (b - a) * t;
 /** Le plus haut des deux, en douceur sur k mètres (un pied de dune arrondi, sans arête). */
@@ -33,7 +42,10 @@ const smax = (a, b, k) => { const e = Math.max(k - Math.abs(a - b), 0) / k; retu
 /** Le rivage : le z où le sol passe au niveau de la mer. Il reste droit devant le lieu ; loin à l'est, il remonte vers le nord (le cap d'Iwato). */
 const zRivage = (x) => -165 + 2.5 * Math.sin(x * 0.011 + 0.7) + 1.2 * Math.sin(x * 0.029 + 2.0) - 260 * lisse(620, 1500, x) ** 1.5;
 /** La plage : sa hauteur à dc mètres du rivage (la mer dessous : le fond descend doucement). */
-const plage = (dc) => (dc < 0 ? Math.max(-14, dc * 0.075) : 2.5 * (1 - (1 - Math.min(1, dc / 17)) ** 1.6));
+// (le style doux, V4 : passé les huit premiers mètres, le fond descend deux fois moins vite : la mer reste turquoise plus loin, sur ses longs rangs de houle ; puis il plonge : à 80 m, là où finit le
+// dessin fin de l'eau, elle a déjà sa couleur du large, sans ligne droite)
+const fondDoux = (dc) => (dc > -8 ? dc * 0.075 : dc > -48 ? -0.6 + (dc + 8) * 0.034 : Math.max(-14, -1.96 + (dc + 48) * 0.034 - 0.0031 * (dc + 48) ** 2));
+const plage = (dc) => (dc < 0 ? (DOUX ? fondDoux(dc) : Math.max(-14, dc * 0.075)) : 2.5 * (1 - (1 - Math.min(1, dc / 17)) ** 1.6));
 const LARGEUR_PLAGE = 17;
 
 /**
@@ -320,11 +332,87 @@ for (let k = 0; k < 32; k++) {
   SABLES.push(`#${((r << 16) | (g << 8) | b).toString(16).padStart(6, '0')}`);
 }
 const sableDe = (t) => SABLES[Math.max(0, Math.min(31, Math.round(t * 31)))];
+// (le style doux, V4 : le sable peint par la lumière. Le relief où l'on marche ne change pas : ce sont les couleurs qui le montrent, à grandes formes. Un soleil bas, à l'ouest, posé dans la carte
+// du sol : chaque dune a son versant doré et son versant à l'ombre, chacun d'un seul tenant, une arête claire entre les deux là où le sable se casse vraiment, et un dégradé doux au pied)
+const SOLEIL_DOUX = [-0.7, 0.52, 0.46];
+const LAVIS = { t: null, nt: 16, no: 24, teintes: [] };
+// (les pas de tous ceux qui sont venus : de l'entrée à l'oasis, puis droit dans la pente jusqu'au sommet)
+const TRACES = [[195, 38], [186, 33], [174, 34], [152, 39], [122, 33], [90, 33], [66, 29], [54, 10], [46, -18], [41, -46]];
+/** Le relief adouci : la moyenne d'un carré de 2 r + 1 mètres, passée trois fois. */
+function adoucir(A, nx, nz, r) {
+  let P = A, Q = new Float32Array(nx * nz);
+  const ligne = (de, vers, k0, pas, n) => {
+    let s = 0;
+    const lire = (i) => de[k0 + pas * (i < 0 ? 0 : i >= n ? n - 1 : i)];
+    for (let i = -r; i <= r; i++) s += lire(i);
+    for (let i = 0; i < n; i++) { vers[k0 + pas * i] = s / (2 * r + 1); s += lire(i + r + 1) - lire(i - r); }
+  };
+  for (let q = 0; q < 3; q++) {
+    for (let j = 0; j < nz; j++) ligne(P, Q, j * nx, 1, nx);
+    const R = P === A ? new Float32Array(nx * nz) : P;
+    for (let i = 0; i < nx; i++) ligne(Q, R, i, nx, nz);
+    P = R;
+  }
+  return P;
+}
+/** Pour chaque mètre de sable : son ton (0 creux rose, 1 hauteur crème) et sa lumière (0 à l'ombre, 1 au soleil, plus : une arête), rangés dans une table de teintes. */
+function preparerLavis() {
+  if (!H) preparerSol();
+  const { nx, nz } = G, n = Math.hypot(SOLEIL_DOUX[0], SOLEIL_DOUX[2]), sx = SOLEIL_DOUX[0] / n, sz = SOLEIL_DOUX[2] / n, T = new Uint16Array(nx * nz);
+  // trois reliefs : de près (l'arête reste nette), à l'échelle d'un versant (les petites bosses ne font pas de tache), à l'échelle d'une dune (ce qui dépasse de tout ce qui l'entoure)
+  const pres = adoucir(H, nx, nz, 1), versant = adoucir(H, nx, nz, 5), dune = adoucir(H, nx, nz, 12);
+  for (let j = 0, k = 0; j < nz; j++) {
+    for (let i = 0; i < nx; i++, k++) {
+      const h = H[k], x = G.x0 + i, z = G.z0 + j;
+      if (h < 0.5) continue;
+      const g = i > 1 ? 2 : i, d = i < nx - 2 ? 2 : nx - 1 - i, e = (j > 1 ? 2 : j) * nx, f = (j < nz - 2 ? 2 : nz - 1 - j) * nx;
+      const vers = (A) => -((A[k + d] - A[k - g]) / (g + d) * sx + (A[k + f] - A[k - e]) * nx / (e + f) * sz);
+      const haut = lisse(0.5, 1.7, versant[k] - dune[k]), s = vers(versant) * (1 - haut) + vers(pres) * haut;
+      const large = bruitDoux(x + 200, z - 60, 75), creux = pres[k] - versant[k];
+      let l = 0.62 * lisse(-0.13, 0.03, s + 0.05 * (large - 0.5)) + 0.16 * lisse(0.06, 0.3, s);
+      l += 0.3 * haut * lisse(0.25, 0.8, creux);
+      if (x > 34 && x < 200 && z > -50 && z < 44) { const q = distPoly(TRACES, x, z, true); if (q < 3) l -= 0.09 * lisse(3, 0.8, q); }
+      const ton = 0.08 + 0.78 * lisse(16, 47, h) + 0.4 * (large - 0.5);
+      T[k] = Math.round(Math.max(0, Math.min(1, ton)) * (LAVIS.nt - 1)) * LAVIS.no + Math.round(Math.max(0, Math.min(1, l)) * (LAVIS.no - 1));
+    }
+  }
+  // (l'ombre reste proche de la teinte du sable, rose plus que violette : la nuit, sous la lune bleue, une ombre mauve devient une coulée d'encre)
+  const C = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)], mel = (p, q, t) => p.map((v, c) => v + (q[c] - v) * t);
+  const OMBRE = [C('#caa592'), C('#ddbba7')], PLEIN = [C('#ddac82'), C('#f4daaa')], ARETE = [C('#f4d8a8'), C('#fdeecb')];
+  LAVIS.teintes = [];
+  for (let a = 0; a < LAVIS.nt; a++) {
+    for (let b = 0; b < LAVIS.no; b++) {
+      const t = a / (LAVIS.nt - 1), l = b / (LAVIS.no - 1), c = l < 0.62 ? mel(mel(...OMBRE, t), mel(...PLEIN, t), l / 0.62) : mel(mel(...PLEIN, t), mel(...ARETE, t), lisse(0.62, 1, l));
+      LAVIS.teintes.push(`#${((Math.round(c[0]) << 16) | (Math.round(c[1]) << 8) | Math.round(c[2])).toString(16).padStart(6, '0')}`);
+    }
+  }
+  LAVIS.t = T;
+}
+function sablePeint(x, z) {
+  if (!LAVIS.t) preparerLavis();
+  const fx = Math.max(0, Math.min(G.nx - 1.01, x - G.x0)), fz = Math.max(0, Math.min(G.nz - 1.01, z - G.z0)), i = fx | 0, j = fz | 0, u = fx - i, v = fz - j, k = j * G.nx + i, T = LAVIS.t;
+  if (u < 0.01 && v < 0.01) return LAVIS.teintes[T[k]];
+  // (entre deux mètres : la moyenne du ton et de la lumière, pas de marches)
+  let ton = 0, l = 0;
+  for (const [q, p] of [[k, (1 - u) * (1 - v)], [k + 1, u * (1 - v)], [k + G.nx, (1 - u) * v], [k + G.nx + 1, u * v]]) { ton += Math.floor(T[q] / LAVIS.no) * p; l += (T[q] % LAVIS.no) * p; }
+  return LAVIS.teintes[Math.round(ton) * LAVIS.no + Math.round(l)];
+}
 // du sable clair au vert olive des コウボウムギ
 const VERDIS = [];
 for (let k = 0; k < 16; k++) {
   const t = (k / 15) ** 0.8, r = Math.round(melange(0xdb, 0x9f, t)), g = Math.round(melange(0xc0, 0xa8, t)), b = Math.round(melange(0x8e, 0x66, t));
   VERDIS.push(`#${((r << 16) | (g << 8) | b).toString(16).padStart(6, '0')}`);
+}
+// (le fond de l'oasis : e, du milieu au bord ; d, du bleu-vert au reflet doré de la dune)
+const FONDS = [];
+for (let e = 0; e < 8; e++) for (let d = 0; d < 8; d++) {
+  const m = (a, b, c) => Math.round(melange(melange(a, b, (d / 7) * 0.85), c, e / 7));
+  FONDS.push(`#${((m(0x5f, 0xe0, 0x9c) << 16) | (m(0xb4, 0xb4, 0x7c) << 8) | m(0xb0, 0x7c, 0x58)).toString(16).padStart(6, '0')}`);
+}
+const MOUILLES = [];
+for (let k = 0; k < 16; k++) {
+  const t = k / 15, r = Math.round(melange(0x9c, 0xde, t)), g = Math.round(melange(0x7c, 0xb4, t)), b = Math.round(melange(0x58, 0x84, t));
+  MOUILLES.push(`#${((r << 16) | (g << 8) | b).toString(16).padStart(6, '0')}`);
 }
 // où l'herbe des dunes (コウボウムギ, ハマゴウ) tient : les creux abrités, autour de l'oasis et en taches vers l'ouest
 const VERTS = [
@@ -332,9 +420,11 @@ const VERTS = [
   { x: -190, z: -32, rx: 30, rz: 12, ry: 0.1 }, { x: -116, z: -56, rx: 34, rz: 10, ry: -0.2 }, { x: -60, z: -80, rx: 24, rz: 8, ry: 0.3 }, { x: -210, z: -108, rx: 26, rz: 8, ry: 0.0 },
   { x: -130, z: -118, rx: 28, rz: 6, ry: 0.1 }, { x: -210, z: 106, rx: 24, rz: 12, ry: 0.4 }, { x: -60, z: 134, rx: 44, rz: 8, ry: 0.0 }, { x: 80, z: 132, rx: 34, rz: 9, ry: -0.1 },
 ];
+// (le style doux : et là où l'on arrive, au pied du pin)
+const VERTS_DOUX = [...VERTS, { x: 181.4, z: 32.4, rx: 7.5, rz: 3.0, ry: -0.35 }, { x: 176.5, z: 38.5, rx: 9, rz: 2.6, ry: -0.2 }, { x: 192.5, z: 25, rx: 6, rz: 2.2, ry: 1.1 }];
 function herbeDes(x, z) {
   let m = 0;
-  for (const V of VERTS) {
+  for (const V of DOUX ? VERTS_DOUX : VERTS) {
     const dx = x - V.x, dz = z - V.z;
     if (Math.abs(dx) > V.rx * 1.3 || Math.abs(dz) > V.rx * 1.3) continue;
     const c = Math.cos(V.ry), s = Math.sin(V.ry), u = (dx * c + dz * s) / V.rx, v = (-dx * s + dz * c) / V.rz;
@@ -342,9 +432,9 @@ function herbeDes(x, z) {
   }
   return m;
 }
-const distPoly = (pts, x, z) => {
+const distPoly = (pts, x, z, ouverte = false) => {
   let d = Infinity;
-  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+  for (let i = ouverte ? 1 : 0, j = ouverte ? 0 : pts.length - 1; i < pts.length; j = i++) {
     const [ax, az] = pts[j], [bx, bz] = pts[i], ux = bx - ax, uz = bz - az, f = Math.min(1, Math.max(0, ((x - ax) * ux + (z - az) * uz) / (ux * ux + uz * uz)));
     d = Math.min(d, Math.hypot(x - ax - f * ux, z - az - f * uz));
   }
@@ -354,6 +444,8 @@ const distPoly = (pts, x, z) => {
 function aspectSol(P, x, z, h) {
   const dc = z - zRivage(x);
   // sous l'eau : le sable mouillé, puis le vert de la mer
+  // (tout au fond : le bleu clair du ciel, qu'on voit aussi à travers l'eau là où le fond n'est plus dessiné : pas de ligne droite en travers de la mer)
+  if (DOUX && dc < -0.4) return [h < -5 ? '#c4d8f4' : h < -1.8 ? '#a9c2a2' : '#d9c394', M.sable];
   if (dc < -0.4) return [h < -5 ? '#4f7d84' : h < -1.8 ? '#7f9a86' : '#b6a47c', M.sable];
   // la route, le parking, le trottoir, les dalles : plus loin (le tournant, au-delà de la barrière nord, jusqu'aux pins de l'est)
   if (z > TOURNANT.z0 - 0.05 && z < TOURNANT.z1 + 0.05 && x > TOURNANT.x0 - 0.05 && x < TOURNANT.x1) return [bruitDoux(x, z, 3) > 0.5 ? '#5c5b59' : '#555453', M.route];
@@ -374,6 +466,7 @@ function aspectSol(P, x, z, h) {
   if (x > 262 || x < -300 || z > 215 || (z > -90 && x > 240)) return [b > 0.55 ? '#3f5f3a' : '#4a6b3f', M.sousBois];
   // la plage : mouillée au bord de l'eau, une frange à peine plus sombre au bout des vagues
   const feston = 1.3 * Math.sin(x * 0.11 + 1.3 * Math.sin(x * 0.03)) + 0.9 * Math.sin(x * 0.27) + 1.6 * (b - 0.5);
+  if (DOUX && dc < 6.2 + feston) return [dc < 3.2 ? '#bfa27a' : dc < 4.8 + feston * 0.5 ? '#cfb387' : '#dcc297', M.estran];
   if (dc < 6.2 + feston) return [dc < 3.2 ? '#a08b64' : dc < 4.8 + feston * 0.5 ? '#ad9770' : '#baa47c', M.estran];
   if (dc < 8.2 + feston) return [sableDe(0.5 + 0.14 * b), M.sable];
   // l'herbe ; dehors, derrière les clôtures, un voile de verdure et le sous-bois
@@ -384,11 +477,23 @@ function aspectSol(P, x, z, h) {
     if (d > 2.5) return [b > 0.5 ? '#8c9a5c' : '#7f9152', M.herbe];
   }
   // (les herbes : pas une pelouse ; le sable reste du sable, teinté de vert là où elles sont serrées, de plus en plus au cœur : les touffes sont du décor)
+  // (le style doux : le sable mouillé autour de l'oasis, plus sombre au bord de l'eau ; clair, au fond)
+  if (DOUX && Math.abs(x - OASIS.x) < 24 && Math.abs(z - OASIS.z) < 22) {
+    const r = rOasis(x, z);
+    if (r < 1.02) {
+      // (le fond : bleu-vert au milieu, le reflet doré de la dune du côté de la crête, ondulé ; au bord, il se fond dans le sable mouillé)
+      const v = (z - OASIS.z) / OASIS.rz + 0.14 * Math.sin(x * 0.55 + 0.8) + 0.06 * Math.sin(x * 1.3), e = Math.round(7 * lisse(0.62, 1.0, r)), d = Math.round(7 * lisse(0.05, -0.75, v));
+      return [FONDS[e * 8 + d], M.sable];
+    }
+    if (r < 1.5) { const k = Math.round(15 * lisse(1.02, 1.42 + 0.12 * (b - 0.5), r)); if (k < 15) return [MOUILLES[k], M.sable]; }
+  }
   const vert = herbeDes(x, z), b2 = bruitDoux(x + 31, z - 17, 4.5);
   if (vert > 0.04 && dc > 12) {
     const k = lisse(0.04, 0.52, vert + 0.22 * (b2 - 0.5));
-    if (k > 0.02) return [VERDIS[Math.round(k * 15)], M.sable];
+    // (le style doux : un voile à peine vert, par plaques ; les plantes sont là)
+    if (DOUX && b2 > 0.42) { if (k > 0.3) return [VERDIS[Math.round(k * 2 * lisse(0.42, 0.6, b2))], M.sable]; } else if (!DOUX && k > 0.02) return [VERDIS[Math.round(k * 15)], M.sable];
   }
+  if (DOUX && h > 0.5) return [sablePeint(x, z), M.sable];
   // le sable sec : plus clair sur les hauteurs ; plus foncé sur le bas de la grande pente au nord (humide), de longues taches
   const large = 0.5 + 0.5 * Math.sin(x * 0.021 + z * 0.017 + 0.9 * Math.sin(z * 0.013));
   const hN = lisse(2, 40, h);
@@ -425,7 +530,8 @@ function allure(x, z, dx, dz) {
 }
 
 export function construire(ctx) {
-  const { THREE, atelier, P } = ctx;
+  const { THREE, atelier, P } = ctx, DX = !!ctx.perso?.doux;
+  if (DOUX !== DX) { DOUX = DX; H = null; LAVIS.t = null; }
   const objets = [], bancs = [], lumieres = [], animes = [], etiquettes = [], vapeurs = [];
   const monde = creerMonde({ terrain, cadre: dansLeCadre, profond: -0.55, pente: null });
   const poser = (fin, x, z, o = {}) => objets.push({ fin, x, z, y: o.y ?? terrain(x, z), ry: o.ry || 0, ombre: o.ombre !== false, trait: o.trait !== false, dedans: o.dedans, avant: o.avant, recoit: o.recoit });
@@ -451,7 +557,7 @@ export function construire(ctx) {
     if (!morceaux.has(k)) morceaux.set(k, atelier());
     return morceaux.get(k);
   };
-  const BETON = '#bdb8ad', BETON_F = '#a9a498', METAL = '#8e9398', TOLE = '#4d5257', VITRE = '#3d5560', ALU = '#c6cacb', PIN = '#3a5f33', PIN2 = '#2f5230', PIN3 = '#46693a', ECORCE = '#5a4636';
+  const BETON = DX ? '#d4ccbc' : '#bdb8ad', BETON_F = '#a9a498', METAL = '#8e9398', TOLE = '#4d5257', VITRE = '#3d5560', ALU = '#c6cacb', PIN = '#3a5f33', PIN2 = '#2f5230', PIN3 = '#46693a', ECORCE = '#5a4636';
 
   // ---------------------------------------------------------------- Les clôtures de sable (堆砂垣)
   // Tout autour du sable, une seule clôture : des roseaux serrés entre deux lisses, sur des piquets, qui retiennent le sable (on en voit
@@ -568,7 +674,26 @@ export function construire(ctx) {
       a.boite(0.05, 0.012, wk + 0.01, '#8c8a80', { x: x + giron / 2 - 0.03, y: y + 0.018, z: zm, trait: false });
     }
     // le palier en haut, puis la dalle qui disparaît sous le sable
-    a.boite(PALIER.x1 - PALIER.x0 + 0.5, 0.5, W, BETON, { x: (PALIER.x0 + PALIER.x1) / 2 + 0.2, y: ESC.y1 - 0.22, z: zm, nuance: 0.02 });
+    a.boite(PALIER.x1 - PALIER.x0 + 0.5, 0.5, W, BETON, { x: (PALIER.x0 + PALIER.x1) / 2 + 0.2, y: ESC.y1 - (DX ? 0.26 : 0.22), z: zm, nuance: 0.02 });
+    if (DX) {
+      const nappeDe = (p) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); return g; };
+      // (le style doux : le sable reprend le palier par langues, plus épaisses vers les dunes, et couvre son bord droit ; entre elles, le béton usé, et les joints de ses dalles)
+      const pas = 0.25, xa = PALIER.x0 - 2.5, nx = Math.round((ESC.x0 + 0.35 - xa) / pas), nz = Math.round(W / pas), pos = [], yb = ESC.y1 + 0.032, SABLE_P = sablePeint(193, zm);
+      const sable = (x, z) => {
+        const u = (x - PALIER.x0) / 5, cote = Math.min(z - ESC.z0, ESC.z1 - z), langue = bruitDoux(x * 0.45 + 40, z * 1.5 - 9, 1.9);
+        return lisse(0.36, 0.66, 0.93 - 0.95 * u + 0.95 * (langue - 0.5) + 0.35 * lisse(1.1, 0, cote));
+      };
+      const point = (i, j) => {
+        const x = xa + i * pas, z = ESC.z0 - 0.01 + (j / nz) * W, y = terrain(x, z) + 0.012;
+        return [x, Math.max(y, melange(yb + 0.05 * sable(x, z), y, lisse(PALIER.x0 + 0.1, xa, x))), z];
+      };
+      for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const A = point(i, j), B = point(i + 1, j), C = point(i, j + 1), D = point(i + 1, j + 1); pos.push(...A, ...C, ...B, ...B, ...C, ...D); }
+      // (l'usure : le béton plus sombre par endroits, un voile de sable partout)
+      a.piece(nappeDe(pos), BETON, { parSommet: (px, py, pz) => ['#c9bfab', SABLE_P, Math.max(sable(px, pz), 0.42 * bruitDoux(px * 1.3, pz * 1.3, 2.3))], trait: false, nuance: 0.012 });
+      // (les joints, par bouts : ils disparaissent sous le sable)
+      for (let k = 0; k < 40; k++) for (const z of [ESC.z0 + W / 4, zm, ESC.z0 + (3 * W) / 4]) { const x = PALIER.x0 + (k + 0.5) * 0.13; if (sable(x, z) < 0.3) a.boite(0.135, 0.006, 0.028, '#a39884', { x, y: yb + 0.003, z, trait: false }); }
+      for (let k = 0; k < 72; k++) for (const x of [PALIER.x0 + 1.7, PALIER.x0 + 3.4]) { const z = ESC.z0 + (k + 0.5) * (W / 72); if (sable(x, z) < 0.3) a.boite(0.028, 0.006, W / 72 + 0.005, '#a39884', { x, y: yb + 0.003, z, trait: false }); }
+    }
     // les rampes, de chaque côté, et celle du milieu
     const rampe = (z) => {
       a.baton([ESC.x1 - 0.1, ESC.y0 + 0.9, z], [ESC.x0, ESC.y1 + 0.9, z], 0.028, ALU, 6).baton([ESC.x0, ESC.y1 + 0.9, z], [PALIER.x0 + 0.4, ESC.y1 + 0.9, z], 0.028, ALU, 6);
@@ -939,6 +1064,11 @@ export function construire(ctx) {
       a.houppe(r * h * 0.47, c, { x: q[0], y: q[1], z: q[2], sy: 0.42, bosses: 0.24, sorte: 'conifere' }, 1);
     }
   };
+  /** (le style doux, V4) Un pin noir sculpté (arbres.js), h sa hauteur ; loin : son dessin léger, pour ceux qu'on n'approche pas. */
+  const pinDoux = (a, x, y, z, h, sens, loin) => a.pinNuages(x, z, h / 0.46, sens, { y: y - 0.12, vert: hasard(x, z) < 0.5 ? '#5f9a48' : '#558f46', tronc: '#7a5a46', essence: hasard(z * 1.7, x) < 0.62 ? 'grand' : 'mer', loin });
+  const PINS = !!CHAMEAU && DX;
+  // (là où l'on passe tout près : l'entrée, le coin de Bunbuku, le bas du télésiège)
+  const pinPres = (x, z) => (x > 176 && x < 214 && z > 0 && z < 100) || Math.hypot(x - 3, z - 147) < 26;
   // la forêt, derrière les clôtures : serrée près du bord, au sud et à l'ouest ; sur la berge, le long de la route ; derrière les boutiques
   const horsTout = (x, z) => !dansPoly(BORD_SABLE, x, z) && !dansPoly(BORD_ROUTE, x, z) && !dansLeCadre(x, z);
   /** Un pin de plus loin : moins de plateaux, moins de facettes (on ne l'approche pas). */
@@ -970,6 +1100,8 @@ export function construire(ctx) {
       // (sous la terrasse, moins hauts : ils ne bouchent pas la vue ; le long de la ligne, de près, on les voit bien)
       const y = terrain(gx, gz), h = (5.2 + 3.8 * hasard(gx * 1.3, gz) - (d < 7 ? 1.6 : 0)) * (gx > 300 ? 0.72 : 1), sens = hasard(gz, gx * 2) > 0.3 ? 1 : -1;
       const prochePlace = d < 16 || (gx > 205 && dr < 16) || (gx > 250 && gx < 345 && Math.abs(gz - LIFT.z) < 15);
+      if (PINS && gx > 196 && gx < 340 && Math.abs(gz - LIFT.z) < 9.5) continue; // (leur cime est plus large : la ligne reste dégagée)
+      if (PINS && d < 34) { if (prochePlace || hasard(gx, gz * 1.9) < 0.5) pinDoux(morceau(gx, gz), gx, y, gz, h * (prochePlace ? 1.05 : 1.3), sens, !pinPres(gx, gz)); continue; }
       if (prochePlace) pinVent(morceau(gx, gz), gx, y, gz, h, sens);
       else if (d < 34) pinLoin(morceau(gx, gz), gx, y, gz, h, sens, 1);
       else if (hasard(gx * 3, gz) < 0.62) pinLoin(morceau(gx, gz, 100), gx, y, gz, h * 1.15, sens, 0);
@@ -1021,12 +1153,85 @@ export function construire(ctx) {
       a.fut([x + Math.sin(t) * 0.04, y - 0.04, z + Math.cos(t) * 0.04], [x + Math.sin(t) * e * L, y + L, z + Math.cos(t) * e * L], 0.016 * s + 0.008, 0.002, k % 2 ? c1 : c2, 3, { trait: false, sorte: 'buisson' });
     }
   };
+  const nappe = (pos) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); return g; };
+  /** (le style doux, V4) Une touffe de carex (コウボウムギ) : n lames arquées, couchées par le vent de la mer, dorées à la pointe ; de loin, trois ou quatre, plus larges. */
+  const lames = (a, x, z, h, n, c0 = '#6f9a48', c1 = '#d6d884') => {
+    if (a.muet) return;
+    const y = terrain(x, z) - 0.03, t0 = hasard(x, z) * 6.28;
+    const touffe = (nb, large) => {
+      const pos = [];
+      for (let i = 0; i < nb; i++) {
+        const an = t0 + i * 2.399, e = 0.03 + 0.26 * Math.sqrt(hasard(i, x)), hh = h * (0.7 + 0.5 * hasard(x + i, z)), p = hh * (0.25 + 0.45 * hasard(z, i)), l = (0.022 + 0.012 * hasard(i, z)) * large, cx = Math.sin(an), cz = Math.cos(an);
+        const bx = x + cx * e, bz = z + cz * e, ex = cz * l, ez = -cx * l, vx = cx * p + 0.22 * hh, vz = cz * p + 0.2 * hh;
+        const A = [bx - ex * 1.2, y, bz - ez * 1.2], B = [bx + ex * 1.2, y, bz + ez * 1.2], C = [bx + vx * 0.35 - ex, y + hh * 0.62, bz + vz * 0.35 - ez], D = [bx + vx * 0.35 + ex, y + hh * 0.62, bz + vz * 0.35 + ez], E = [bx + vx, y + hh, bz + vz];
+        pos.push(...A, ...B, ...D, ...A, ...D, ...C, ...C, ...D, ...E, ...B, ...A, ...D, ...D, ...A, ...C, ...D, ...C, ...E);
+      }
+      a.piece(nappe(pos), c0, { parSommet: (px, py) => [c0, c1, Math.min(1, Math.max(0, (py - y) / h))], sorte: 'riz', trait: false, nuance: 0.05 });
+    };
+    a.niveau(3, () => touffe(n, 1)); a.niveau(4, () => touffe(Math.max(3, Math.round(n / 4)), 2.4));
+  };
+  /**
+   * (le style doux, V4) Un tapis rampant du sable, de rayon r : des coussins serrés, chacun un petit dôme couvert de feuilles rondes et bombées, en trois verts. liseron (ハマヒルガオ) : des coussins bas, des
+   * entonnoirs roses, une étoile blanche au cœur ; sinon le vitex (ハマゴウ) : plus haut, gris-vert, ses épis violets. De loin, les dômes seuls et leurs fleurs.
+   */
+  const rampant = (a, x, z, r, liseron = true) => {
+    if (a.muet) return;
+    const VERTS3 = liseron ? ['#5d9a48', '#79b257', '#97c468'] : ['#6f9068', '#8aa87c', '#a6bd90'], DESSOUS = liseron ? '#47803c' : '#587a56', nc = Math.round(2 + 4 * r * r), t0 = hasard(x, z) * 6.28;
+    const coussins = Array.from({ length: nc }, (_, k) => {
+      const an = t0 + k * 2.399, d = r * 0.86 * Math.sqrt((k + 0.35) / nc), R = (0.27 + 0.13 * hasard(k, x)) * (1 - 0.25 * (d / r)), px = x + Math.sin(an) * d, pz = z + Math.cos(an) * d;
+      return { px, pz, y: terrain(px, pz) - 0.02, R, h: R * (liseron ? 0.42 : 0.85), an };
+    });
+    const tapis = (pres) => {
+      const pos = [], tons = [], tri = (A, B, C, c) => { pos.push(...A, ...B, ...C); tons.push(c); };
+      for (const [k, q] of coussins.entries()) {
+        const n = pres ? 7 : 6, P = (t, e, m) => [q.px + Math.sin(t) * q.R * e, q.y + q.h * m, q.pz + Math.cos(t) * q.R * e], haut = [q.px, q.y + q.h, q.pz], c1 = pres ? DESSOUS : VERTS3[k % 3], c2 = pres ? DESSOUS : VERTS3[(k + 1) % 3];
+        for (let i = 0; i < n; i++) {
+          const t = q.an + (i / n) * 6.2832, t2 = q.an + ((i + 1) / n) * 6.2832;
+          tri(P(t, 1, 0), P(t2, 1, 0), P(t2, 0.72, 0.68), DESSOUS); tri(P(t, 1, 0), P(t2, 0.72, 0.68), P(t, 0.72, 0.68), DESSOUS); tri(P(t, 0.72, 0.68), P(t2, 0.72, 0.68), haut, i % 2 ? c1 : c2);
+        }
+        // (les feuilles : posées sur le dôme, tournées vers le dehors ; huit pans et un cœur plus haut : ronde et bombée)
+        for (let f = 0, nf = pres ? Math.round(48 * q.R * q.R + 4) : 0; f < nf; f++) {
+          const e = Math.sqrt((f + 0.4) / nf), t = q.an + f * 2.399, l = 0.078 + 0.028 * hasard(f, q.px), ct = Math.cos(t), st = Math.sin(t), m = Math.max(0.04, 1 - e * e * 0.98), pente = 0.15 + e * (liseron ? 0.55 : 0.9);
+          const cx = q.px + st * q.R * e * 1.04, cy = q.y + q.h * m + 0.022, cz = q.pz + ct * q.R * e * 1.04, cp = Math.cos(pente), sp = Math.sin(pente), c = VERTS3[(f + k) % 3];
+          const bord = (i) => { const u = (i / 8) * 6.2832, v1 = Math.cos(u) * l, v2 = Math.sin(u) * l * 0.92; return [cx + st * v1 * cp + ct * v2, cy - v1 * sp, cz + ct * v1 * cp - st * v2]; }, coeur = [cx + st * sp * 0.026, cy + cp * 0.026, cz + ct * sp * 0.026];
+          for (let i = 0; i < 8; i++) tri(bord(i), bord((i + 1) % 8), coeur, c);
+        }
+        for (let f = 0, nq = pres ? (liseron ? 3 : 2) : 1; f < nq; f++) {
+          if (hasard(k * 3 + f, z) > 0.64) continue;
+          const t = q.an + 1 + f * 2.1, e = 0.18 + 0.5 * hasard(f, q.pz), qx = q.px + Math.sin(t) * q.R * e, qz = q.pz + Math.cos(t) * q.R * e, y = q.y + q.h * (1 - e * e) + 0.075, R = (0.07 + 0.018 * hasard(k, f)) * (pres ? 1 : 1.5);
+          if (liseron) {
+            const ix = 0.3 * Math.sin(t), iz = 0.3 * Math.cos(t) + 0.25, P2 = (w, v, hh) => [qx + Math.sin(w) * v, y + hh - (Math.sin(w) * ix + Math.cos(w) * iz) * v, qz + Math.cos(w) * v];
+            const np = pres ? 8 : 6;
+            for (let i = 0; i < np; i++) { const w = (i / np) * 6.2832, w2 = ((i + 1) / np) * 6.2832; tri([qx, y - 0.03, qz], P2(w, R, 0), P2(w2, R, 0), i % 2 ? '#f59cc4' : '#f7aacb'); }
+            if (pres) for (let i = 0; i < 3; i++) { const w = (i / 3) * 6.2832; tri([qx, y - 0.012, qz], P2(w, R * 0.42, 0.004), P2(w + 2.0944, R * 0.42, 0.004), '#fff3f0'); }
+          } else {
+            const hh = 0.17 + 0.08 * hasard(k, x), v = pres ? 0.034 : 0.05, P3 = [0, 1, 2].map((i) => [qx + Math.sin(t + i * 2.0944) * v, y - 0.08, qz + Math.cos(t + i * 2.0944) * v]);
+            for (let i = 0; i < 3; i++) tri(P3[i], P3[(i + 1) % 3], [qx, y + hh, qz], i ? '#9c7fd6' : '#b79ae6');
+          }
+        }
+      }
+      a.piece(nappe(pos), VERTS3[0], { couleurs: tons, sorte: 'riz', trait: false, nuance: 0.03 });
+    };
+    a.niveau(3, () => tapis(true)); a.niveau(4, () => tapis(false));
+  };
+  // (le style doux : là où l'on passe, dans les deux sens, la caméra suit à 7,6 m, tout près du sol : aucune herbe haute à moins de 2,6 m de ces lignes, des herbes basses jusqu'à 5 m)
+  const COULOIRS = [TRACES, [[198, 38], [176, 31], [168, 27]], [[190, 35], [189, 62]], [[62, 47], [52, 34], [40, 30], [33, 29]], [[70, 30], [52, 34]], [[186, 44], [176, 38.5]]];
+  const passage = (x, z) => { let d = Infinity; for (const L of COULOIRS) d = Math.min(d, distPoly(L, x, z, true)); return d; };
+  const herbes = (x, z, h, n, c0, c1) => { const d = passage(x, z); if (d > 2.6) lames(morceau(x, z), x, z, d < 5 ? Math.min(h, 0.34) : h, n, c0, c1); };
   for (let z = -146; z < 150; z += 2.3) {
     for (let x = -236; x < 200; x += 2.3) {
       const gx = x + (hasard(x, z) - 0.5) * 2, gz = z + (hasard(z, x) - 0.5) * 2, v = herbeDes(gx, gz);
       if (v < 0.1 || !dansPoly(BORD_SABLE, gx, gz)) continue;
       if (hasard(gx * 2.1, gz) > 0.55) continue;
       const y = terrain(gx, gz), a = morceau(gx, gz);
+      if (DX) {
+        // (par plaques : ici le carex, là le liseron en fleur, là le vitex)
+        if (rOasis(gx, gz) < 1.1) continue;
+        const q = bruitDoux(gx + 71, gz - 13, 9), r = 0.7 + 0.8 * hasard(gz, gx), libre = passage(gx, gz) - r;
+        if (q > 0.6 && libre > 0.9) rampant(a, gx, gz, r, true); else if (q < 0.3 && libre > 1.9) rampant(a, gx, gz, r * 0.8, false);
+        if (q < 0.6 || hasard(gx, gz * 1.3) < 0.4) herbes(gx, gz, 0.42 + 0.34 * hasard(gz, gx), 9);
+        continue;
+      }
       touffeDune(a, gx, y, gz, 0.8 + 0.5 * hasard(gz, gx), '#7f9c52', '#6a8a46');
       if (hasard(gx, gz * 2.3) > 0.9) for (let k = 0; k < 4; k++) a.ovale(0.05, k % 2 ? '#b08ad8' : '#9a74c8', { x: gx + (hasard(k, gx) - 0.5) * 0.7, y: y + 0.22 + 0.1 * hasard(gz, k), z: gz + (hasard(gz, k) - 0.5) * 0.7, trait: false, sorte: 'buisson' }, 4);
     }
@@ -1091,11 +1296,24 @@ export function construire(ctx) {
   }
 
   // ---------------------------------------------------------------- L'oasis (オアシス) : la source au pied de la crête, ses plantes, son écriteau
-  const eauxCalmes = [[OASIS.x - OASIS.rx * 1.3, OASIS.x + OASIS.rx * 1.3, OASIS.z - OASIS.rx * 1.3, OASIS.z + OASIS.rx * 1.3, OASIS.y, (x, z) => (1.02 - rOasis(x, z)) * 3]];
+  const DEMI = DX ? [17, 12.5] : [OASIS.rx * 1.3, OASIS.rx * 1.3]; // (la nappe d'eau : au plus juste, le style doux)
+  const eauxCalmes = [[OASIS.x - DEMI[0], OASIS.x + DEMI[0], OASIS.z - DEMI[1], OASIS.z + DEMI[1], OASIS.y, (x, z) => ((DX ? 0.95 : 1.02) - rOasis(x, z)) * 3]];
   const PANNEAU_OASIS = { x: OASIS.x + 5.4, z: OASIS.z + OASIS.rz + 2.8, ry: PI + 0.32 };
+  if (DX) {
+    // (le style doux : de hautes herbes par bouquets, serrées au sud et à l'ouest, claires vers la crête : l'eau reste ouverte à son reflet)
+    const c = Math.cos(OASIS.ry), s = Math.sin(OASIS.ry);
+    for (let k = 0; k < 150; k++) {
+      const t = (k / 150) * 2 * PI, bouquet = bruitDoux(Math.cos(t) * 9 + 40, Math.sin(t) * 9, 3.2) + 0.28 * Math.sin(t) - 0.1, e = 1.03 + 0.3 * hasard(k, 1) ** 1.5;
+      if (bouquet < 0.42) continue;
+      const u = Math.cos(t) * e * OASIS.rx, v = Math.sin(t) * e * OASIS.rz, x = OASIS.x + u * c - v * s, z = OASIS.z + u * s + v * c;
+      if (Math.hypot(x - 33.4, z - 28.3) < 2.6) continue; // (devant l'écriteau)
+      herbes(x, z, 0.6 + 0.55 * hasard(k, 5) * bouquet, 10, '#5c9445', '#bcd672');
+      if (e > 1.2 && hasard(k, 9) < 0.35 && passage(x, z) > 2.6) rampant(morceau(x, z), x, z, 0.8, hasard(k, 4) < 0.6);
+    }
+  }
   {
     const a = atelier();
-    for (let k = 0; k < 90; k++) {
+    if (!DX) for (let k = 0; k < 90; k++) {
       const t = (k / 90) * 2 * PI + hasard(k, 3) * 0.1, u = Math.cos(t) * (1.08 + 0.3 * hasard(k, 1)) * OASIS.rx, v = Math.sin(t) * (1.08 + 0.3 * hasard(k, 2)) * OASIS.rz, c = Math.cos(OASIS.ry), s = Math.sin(OASIS.ry), x = OASIS.x + u * c - v * s, z = OASIS.z + u * s + v * c;
       if (hasard(k, 7) > 0.68) continue;
       if (Math.hypot(x - PANNEAU_OASIS.x, z - PANNEAU_OASIS.z) < 2.2) continue;
@@ -1196,7 +1414,7 @@ export function construire(ctx) {
     monde.mur(xr0 - 0.1, zr, xr1 + 0.1, zr, 0.6);
     monde.cercle(xg, zg, 0.5);
     // son petit drapeau
-    const xf = PLANCHES.x - 1.4, zf = PLANCHES.z + 0.8, yf = terrain(xf, zf);
+    const xf = PLANCHES.x - (DX ? 3.7 : 1.4), zf = PLANCHES.z + 0.8, yf = terrain(xf, zf);
     a.baton([xf, yf - 0.3, zf], [xf, yf + 2.9, zf], 0.024, '#d8dcdc', 6).boite(0.9, 0.5, 0.02, '#e8452e', { x: xf + 0.46, y: yf + 2.62, z: zf, trait: false });
     ecrire({ x: xf + 0.46, y: yf, z: zf + 0.012, ry: 0 }, { texte: 'サンドボード', x: 0, y: 2.62, z: 0, l: 0.84, h: 0.2, fond: null, encre: '#f8f8f0' });
     ecrire({ x: xf + 0.46, y: yf, z: zf - 0.012, ry: PI }, { texte: 'サンドボード', x: 0, y: 2.62, z: 0, l: 0.84, h: 0.2, fond: null, encre: '#f8f8f0' });
@@ -1230,7 +1448,7 @@ export function construire(ctx) {
     const a = atelier(), y = terrain(LAMPION.x, LAMPION.z);
     a.baton([LAMPION.x, y - 0.2, LAMPION.z], [LAMPION.x, y + 2.2, LAMPION.z], 0.03, '#a89a5e', 6);
     a.chochin(LAMPION.x, y + 2.0, LAMPION.z - 0.04, 1.1);
-    for (const [dx, dz, h, s] of [[-1.6, 6.2, 6.4, 1], [3.4, 6.0, 5.6, -1]]) pinVent(a, MARCHAND.x + dx, terrain(MARCHAND.x + dx, MARCHAND.z + dz), MARCHAND.z + dz, h, s);
+    for (const [dx, dz, h, s] of [[-1.6, 6.2, 6.4, 1], [3.4, 6.0, 5.6, -1]]) (PINS ? pinDoux : pinVent)(a, MARCHAND.x + dx, terrain(MARCHAND.x + dx, MARCHAND.z + dz), MARCHAND.z + dz, h, s, false);
     poser(a.fin(), 0, 0, { y: 0 });
     lumieres.push({ x: LAMPION.x, y: y + 2.0, z: LAMPION.z - 0.04, halo: 0.42, sol: y, r: 3.4 });
     monde.cercle(LAMPION.x, LAMPION.z, 0.27);
@@ -1500,7 +1718,7 @@ export function construire(ctx) {
     { id: 'dineur', x: 254.86, z: 15.58, cap: 0, assis: yF + 0.47, tenue: { taille: 1.04, peau: PEAU, cheveux: NOIR, coiffure: 'court', haut: '#c8783a', manches: 'courtes', bas: { sorte: 'pantalon', c: '#3a3a44' }, chaussures: '#3a3236', semelle: SEM } },
     { id: 'dineuse', x: 259.94, z: 22.22, cap: PI, assis: yF + 0.47, tenue: { taille: 0.95, peau: '#f2c9a8', cheveux: '#5a3a28', coiffure: 'queue', haut: '#e8a0a8', manches: 'courtes', bas: { sorte: 'jupe', c: '#3a4a6a' }, chaussures: BLANC, semelle: SEM } },
     { id: 'chamelier', x: 170.6, z: 29.6, cap: -2.3, tenue: { taille: 1.06, peau: '#d8a07a', cheveux: '#5a5650', coiffure: 'court', chapeau: { sorte: 'paille', c: '#d8c088', c2: '#7a3a26' }, haut: '#7a3a26', manches: 'longues', bas: { sorte: 'pantalon', c: '#4a4a56' }, chaussures: '#3a3236', semelle: SEM } },
-    { id: 'moniteur', x: PLANCHES.x, z: PLANCHES.z, cap: PI, tenue: { taille: 1.04, peau: '#d8a880', cheveux: CH, coiffure: 'court', chapeau: { sorte: 'casquette', c: '#e8452e', c2: '#2a2a30' }, haut: '#2f6ab0', manches: 'courtes', bas: { sorte: 'short', c: '#2a2a30' }, chaussures: '#e8452e', semelle: SEM } },
+    { id: 'moniteur', x: PLANCHES.x - (DX ? 2.5 : 0), z: PLANCHES.z - (DX ? 0.4 : 0), cap: PI, /* (doux : lui et son drapeau plus à l'ouest, hors de l'axe de la vue) */ tenue: { taille: 1.04, peau: '#d8a880', cheveux: CH, coiffure: 'court', chapeau: { sorte: 'casquette', c: '#e8452e', c2: '#2a2a30' }, haut: '#2f6ab0', manches: 'courtes', bas: { sorte: 'short', c: '#2a2a30' }, chaussures: '#e8452e', semelle: SEM } },
     { id: 'naturaliste', x: OASIS.x - 8.4, z: OASIS.z + OASIS.rz + 4.4, cap: 0.9 + PI, tenue: { taille: 0.96, peau: '#f0c8a6', cheveux: CH, coiffure: 'chignon', chapeau: { sorte: 'bob', c: '#c8b48a' }, haut: '#5a7a4a', manches: 'longues', bas: { sorte: 'pantalon', c: '#6a5a44' }, chaussures: '#3a3236', semelle: SEM, lunettes: true, sac: { sorte: 'dos', c: '#6a5a44', c2: '#4a3a2a' } }, quand: 'jour' },
     { id: 'videaste', x: SOMMET.x - 6.6, z: ZC(33.4) + 2.4, cap: 2.4, tenue: { taille: 1.1, peau: PEAU, cheveux: '#3a2a20', coiffure: 'court', chapeau: { sorte: 'bob', c: '#2f3440' }, haut: '#2f3440', manches: 'courtes', bas: { sorte: 'pantalon', c: '#c9b48a' }, chaussures: BLANC, semelle: SEM }, quand: 'jour' },
     { id: 'amoureuse', x: 14.0, z: ZC(14) + 0.8, cap: PI + 0.2, tenue: { taille: 0.95, peau: '#f2c9a8', cheveux: CH, coiffure: 'queue', chapeau: { sorte: 'soleil', c: '#f4efe2' }, haut: '#e88aa0', manches: 'courtes', bas: { sorte: 'jupe', c: '#f4efe2' }, chaussures: BLANC, semelle: SEM }, quand: 'jour' },
@@ -2014,8 +2232,22 @@ export function construire(ctx) {
   ];
   const actionBete = async (jeu, b) => jeu.dire(jeu.txn(b.id));
 
+  // (le style doux, V4 : on arrive en haut de l'escalier, sur le sable, devant le grand pin, l'abri des chameaux, la dune et la mer. Essayé puis écarté : le bord de l'oasis, au pied du
+  // Dos de cheval ; la dune y remplit l'image, mais l'entrée, le pin et les chameaux restaient à plus de 100 m derrière, sans que rien le dise)
+  const depart = DX ? { x: 190.4, z: 35.4, cap: -2.42 } : { x: DEPART.x, z: DEPART.z, cap: -PI / 2 };
+  if (PINS) {
+    const x = 181.9, z = 30.4, y = terrain(x, z);
+    morceau(x, z).pinNuages(x, z, 8.2 / 0.46, 1, { y: y - 0.15, vert: '#5f9a48', tronc: '#7a5a46', essence: 'mer', ry: 0 });
+    monde.cercle(x, z, 0.4);
+    // (de part et d'autre du chemin qui sort de l'escalier, f mètres devant la caméra, l à sa gauche : le liseron en fleur, le carex, le vitex)
+    const E = { x: 190.4, z: 35.4 }, sx = Math.sin(-2.42), sz = Math.cos(-2.42);
+    for (const [f, l, r, quoi] of [[5.2, 1.5, 0.8, 1], [6.6, 2.1, 1.0, 1], [6.0, 2.4, 0, 0], [7.6, 1.9, 0, 0], [8.6, 2.7, 0.9, 2], [10.4, 3.0, 1.2, 1], [5.6, -1.8, 0.8, 1], [6.6, -2.2, 0, 0], [7.6, -2.6, 1.0, 1], [5.0, -1.4, 0, 0], [9.2, -3.0, 0.8, 2], [14.6, 2.6, 1.3, 1], [15.4, 4.4, 1.2, 1], [18.6, 2.2, 1.2, 2]]) {
+      const px = E.x - 7.6 * sx + sx * f + sz * l, pz = E.z - 7.6 * sz + sz * f - sx * l;
+      if (quoi && passage(px, pz) - r > (quoi === 1 ? 0.9 : 1.9)) rampant(morceau(px, pz), px, pz, r, quoi === 1);
+      herbes(px + 0.3 * r, pz - 0.2 * r, 0.5 + 0.22 * hasard(px, pz), 13);
+    }
+  }
   finirDecor();
-  const depart = { x: DEPART.x, z: DEPART.z, cap: -PI / 2 };
   return {
     ...infos, textes: TEXTES,
     objets, monde, terrain, etiquettes, passants, daims: [], interactions, actionDaim: null, vapeurs, bancs, lumieres, actionBete, animes,
@@ -2023,7 +2255,8 @@ export function construire(ctx) {
     // juste après les vagues ; de grosses bombes, assez haut pour passer la crête vues de chez Bunbuku, à 380 m : de petites gerbes n'y faisaient que quelques
     // points ; jamais à moins de 300 m : depuis la crête ou la plage, elles sortiraient du haut de l'image)
     // (Sumi, le peintre d'Inkami, son étal et son tableau — inkami.js, 2026-11-19 : sur le palier du haut du grand escalier, côté nord : les dunes et la mer derrière)
-    peintre: { x: 196.9, z: 35.4, cap: 0.64, tableau: 'chamelier' },
+    // (le style doux : devant l'arrivée, à droite, face à celui qui arrive)
+    peintre: DX ? { x: 187.9, z: 29.7, cap: 0.6, tableau: 'chamelier' } : { x: 196.9, z: 35.4, cap: 0.64, tableau: 'chamelier' },
     // (le rôle du compagnon, en mode développeur : les talents en balade, talents.js, et le sumo des compagnons, sumo.js ; des endroits inventés pour le jeu)
     talents: [{ id: 'pon', x: 228.1, z: 32.9 }, { id: 'gao', x: 29.0, z: 27.5 }, { id: 'fuwa', x: 48.0, z: -51.5 }],
     sumo: { x: 190.8, z: 44.2, cap: 0, cote: 1, rayon: 1.2 },
@@ -2038,25 +2271,30 @@ export function construire(ctx) {
     aspectSol: (x, z, h) => aspectSol(P, x, z, h),
     solDetaille, trouSol,
     etendue: ETENDUE,
-    eauxCalmes, eauCalme: { clair: '#86d4cc', profond: '#3d8ea6' },
+    // (le style doux : l'eau s'arrête un peu avant la ligne où le sol la coupait en pans droits ; le reflet de la dune est peint au fond, aspectSol : un vrai miroir redessinait tout le lieu)
+    eauxCalmes, eauCalme: DX ? { clair: '#86d8cc', profond: '#2c93a6', clarte: 0.44 } : { clair: '#86d4cc', profond: '#3d8ea6' },
     // (on patauge dans l'oasis)
     flaques: (x, z) => (Math.abs(x - OASIS.x) < OASIS.rx * 1.4 && Math.abs(z - OASIS.z) < OASIS.rx * 1.4 && rOasis(x, z) < 1 ? OASIS.y : null),
-    eau: { x0: -3800, x1: 3800, z0: -3800, z1: -60, niveau: 0, clair: '#5ad4c8', profond: '#17578f', houle: 1, fond: 5.5, son: 'vagues', fin: { x0: -424, x1: 424, z0: -250, z1: -130, pas: 3 } },
+    eau: { x0: -3800, x1: 3800, z0: -3800, z1: -60, niveau: 0, clair: DX ? '#7fead8' : '#5ad4c8', profond: DX ? '#2c8fce' : '#17578f', houle: 1, fond: 5.5, son: 'vagues', fin: { x0: -424, x1: 424, z0: -250, z1: -130, pas: 3 } },
     rive: -165,
     // (le sable : ses rides ; les pas y restent trois minutes ; monter une dune, on va moins vite ; la descente en planche)
-    dunes: { vent: VENT }, dureePas: 180, allure, conduite,
+    // (le style doux : un vecteur plus court étire les rides ; plus larges, moins serrées)
+    dunes: { vent: DX ? [0.4, 0.3] : VENT }, dureePas: 180, allure, conduite,
     // (le plein soleil sur le sable : moins de lumière d'ambiance que d'ordinaire, les formes des dunes se lisent)
-    jour: { lumiere: { ambiance: 1.32, force: 2.55, ciel: '#c8dcff', sol: '#e8cfa0' }, cielHaut: '#2f86dc', horizon: '#cfe6f2' },
+    // (le style doux : un soleil plus bas, à l'ouest, et une ombre plus bleue : chaque dune a son côté au soleil et son côté à l'ombre)
+    jour: { lumiere: DX ? { ambiance: 1.4, force: 2.5, ciel: '#c4d4ff', sol: '#ecc8a4' } : { ambiance: 1.32, force: 2.55, ciel: '#c8dcff', sol: '#e8cfa0' }, cielHaut: '#2f86dc', horizon: '#cfe6f2' },
     // (sous la lune, le sable reste clair : le vrai se voit de loin, la nuit)
-    nuit: { ambiance: 1.0, force: 1.05, ciel: '#4a60c4', sol: '#34386a', lune: '#92a8ff' },
+    // (le style doux : le versant à l'ombre de la lune reste gris-bleu, proche de l'autre ; sur un sable rose, un ciel bleu vif le tournait au violet)
+    nuit: DX ? { ambiance: 1.04, force: 0.95, ciel: '#506ab8', sol: '#3c4168', lune: '#98acfa' } : { ambiance: 1.0, force: 1.05, ciel: '#4a60c4', sol: '#34386a', lune: '#92a8ff' },
     vent: { dir: [0.72, 0.69], force: 1.2 }, oiseaux: ['milan', 'mouette'], ambiances: ['vagues', 'insectes'],
     brume: [300, 3400],
     flou: [240, 700],
-    soleil: [0.3, 0.72, 0.62],
+    soleil: DX ? SOLEIL_DOUX : [0.3, 0.72, 0.62],
+    cadre: DX ? { champ: 54, distance: 7.6, tangage: 0.21, haut: 1.2 } : null, // (la caméra d'un téléphone droit)
     depart,
     photos: {
       heros: { x: 196, z: 38, cap: -PI / 2, lacet: PI / 2 + 0.25, tangage: 0.22, distance: 6.2 },
-      perso: { x: 225.5, z: 38, cap: -PI / 2, lacet: PI / 2, tangage: 0.12, distance: 4.4 },
+      perso: DX ? { x: depart.x, z: depart.z, cap: depart.cap, lacet: depart.cap + PI, tangage: 0.12, distance: 4.4 } : { x: 225.5, z: 38, cap: -PI / 2, lacet: PI / 2, tangage: 0.12, distance: 4.4 },
     },
   };
 }
@@ -3236,7 +3474,19 @@ function creerCaravane(ctx, { zCrete, grains, DIR_LUNE, comp, monde, poser, atel
   const matiere = () => new THREE.ShaderMaterial({
     vertexColors: true,
     uniforms: { dissout: { value: 0 }, lune: { value: new THREE.Vector3(...DIR_LUNE) }, avant: { value: new THREE.Vector3(0, 0, 1) }, centre: { value: new THREE.Vector3() }, temps: { value: 0 } },
-    vertexShader: `
+    // (le style doux : ce sable est posé sur le chameau sculpté, d'une seule peau qui suit ses os)
+    vertexShader: ctx.perso.doux && CHAMEAU ? `
+      #include <common>
+      #include <skinning_pars_vertex>
+      varying vec3 vN, vM, vC;
+      void main() {
+        #include <beginnormal_vertex>
+        #include <skinbase_vertex>
+        #include <skinnormal_vertex>
+        #include <begin_vertex>
+        #include <skinning_vertex>
+        vC = color; vec4 m = modelMatrix * vec4(transformed, 1.0); vM = m.xyz; vN = normalize(mat3(modelMatrix) * objectNormal); gl_Position = projectionMatrix * viewMatrix * m;
+      }` : `
       attribute vec3 contour; varying vec3 vN, vM, vC;
       void main() { vC = color; vec4 m = modelMatrix * vec4(position, 1.0); vM = m.xyz; vN = normalize(mat3(modelMatrix) * (dot(contour, contour) > 0.01 ? contour : normal)); gl_Position = projectionMatrix * viewMatrix * m; }`,
     fragmentShader: `
@@ -3264,7 +3514,7 @@ function creerCaravane(ctx, { zCrete, grains, DIR_LUNE, comp, monde, poser, atel
   const groupe = new THREE.Group(), bete = [];
   for (let k = 0; k < N; k++) {
     const m = matiere();
-    const o = creerChameau(ctx.perso, { sable: true, grelot: k === 0, monte: (f) => { const q = new THREE.Mesh(ctx.perso.brute(f), m); q.frustumCulled = false; return q; } });
+    const o = creerChameau(ctx.perso, { sable: true, grelot: k === 0, matiere: m, monte: (f) => { const q = new THREE.Mesh(ctx.perso.brute(f), m); q.frustumCulled = false; return q; } });
     o.objet.scale.setScalar(k === 0 ? 1.06 : 0.97 - 0.03 * k);
     groupe.add(o.objet);
     bete.push({ o, m, d: 0, cap: 0, sableV: 0 });
@@ -3399,7 +3649,8 @@ const SABLE_CHAMEAU = { base: '#d8bd8c', fonce: '#c2a678', clair: '#e6cfa2', lai
  * sable : la caravane, tout en sable, sans harnais (la matière vient du lieu : monte(mesh) reçoit chaque pièce) ; harnais : le tapis rayé de la らくだや, le siège entre les bosses, sa poignée, la bride ;
  * grelot : un grelot au cou. Renvoie { objet, corps (il roule : l'assise le suit), siege (la hauteur de l'assise), animer(dt, vitesse, temps, regard) }.
  */
-function creerChameau(ctx, { sable = false, harnais = false, grelot = true, monte = null, pelage = null } = {}) {
+function creerChameau(ctx, { sable = false, harnais = false, grelot = true, monte = null, pelage = null, matiere = null } = {}) {
+  if (CHAMEAU && ctx.doux && ctx.maillageUni) return chameauSculpte(ctx, { sable, harnais, grelot, pelage, matiere });
   const { THREE, atelier, maillage } = ctx, T = sable ? SABLE_CHAMEAU : pelage || PELAGE_CHAMEAU;
   const mailler = (a) => { const f = a.fin(0, false); return monte ? monte(f) : maillage(f); };
   const pivot = (x, y, z, ...m) => { const g = new THREE.Group(); g.position.set(x, y, z); if (m.length) g.add(...m); return g; };
@@ -3537,34 +3788,106 @@ function creerChameau(ctx, { sable = false, harnais = false, grelot = true, mont
   const pivotTete = pivot(0, 0.76, 0.84, mailler(tete), machoire);
   const pivotCou = pivot(0, YC + 0.08, 0.82, mailler(cou), pivotTete);
   corps.add(pivotCou);
-  // l'amble : les deux pattes d'un côté ensemble ; le corps roule d'un côté à l'autre, la tête suit en retard ; à l'arrêt, il rumine
-  let phase = hp(racine.id) * 6, ampl = 0, rumine = hp(racine.id, 2) * 6;
-  const poser = () => { for (const p of pattes) { p.h.rotation.x = p.a1; p.g.rotation.x = p.a2; } };
-  poser();
-  return {
-    objet: racine, corps, siege: YC + 0.58,
-    animer(dt, v, temps, regard = 0) {
-      ampl += (Math.min(1, v / 1.1) - ampl) * Math.min(1, dt * 4);
-      phase += dt * (1.9 + v * 1.25);
-      const s = Math.sin(phase);
-      for (const p of pattes) {
-        const q = phase + p.sg, ang = Math.sin(q) * 0.36 * ampl, plie = Math.max(0, Math.sin(q + 1.2)) * 0.72 * ampl;
-        p.h.rotation.x = p.a1 + ang;
-        p.g.rotation.x = p.a2 + plie;
-      }
-      // (le roulis, doux : le voyageur est assis là-haut, 1,9 m au-dessus du sol ; et les pattes en biais raccourcissent un peu : le corps descend d'autant, les pieds restent au sol)
-      corps.rotation.z = s * 0.024 * ampl;
-      corps.position.y = Math.abs(Math.cos(phase)) * 0.018 * ampl - 0.04 * ampl;
-      corps.rotation.x = Math.sin(phase * 2 + 0.6) * 0.01 * ampl;
-      pivotCou.rotation.x = Math.sin(phase * 2 - 0.9) * 0.07 * ampl + Math.sin(temps * 0.7 + phase * 0.1) * 0.02;
-      pivotCou.rotation.y = Math.sin(phase - 0.8) * 0.1 * ampl + regard * 0.55;
-      pivotTete.rotation.x = -pivotCou.rotation.x * 0.8 + Math.sin(temps * 0.53) * 0.025;
-      pivotTete.rotation.y = regard * 0.35;
-      rumine += dt * (ampl > 0.3 ? 0 : 5.2);
-      machoire.rotation.x = 0.03 + (0.5 + 0.5 * Math.sin(rumine)) * 0.2 * (1 - ampl);
-      machoire.position.x = Math.sin(rumine) * 0.012 * (1 - ampl);
-    },
+  for (const p of pattes) { p.h.rotation.x = p.a1; p.g.rotation.x = p.a2; }
+  return { objet: racine, corps, siege: YC + 0.58, animer: allureChameau({ corps, pattes, pivotCou, pivotTete, machoire, phase: hp(racine.id) * 6, rumine: hp(racine.id, 2) * 6 }) };
+}
+
+/** Comment il bouge : l'amble, les deux pattes d'un côté ensemble ; le corps roule d'un côté à l'autre, la tête suit en retard ; à l'arrêt, il rumine. */
+function allureChameau({ corps, pattes, pivotCou, pivotTete, machoire, phase, rumine }) {
+  let ampl = 0;
+  return (dt, v, temps, regard = 0) => {
+    ampl += (Math.min(1, v / 1.1) - ampl) * Math.min(1, dt * 4);
+    phase += dt * (1.9 + v * 1.25);
+    const s = Math.sin(phase);
+    for (const p of pattes) {
+      const q = phase + p.sg, ang = Math.sin(q) * 0.36 * ampl, plie = Math.max(0, Math.sin(q + 1.2)) * 0.72 * ampl;
+      p.h.rotation.x = p.a1 + ang;
+      p.g.rotation.x = p.a2 + plie;
+    }
+    // (le roulis, doux : le voyageur est assis là-haut, 1,9 m au-dessus du sol ; et les pattes en biais raccourcissent un peu : le corps descend d'autant, les pieds restent au sol)
+    corps.rotation.z = s * 0.024 * ampl;
+    corps.position.y = Math.abs(Math.cos(phase)) * 0.018 * ampl - 0.04 * ampl;
+    corps.rotation.x = Math.sin(phase * 2 + 0.6) * 0.01 * ampl;
+    pivotCou.rotation.x = Math.sin(phase * 2 - 0.9) * 0.07 * ampl + Math.sin(temps * 0.7 + phase * 0.1) * 0.02;
+    pivotCou.rotation.y = Math.sin(phase - 0.8) * 0.1 * ampl + regard * 0.55;
+    pivotTete.rotation.x = -pivotCou.rotation.x * 0.8 + Math.sin(temps * 0.53) * 0.025;
+    pivotTete.rotation.y = regard * 0.35;
+    rumine += dt * (ampl > 0.3 ? 0 : 5.2);
+    machoire.rotation.x = 0.03 + (0.5 + 0.5 * Math.sin(rumine)) * 0.2 * (1 - ampl);
+    machoire.position.x = Math.sin(rumine) * 0.012 * (1 - ampl);
   };
+}
+
+/**
+ * (le style doux, V4) Le même chameau, sculpté dans Blender : une seule peau, des pieds à la houppe, qui plie autour des mêmes articulations (hanches, genoux, base du cou, tête, mâchoire) ; son
+ * tapis, sa sangle, son assise, sa poignée et son licou, taillés sur lui. matiere : celle de la caravane de la lune (le sable qui s'effrite), à la place de la sienne.
+ */
+function chameauSculpte(ctx, { sable, harnais, grelot, pelage, matiere }) {
+  const { THREE, atelier } = ctx, T = sable ? SABLE_CHAMEAU : pelage || PELAGE_CHAMEAU, F = CHAMEAU.formes, L = lisse;
+  const racine = new THREE.Group(), pivot = (x, y, z, ou) => { const g = new THREE.Group(); g.position.set(x, y, z); ou.add(g); return g; };
+  const corps = pivot(0, 0, 0, racine), pivotCou = pivot(0, 1.4, 0.82, corps), pivotTete = pivot(0, 0.76, 0.84, pivotCou), machoire = pivot(0, -0.05, 0.16, pivotTete), pattes = [];
+  for (const z of [0.62, -0.62]) for (const s of [-1, 1]) {
+    const a1 = z > 0 ? 0 : -0.16, a2 = z > 0 ? 0 : 0.32, h = pivot(s * 0.27, 1.12, z, corps), g = pivot(0, 0.56 - 1.12 / Math.cos(a1), 0, h);
+    h.rotation.x = a1; g.rotation.x = a2;
+    pattes.push({ h, g, sg: s > 0 ? 0 : PI, a1, a2 });
+  }
+  // sa robe : claire au ventre et au museau, plus sombre au bas des pattes ; la laine, brune, sur les bosses, la houppe, la barbe du cou, les manchettes et le bout de la queue
+  const AXE = [[1.38, 0.74], [1.275, 1.0], [1.275, 1.24], [1.44, 1.455], [1.74, 1.57], [2.02, 1.62], [2.17, 1.66]];
+  const barbe = (y, z) => {
+    let d = 9, sous = 0;
+    for (let k = 0; k + 1 < AXE.length; k++) {
+      const [ay, az] = AXE[k], [by, bz] = AXE[k + 1], uy = by - ay, uz = bz - az, n = Math.hypot(uy, uz), t = Math.max(0, Math.min(1, ((y - ay) * uy + (z - az) * uz) / (n * n))), ey = y - ay - uy * t, ez = z - az - uz * t, r = Math.hypot(ey, ez);
+      if (r < d) { d = r; sous = (ez * uy - ey * uz) / n; }
+    }
+    return sous;
+  };
+  const robe = (x, y, z) => {
+    const l = Math.abs(x);
+    if (z > 1.86) return [T.base, T.clair, L(1.9, 2.06, z)];
+    let laine = 0;
+    if (z < 0.86 && z > -0.95) laine = L(1.86, 1.98, y);
+    if (z > 1.5 && y > 2.2) laine = Math.max(laine, L(2.33, 2.37, y) * (1 - L(0.12, 0.16, l)));
+    if (z > 0.94 && y < 1.86) laine = Math.max(laine, L(0.1, 0.15, barbe(y, z)) * (1 - L(1.7, 1.84, y)) * L(0.94, 1.06, z));
+    if (z > 0.4 && z < 0.82) laine = Math.max(laine, L(0.8, 0.86, y) * (1 - L(0.98, 1.04, y)) * L(0.1, 0.16, l) * 0.9);
+    if (z < -0.98) laine = Math.max(laine, 1 - L(1.02, 1.1, y));
+    if (laine > 0.01) return [T.base, T.laine, laine];
+    if (y < 0.62) return [T.fonce, T.base, L(0.08, 0.5, y) * 0.85];
+    if (y < 1.12 && l < 0.34) return [T.clair, T.base, Math.max(L(0.9, 1.1, y), L(0.12, 0.3, l))];
+    return [T.base, T.fonce, 0.5 * L(1.5, 1.86, y)];
+  };
+  const a = atelier(), t = atelier(), c = atelier(), n = atelier(), pose = (ou, nom, c1, o = {}) => CHAMEAU.poser(THREE, ou, F[nom], c1, c1, { trait: false, ...o });
+  pose(a, 'peau', T.base, { selon: robe });
+  pose(t, 'yeux', sable ? T.fonce : '#1e1a18'); pose(t, 'cils', sable ? T.fonce : '#4a3222');
+  if (!sable) { pose(t, 'eclats', '#ffffff'); pose(t, 'joues', '#e2a183'); }
+  if (harnais && !sable) {
+    pose(c, 'tapis', '#f4efe2'); pose(c, 'rayures', '#2f2c33'); pose(c, 'bordure', '#c8402c'); pose(c, 'sangle', '#c8402c'); pose(c, 'assise', '#d0452f'); pose(c, 'poignee', '#7a6a52'); pose(t, 'licou', '#c8402c');
+    for (const u of [-1, 1]) c.ovale(0.05, '#f0b42a', { x: u * 0.45, y: 1.1, z: -0.02, sy: 1.25, trait: false }, 9);
+  }
+  if (grelot) n.ovale(0.055, '#e0b040', { y: 1.62, z: 1.755, trait: false }, 10);
+  // ce que suit chaque point : 0 le corps, 1 le cou, 2 la tête, 3 la mâchoire, puis pour chaque patte la cuisse et le canon
+  const habiller = (geo) => {
+    const p = geo.attributes.position, os = new Uint8Array(p.count * 4), poids = new Float32Array(p.count * 4);
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = i * 4, patte = z < 0.95 && z > -0.98 ? (1 - L(0.94, 1.24, y)) * L(0.06, 0.17, Math.abs(x)) * (z > 0 ? L(0.26, 0.42, z) : L(-0.2, -0.36, z)) : 0;
+      if (patte > 0) {
+        const q = 4 + (z > 0 ? 0 : 4) + (x > 0 ? 2 : 0), bas = 1 - L(0.49, 0.63, y);
+        os.set([0, q, q + 1, 0], k); poids.set([1 - patte, patte * (1 - bas), patte * bas, 0], k);
+      } else {
+        const cou = z > 0.7 ? L(0.8, 1.12, z) : 0, tete = L(-0.08, 0.08, (y - 2.08) * 0.9 + (z - 1.66) * 0.5) * cou, bouche = L(1.86, 1.96, z) * (1 - L(2.066, 2.084, y)) * tete;
+        os.set([0, 1, 2, 3], k); poids.set([1 - cou, cou - tete, tete - bouche, bouche], k);
+      }
+    }
+    geo.setAttribute('skinIndex', new THREE.BufferAttribute(os, 4)); geo.setAttribute('skinWeight', new THREE.BufferAttribute(poids, 4));
+  };
+  racine.updateMatrixWorld(true);
+  const os = [corps, pivotCou, pivotTete, machoire, ...pattes.flatMap((p) => [p.h, p.g])], fin = (q) => q.fin(0, false).geometrie;
+  const morceaux = [{ geo: fin(a), matrice: null, os: { membre: { habiller }, numeros: os.map((g, i) => i) } }, { geo: fin(t), matrice: null, os: 2 }];
+  if (harnais && !sable) morceaux.push({ geo: fin(c), matrice: null, os: 0 });
+  if (grelot) morceaux.push({ geo: fin(n), matrice: null, os: 1 });
+  const m = ctx.maillageUni(morceaux, os, os.map((g) => g.matrixWorld.clone().invert()), racine);
+  if (matiere) { m.material = matiere; m.castShadow = m.receiveShadow = m.frustumCulled = false; }
+  racine.add(m);
+  return { objet: racine, corps, siege: 1.9, animer: allureChameau({ corps, pattes, pivotCou, pivotTete, machoire, phase: hasard(racine.id * 1.7, 3) * 6, rumine: hasard(racine.id * 2.3, 5) * 6 }) };
 }
 
 // ---------------------------------------------------------------- Les sculptures du musée (nos propres dessins, d'après le thème de 2026 : l'Espagne)

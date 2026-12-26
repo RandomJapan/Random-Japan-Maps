@@ -439,10 +439,13 @@ Même méthode que Beppu, Himeji et Itsukushima, sur le « tu pourras continuer 
 | Trente Bouddhas | gardiens de pierre d'une seule peau, cèdres géants, escalier moussu, arrivée face à la forêt | fougères pointues ; arrivée 31 % plus lourde |
 | Udo | camphrier et dalles à l'arrivée, bancs de roche rayés, voûte de la grotte, mer turquoise | l'étal de Sumi petit à l'arrivée ; le fond de la grotte noir la nuit (déjà avant) |
 | Yakushima | cèdres millénaires d'une seule peau, forêt fermée aux troncs hauts, brume et rais, clairière de mousse, banian au port ; plus léger dans toutes les vues mesurées | goudron de la route ; un peu de ciel au portique et au pont ; scènes animées pas rejouées |
+| Tottori | arrivée en haut de l'escalier, sur le sable, sous un grand pin, avec l'abri des chameaux et la mer ; chameaux et caravane d'une seule peau ; versants dorés et à l'ombre ; oasis refaite, sans miroir | la grande dune reste plate vue de l'entrée ; le musée du sable n'a pas été retouché ; pas de version légère des chameaux |
 
-**L'étal de Sumi.** Quand le départ d'un lieu bouge, l'étal doit rester visible dès l'arrivée (règle du propriétaire du 20/11). Il a donc bougé en style doux à Motonosumi (à la place d'un banc), aux Trente Bouddhas et à Udo ; il n'a pas bougé ailleurs.
+**L'étal de Sumi.** Quand le départ d'un lieu bouge, l'étal doit rester visible dès l'arrivée (règle du propriétaire du 20/11). Il a donc bougé en style doux à Motonosumi (à la place d'un banc), aux Trente Bouddhas, à Udo et à Tottori ; il n'a pas bougé ailleurs.
 
 **La neige en hiver.** Sur les rochers et les branches sculptés, elle suivait chaque triangle et faisait des éclats de papier. Dans le style doux, elle suit maintenant la forme lissée (`styles.js`, `ns`). Regardé à Motonosumi, Udo et Takachiho ; visiteurs à 0 pixel d'écart à Udo et Himeji.
+
+**Essayé puis écarté, à Tottori** : arriver au bord de l'oasis, au pied de la grande dune. L'image était plus grande, mais l'entrée, le pin et les chameaux restaient à plus de 100 m derrière. Règle : un départ peut bouger, il reste à l'entrée du lieu.
 
 Contrôles faits lieu par lieu, sur ce PC : version des visiteurs à 0 pixel d'écart, toutes les actions atteignables. **Pas encore faits : la fluidité, les secrets joués du début à la fin, un vrai téléphone.**
 
