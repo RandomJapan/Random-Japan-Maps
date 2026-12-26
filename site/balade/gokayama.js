@@ -2593,7 +2593,8 @@ export function construire(ctx) {
     // brune. Des cimes toutes simples (20 à 80 triangles), posées à intervalles égaux le long de la pente : elles coûtent moins que les arbres qu'elles remplacent
     if (DX) {
       const vertes = ['#5a9c40', '#74b04a', '#4a8a3c', '#8bbf50', '#659f43'], cime = (x, y, z, rr, pres) => {
-        const n = bruitDoux(x + 90, z - 40, 34), t = hasard(x * 0.7, z * 1.1), a = foret(x, z);
+        const a = foret(x, z); if (a.muet) return;
+        const n = bruitDoux(x + 90, z - 40, 34), t = hasard(x * 0.7, z * 1.1);
         if (n > 0.58) { a.cone(rr * 0.78, rr * 3.0, pres ? 8 : 6, t < 0.5 ? '#3f7d3c' : '#4a8840', { x, y: y + rr * 0.9, z, ry: t * 6, sorte: 'conifere', trait: false, volume: [x, y + rr * 0.4, z, rr * 1.5] }); return; }
         a.piece(new THREE.IcosahedronGeometry(rr, pres ? 1 : 0), vertes[Math.floor(t * 5)], { x, y: y + rr * 0.35, z, sy: 0.88, ry: t * 6, sorte: t < 0.45 ? 'houppier' : 'persistant', graine: t < 0.02 ? 0.2 : 0.55 + 0.4 * t, trait: false, nuance: 0.06, volume: [x, y + rr * 0.2, z, rr] });
       };
@@ -2680,12 +2681,12 @@ export function construire(ctx) {
       courants[0].userData = { couleur: '#3a8a94' }; // (et le ruisseau du village, de la même eau)
     }
     /** Un galet rond, un peu écrasé, posé dans la terre. */
-    const galet = (x, y, z, rr, t) => a.piece(new THREE.IcosahedronGeometry(rr, 2), t < 0.35 ? P.pierreFonce : t < 0.75 ? P.pierre : '#b8b1a2', {
+    const galet = (x, y, z, rr, t) => a.muet || a.piece(new THREE.IcosahedronGeometry(rr, 2), t < 0.35 ? P.pierreFonce : t < 0.75 ? P.pierre : '#b8b1a2', {
       x, y, z, sy: 0.66 + 0.12 * t, sx: 1 + 0.35 * hasard(z, x), ry: t * 6.3, nuance: 0.03, volume: [x, y, z, rr],
       deformer: (px, py, pz) => { const k = 1 + 0.1 * Math.sin(px / rr * 2.3 + t * 9) * Math.cos(pz / rr * 2.1 - t * 5); return [px * k, py * k, pz * k]; },
     });
     /** Une touffe d'herbes hautes : n lames arquées, plus claires vers la pointe. */
-    const lames = (x, z, h, n, large = 1, c0 = '#66ad3e', c1 = '#c0e872') => { // (large : loin de l'œil, moins de lames, plus larges ; plus fines qu'un pixel, elles clignotaient)
+    const lames = (x, z, h, n, large = 1, c0 = '#66ad3e', c1 = '#c0e872') => { if (v.muet) return; // (large : loin de l'œil, moins de lames, plus larges ; plus fines qu'un pixel, elles clignotaient)
       const y = terrain(x, z) - 0.03, pos = [], t0 = hasard(x, z) * 6.28;
       for (let i = 0; i < n; i++) {
         const an = t0 + i * 2.399, e = 0.03 + 0.24 * Math.sqrt(hasard(i, x)), hh = h * (0.7 + 0.5 * hasard(x + i, z)), p = hh * (0.3 + 0.45 * hasard(z, i)), l = (0.02 + 0.012 * hasard(i, z)) * large;
@@ -2699,6 +2700,7 @@ export function construire(ctx) {
     };
     /** Une plante aux grandes feuilles (un fuki, le pétasite qu'on cueille au printemps dans ces montagnes) : n feuilles rondes, creusées, sur leurs tiges. */
     const fuki = (x, z, rr, n) => {
+      if (v.muet) return;
       const y = terrain(x, z) - 0.02, pos = [], t0 = hasard(z, x) * 6.28;
       for (let i = 0; i < n; i++) {
         const an = t0 + i * 2.399, d = rr * (0.25 + 0.75 * Math.sqrt((i + 0.5) / n)), hh = rr * (1.05 - 0.5 * d / rr), fr = rr * (0.42 + 0.16 * hasard(i, z)), cx = Math.sin(an), cz = Math.cos(an), px = x + cx * d, pz = z + cz * d, m = 9;

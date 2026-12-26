@@ -207,7 +207,8 @@ function relief(x, z) {
   }
   // (les montagnes ne commencent qu'au-delà du lieu : dedans, le pied du mont Kuroiwa relevait le village de cinq à quinze mètres, et ses
   // chemins se creusaient en tranchées)
-  return h + montagnes(x, z) * lisse(0, 210, dBoite(x, z, -4, -192, 100, 264));
+  const part = lisse(0, 210, dBoite(x, z, -4, -192, 100, 264));
+  return part > 0 ? h + montagnes(x, z) * part : h;
 }
 /** L'épaisseur de la neige là où personne n'a déneigé. */
 const epaisseur = (x, z) => 0.95 + 0.34 * bruitDoux(x + 40, z - 15, 11);

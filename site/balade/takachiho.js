@@ -979,6 +979,7 @@ export function construire(ctx) {
       if (!droit) avant = nom === 'gradins' ? 0 : 1;
       const miroir = hasard(mz * 0.77, cote * 1.3) < 0.5, tourne = (cote > 0) !== miroir, loin = iwato ? mx < -99 : mz > 94 || mz < -142;
       const poserPan = ({ sommets, index, creux, ton }, m, rebords) => {
+        if (a.muet && !rebords) return; // (rebords : où pousse la végétation, que tous les ouvriers demandent)
         const n = sommets.length / 3, W = new Float32Array(3 * n), V = new Float32Array(n);
         for (let i = 0; i < n; i++) {
           const x = sommets[3 * i] / 0.72, y = sommets[3 * i + 1], v = 0.2 - 10 * sommets[3 * i + 2];
@@ -1010,8 +1011,8 @@ export function construire(ctx) {
         }
       };
       const cle = iwato ? `I,${Math.floor(mx / 24)}` : `${cote},${Math.floor(mz / 24)}`;
-      if (!ORGUES_POSES.has(cle)) ORGUES_POSES.set(cle, [0, 1, 2].map(() => ({ pos: [], couleurs: [], ombres: [] })));
-      const [pres, deLoin, toujours] = ORGUES_POSES.get(cle);
+      if (!ORGUES_POSES.has(cle)) ORGUES_POSES.set(cle, { a: atelier(), morceaux: [0, 1, 2].map(() => ({ pos: [], couleurs: [], ombres: [] })) });
+      const { a, morceaux: [pres, deLoin, toujours] } = ORGUES_POSES.get(cle);
       if (loin) poserPan(ORGUES[`loin_${nom}`], toujours);
       else { poserPan(ORGUES[nom], pres, true); poserPan(ORGUES[`loin_${nom}`], deLoin); }
     }
@@ -1025,8 +1026,7 @@ export function construire(ctx) {
     const troncons = [[]];
     for (const q of faceIwato()) { if (grotteEn(q[0])) { if (troncons.at(-1).length) troncons.push([]); } else troncons.at(-1).push(q); }
     for (const q of troncons) if (q.length > 1) pansDeRoche(q, -1, { iwato: true, bordDe: bordIwato });
-    for (const morceaux of ORGUES_POSES.values()) {
-      const a = atelier();
+    for (const { a, morceaux } of ORGUES_POSES.values()) {
       morceaux.forEach((m, k) => {
         if (!m.pos.length) return;
         const g = new THREE.BufferGeometry();

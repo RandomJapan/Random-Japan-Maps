@@ -483,6 +483,7 @@ export function construire(ctx) {
   /** Un chemin de dalles posé dans le pavage : des pierres de tailles et de teintes différentes, rang après rang, leurs joints moussus, un cordon de petits pavés sombres sur chaque bord. */
   const chemin = (a, pts, large, q = {}) => {
     const courbe = new THREE.CatmullRomCurve3(pts.map(([x, z]) => new THREE.Vector3(x, 0, z)), !!q.ferme), L = courbe.getLength(), axe = courbe.getSpacedPoints(Math.round(L / 0.5)), y0 = q.y ?? 0, G = pts[0][0] * 3.1 + pts[0][1];
+    if (a.muet) { CHEMINS.push({ axe, l: large + 0.4 }); return; }
     const TONS = ['#d6d2c8', '#cfcac0', '#c9c5ba', '#bdb9af', '#b8b1a2', '#c9b8a4', '#a8a59b', '#d6d2c8', '#cdbfa8'], POSES = { pos: [], c: [] }, JOINTS = [], CORDON = { pos: [], c: [] };
     const M4 = (s, d) => { const u = Math.min(1, Math.max(0, s / L)), p = courbe.getPointAt(u), v = courbe.getTangentAt(u); return [p.x - v.z * d, p.z + v.x * d]; };
     const libre = (x, z) => CHEMINS.every(({ axe: A, l }) => A.every((p) => Math.hypot(p.x - x, p.z - z) > l / 2 + 0.42)) && !(q.sauf?.(x, z));
@@ -505,7 +506,7 @@ export function construire(ctx) {
     CHEMINS.push({ axe, l: large + 0.4 });
   };
   /** Ce qui est tombé au pied d'un arbre : n pétales ou feuilles, plus serrés vers le milieu ; cs : leurs couleurs. */
-  const jonchee = (a, x, z, r, n, cs, y = 0, t = 0.085) => a.niveau(3, () => {
+  const jonchee = (a, x, z, r, n, cs, y = 0, t = 0.085) => a.muet || a.niveau(3, () => {
     const pos = [], c = [];
     for (let i = 0; i < n; i++) {
       const an = i * 2.399 + x, d = r * Math.pow((i + 0.5) / n, 0.62), px = x + Math.cos(an) * d + 0.3 * (hasard(i, z) - 0.5), pz = z + Math.sin(an) * d + 0.3 * (hasard(x, i) - 0.5), l = t * (0.75 + 0.6 * hasard(i, 5)), b = 6.28 * hasard(i, 7), cx = Math.cos(b) * l, cz = Math.sin(b) * l, h = y + 0.054 + 0.012 * hasard(i, 9);

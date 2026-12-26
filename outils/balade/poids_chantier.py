@@ -20,6 +20,7 @@ PESER = """async ([lieu, doux]) => {
   const [THREE, M, S, A, P, B, I, C, L, s1, s2, s3] = await Promise.all(['https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.module.min.js', '/modeles3d.js', '/balade/styles.js', '/balade/allures.js',
     '/balade/personnages.js', '/balade/betes.js', '/balade/inkami.js', '/balade/chantier.js', `/balade/${lieu}.js`, '/balade/sumo.js', '/balade/concours.js', '/balade/talents.js'].map((f) => import(f)));
   C.outiller(THREE);
+  if (doux) await L.preparer?.(); // (les formes sculptées du lieu, que le vrai ouvrier charge d'abord : chantier-ouvrier.js)
   const R = C.creerRegistre({ mode: 'ouvrier', part: 0, parts: 1 }), poids = {}, de = new Map(), plus = (k, t) => { poids[k] = (poids[k] || 0) + t; };
   let tache = null, t0 = performance.now(), n = 0, dedans = false;
   // (les habitants, le sol… : l'un après l'autre)

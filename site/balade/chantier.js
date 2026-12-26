@@ -36,7 +36,7 @@ function muetDe(vrai) {
   proto.arbreTouffu = function (x, z, h, c, o = {}) { arbresSculptes()?.touffu(null, this, x, z, h, c, o); return this; };
   proto.pinNuages = function (x, z, s, sens = 1, o = {}) { arbresSculptes()?.nuages(null, this, x, z, s, sens, o); return this; };
   proto.sugi = function (x, z, h, o = {}) { arbresSculptes()?.cedre(null, this, x, z, h, o); return this; };
-  proto.verts = () => () => null;
+  if (vrai.verts) proto.verts = vrai.verts; // (deux couleurs, rien de dessiné : qui les demande les range tout de suite dans deux noms)
   proto.fin = () => ({ geometrie: coquille(), hauteur: NaN });
   return () => Object.create(proto);
 }

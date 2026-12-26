@@ -677,6 +677,7 @@ export function construire(ctx) {
    * sculpture en ce point ; c : sa matière. De près et de loin, ou de loin seulement (o.loin).
    */
   const poserForme = (a, nom, placer, couleur, c, o = {}) => {
+    if (a.muet) return a; // (la page, quand les ouvriers font le décor : deux secondes d'attente de moins sur un téléphone moyen)
     const dessin = (q) => {
       const { sommets, index, creux, ton } = SC[q], n = sommets.length / 3, p = new Float32Array(3 * n), g = new THREE.BufferGeometry();
       for (let i = 0; i < n; i++) p.set(placer(sommets[3 * i], sommets[3 * i + 1], sommets[3 * i + 2]), 3 * i);
@@ -814,6 +815,7 @@ export function construire(ctx) {
   const VERTS_FRONDE = [['#2f6a2e', '#86bf48'], ['#377334', '#97c950'], ['#2c6238', '#74ad48']];
   /** Une fougère : n frondes arquées, longues de l, pliées sur leur nervure ; vers : [x, z], le côté où elles poussent toutes (une paroi, un tronc). */
   const frondes = (a, x, y, z, l, n, o = {}) => {
+    if (a.muet) return a;
     const t0 = hasard(x, z) * 6.28, leve = o.leve ?? 0.85, tombe = o.tombe ?? 0.95, [c0, c1] = o.verts ?? VERTS_FRONDE[Math.floor(hasard(z, x * 1.3) * 3)];
     const dessin = (N, K) => {
       const pos = [];

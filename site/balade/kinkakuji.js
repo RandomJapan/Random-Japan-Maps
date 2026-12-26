@@ -1149,6 +1149,7 @@ export function construire(ctx) {
   // (le style doux : des masses, plutôt que deux mille huit cents arbres de 450 triangles dont on ne voyait que le bruit : une cime ronde ou pointue, de 20 à 80 triangles, plus ou moins haute, par
   // bandes d'une même essence ; ce qu'elles rendent paie les pierres, les pins et la mousse du jardin)
   const masse = (a, x, y, z, d) => {
+    if (a.muet) return;
     const n = bruitDoux(x + 90, z - 40, 34), t = hasard(x * 0.7, z * 1.1), gros = 0.85 + 0.5 * bruitDoux(x, z + 70, 19), rr = 5.0 * gros * (0.85 + 0.3 * t);
     if (n > 0.56) { a.cone(rr * 0.72, rr * 3.0, d < 165 ? 8 : 6, t < 0.5 ? '#3c7040' : '#457c40', { x, y: y + rr * 1.0, z, ry: t * 6, sorte: 'conifere', volume: [x, y + rr * 0.4, z, rr * 1.5] }); return; }
     const verts = n < 0.4 ? ['#5f8f46', '#6b9a4e', '#578741'] : ['#4c833c', '#578f42', '#437838'];

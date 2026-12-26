@@ -29,6 +29,10 @@ const appels = (f, vus = new Set()) => { if (vus.has(f)) return vus; vus.add(f);
 const court = (f) => path.relative(B, f).replaceAll('\\', '/'), moteurTous = appels(path.join(B, 'balade.js')), moteur = [...moteurTous].map(court);
 const trois = readFileSync(path.join(B, 'balade.js'), 'utf8').match(/from '(https:[^']*three\.module[^']*)'/)[1];
 const avec = Object.fromEntries(LIEUX.map((id) => [id, [...appels(path.join(B, id + '.js'))].filter((f) => !moteurTous.has(f)).map(court)]));
+// (le style doux : ce que Blender a sculpté pour ce lieu, que son code ne demandait qu'une fois lu — une demi-seconde d'attente sur un téléphone en 4G, 2026-12-26 — et le monde vivant)
+const sculptes = (id) => [...readFileSync(path.join(B, id + '.js'), 'utf8').matchAll(/import\('(\.\/(?:sculptures|arbres)[^']*)'\)/g)].map(([, q]) => path.resolve(B, q));
+const vivant = [...appels(path.join(B, 'vie.js'))].filter((f) => !moteurTous.has(f)).map(court);
+const doux = Object.fromEntries(LIEUX.map((id) => [id, [...new Set(sculptes(id).flatMap((f) => [...appels(f)]).filter((f) => !moteurTous.has(f)).map(court))].filter((f) => !avec[id].includes(f) && !vivant.includes(f))]));
 // (le cœur de three.js : three.module.min.js demande three.core.js, 1,4 Mo ; la page lui donne three.core.min.js, le même en réduit — vérifié pour la 0.186.1 : les 447 mêmes noms ; à
 // revérifier en changeant de version)
 const COEUR = trois.replace('three.module.min.js', 'three.core.min.js'), carte = `<script type="importmap">${JSON.stringify({ imports: { [trois.replace('three.module.min.js', 'three.core.js')]: COEUR } })}</script>`;
@@ -37,11 +41,11 @@ const OUVRIER = [...readFileSync(path.join(B, 'chantier-ouvrier.js'), 'utf8').ma
 const empreintes = Object.fromEntries(LIEUX.map((id) => {
   const vus = new Set([path.join(B, 'chantier-ouvrier.js')]), h = createHash('sha256').update(trois);
   for (const f of [...OUVRIER, path.join(B, id + '.js')]) appels(f, vus);
-  for (const [, q] of readFileSync(path.join(B, id + '.js'), 'utf8').matchAll(/import\('(\.\/(?:sculptures|arbres)[^']*)'\)/g)) vus.add(path.resolve(B, q)); // (preparer : ce que Blender a sculpté)
+  for (const f of sculptes(id)) vus.add(f); // (preparer : ce que Blender a sculpté)
   for (const f of [...vus].sort()) h.update(court(f)).update(readFileSync(f, 'utf8').replace(/\r\n/g, '\n'));
   return [id, h.digest('hex').slice(0, 12)];
 }));
-const PAGE = path.join(B, 'index.html'), page = readFileSync(PAGE, 'utf8'), ligne = `const CODE = ${JSON.stringify({ moteur: [trois, COEUR, ...moteur], avec, empreintes }).replaceAll('"', "'")};`;
+const PAGE = path.join(B, 'index.html'), page = readFileSync(PAGE, 'utf8'), ligne = `const CODE = ${JSON.stringify({ moteur: [trois, COEUR, ...moteur], avec, vivant, doux, empreintes }).replaceAll('"', "'")};`;
 const pageNeuve = page.replace(/const CODE = \{.*\};/, () => ligne).replace(/<script type="importmap">.*<\/script>/, () => carte), pageBonne = page === pageNeuve;
 const texte = `// Fabriqué par outils/balade/infos_lieux.mjs : ne pas modifier à la main. Ce que le carnet demande aux lieux où l'on n'est pas (leur nom, leurs tampons) ;
 // le code d'un lieu n'est chargé que lorsqu'on y va (balade.js).

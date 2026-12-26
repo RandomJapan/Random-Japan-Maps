@@ -318,6 +318,7 @@ export function construire(ctx) {
   function villeDouce() {
     const TOITS = [['#5f6873', '#8b949c'], ['#6b7078', '#9a9ea2'], ['#7a5a4a', '#a88268'], ['#59646c', '#7f8d94'], ['#6a5c54', '#94857a']], MURS = ['#f1e6cf', '#e6d5b6', '#f6efe0', '#dcc6a2', '#e9dccb'];
     const maison = (a, x, z, l, p, h, ry, g, pres) => {
+      if (a.muet) return;
       const c = Math.cos(ry), s = Math.sin(ry), w = (u, y, v) => [x + u * c + v * s, y, z - u * s + v * c], pos = [], cs = [], L = l / 2, Q = p / 2, hf = h + p * 0.32, d = 0.7;
       const quad = (A, B, C2, E, c1, c2 = c1) => { pos.push(...A, ...B, ...C2, ...A, ...C2, ...E); cs.push(c1, c1, c2, c1, c2, c2); };
       const mur = MURS[Math.floor(hasard(g, 3.1) * 5)], mur2 = '#cdb99a', [t1, t2] = TOITS[Math.floor(hasard(g, 4.3) * 5)];
@@ -1584,6 +1585,7 @@ function outilsDoux(THREE, S) {
   });
   /** Une fougère : n frondes arquées longues de l, pliées sur leur nervure ; de loin, trois larges. pente : de combien le sol monte par mètre, vers les x. */
   const fougere = (a, x, y, z, l, n, q = {}) => {
+    if (a.muet) return a;
     const c0 = q.c0 ?? '#3f7d33', c1 = q.c1 ?? '#86bf4c', pente = q.pente ?? 0;
     const dessin = (m, K, large) => {
       const pos = [], t0 = hasard(x, z) * 6.28;

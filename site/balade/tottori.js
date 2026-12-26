@@ -678,7 +678,7 @@ export function construire(ctx) {
     if (DX) {
       const nappeDe = (p) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); return g; };
       // (le style doux : le sable reprend le palier par langues, plus épaisses vers les dunes, et couvre son bord droit ; entre elles, le béton usé, et les joints de ses dalles)
-      const pas = 0.25, xa = PALIER.x0 - 2.5, nx = Math.round((ESC.x0 + 0.35 - xa) / pas), nz = Math.round(W / pas), pos = [], yb = ESC.y1 + 0.032, SABLE_P = sablePeint(193, zm);
+      const pas = 0.25, xa = PALIER.x0 - 2.5, nx = Math.round((ESC.x0 + 0.35 - xa) / pas), nz = Math.round(W / pas), pos = [], yb = ESC.y1 + 0.032, SABLE_P = a.muet ? '' : sablePeint(193, zm); // (les tons du sable : une demi-seconde de calcul, sur un téléphone moyen, que la page n'a pas à refaire)
       const sable = (x, z) => {
         const u = (x - PALIER.x0) / 5, cote = Math.min(z - ESC.z0, ESC.z1 - z), langue = bruitDoux(x * 0.45 + 40, z * 1.5 - 9, 1.9);
         return lisse(0.36, 0.66, 0.93 - 0.95 * u + 0.95 * (langue - 0.5) + 0.35 * lisse(1.1, 0, cote));

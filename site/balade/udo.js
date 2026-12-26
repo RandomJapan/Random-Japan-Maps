@@ -3311,7 +3311,8 @@ export function construire(ctx) {
   const RH = repere(HONDEN.x, HONDEN.z, PI / 2), TRONC_HONDEN = RH(0, 0, HONDEN.lx / 2 + 2.15);
   const RU = repere(USAGI.x, USAGI.z, PI), DEVANT_USAGI = RU(0, 0, 2.0);
   const XO = OCHICHI.x - 1.15;
-  const vueHutte = { de: [HUTTE.x + 2.7, Y_T + 2.3, HUTTE.z + 3.3], vers: [HUTTE.x - 0.1, Y_T + 1.6, HUTTE.z + 0.1], champ: DX && innerWidth < innerHeight ? 34 : 56 };
+  const vueHutte = () => ({ // (à chaque fois : l'écran peut tourner, et un ouvrier du chantier n'en a pas)
+    de: [HUTTE.x + 2.7, Y_T + 2.3, HUTTE.z + 3.3], vers: [HUTTE.x - 0.1, Y_T + 1.6, HUTTE.z + 0.1], champ: DX && innerWidth < innerHeight ? 34 : 56 });
   const interactions = [
     {
       // la miko : une plaquette en forme de lapin (兎の絵馬), un vœu, et on la pend au présentoir (le tampon)
@@ -3497,7 +3498,7 @@ export function construire(ctx) {
       si: () => etatPlumes().fini || etatPlumes().n < 3,
       async action(jeu) {
         // (style doux : la hutte vue de côté ; derrière le voyageur, la paroi de la grotte collait la caméra à son dos, son chapeau cachait tout ; 2026-12-26)
-        if (DX) jeu.cadrer(vueHutte);
+        if (DX) jeu.cadrer(vueHutte());
         try { await this.lire(jeu); } finally { if (DX) jeu.cadrer(null); }
       },
       async lire(jeu) {
@@ -3516,12 +3517,12 @@ export function construire(ctx) {
       id: 'hutte-plumes', x: HUTTE.x + 0.3, z: HUTTE.z + 1.75, y: Y_T, rayon: 1.9, haut: 1.4, verbe: 'poser', vers: [HUTTE.x, HUTTE.z],
       si: () => !etatPlumes().fini && etatPlumes().n >= 3,
       async action(jeu) {
-        if (DX) jeu.cadrer(vueHutte);
+        if (DX) jeu.cadrer(vueHutte());
         const r = await jeu.choisir(jeu.tx('hutteMettre'), [jeu.t('oui'), jeu.t('non')]);
         if (r !== 0) { if (DX) jeu.cadrer(null); return; }
         const xj = HUTTE.x + 0.3, zj = HUTTE.z + 1.75;
         jeu.placer(xj, zj, PI);
-        jeu.cadrer(vueHutte);
+        jeu.cadrer(vueHutte());
         await jeu.dire(jeu.tx('hutteMet'));
         jeu.geste('offrir');
         for (let k = 0; k < 3; k++) {
@@ -3547,7 +3548,7 @@ export function construire(ctx) {
         cormoran.envol([[fx + 0.3, fy + 0.42, fz], [HUTTE.x + 2.0, fy + 1.1, HUTTE.z + 1.4], [16.5, Y_T + 4.4, HUTTE.z + 1.4], [22.4, Y_T + 4.6, HUTTE.z + 2.6], [30.0, Y_T + 5.4, -37.5], [44.0, Y_T + 6.5, -38.5], [62.0, 10.5, -43.0], [88.0, 15.0, -50.0]]);
         await jeu.attendre(4300);
         await comp(jeu, 'cormoranCompagnon');
-        jeu.cadrer(vueHutte);
+        jeu.cadrer(vueHutte());
         await plumesSecret.koban([HUTTE.x + 0.25, Y_T + 0.55, HUTTE.z - 0.15], [xj, Y_T + 1.1, zj - 0.3]);
         // (la caméra reste sur la hutte pendant la carte du koban : derrière le voyageur, sous le toit de la grotte, elle venait
         // tout contre son chapeau)
