@@ -377,6 +377,37 @@ Mesures du même jour sur ses trois appareils (style doux, qualité « Auto ») 
 
 Ce qui reste faible : au milieu du village le terrain n'a pas changé de forme ; adossé à une maison, le voyageur remplit l'image (comme avant contre les autres murs).
 
+## Beppu, Himeji et Itsukushima : premières versions (26/12/2026)
+
+Demande du propriétaire : « Oui, lance les trois lieux en même temps et refais l'ogre rouge à Beppu aussi ». Même méthode qu'à Gokayama : des formes refaites près du chemin, une caméra réglée par lieu, le style doux seulement. Premières images à montrer, puis son avis avant les détails.
+
+- **Beppu** : départ face à une grande boutique au toit à croupes, jardin de vapeur, grand cerisier au-dessus de la rue, trois camphriers, lampadaires de bois et de papier, ogre rouge sculpté dans Blender.
+- **Himeji** : le donjon entier dès le pont, porte Ōtemon à large toit, douves turquoise, soubassement évasé, cerisiers sculptés dans Blender, pins taillés, azalées.
+- **Itsukushima** : départ au bord de l'eau, la galerie sur ses pilotis à gauche, le torii entier dans la baie, deux daims, une branche de cerisier, le village sur l'autre rive.
+- **Dans tous les lieux (style doux)** : le bord des feuillages est découpé moins large. Avant, des lambeaux de feuilles flottaient à côté des arbres. Ça grésille aussi moins : de 4 à 34 % selon la vue. La jarre des talents est tournée d'une seule pièce.
+
+### La règle des formes (propriétaire, 26/12/2026)
+
+« Je ne veux plus voir ces problèmes de morceaux pas attachés entre eux et éviter à tout prix les constructions par blocs ». Puis, sur l'ogre : « Garde l'ogre comme ça, continue les trois lieux. Quand tu utilisera blender pour modéliser un éléments n'oublie pas de garder en tête le style et la DA diorama × animé ». Un personnage, un animal, un arbre, une statue se sculptent donc d'un seul tenant dans Blender (`outils/balade/blender/`), dans le style de la balade. Les bâtiments restent faits par le code, leurs pièces jointes.
+
+### Contrôles, sur ce PC seulement (carte RX 7900 GRE, Edge sans fenêtre)
+
+| Contrôle | Résultat |
+|---|---|
+| Version des visiteurs (`identique.py`, 4 lieux) | 0 pixel d'écart sur 12 vues |
+| Les 17 lieux s'ouvrent (`tous.py --dev`) | aucune erreur |
+| Toits (`toits.py --doux`) | 177 toits, 0 qui flotte |
+| Tournées des passants, style doux (`chemins.py`) | rien à Himeji ni à Itsukushima ; à Beppu, un promeneur en yukata se bloque sous l'averse vers (34,6 ; −4,8), selon le tirage : déjà vrai sans le style doux, pas corrigé |
+| Coût d'une image, qualité élevée, avant = commit 1539268 | Beppu ×0,97 à 1,04 ; Himeji ×1,02 à 1,13 (le pont) ; Itsukushima ×0,94 à 1,03 ; Gokayama ×1,00 |
+
+Pas fait : aucun essai sur un vrai téléphone.
+
+### Ce qui reste faible
+
+- Beppu : le camphrier tout proche garde un contour un peu anguleux ; les pierres des bassins se lisent peu.
+- Itsukushima : les daims sont encore assemblés de volumes (`creerDaim`), la branche du cerisier est en boules ; le sable reste nu par endroits.
+- Himeji : les pins et les azalées viennent du code, pas de Blender.
+
 ## Journal
 
 - 25/12/2026 : la V4 est finie sur la branche locale `balade-v4`, contrôlée sur ce PC, dans le style doux seulement. Rien en ligne, rien envoyé.
@@ -389,3 +420,5 @@ Ce qui reste faible : au milieu du village le terrain n'a pas changé de forme ;
 - Prochaine étape : l'avis du propriétaire sur son téléphone, puis étendre à d'autres lieux ou s'arrêter là.
 - 26/12/2026 : le nouveau Gokayama est validé par le propriétaire sur son téléphone ; essais finis sur S25, S21 et ThinkBook, son confirmé. En local seulement, rien en ligne.
 - Prochaine étape, proposée et pas encore validée : Beppu (la planche V4 le montre), avec son propre cadrage ; puis Himeji et Itsukushima.
+- 26/12/2026 : Beppu, Himeji et Itsukushima ont leur première version, l'ogre rouge est validé par le propriétaire, les cerisiers de Himeji sont sculptés dans Blender. En local seulement, rien en ligne.
+- Prochaine étape : l'avis du propriétaire sur les premières images, puis les détails (daims, camphriers, pins, cerisier d'Itsukushima dans Blender) et l'essai sur téléphone.

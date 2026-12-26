@@ -121,6 +121,7 @@ async function fabriquer() {
   let signe = 0;
   const { aMoi } = R, vivre = () => { const t = performance.now(); if (t - signe > 1000) { signe = t; self.postMessage({ vivant: true }); } };
   R.aMoi = (...q) => { vivre(); return aMoi(...q); };
+  if (ordre.doux) await module.preparer?.(); // (ses sculptures : sculptures.js)
   chantier.jouerLieu({
     ateliers, creerStyle, fondre, P, creerBetes, installerInkami, module, R, params: new URLSearchParams(ordre.adresse), doux: ordre.doux, sansPeintre: ordre.sansPeintre,
     roles: ordre.role ? { sumo: R3[0].installerSumo, concours: R3[1].installerConcours, talents: R3[2].installerTalents } : null,

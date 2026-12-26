@@ -49,6 +49,7 @@ async ({ LIEU, TOUT, DOUX = false }) => {
   };
   const ctx = { THREE, atelier, P, peinture: true, maillage: () => new THREE.Group(), apres: (f) => f() };
   ctx.perso = { ...ctx, doux: DOUX, maillagePliant: ctx.maillage, maillageUni: () => new THREE.Mesh(), brute: () => new THREE.BufferGeometry() };
+  if (ctx.perso?.doux) await module.preparer?.();
   const L = module.construire(ctx);
   // les pièces dans le monde (posées comme leur objet) ; le repère de chaque toit
   const tris = [];

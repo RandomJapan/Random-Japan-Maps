@@ -135,6 +135,8 @@ const CHANTIER = window.embaucher?.(LIEU, DOUX, ROLE, INKAMI_EN_ESSAI && !modeDe
 const DETAILS = preparerDetails(DOUX);
 // (index.html l'a déjà demandé, en même temps que ce fichier-ci ; un raté du réseau : on redemande une fois, sinon le mot d'excuse)
 LIEUX[LIEU] = await import(`./${LIEU}.js`).catch(() => import(`./${LIEU}.js?encore`)).catch((e) => { console.warn(e); window.echecBalade?.(true); return new Promise(() => {}); });
+// (ses sculptures faites dans Blender, s'il en a : sculptures.js ; un raté du réseau : ses anciennes formes)
+if (DOUX) await LIEUX[LIEU].preparer?.().catch((e) => console.warn('sculptures', e));
 const VIE = VIVANT ? await import('./vie.js').catch((e) => { console.warn('vie.js', e); return null; }) : null;
 /** Les pièces de tenue qu'on voit : sans celles des lieux en essai, pour un visiteur ; les pièces d'hiver du calendrier de l'Avent de
  *  la carte (tenues.js, noel), seulement celles qu'il a ouvertes (toutes en mode développeur) : rien à chercher ici, ni après Noël. */

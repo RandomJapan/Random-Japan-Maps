@@ -245,7 +245,7 @@ export function batir({ module, ctx, ctxPerso, peintre, sansPeintre, inkami, act
   const etal = inkami(lieu, ctx, actionsInkami);
   // le rôle du compagnon (role.js) : ce que le lieu déclare (lieu.sumo…) s'ajoute à son décor, à ses passants, à ce qu'on y fait ; ce que le
   // moteur prête (lu au moment de s'en servir : rien de tout cela n'existe encore ici)
-  const role = { sumo: roles ? roles.sumo(lieu, ctx, envRole) : null, concours: roles ? roles.concours(lieu, ctx, envRole) : null, talents: roles ? roles.talents(lieu, ctx, envRole) : null };
+  const role = { sumo: roles ? roles.sumo(lieu, ctx, envRole) : null, concours: roles ? roles.concours(lieu, ctx, envRole) : null, talents: roles ? roles.talents(lieu, { ...ctx, perso: ctxPerso }, envRole) : null };
   return { lieu, inkami: etal, role };
 }
 

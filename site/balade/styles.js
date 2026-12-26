@@ -766,8 +766,8 @@ const FEUILLES_GLSL = `
       vec3 fleur = base * mix(mix(mix(vec3(1.14, 0.7, 0.96), vec3(1.16, 0.88, 1.1), fleurDouce), mix(vec3(1.0, 0.4, 0.7), vec3(1.04, 0.62, 0.92), fleurDouce), bas), vec3(1.24, 1.17, 1.22), haut) * mix(vec3(1.0), t.rgb * 2.0, 0.34);
       c = mix(vert, mix(t.rgb, fleur, t.a), fl);
       if (sapin < 0.5) {
-        // (les creux du dessin, entre deux grappes de pétales ou deux rosettes de feuilles, s'ouvrent les premiers : il reste des bords ronds)
-        float face = dot(n, normalize(cameraPosition - vCoupe)), seuil = 0.2 + 0.46 * clamp(0.45 - dessin * (fl > 0.5 ? 1.5 : 1.2), 0.0, 1.0), pas = fwidth(face) * 0.7 + 1e-4;
+        // (les creux du dessin, entre deux grappes de pétales ou deux rosettes de feuilles, s'ouvrent les premiers : il reste des bords ronds ; une découpe étroite : plus large (0,2 + 0,46), des lambeaux de feuilles flottaient à côté de l'arbre, 2026-12-26)
+        float face = dot(n, normalize(cameraPosition - vCoupe)), seuil = 0.14 + 0.2 * clamp(0.45 - dessin * (fl > 0.5 ? 1.5 : 1.2), 0.0, 1.0), pas = fwidth(face) * 0.7 + 1e-4;
         partVue = smoothstep(seuil - pas, seuil + pas, face);
         c *= mix(vec3(1.0), mix(vec3(0.6, 0.74, 0.8), vec3(0.88, 0.62, 0.78), fl), 0.75 * (1.0 - smoothstep(seuil + 0.02, seuil + 0.17, face)));
       }

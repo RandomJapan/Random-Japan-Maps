@@ -20,11 +20,18 @@
 //  Repère : x vers l'est, z vers le sud, y vers le haut, en mètres ; la ville descend vers l'est, vers la baie de Beppu ;
 //  Shibaseki, au nord-ouest, 5 m plus haut. ctx : { THREE, atelier, P (palette), peinture, perso, maillage }.
 // ================================================================
-import { cadreSaillant, devanture, fenetreCreuse, soubassement } from './assemblages.js';
+import { cadreSaillant, devanture, fenetreCreuse, piedPierre, rangsPignon, rangsTuiles, soubassement } from './assemblages.js';
 import { creerMonde, interactionsBancs, lisse, hasard, bruitDoux, surLaLigne } from './monde.js';
 import { panneau, PAPIER_PANNEAU } from './decor.js';
 import { MATIERES as M } from './textures.js';
 import { secretTrouve, indiceVu } from './tresors.js';
+
+// Les sculptures faites dans Blender (le style doux ; sculptures.js) : le grand démon rouge. null : le style à l'encre, ou un raté du réseau, garde l'ancien.
+let SCULPTURES = null;
+export async function preparer() {
+  const [{ lireSculpture, poserSculpture }, oni] = await Promise.all([import('./sculptures.js'), import('./sculptures/oni.js')]);
+  SCULPTURES = { poser: poserSculpture, oni: lireSculpture(oni.default) };
+}
 
 const PI = Math.PI;
 
@@ -193,7 +200,7 @@ const BOIS_MIEL = '#d0914a', BOIS_ROUX = '#b57440', BOIS_BRUN = '#94663f', BOIS_
 const MAISONS_RUE = [
   { x: 23.0, z: -7.84, ry: 0, l: 7.6, p: 6, noren: '#3f6a4a', enseigne: { texte: 'おみやげ', l: 2.2 }, lanternes: true, cheminee: [2.2, -1], d: { sorte: 'etal' } },
   { x: 44.7, z: -6.66, ry: 0, l: 4.2, p: 5.6, etages: 1, noren: '#7a4a2a', enseigne: { texte: '甘味処', l: 1.6 }, d: { noren: '#a8483a', pans: 2, marque: 'bande' } },
-  { x: 64.6, z: -6.19, ry: 0, l: 8.4, p: 7, noren: '#7a3a2e', cheminee: [2.4, 0], d: { latte: BOIS_ROUX, sorte: 'allege', chute: 0.95, pans: 4, marque: 'bande' } },
+  { x: 64.6, z: -6.19, ry: 0, l: 8.4, p: 7, noren: '#7a3a2e', cheminee: [2.4, 0], grande: true, d: { latte: BOIS_ROUX, sorte: 'allege', chute: 0.95, pans: 4, marque: 'bande' } },
   { x: 75.0, z: -5.36, ry: 0, l: 7.0, p: 6.4, etages: 1, noren: '#4a4a5a', d: { latte: BOIS_BRUN, chute: 0.5, marque: null } },
   { x: 35.5, z: 9.08, ry: PI, l: 5.4, p: 6, noren: '#5a3a6a', enseigne: { texte: 'たまご', l: 1.8 }, d: { noren: '#6a4682', pans: 3, marque: 'rond', latte: BOIS_ROUX } },
   { x: 56.0, z: 10.73, ry: PI, l: 8.6, p: 7, noren: '#2f4a6a', cheminee: [-2.5, 1], d: { noren: '#2f4c8c', pans: 4, chute: 0.6, marque: 'bande' } },
@@ -670,13 +677,97 @@ export function construire(ctx) {
     }
     return y;
   };
+  /**
+   * La grande boutique ancienne des premiers pas (le style doux, V4, 2026-12-26 : la planche du propriétaire), à la place d'une maison à étage, sur son emprise : un seul
+   * rez-de-chaussée haut, sous un grand toit de tuiles sombres à croupes et pignons (入母屋) aux débords épais, qui s'avance au-dessus du caniveau ; la devanture à lattes dorées
+   * au soleil, l'entrée en retrait sous son noren indigo, un haut soubassement de pierre. Le même repère, les mêmes murs qui arrêtent que maison().
+   */
+  const grandeBoutique = (a, m) => {
+    const { x, z, ry, l, p } = m, h1 = 3.4, y = solSous(x, z, ry, l, p), y0 = y + 0.2, R = repere(x, z, ry), B = BOIS_POTEAU, zf = p / 2, T1 = '#565b66', T2 = '#5e6670', TF = '#3f434b';
+    a.boite(l + 0.3, 1.3, p + 0.3, P.pierreFonce, R(0, y - 0.45, 0, { nuance: 0.08 }));
+    a.boite(l, h1, p - 0.36, P.crepi, R(0, y0 + h1 / 2, -0.18));
+    for (const u of [-1, 1]) a.boite(0.22, h1, 0.36, P.crepi, R(u * (l / 2 - 0.11), y0 + h1 / 2, zf - 0.18));
+    soubassement(a, [-l / 2 - 0.15, l / 2 + 0.15, -p / 2 - 0.15, p / 2 + 0.15], y - 0.3, 0.485, [P.pierre, P.pierreFonce, '#c4beb0', P.pierreFonce], { R, avance: 0.06, graine: x, sauf: (c, u) => c === 's' && Math.abs(u) < 1.45 });
+    // (les murs de côté : un second rang de pierres au pied, les poteaux, une fenêtre à lattes)
+    soubassement(a, [-l / 2, l / 2, -p / 2, p / 2], y0 - 0.03, 0.62, ['#b9b4a8', P.pierre, '#a8a59b'], { R, cotes: 'eon', avance: 0.07, graine: x + 3 });
+    devanture(THREE, a, (u, yy, e, q) => R(u, yy, zf + e, q), { l, y0, h1, porte: 2.4, B, latte: BOIS_MIEL, cote: BOIS_COTE, fond: '#3d281c', crepi: P.crepi, pierres: [P.pierre, P.pierreFonce, '#c4beb0'], noren: '#2f4c8c', graine: x, pans: 4, chute: 0.92, marque: null, boites: [] });
+    for (const u of [-1, 1]) for (const v of [-1, 1]) a.boite(0.3, h1 + 0.1, 0.3, B, R(u * (l / 2 - 0.09), y0 + h1 / 2, v * (zf - 0.09)));
+    for (const [lf, pf, rf] of [[p, l, PI / 2], [p, l, -PI / 2]]) {
+      const Rf = (u, yy, out, q = {}) => R(u * Math.cos(rf) + (pf / 2 + out) * Math.sin(rf), yy, -u * Math.sin(rf) + (pf / 2 + out) * Math.cos(rf), { ...q, ry: rf + (q.ry || 0) });
+      for (const u of [-lf / 6, lf / 6]) a.boite(0.16, h1 - 0.6, 0.1, B, Rf(u, y0 + h1 / 2 + 0.28, 0.01));
+      a.boite(lf - 0.3, 0.16, 0.1, B, Rf(0, y0 + 2.3, 0.012));
+      fenetreCreuse(a, Rf, -lf / 3 + 0.1, y0 + 1.62, 1.2, 0.86, { c: B, vitre: P.shoji, n: 4, haut: 0, creux: 0.1 });
+      fenetreCreuse(a, Rf, lf / 3 - 0.1, y0 + 1.62, 1.2, 0.86, { c: B, vitre: P.shoji, n: 4, haut: 0, creux: 0.1 });
+    }
+    // la poutre qui porte l'avant-toit, tout autour, posée sur les poteaux ; ses consoles au droit des poteaux de la façade
+    for (const v of [-1, 1]) a.boite(l + 0.7, 0.3, 0.28, B, R(0, y0 + h1 - 0.12, v * (zf - 0.02)));
+    for (const u of [-1, 1]) a.boite(0.28, 0.27, p + 0.6, B, R(u * (l / 2 - 0.02), y0 + h1 - 0.13, 0));
+    for (const u of [-l / 2 + 0.09, -1.28, 1.28, l / 2 - 0.09]) a.piece(new THREE.BoxGeometry(0.2, 0.24, 0.8, 1, 1, 3), B, R(u, y0 + h1 - 0.02, zf + 0.3, { deformer: (px, py, pz) => [px, py < 0 ? py + 0.13 * Math.max(0, pz + 0.05) / 0.4 : py, pz] }));
+    // le grand toit : la croupe (quatre pans creusés aux coins relevés, épaisse de 15 cm), puis le pignon posé dedans, dans la même pente ; sorte manteau : l'hiver, la neige
+    // couvre ses pentes (les rangs de tuiles, eux, l'arrêtaient : ils comptaient pour un abri)
+    const L = l + 2.5, D = p + 2.4, K = 0.56, H = 1.45, yr = y0 + h1 + 0.1, LP = L * K + 0.5, DP = D * K + 0.16, HP = 1.95, dy = -0.03;
+    a.toitJapon(L, D, H, K, { ...R(0, yr, 0), sorte: 'manteau', creux: 1.5, releve: 0.24, epaisseur: 0.15, rangs: 18, tuile: T1, tuile2: T2, bord: '#4a3a30', avant: TF, murs: { l: l / 2, p: p / 2, y: -0.16, c: P.crepi, plafond: 0.3, cp: '#7a5c42', e: 0.14 }, chevrons: { bois: B, pas: 0.44, k: 1.1 } });
+    rangsTuiles(THREE, a, { largeur: L, profondeur: D, h: H, ratio: K, creux: 1.5, releve: 0.24 }, { ...R(0, yr, 0), sorte: 'manteau', c: T2, bout: '#6a6f78', pas: 0.36, r: 0.08 });
+    a.pignon(LP, HP, DP, T1, { ...R(0, yr + H + dy, 0), sorte: 'manteau' });
+    rangsPignon(THREE, a, LP, HP, DP, { ...R(0, yr + H + dy, 0), sorte: 'manteau', c: T2, bout: '#6a6f78', pas: 0.36, r: 0.08 });
+    // (les pignons : leur crépi en retrait sous le débord, la planche de rive le long des deux pentes, la fleur de bois au faîte)
+    const pente = Math.atan2(HP, DP / 2), lp = Math.hypot(HP, DP / 2);
+    for (const u of [-1, 1]) {
+      a.piece(new THREE.ExtrudeGeometry(new THREE.Shape([[-DP / 2 + 0.3, 0.0], [DP / 2 - 0.3, 0.0], [0, HP - 0.24]].map(([q, v]) => new THREE.Vector2(q, v))), { depth: 0.1, bevelEnabled: false }), P.crepi, R(u * (LP / 2 + (u > 0 ? -0.04 : 0.04)), yr + H + dy + 0.02, 0, { ry: (u * PI) / 2, trait: false }));
+      for (const s of [-1, 1]) a.piece(new THREE.BoxGeometry(0.16, 0.24, lp + 0.05, 1, 1, 4), B, R(u * (LP / 2 + 0.06), yr + H + dy + HP / 2 - 0.05, (s * DP) / 4, { ordre: 'YXZ', rx: s * pente }));
+      a.piece(new THREE.LatheGeometry([[0.01, -0.34], [0.09, -0.24], [0.17, -0.1], [0.19, 0.04], [0.12, 0.14], [0.01, 0.16]].map(([q, v]) => new THREE.Vector2(q, v)), 10), B, R(u * (LP / 2 + 0.13), yr + H + dy + HP - 0.3, 0, { sx: 0.35 }));
+    }
+    // (le faîtage : trois rangs de tuiles couchées sous un rang rond, d'un seul profil, et ses deux tuiles de bout ; les arêtes des quatre croupes, d'une seule pièce)
+    {
+      const prof = [[-0.24, -0.16], [-0.21, 0.1], [-0.24, 0.12], [-0.2, 0.24], [-0.13, 0.27], [-0.09, 0.37], [0, 0.41], [0.09, 0.37], [0.13, 0.27], [0.2, 0.24], [0.24, 0.12], [0.21, 0.1], [0.24, -0.16]];
+      const forme = new THREE.Shape(prof.map(([q, v]) => new THREE.Vector2(q, v))), g = new THREE.ExtrudeGeometry(forme, { depth: LP + 0.24, bevelEnabled: false, steps: 6 });
+      a.piece(g, TF, R(-(LP + 0.24) / 2, yr + H + dy + HP - 0.06, 0, { ry: PI / 2, deformer: (px, py, pz) => [px, py + 0.12 * (Math.abs(pz / (LP + 0.24) - 0.5) * 2) ** 3, pz], fil: false }));
+      for (const u of [-1, 1]) a.piece(new THREE.LatheGeometry([[0.01, 0.0], [0.34, 0.0], [0.36, 0.05], [0.3, 0.12], [0.16, 0.13], [0.13, 0.17], [0.01, 0.19]].map(([q, v]) => new THREE.Vector2(q, v)), 14), T1, R(u * (LP / 2 + 0.08), yr + H + dy + HP + 0.16, 0, { ordre: 'YXZ', rz: -u * PI / 2, deformer: (px, py, pz) => [px * 1.05, py, pz * 0.9], fil: false }));
+      for (const u of [-1, 1]) for (const v of [-1, 1]) {
+        const pts = [0, 0.18, 0.4, 0.64, 0.86, 1.04].map((t) => { const s = Math.min(1, t), f = (1 - s + s * K) * (1 + 0.06 * (1 - s)), q = R((u * L * f) / 2 - (t > 1 ? u * 0.2 : 0), yr + H * s ** 1.5 + 0.24 * (1 - s) ** 2 + 0.03 + (t > 1 ? 0.1 : 0), (v * D * f) / 2 - (t > 1 ? v * 0.2 : 0)); return [q.x, q.y, q.z]; });
+        a.tronc(pts, [0.15, 0.13, 0.13, 0.13, 0.13, 0.12], TF, 7, { fil: false });
+        const q = pts[0]; a.piece(new THREE.SphereGeometry(0.16, 8, 6), TF, { x: q[0], y: q[1], z: q[2], fil: false });
+      }
+    }
+    // la cheminée de vapeur (la même qu'avant), sortie du toit dans son collier
+    {
+      const [cx, cz] = m.cheminee, q = R(cx, 0, cz), yc = yr + H + 0.9;
+      a.piece(new THREE.LatheGeometry([[0.12, 0], [0.12, 2.05], [0.17, 2.07], [0.17, 2.2], [0.1, 2.22], [0.08, 1.9]].map(([r, h]) => new THREE.Vector2(r, h)), 10), '#8a8784', { x: q.x, y: yc, z: q.z });
+      vapeurs.push({ x: q.x, z: q.z, y: yc + 2.2, n: 16, haut: 7, large: 1.2, taille: 2.6, opacite: 0.55 });
+    }
+    // deux lanternes de papier blanc sous l'avant-toit, chacune à son crochet planté dans la poutre
+    for (const u of [-1, 1]) {
+      const q = R(u * 1.72, 0, zf + 0.36), yb = y0 + h1 - 0.2, yl = yb - 0.62;
+      a.boite(0.07, 0.07, 0.5, B, R(u * 1.72, yb, zf + 0.17)).baton([q.x, yb, q.z], [q.x, yl + 0.18, q.z], 0.018, '#2a2420', 5).chochin(q.x, yl, q.z, 7, '#f3e6c4');
+      lumieres.push({ x: q.x, y: yl, z: q.z, halo: 0.5, sol: y, r: 3.6 });
+    }
+    // (son emprise et ses murs : ceux de la maison qu'elle remplace)
+    const c0 = R(-l / 2 - 1, 0, -p / 2 - 1), c1 = R(l / 2 + 1, 0, p / 2 + 1), b0 = R(-l / 2 - 0.42, 0, -p / 2 - 0.42), b1 = R(l / 2 + 0.42, 0, p / 2 + 0.42);
+    batis.push([Math.min(c0.x, c1.x), Math.max(c0.x, c1.x), Math.min(c0.z, c1.z), Math.max(c0.z, c1.z)]);
+    emprises.push({ x, z, ry, l: l + 0.3, p: p + 0.3 });
+    monde.surface(Math.min(b0.x, b1.x), Math.max(b0.x, b1.x), Math.min(b0.z, b1.z), Math.max(b0.z, b1.z), y0 + h1 + H, { plein: true });
+    monde.bloc(Math.min(b0.x, b1.x), Math.max(b0.x, b1.x), Math.min(b0.z, b1.z), Math.max(b0.z, b1.z), y - 1, y0 + h1 + 1.6);
+  };
+  /** Une lanterne de rue en bois (le style doux, V4) : son poteau carré dans son dé de pierre, la lampe à papier clair dans son cadre, un petit toit creusé ; chaque pièce entre dans la suivante. */
+  const lanterneDeRue = (a, x, z, y, ry = 0) => {
+    const B = '#6e4a2c', BC = '#8a5f3c', R = repere(x, z, ry);
+    piedPierre(a, x, y - 0.12, z, 0.19, P.pierre, { h: 0.3, ry, large: 2.1 });
+    a.piece(new THREE.BoxGeometry(0.17, 3.1, 0.17), B, R(0, y + 1.55, 0));
+    // (deux équerres croisées dans la tête du poteau, la tablette posée dessus)
+    a.boite(0.62, 0.09, 0.09, B, R(0, y + 2.98, 0)).boite(0.09, 0.09, 0.62, B, R(0, y + 2.98, 0)).boite(0.6, 0.08, 0.6, BC, R(0, y + 3.06, 0));
+    a.boite(0.44, 0.56, 0.44, P.shoji, R(0, y + 3.36, 0));
+    for (const u of [-1, 1]) for (const v of [-1, 1]) a.boite(0.07, 0.6, 0.07, BC, R(u * 0.215, y + 3.37, v * 0.215));
+    a.niveau(3, () => { for (const s of [-1, 1]) { a.boite(0.03, 0.54, 0.47, BC, R(0, y + 3.36, 0, { sx: 1, trait: false })); a.boite(0.47, 0.03, 0.03, BC, R(0, y + 3.4, s * 0.222, { trait: false })).boite(0.03, 0.03, 0.47, BC, R(s * 0.222, y + 3.4, 0, { trait: false })).boite(0.03, 0.54, 0.03, BC, R(0, y + 3.36, s * 0.222, { trait: false })).boite(0.03, 0.54, 0.03, BC, R(s * 0.222, y + 3.36, 0, { trait: false })); } });
+    a.boite(0.54, 0.08, 0.54, BC, R(0, y + 3.67, 0));
+    a.piece(new THREE.LatheGeometry([[0.3, 3.66], [0.56, 3.68], [0.57, 3.745], [0.42, 3.8], [0.26, 3.88], [0.13, 3.99], [0.1, 4.0], [0.1, 4.07], [0.0, 4.12]].map(([r, h]) => new THREE.Vector2(r, h)), 4), B, R(0, y, 0, { ry: PI / 4, fil: false }));
+  };
   {
     // au nord de la rue (la façade vers le sud) ; au sud (vers le nord)
     // (le style doux, V4 : chaque maison son morceau — en un seul, long de 64 m, toute la rue se dessinait comme de près, même vue de loin ou de dos)
     const a = atelier();
     for (const m of [{ ...RYOKAN, ry: 0, noren: '#2f4a6a', h1: 3.1, h2: 2.6, enseigne: { texte: '湯の宿 かんなわ', l: 3.6, fond: '#2a2018', encre: '#f2e6c8' }, lanternes: true, cheminee: [-3.6, -1.5], d: { noren: '#2f4c8c', pans: 4, chute: 0.85 } }, ...MAISONS_RUE]) {
       const b = DX ? atelier() : a;
-      maison(b, m.x, m.z, m.ry, m);
+      if (DX && m.grande) grandeBoutique(b, m); else maison(b, m.x, m.z, m.ry, m);
       if (DX) poser(b.fin(), 0, 0, { y: 0 });
     }
     if (!DX) poser(a.fin(), 0, 0, { y: 0 });
@@ -915,7 +1006,8 @@ export function construire(ctx) {
           const lx = x - nx + (-uz * cote) * (CHEMINS[0].w - 0.55), lz = z - nz + ux * cote * (CHEMINS[0].w - 0.55);
           if (k % 8 === (cote > 0 ? 0 : 4) && Math.hypot(lx - ARRET.x, lz - ARRET.z) > 3.6 && !presDunBassin(lx, lz, 2) && !CHEMINS.some((ch) => !ch.rue && surLaLigne(ch.pts, lx, lz).d < ch.w + 1.2)) {
             const ly = terrain(lx, lz);
-            a.cylindre(0.07, 0.09, 3.3, 7, P.boisNoir, { x: lx, y: ly + 1.65, z: lz }).boite(0.32, 0.4, 0.32, P.shoji, { x: lx, y: ly + 3.45, z: lz })
+            if (DX) lanterneDeRue(a, lx, lz, ly, -Math.atan2(uz, ux));
+            else a.cylindre(0.07, 0.09, 3.3, 7, P.boisNoir, { x: lx, y: ly + 1.65, z: lz }).boite(0.32, 0.4, 0.32, P.shoji, { x: lx, y: ly + 3.45, z: lz })
               .boite(0.44, 0.06, 0.44, P.boisNoir, { x: lx, y: ly + 3.69, z: lz }).boite(0.4, 0.05, 0.4, P.boisNoir, { x: lx, y: ly + 3.2, z: lz });
             lumieres.push({ x: lx, y: ly + 3.45, z: lz, halo: 0.5, sol: ly, r: 4.2 });
             monde.cercle(lx, lz, 0.4);
@@ -925,6 +1017,251 @@ export function construire(ctx) {
       s += l;
     }
     poser(a.fin(), 0, 0, { y: 0 });
+  }
+
+  // ---------------------------------------------------------------- L'avant-scène de Kannawa (le style doux, V4, 2026-12-26 : la planche du propriétaire)
+  // De grandes formes tout près du chemin dès les premiers pas : la vieille boutique au grand toit (grandeBoutique, plus haut), en face le jardin de vapeur et
+  // ses bassins de pierre (la cuisson à la vapeur, 地獄蒸し), un grand cerisier au-dessus de la rue, des camphriers, des lanternes de
+  // bois, une bordure, des plantes au pied des murs. (Sa règle du même jour : aucun morceau détaché, pas d'assemblage visible de boules et de tuyaux : un
+  // tronc et ses branches sont une seule peau, une margelle une seule forme, un bois entre dans celui qui le porte.)
+  if (DX) {
+    const sud = (x) => zRue(x) + CHEMINS[0].w, est = atelier(), ouest = atelier(), basEst = atelier(), basOuest = atelier(), bas = (x) => (x > 46 ? basEst : basOuest); // (les petites choses en quatre morceaux ; bas : ce qui est au ras du sol, sans ombre portée)
+    /** Un rocher rond et couché, à demi enterré : une seule forme bosselée. */
+    const galet = (a, x, z, rr, t) => {
+      const y = terrain(x, z);
+      for (const [niv, fin] of [[3, 2], [4, 1]]) a.niveau(niv, () => a.piece(new THREE.IcosahedronGeometry(rr, fin), t < 0.35 ? '#a8a59b' : t < 0.7 ? P.pierre : '#b8b1a2', {
+        x, y: y + rr * 0.22, z, ry: t * 6.3, nuance: 0.03, volume: [x, y, z, rr * 0.9], graine: t,
+        deformer: (px, py, pz) => { const u = px / rr, v = py / rr, w = pz / rr, k = 1 + 0.13 * Math.sin(u * 2.3 + t * 9) * Math.cos(w * 2.1 - t * 5) + 0.06 * Math.sin(v * 4 + u * 3 + t * 4); return [px * k * 1.12, (v > 0.45 ? 0.45 + (v - 0.45) * 0.55 : v) * rr * k * 0.92, pz * k]; },
+      }));
+    };
+    /** Une touffe d'herbes : n lames arquées, plus claires vers la pointe. */
+    const lames = (x, z, h, n, large = 1.4) => {
+      const a = bas(x);
+      const y = terrain(x, z) - 0.03, pos = [], t0 = hasard(x, z) * 6.28;
+      for (let i = 0; i < n; i++) {
+        const an = t0 + i * 2.399, e = 0.02 + 0.13 * Math.sqrt(hasard(i, x)), hh = h * (0.7 + 0.5 * hasard(x + i, z)), p = hh * (0.35 + 0.45 * hasard(z, i)), l = (0.022 + 0.012 * hasard(i, z)) * large;
+        const cx = Math.sin(an), cz = Math.cos(an), bx = x + cx * e, bz = z + cz * e, ex = cz * l, ez = -cx * l;
+        const A = [bx - ex * 1.2, y, bz - ez * 1.2], B = [bx + ex * 1.2, y, bz + ez * 1.2], C = [bx + cx * p * 0.35 - ex, y + hh * 0.62, bz + cz * p * 0.35 - ez], D = [bx + cx * p * 0.35 + ex, y + hh * 0.62, bz + cz * p * 0.35 + ez], E = [bx + cx * p, y + hh, bz + cz * p];
+        pos.push(...A, ...B, ...D, ...A, ...D, ...C, ...C, ...D, ...E, ...B, ...A, ...D, ...D, ...A, ...C, ...D, ...C, ...E);
+      }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      a.niveau(3, () => a.piece(g, '#5f9f3c', { parSommet: (px, py) => ['#5f9f3c', '#b4dc68', Math.min(1, Math.max(0, (py - y) / h))], sorte: hasard(x * 3.1, z * 2.3) < 0.24 ? 'herbe' : 'riz', trait: false, nuance: 0.05 }));
+    };
+    /**
+     * Un arbre dont le tronc, les racines et les maîtresses branches sont une seule peau (modeler) ; son houppier, une autre. branches : [les points
+     * (dx, dy, dz) depuis le pied, le rayon au départ, au bout] ; touffes : [dx, dy, dz, r].
+     */
+    const arbreSculpte = (x, z, { branches, touffes, tons, sorte, ecorce, clair, boite, pas = 0.16, caduc = false, graine, maille = 0.3, bosses = 0.26 }) => {
+      const a = atelier(), y = terrain(x, z) - 0.05;
+      if (!a.muet) {
+        const membres = branches.flatMap(([pts, r0, r1]) => pts.slice(1).map((p, i) => [pts[i], p, r0 + ((r1 - r0) * i) / (pts.length - 1), r0 + ((r1 - r0) * (i + 1)) / (pts.length - 1)]));
+        const f = (px, py, pz) => { let v = 9; for (const [A, B, r0, r1] of membres) v = fondre(v, enMembre(px, py, pz, A, B, r0, r1), 0.16); return v; };
+        // (de loin, la même peau par mailles deux fois plus larges)
+        for (const [niv, e] of [[3, pas], [4, pas * 1.9]]) {
+          const m = modeler(THREE, f, boite, e), C = m.points.map(([px, py, pz, nx, ny, nz]) => {
+            const creux = Math.min(1, Math.max(0, f(px + nx * 0.18, py + ny * 0.18, pz + nz * 0.18)) / 0.18);
+            return [ecorce, clair, Math.max(0, Math.min(1, 0.35 + 0.35 * ny + 0.25 * Math.sin(py * 7 + Math.atan2(nx, nz) * 3))) * creux, 0.7 + 0.3 * creux];
+          });
+          a.niveau(niv, () => a.piece(m.geo, ecorce, { x, y, z, nuance: 0, fil: false, parSommet: (px, py, pz, n) => C[m.idx[n]] }));
+        }
+      }
+      // (le houppier : une seule peau aussi, bosselée comme un nuage ; des touffes posées côte à côte, on voyait les boules)
+      if (!a.muet) {
+        const B = [0, 1, 2].flatMap((k) => { const q = touffes.map((t) => t[k]), e = touffes.map((t) => t[3] + 0.35); return [Math.min(...q.map((v, n) => v - e[n])), Math.max(...q.map((v, n) => v + e[n]))]; }), c = touffes.reduce((m, t) => [m[0] + t[0] / touffes.length, m[1] + t[1] / touffes.length, m[2] + t[2] / touffes.length], [0, 0, 0]);
+        const f = (px, py, pz) => {
+          let v = 9;
+          for (const [tx, ty, tz, tr] of touffes) { const ux = px - tx, uy = (py - ty) * 1.22, uz = pz - tz, d2 = ux * ux + uy * uy + uz * uz, l = tr + v + 0.6; if (l > 0 && d2 < l * l) v = fondre(v, Math.sqrt(d2) - tr, 0.55); }
+          return v > 0.8 ? v : v - bosses * (Math.sin(px * 2.5 + 1.2 * Math.sin(pz * 1.6 + graine * 9)) * Math.sin(pz * 2.7 + 1.1 * Math.sin(py * 1.9)) * Math.sin(py * 2.9 + 1.3 * Math.sin(px * 1.4)) + 0.42 * Math.sin(px * 5.3 + py * 2.1) * Math.sin(pz * 5.6 - py * 1.7) * Math.sin(py * 5.1 + px));
+        };
+        // (de près, un cœur plus sombre 40 cm dessous : au ras du bord, les feuilles peintes laissent des jours ; on y voyait le ciel au travers de tout l'arbre)
+        for (const [niv, e, creuse] of [[3, maille, 0], [3, 0.6, 0.4], [4, 0.62, 0]]) {
+          const m = modeler(THREE, creuse ? (px, py, pz) => f(px, py, pz) + creuse : f, B, e), O = m.points.map(([px, py, pz, nx, ny, nz]) => 0.66 + 0.34 * Math.min(1, Math.max(0, f(px + nx * 0.4, py + ny * 0.4, pz + nz * 0.4) / 0.4))) * (creuse ? 0.8 : 1), T = m.points.map(([px, py, pz]) => 0.5 + 0.5 * Math.sin(px * 1.1 + pz * 0.9 + py * 0.7));
+          a.niveau(niv, () => a.piece(m.geo, tons[0], { x, y, z, sorte, graine, nuance: 0.02, volume: [x + c[0], y + c[1], z + c[2], 3.4], parSommet: (px, py, pz, n) => [tons[0], tons[1], T[m.idx[n]], O[m.idx[n]]] }));
+        }
+      }
+      // (l'hiver, les touffes tombent : dans chacune, un rameau parti du point le plus proche des branches, et ses quatre brindilles)
+      if (caduc) for (const [dx, dy, dz, r] of touffes) {
+        let P0 = null, d0 = 99;
+        for (const [pts, r0, r1] of branches.slice(1, -4)) for (let i = 1; i < pts.length; i++) for (const t of [0.5, 1]) { const q = [0, 1, 2].map((k) => pts[i - 1][k] + (pts[i][k] - pts[i - 1][k]) * t), d = Math.hypot(q[0] - dx, q[1] - dy, q[2] - dz); if (d < d0) { d0 = d; P0 = [...q, r0 + ((r1 - r0) * (i - 1 + t)) / (pts.length - 1)]; } }
+        const c = [dx, dy - r * 0.1, dz], p = (t, u, v, w) => [x + P0[0] + (c[0] - P0[0]) * t + u, y + P0[1] + (c[1] - P0[1]) * t + v, z + P0[2] + (c[2] - P0[2]) * t + w], e = Math.min(0.06, P0[3] * 0.62);
+        a.fut(p(0, 0, 0, 0), p(1, 0, r * 0.4, 0), e, e * 0.25, ecorce, 5);
+        for (let k = 0; k < 4; k++) { const an = k * 2.4 + dx * 3, l = r * (0.72 - 0.08 * k); a.fut(p(0.3 + 0.18 * k, 0, r * 0.4 * (0.3 + 0.18 * k), 0), p(0.45 + 0.18 * k, Math.sin(an) * l, r * 0.4, Math.cos(an) * l), e * 0.5, e * 0.14, ecorce, 4); }
+      }
+      emprises.push({ x, z, r: 0.7 });
+      poser(a.fin(), 0, 0, { y: 0 });
+    };
+    // le grand cerisier, devant le bain de vapeur : sa plus longue branche passe au-dessus de la rue
+    {
+      const x = 40.7, z = -3.8;
+      arbreSculpte(x, z, {
+        graine: 0.37, caduc: true, sorte: 'houppierCerisier', tons: [P.feuillage, P.herbeFonce, '#6aa34a'], ecorce: '#5f4638', clair: '#9a7a63', boite: [-4.4, 4.4, -0.5, 7.6, -3.2, 5.6], pas: 0.165,
+        branches: [
+          [[[0, -0.3, 0], [0.06, 0.9, 0.08], [-0.1, 1.9, 0.3], [0.04, 2.7, 0.45]], 0.44, 0.28],
+          [[[-0.05, 2.3, 0.35], [-0.35, 3.4, 1.5], [-0.2, 4.3, 2.9], [0.1, 4.95, 4.4]], 0.26, 0.115],
+          [[[0.0, 2.6, 0.4], [1.3, 3.8, 0.9], [2.5, 4.8, 1.5], [3.4, 5.4, 2.1]], 0.24, 0.115],
+          [[[0.0, 2.6, 0.4], [-1.3, 3.9, 0.3], [-2.5, 4.9, 0.4], [-3.4, 5.5, 0.8]], 0.24, 0.115],
+          [[[0.04, 2.7, 0.45], [0.25, 4.2, 0.3], [0.0, 5.8, 0.1], [0.1, 7.0, 0.3]], 0.23, 0.115],
+          [[[0.0, 2.7, 0.3], [0.6, 4.0, -0.9], [1.0, 5.1, -2.0]], 0.2, 0.09],
+          ...[[0.62, 0.15], [-0.35, 0.55], [-0.45, -0.4], [0.3, -0.6]].map(([u, w]) => [[[u * 0.3, 0.25, w * 0.3], [u * 1.15, -0.12, w * 1.15]], 0.2, 0.09]),
+        ],
+        touffes: [[0.1, 7.6, 0.4, 2.1], [0.1, 5.7, 4.3, 1.7], [3.1, 6.2, 2.0, 1.95], [-3.1, 6.3, 0.8, 1.95], [1.2, 6.3, -1.8, 1.9], [-1.7, 6.1, 2.9, 1.8], [1.6, 6.0, 3.4, 1.7], [-1.5, 6.8, -1.2, 1.7], [0.1, 6.5, 1.9, 1.9], [1.9, 7.1, 0.6, 1.7], [-1.6, 7.2, 1.0, 1.6], [3.9, 5.3, 1.2, 1.1], [0.3, 5.0, 5.6, 1.0], [-3.9, 5.5, 1.5, 1.05]],
+      });
+      monde.cercle(x, z, 0.72);
+    }
+    // les camphriers (楠, toujours verts, l'arbre de Kyūshū) : un entre l'arrêt de bus et la maison d'à côté, un au coin du bain de pieds, un penché sur la rue derrière la
+    // haie de l'enfer des crânes ; le même arbre, tourné, plus ou moins haut, penché vers la rue
+    for (const [x, z, ry, e, penche, pas] of [[62.9, 7.55, 0, 1, 0, 0.14], [31.0, 6.0, 2.1, 1.05, -0.1, 0.165], [10.4, -6.9, 3.5, 1.14, 0.56, 0.18]]) {
+      const c = Math.cos(ry), s = Math.sin(ry), T = ([dx, dy, dz]) => [(dx * c + dz * s) * e, dy * e, (dz * c - dx * s) * e + penche * Math.max(0, dy) * Math.min(1, dy / 2.4)];
+      const l = 2.7 * e + 0.2, d = 6 * penche;
+      arbreSculpte(x, z, {
+        graine: 0.62, sorte: 'persistant', tons: ['#86c84a', '#76ba42', '#98d65a'], ecorce: '#6a5040', clair: '#a08468', boite: [-l, l, -0.5, 5.8 * e, Math.min(0, d) - l, Math.max(0, d) + l], pas,
+        branches: [
+          [[[0, -0.3, 0], [-0.05, 0.9, -0.05], [0.08, 1.8, -0.12]], 0.3, 0.2],
+          [[[0.05, 1.6, -0.1], [-0.3, 2.7, -1.0], [-0.7, 3.5, -2.0]], 0.17, 0.08],
+          [[[0.06, 1.7, -0.1], [0.9, 2.9, -0.5], [1.7, 3.8, -0.8]], 0.17, 0.08],
+          [[[0.06, 1.7, -0.1], [-0.9, 2.9, 0.2], [-1.8, 3.8, 0.4]], 0.16, 0.08],
+          [[[0.08, 1.8, -0.12], [0.2, 3.4, 0.1], [0.1, 4.8, 0.0]], 0.17, 0.08],
+          ...[[0.6, 0.1], [-0.3, 0.55], [-0.35, -0.5]].map(([u, w]) => [[[u * 0.2, 0.2, w * 0.2], [u * 0.85, -0.12, w * 0.85]], 0.14, 0.07]),
+        ].map(([pts, r0, r1]) => [pts.map(T), r0 * e, r1 * e]),
+        touffes: [[0.1, 5.3, 0.0, 1.45], [-0.7, 4.2, -2.1, 1.25], [1.8, 4.4, -0.8, 1.35], [-1.8, 4.5, 0.4, 1.4], [0.6, 4.4, 1.5, 1.3], [0.7, 4.3, -1.7, 1.05], [-1.9, 4.0, -1.1, 1.0], [0.1, 4.6, -0.6, 1.3]].map(([dx, dy, dz, r]) => [...T([dx, dy, dz]), r * e]),
+      });
+      monde.cercle(x, z, 0.5);
+    }
+    {
+      const x = 62.9, z = 7.55;
+      const a = est;
+      [[0.75, -0.55, 0.3], [0.1, -0.95, 0.24], [-0.6, -0.75, 0.33]].forEach(([u, w, r], i) => galet(a, x + u, z + w, r, hasard(i, 4.4)));
+      for (let i = 0; i < 7; i++) lames(x + Math.sin(i * 0.9) * (0.7 + 0.2 * (i % 2)), z + Math.cos(i * 0.9) * (0.62 + 0.2 * (i % 2)), 0.34, 9);
+      monde.mur(x - 0.6, z - 0.72, x + 0.75, z - 0.6, 0.42);
+    }
+    {
+      const a = ouest;
+      // (au pied du deuxième, au coin du bain de pieds : des pierres, des azalées, de l'herbe)
+      [[31.75, 5.35, 0.3], [31.2, 5.05, 0.34], [30.55, 5.2, 0.28], [30.15, 5.75, 0.32]].forEach(([u, w, r], i) => galet(a, u, w, r, hasard(i, 7.7)));
+      a.buisson(31.9, terrain(31.9, 6.2) + 0.2, 6.15, 0.44, '#79b64a', { touffu: true });
+      for (const [u, w] of [[30.4, 6.6], [31.4, 6.9], [30.9, 5.5], [31.6, 5.75]]) lames(u, w, 0.42, 11);
+      monde.mur(31.9, 5.4, 30.9, 5.05, 0.5); monde.mur(30.9, 5.05, 30.15, 5.8, 0.48); monde.cercle(31.9, 6.15, 0.62);
+    }
+
+    /**
+     * Un bassin rond de pierre où sort la vapeur : une seule forme tournée, son mur en rangs de pierres (les joints creusés dans la forme même), sa margelle épaisse, son
+     * dedans jusqu'à l'eau. r : son rayon ; h : sa hauteur ; panier : une corbeille d'œufs posée sur sa grille de bambou.
+     */
+    const bassin = (a, x, z, r, h, panier = false) => {
+      let y = -Infinity, bas = Infinity;
+      for (let k = 0; k < 8; k++) { const q = terrain(x + Math.cos(k * 0.785) * r, z + Math.sin(k * 0.785) * r); y = Math.max(y, q); bas = Math.min(bas, q); }
+      const N = Math.max(8, Math.round((2 * PI * r) / 0.62)), hm = h - 0.17, rangs = [[bas - y - 0.2, hm * 0.5, 0], [hm * 0.5, hm, 0.5]];
+      // (le profil, du sol au bord, puis dedans jusqu'à l'eau : [rayon, hauteur, joint creusé ?, rang])
+      const prof = [];
+      rangs.forEach(([h0, h1], k) => prof.push([r + 0.02 - k * 0.02, h0, k], [r + 0.045 - k * 0.02, h0 + 0.035, k], [r + 0.045 - k * 0.02, h1 - 0.035, k], [r + 0.0 - k * 0.02, h1, k]));
+      prof.push([r + 0.06, hm + 0.015, 2], [r + 0.1, hm + 0.05, 2], [r + 0.1, h - 0.04, 2], [r + 0.05, h, 2], [r - 0.14, h, 2], [r - 0.2, h - 0.04, 2], [r - 0.21, h - 0.26, 3]);
+      for (const [niv, seg] of [[3, 4 * N], [4, 14]]) {
+        const g = new THREE.LatheGeometry(prof.map(([q, v]) => new THREE.Vector2(q, v)), seg), L = prof.length;
+        // (LatheGeometry range ses points tour par tour : le numéro du point donne son angle et son rang)
+        const pos = g.attributes.position.array, sombre = new Float32Array(pos.length / 3).fill(1), ton = new Float32Array(pos.length / 3);
+        if (niv === 3) for (let i = 0; i < pos.length / 3; i++) {
+          const rang = prof[i % L][2], tour = Math.floor(i / L) % seg, decale = rang === 1 ? 2 : 0, joint = rang < 3 && (tour + decale) % 4 === 0, k = joint ? 1 - 0.022 / Math.hypot(pos[i * 3], pos[i * 3 + 2]) : 1;
+          pos[i * 3] *= k; pos[i * 3 + 2] *= k;
+          if (joint && rang === 2) pos[i * 3 + 1] -= 0.014;
+          sombre[i] = (joint ? 0.68 : 1) * (rang < 2 && (i % L) % 4 === 3 ? 0.66 : 1) * (rang === 3 ? 0.55 : 1);
+          ton[i] = rang === 3 ? 0 : 0.25 + 0.75 * hasard(Math.floor((tour + decale) / 4) * 1.7 + rang * 5, x);
+        } else ton.fill(0.6);
+        const I = g.index.array;
+        a.niveau(niv, () => a.piece(g, P.pierre, { x, y, z, nuance: 0.02, parSommet: (px, py, pz, n) => [P.pierreFonce, '#c4beb0', ton[I[n]], sombre[I[n]]] }));
+      }
+      a.cylindre(r - 0.18, r - 0.18, 0.03, 20, '#9fd2cc', { x, y: y + h - 0.2, z, trait: false, nuance: 0 });
+      if (panier) {
+        // (la grille de bambou : ses cannes d'un bord à l'autre, posées dans la margelle ; la corbeille tressée, d'une seule forme, ses œufs)
+        for (const u of [-0.3, 0, 0.3]) { const l = Math.sqrt((r - 0.08) ** 2 - (u * r) ** 2); a.baton([x - l, y + h - 0.02, z + u * r], [x + l, y + h - 0.02, z + u * r], 0.035, '#b99a52', 6); }
+        a.piece(new THREE.LatheGeometry([[0.02, 0.0], [0.24, 0.01], [0.31, 0.12], [0.35, 0.14], [0.35, 0.18], [0.3, 0.18], [0.27, 0.1], [0.02, 0.09]].map(([q, v]) => new THREE.Vector2(q, v)), 16), '#c8a868', { x, y: y + h + 0.01, z, nuance: 0.05 });
+        for (let e = 0; e < 7; e++) a.ovale(0.068, '#f6ecd8', { x: x + (e ? Math.cos(e * 1.047) * 0.155 : 0), y: y + h + 0.15 + (e ? 0 : 0.035), z: z + (e ? Math.sin(e * 1.047) * 0.155 : 0), sy: 1.12 }, 7);
+      }
+      vapeurs.push({ x, z, y: y + h - 0.1, n: 13, haut: 3.6, large: 0.42 * r, taille: 1.35, opacite: 0.42 });
+      monde.cercle(x, z, r + 0.36);
+      emprises.push({ x, z, r: r + 0.15 });
+    };
+    /** Une petite barrière de bois le long de pts : des poteaux plantés, adoucis en haut, deux lisses qui les traversent. */
+    const barriere = (a, pts, h = 0.72) => {
+      const poteaux = [];
+      for (let i = 0; i + 1 < pts.length; i++) { const [x0, z0] = pts[i], [x1, z1] = pts[i + 1], n = Math.max(1, Math.round(Math.hypot(x1 - x0, z1 - z0) / 1.35)); for (let k = i ? 1 : 0; k <= n; k++) poteaux.push([x0 + ((x1 - x0) * k) / n, z0 + ((z1 - z0) * k) / n, Math.atan2(x1 - x0, z1 - z0) + PI / 2]); }
+      poteaux.forEach(([x, z, ry], i) => {
+        const y = terrain(x, z);
+        a.piece(new THREE.BoxGeometry(0.17, h + 0.3, 0.17, 1, 4, 1), '#b8803f', { x, y: y + h / 2 - 0.15, z, ry, deformer: (px, py, pz) => { const k = py > h * 0.49 ? 0.72 : 1; return [px * k, py > 0.14 && py < h * 0.49 ? h / 2 + 0.105 : py, pz * k]; } });
+        if (!i) return;
+        const [u, w] = poteaux[i - 1], v = terrain(u, w);
+        for (const e of [0.27, 0.56]) a.piece(new THREE.BoxGeometry(Math.hypot(x - u, z - w), 0.115, 0.085), '#c9924c', { x: (x + u) / 2, y: (y + v) / 2 + e, z: (z + w) / 2, ordre: 'YXZ', ry: Math.atan2(x - u, z - w) - PI / 2, rz: Math.atan2(y - v, Math.hypot(x - u, z - w)), nuance: 0.05 });
+      });
+      for (let i = 0; i + 1 < pts.length; i++) monde.mur(...pts[i], ...pts[i + 1], 0.33);
+    };
+    // le jardin de vapeur, sur le bord sud de la rue, en face du ryokan : sa barrière va de la façade à la palissade, ses grosses pierres se touchent devant
+    {
+      const a = est, X0 = 50.75, X1 = 55.0, z0 = sud(X0) - 1.1, z1 = sud(X1) - 1.25;
+      bassin(a, 53.98, 6.13, 0.78, 0.78); // (le lampadaire de la rue est en (53, 5.5), entre les deux)
+      bassin(a, 51.85, 6.15, 0.68, 0.62, true);
+      barriere(a, [[X1, 7.2], [X1, z1], [X0, z0], [X0, 8.4]]);
+      // (les pierres : devant la barrière, une par une, chacune contre sa voisine)
+      let x = X1 + 0.28;
+      for (let i = 0; x > X0 - 0.2; i++) { const r = 0.27 + 0.17 * hasard(i * 2.3, 8.1), f = (X1 - x) / (X1 - X0); x -= r * 0.98; galet(a, x, z1 + (z0 - z1) * f - 0.42 - 0.05 * (i % 2), r, hasard(i * 1.7, 3.2)); x -= r * 0.98; }
+      monde.mur(X1 + 0.05, z1 - 0.42, X0, z0 - 0.42, 0.55);
+      for (const [u, w, h, n] of [[54.6, 5.15, 0.36, 10], [52.45, 5.2, 0.34, 9], [51.15, 5.2, 0.36, 9], [52.9, 6.9, 0.5, 12], [51.1, 7.2, 0.5, 11]]) lames(u, w, h, n);
+      a.buisson(51.3, terrain(51.3, 7.6) + 0.2, 7.6, 0.44, '#79b64a', { touffu: true });
+    }
+    // deux bassins encore devant l'atelier de cuisson, contre le coin de la maison aux œufs
+    {
+      const a = ouest;
+      bassin(a, 40.2, 5.75, 0.84, 0.74, true);
+      [[41.25, 5.0, 0.32], [40.75, 4.62, 0.3], [40.2, 4.5, 0.34], [39.6, 4.55, 0.3], [39.1, 4.82, 0.36]].forEach(([u, w, r], i) => galet(a, u, w, r, hasard(i * 2.9, 6.6)));
+      monde.mur(41.2, 5.0, 40.6, 4.55, 0.5); monde.mur(40.6, 4.55, 39.2, 4.75, 0.5);
+      for (const [u, w] of [[39.05, 5.45], [41.15, 5.65], [39.35, 6.6]]) lames(u, w, 0.42, 10);
+    }
+
+    // la bordure de la rue : une seule bande de pierre de chaque côté, au ras des dalles, ses pierres de tons voisins ; elle s'ouvre aux allées ; l'herbe du caniveau
+    {
+      const tons = ['#cfcac0', '#c4beb0', '#d6d2c8', '#bdb7ac'];
+      for (const s of [-1, 1]) for (const [a, X0, X1] of [[basEst, 82.4, 46.1], [basOuest, 46.1, 19.2]]) {
+        const pos = [], col = [], coupe = (x) => {
+          const zc = zRue(x) + s * (CHEMINS[0].w - 0.06), y = terrain(x, zc);
+          return CHEMINS.some((ch) => !ch.rue && surLaLigne(ch.pts, x, zc).d < ch.w + 0.7) ? null : [[-0.13, -0.05], [-0.11, 0.04], [-0.07, 0.055], [0.09, 0.055], [0.13, -0.05]].map(([e, h]) => [x, y + h, zc + s * e]);
+        };
+        let A = null, k = 0;
+        for (let x = X0; x > X1 - 0.5; x -= 0.55, k++) {
+          const B = coupe(x);
+          if (A && B) for (let i = 0; i < 4; i++) { const q = s > 0 ? [A[i], B[i], B[i + 1], A[i], B[i + 1], A[i + 1]] : [A[i], B[i + 1], B[i], A[i], A[i + 1], B[i + 1]]; pos.push(...q.flat()); const c = tons[Math.floor(hasard(Math.floor(k / 2), s) * 3.99)]; col.push(c, c); }
+          A = B;
+        }
+        const g = new THREE.BufferGeometry();
+        g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+        a.piece(g, tons[0], { couleurs: col, trait: false, nuance: 0.04 });
+      }
+      for (const s of [-1, 1]) {
+        for (let i = 0; i < 26; i++) { const x = 81 - i * 2.35 - 0.9 * hasard(i, s), z = zRue(x) + s * (CHEMINS[0].w + 0.56); if (surPlaces(x, z) > 0.1 && !CHEMINS.some((ch) => !ch.rue && surLaLigne(ch.pts, x, z).d < ch.w + 0.8) && Math.hypot(x - ARRET.x, z - ARRET.z) > 3.2) lames(x, z, 0.22 + 0.12 * hasard(i, s + 2), 7); }
+      }
+    }
+    // les pots devant les façades : une seule forme tournée, sa terre, sa plante qui en sort ; deux ou trois de chaque côté des portes
+    {
+      const pot = (a, x, z, r, h, c, plante, t) => {
+        const y = terrain(x, z);
+        a.piece(new THREE.LatheGeometry([[0.01, -0.06], [r * 0.66, -0.06], [r * 0.95, h * 0.55], [r * 0.9, h * 0.88], [r * 1.04, h * 0.92], [r * 1.04, h], [r * 0.86, h], [r * 0.82, h * 0.86], [0.01, h * 0.84]].map(([q, v]) => new THREE.Vector2(q, v)), 12), c, { x, y, z, nuance: 0.02, fil: false });
+        if (plante === 'boule') a.houppe(r * 1.35, t, { x, y: y + h + r * 0.75, z, sy: 0.95, sorte: 'persistant' }, 1);
+        else { const n = 13, pos = []; for (let i = 0; i < n; i++) { const an = i * 2.399, l = 0.028, H = h + (0.3 + 0.3 * hasard(i, x)), p = 0.08 + 0.26 * hasard(z, i), cx = Math.sin(an), cz = Math.cos(an), b = r * 0.45, A = [x + cx * b - cz * l, y + h * 0.8, z + cz * b + cx * l], B = [x + cx * b + cz * l, y + h * 0.8, z + cz * b - cx * l], M = [x + cx * (b + p * 0.4), y + h * 0.4 + H * 0.62, z + cz * (b + p * 0.4)], E = [x + cx * (b + p), y + H, z + cz * (b + p)], G = [M[0] - cz * l * 1.3, M[1], M[2] + cx * l * 1.3], D = [M[0] + cz * l * 1.3, M[1], M[2] - cx * l * 1.3]; pos.push(...A, ...B, ...D, ...A, ...D, ...G, ...G, ...D, ...E, ...B, ...A, ...D, ...D, ...A, ...G, ...D, ...G, ...E); }
+          const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); a.piece(g, t, { parSommet: (px, py) => ['#4f8f3a', t, Math.min(1, Math.max(0, (py - y - h) / 0.45))], sorte: 'riz', trait: false }); }
+        monde.cercle(x, z, r + 0.27);
+      };
+      const TONS = ['#3f5f8a', '#a8583a', '#8a7a68', '#5a7a72', '#b8a890'];
+      for (const m of MAISONS_RUE) {
+        if (m.x > 70 || m.x < 30) continue;
+        const R = repere(m.x, m.z, m.ry), pr = (m.grande ? 2.4 : Math.min(1.8, m.l * 0.25)) / 2;
+        for (const s of [-1, 1]) for (let k = 0; k < (m.l > 6 ? 3 : 1); k++) {
+          const h = hasard(m.x + k * 3.3, s * 2.1 + k), q = R(s * (pr + 0.72 + k * 0.46), 0, m.p / 2 + 0.36 + 0.05 * (k % 2));
+          if (h > 0.9 || Math.hypot(q.x - 62.9, q.z - 7.55) < 1.4 || Math.hypot(q.x - 31.0, q.z - 6.0) < 1.6 || (q.x > 50.5 && q.x < 55 && q.z > 4)) continue;
+          const a = bas(q.x);
+          a.niveau(3, () => pot(a, q.x, q.z, 0.15 + 0.05 * h, 0.24 + 0.12 * hasard(k, m.x), TONS[Math.floor(h * 5.5) % 5], k % 2 ? 'lames' : 'boule', ['#6fae45', '#8cc850', '#5f9f4a'][k % 3]));
+        }
+      }
+      for (const a of [est, ouest]) poser(a.fin(), 0, 0, { y: 0 });
+      for (const a of [basEst, basOuest]) poser(a.fin(), 0, 0, { y: 0, ombre: false });
+    }
   }
 
   // ---------------------------------------------------------------- Les enfers : leurs enseignes, leurs portails
@@ -1301,6 +1638,15 @@ export function construire(ctx) {
     // (le fourneau tourné d'un huitième de tour : une face devant, la bouche du feu posée à plat dessus ; avant, sur une arête,
     // elle en sortait de biais)
     const a = atelier(), y = terrain(ONI.x, ONI.z), R = repere(ONI.x, ONI.z, PI), RO = P.oniRouge, RF = P.oniFonce;
+    // (le style doux, V4, 2026-12-26 : sculpté dans Blender, d'un seul tenant — outils/balade/blender/oni.py ; de loin, la même forme en plus léger)
+    if (SCULPTURES) {
+      const C = { peau: [RO, RF], pagne: [P.tigre, '#b5691c'], rayures: ['#2a2420', '#2a2420'], ceinture: ['#8a5a30', '#5c3a1e'], or: [P.or, '#b9862a'], cheveux: ['#2a1f26', '#5a3f48'], cornes: ['#f6ead0', '#a9855a'], sourcils: ['#231a20', '#231a20'],
+        gueule: ['#5a1418', '#2e080c'], langue: ['#e0675e', '#b8443f'], dents: ['#fffaf0', '#e8d6ae'], ongles: ['#f0dcb0', '#d8b888'], oeil: ['#fff6dc', '#fff6dc'], iris: ['#f2b01e', '#f2b01e'], pupille: ['#1c1016', '#1c1016'], eclat: ['#ffffff', '#ffffff'],
+        massue: ['#5a565c', '#5a565c'], poignee: ['#7a4a2a', '#7a4a2a'], chaudron: ['#4a4543', '#2c2726'], anses: ['#57514c', '#57514c'], couvercle: ['#c39a68', '#8a6238'], fourneau: ['#aaa193', '#6f675d'], braise: ['#ff6a1e', '#ffc24a'] };
+      const poser = (nom, base) => { if (SCULPTURES.oni[nom]) SCULPTURES.poser(THREE, a, SCULPTURES.oni[nom], ...C[base], R(0, y, 0)); };
+      if (!a.muet) for (const nom in C) { a.niveau(3, () => poser(nom, nom)); a.niveau(4, () => poser('loin_' + nom, nom)); }
+      lumieres.push({ x: ONI.x, y: y + 0.35, z: ONI.z - 1.5, halo: 0.5, sol: y, r: 4 });
+    } else {
     a.cylindre(1.5, 1.65, 1.0, 8, P.pierreFonce, R(0, y + 0.3, 0, { nuance: 0.09, ry: PI / 8 }))
       .boite(0.9, 0.5, 0.04, '#2a2422', R(0, y + 0.33, 1.465, { trait: false, rx: -0.138, ordre: 'YXZ' }))
       .boite(0.6, 0.18, 0.03, '#c8582a', R(0, y + 0.16, 1.53, { trait: false, rx: -0.138, ordre: 'YXZ' }));
@@ -1368,6 +1714,7 @@ export function construire(ctx) {
     for (const u of [-1, 1]) a.cone(0.036, 0.14, 6, '#fbf6ea', R(u * 0.17, yo + 1.74, 0.52, { rz: -u * 0.1 }));
     // les oreilles pointues
     for (const u of [-1, 1]) a.ovale(0.1, RO, { ...R(u * 0.46, yo + 2.08, 0.15), sx: 0.4, sy: 1.0, sz: 0.7, rz: u * 0.4 }, 8);
+    }
     monde.cercle(ONI.x, ONI.z, 1.9);
     monde.bloc(ONI.x - 1.6, ONI.x + 1.6, ONI.z - 1.6, ONI.z + 1.6, y - 1, y + 2.3);
     emprises.push({ x: ONI.x, z: ONI.z, r: 1.66 });
@@ -2469,7 +2816,8 @@ export function construire(ctx) {
     await jeu.dire(jeu.txn(b.id));
     await jeu.dire(jeu.tx('chatCompagnon')[jeu.compagnon], 'compagnon');
   };
-  const depart = { x: DEPART.x, z: DEPART.z, cap: -PI / 2 - 0.05 };
+  // (le style doux, V4 : quatre mètres plus au nord, au soleil, tourné vers la grande boutique ; de l'ancien, on voyait le dos du panneau de bus et le bord de son abri)
+  const depart = DX ? { x: 70.4, z: 2.5, cap: -PI / 2 - 0.42 } : { x: DEPART.x, z: DEPART.z, cap: -PI / 2 - 0.05 };
   return {
     ...infos, textes: TEXTES,
     objets, monde, terrain, etiquettes, passants, daims: [], interactions, actionDaim: null, vapeurs, bancs, lumieres, actionBete, animes, eauxCalmes,
@@ -2503,11 +2851,80 @@ export function construire(ctx) {
     brume: [150, 1500],
     soleil: [0.5, 0.74, 0.46],
     depart,
+    // (la caméra du téléphone tenu droit : plus basse et plus près, le grand toit et les branches entrent dans l'image)
+    cadre: DX ? { champ: 66, distance: 5.4, tangage: 0.2, haut: 0.75 } : null,
     photos: {
       heros: { x: -28.4, z: -20.0, cap: PI + 0.2, lacet: 0.2 + 0.15, tangage: 0.18, distance: 6.5 },
       perso: { x: 6.6, z: 9.8, cap: PI, lacet: 0.3, tangage: 0.12, distance: 4 },
     },
   };
+}
+
+// ---------------------------------------------------------------- Le modelage : les troncs et les branches d'une seule peau (le style doux, 2026-12-26)
+/**
+ * Une forme d'un seul tenant, comme de la terre qu'on modèle : on décrit la matière par un champ f(x, y, z) (la distance à la peau, négative dedans),
+ * où les membres se fondent les uns dans les autres (fondre) ; modeler() en tire la peau, par mailles de `pas` mètres. Avant, un tronc et ses branches étaient
+ * des tuyaux posés les uns contre les autres : on voyait leurs raccords.
+ */
+const fondre = (a, b, k) => { const h = Math.max(k - Math.abs(a - b), 0); return Math.min(a, b) - (h * h) / (4 * k); };
+/** Un membre, de A (rayon r0) à B (rayon r1), qui s'épaissit de `muscle` en son milieu. */
+const enMembre = (x, y, z, A, B, r0, r1, muscle = 0) => {
+  const ux = B[0] - A[0], uy = B[1] - A[1], uz = B[2] - A[2], px = x - A[0], py = y - A[1], pz = z - A[2];
+  const t = Math.min(1, Math.max(0, (px * ux + py * uy + pz * uz) / (ux * ux + uy * uy + uz * uz))), dx = px - t * ux, dy = py - t * uy, dz = pz - t * uz;
+  return Math.sqrt(dx * dx + dy * dy + dz * dz) - (r0 + (r1 - r0) * t + muscle * 4 * t * (1 - t));
+};
+/** Le point le plus proche de la peau de f, `sur` mètres au-dessus d'elle, et la normale : [x, y, z, nx, ny, nz]. */
+function surLaPeau(f, x, y, z, sur = 0, n = 4) {
+  let nx = 0, ny = 1, nz = 0;
+  for (let i = 0; i < n; i++) {
+    const e = 0.004, d = f(x, y, z), gx = (f(x + e, y, z) - d) / e, gy = (f(x, y + e, z) - d) / e, gz = (f(x, y, z + e) - d) / e, g = Math.sqrt(gx * gx + gy * gy + gz * gz) || 1, k = Math.max(-0.12, Math.min(0.12, (d - sur) / g));
+    nx = gx / g; ny = gy / g; nz = gz / g;
+    x -= nx * k; y -= ny * k; z -= nz * k;
+  }
+  return [x, y, z, nx, ny, nz];
+}
+/**
+ * La peau de f dans la boîte [x0, x1, y0, y1, z0, z1], par mailles de `pas` : un point par case que la peau traverse, ramené sur elle, et un carreau par arête
+ * traversée. Renvoie { geo, points : [x, y, z, nx, ny, nz] par sommet, idx }.
+ */
+function modeler(THREE, f, [x0, x1, y0, y1, z0, z1], pas) {
+  const nx = Math.ceil((x1 - x0) / pas) + 1, ny = Math.ceil((y1 - y0) / pas) + 1, nz = Math.ceil((z1 - z0) / pas) + 1, V = new Float32Array(nx * ny * nz), N = (i, j, k) => i + nx * (j + ny * k);
+  // (par blocs de quatre nœuds : loin de la peau, la valeur du milieu du bloc suffit)
+  for (let k = 0; k < nz; k += 4) for (let j = 0; j < ny; j += 4) for (let i = 0; i < nx; i += 4) {
+    const m = f(x0 + (i + 1.5) * pas, y0 + (j + 1.5) * pas, z0 + (k + 1.5) * pas), plein = Math.abs(m) > pas * 5.5;
+    for (let c = k; c < Math.min(nz, k + 4); c++) for (let b = j; b < Math.min(ny, j + 4); b++) for (let a = i; a < Math.min(nx, i + 4); a++) V[N(a, b, c)] = plein ? m : f(x0 + a * pas, y0 + b * pas, z0 + c * pas);
+  }
+  const rang = new Int32Array(nx * ny * nz).fill(-1), points = [], idx = [];
+  const sommet = (i, j, k) => {
+    const n = N(i, j, k);
+    if (rang[n] >= 0) return rang[n];
+    let sx = 0, sy = 0, sz = 0, c = 0;
+    for (let q = 0; q < 12; q++) {
+      const axe = q >> 2, u = q & 1, v = (q >> 1) & 1, A = axe === 0 ? [0, u, v] : axe === 1 ? [u, 0, v] : [u, v, 0], B = [A[0] + (axe === 0), A[1] + (axe === 1), A[2] + (axe === 2)];
+      const p = V[N(i + A[0], j + A[1], k + A[2])], r = V[N(i + B[0], j + B[1], k + B[2])];
+      if (p < 0 === r < 0) continue;
+      const t = p / (p - r);
+      sx += A[0] + (B[0] - A[0]) * t; sy += A[1] + (B[1] - A[1]) * t; sz += A[2] + (B[2] - A[2]) * t; c++;
+    }
+    points.push(surLaPeau(f, x0 + (i + sx / c) * pas, y0 + (j + sy / c) * pas, z0 + (k + sz / c) * pas, 0, 3));
+    return (rang[n] = points.length - 1);
+  };
+  const ecart = (a, b) => { const p = points[a], q = points[b]; return (p[0] - q[0]) ** 2 + (p[1] - q[1]) ** 2 + (p[2] - q[2]) ** 2; };
+  for (let k = 1; k < nz - 1; k++) for (let j = 1; j < ny - 1; j++) for (let i = 1; i < nx - 1; i++) {
+    const p = V[N(i, j, k)] < 0;
+    for (let axe = 0; axe < 3; axe++) {
+      const r = V[N(i + (axe === 0), j + (axe === 1), k + (axe === 2))] < 0;
+      if (p === r) continue;
+      const q = axe === 0 ? [[0, 1, 1], [0, 0, 1], [0, 0, 0], [0, 1, 0]] : axe === 1 ? [[1, 0, 1], [1, 0, 0], [0, 0, 0], [0, 0, 1]] : [[1, 1, 0], [0, 1, 0], [0, 0, 0], [1, 0, 0]];
+      let [a, b, c, d] = q.map((o) => sommet(i - o[0], j - o[1], k - o[2]));
+      if (!p) [a, b, c, d] = [d, c, b, a];
+      if (ecart(a, c) < ecart(b, d)) idx.push(a, b, c, a, c, d); else idx.push(b, c, d, b, d, a);
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(points.flatMap((p) => p.slice(0, 3)), 3));
+  geo.setIndex(idx);
+  return { geo, points, idx };
 }
 
 // ---------------------------------------------------------------- La boue qui bout (l'enfer des crânes de moines, le chaudron)

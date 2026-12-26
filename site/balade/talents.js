@@ -114,7 +114,16 @@ const BATIR = {
     // (sa louche de bois, posée sur le bord)
     a.cylindre(0.014, 0.014, 0.5, 6, '#b98a55', { x: 0.4, y: 0.5, z: 0.12, rz: 1.25, trait: false }).cylindre(0.06, 0.06, 0.07, 8, '#b98a55', { x: 0.17, y: 0.48, z: 0.12 });
   },
-  jarre(a, THREE) {
+  jarre(a, THREE, doux) {
+    if (doux) {
+      // (la V4 : la même jarre, tournée d'une seule pièce, son pied, sa panse et son col dans la même courbe ; avant, une boule entre deux cylindres à facettes)
+      const tourner = (profil, pas) => { const C = new THREE.SplineCurve(profil.map(([q, h]) => new THREE.Vector2(q, h))); return new THREE.LatheGeometry(C.getPoints(pas), 22); }, LISSE = { arrondi: 0.001, volume: [0, 0, 0, 1e6] };
+      a.piece(tourner([[0.215, 0], [0.225, 0.05], [0.29, 0.2], [0.365, 0.42], [0.35, 0.6], [0.262, 0.74], [0.232, 0.8], [0.25, 0.855], [0.225, 0.87]], 20), '#8a5236', { nuance: 0.02, ...LISSE });
+      a.piece(tourner([[0.262, 0.862], [0.268, 0.885], [0.235, 0.915], [0.12, 0.94], [0.052, 0.95], [0.036, 0.965], [0.058, 0.995], [0.04, 1.025], [0.001, 1.034]], 18), '#5a3a28', { nuance: 0, ...LISSE });
+      // (la corde de paille au col, et son noeud devant)
+      a.piece(new THREE.TorusGeometry(0.262, 0.032, 8, 26), '#d6bf84', { rx: PI / 2, y: 0.765 }).boule(0.055, '#c9b074', { y: 0.755, z: 0.29, sy: 0.85, trait: false });
+      return;
+    }
     a.cylindre(0.22, 0.28, 0.24, 10, '#7a4a32', { y: 0.12 }).boule(0.37, '#8a5236', { y: 0.47, sy: 0.92, nuance: 0.03 }).cylindre(0.2, 0.27, 0.16, 10, '#7a4a32', { y: 0.8 })
       .cylindre(0.235, 0.235, 0.05, 10, '#5a3a28', { y: 0.905 }).boule(0.05, '#5a3a28', { y: 0.955 });
     a.piece(new THREE.TorusGeometry(0.245, 0.03, 6, 20), '#d6bf84', { rx: PI / 2, y: 0.76 });
@@ -145,7 +154,7 @@ export function installerTalents(lieu, ctx, env) {
   for (const q of liste) {
     const [decor, , rayon] = DECORS[q.id], a = ctx.atelier();
     q.y ??= monde.hauteur(q.x, q.z);
-    BATIR[decor](a, THREE);
+    BATIR[decor](a, THREE, !!ctx.perso?.doux);
     lieu.objets.push({ fin: a.fin(0, ctx.peinture), x: q.x, y: q.y, z: q.z, ry: q.ry || 0, ombre: true, trait: true });
     monde.cercle(q.x, q.z, rayon);
     lieu.interactions.push({ id: `talent-${q.id}`, x: q.x, z: q.z, rayon: rayon + 0.9, haut: 0.8, verbe: 'regarder', vers: [q.x, q.z], si: () => !trouves().includes(q.id), action: (jeu) => user(q, jeu) });
