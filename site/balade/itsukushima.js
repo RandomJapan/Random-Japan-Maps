@@ -1799,7 +1799,7 @@ export function construire(ctx) {
     etendue: { x0: -320, x1: 320, z0: -320, z1: 140, pas: 4, fin: { x0: -70, x1: 75, z0: -100, z1: 60, pas: 1 } },
     // (V4 : le fond de la baie n'a que 27 cm d'eau ; elle n'y prenait jamais sa couleur. Claire au bord, turquoise dès l'estran)
     eau: { x0: -600, x1: 600, z0: -1400, z1: 30, ...(DX ? { clair: '#b4f0e2', profond: '#2ea6b6', fond: 0.62 } : {}) }, refletTorii: [TORII.x, TORII.z, TORII.ecart],
-    ...(DX ? { brume: [90, 2600], fleurDouce: 1, cadre: { champ: 66, distance: 5.6, tangage: 0.15, haut: 0.8 } } : {}),
+    ...(DX ? { brume: [90, 2600], fleurDouce: 1, cadre: { champ: 66, distance: 5.6, tangage: 0.15, haut: 0.8, large: { champ: 54, distance: 6.4, tangage: 0.13, haut: 0.85 } } } : {}),
     nappe: 0.13, // (le temps vivant : la vague monte sur la plage de 13 cm, un mètre et demi de sable ; vivant-glsl.js, sableRive)
     // la brise de mer, qui pousse vers la terre (le sud) ; le milan noir tourne au-dessus de la baie, la
     // bouscarle chante dans les arbres de la colline

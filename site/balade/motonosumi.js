@@ -2312,7 +2312,7 @@ export function construire(ctx) {
     eau: DX ? { x0: -1400, x1: 1400, z0: -1400, z1: 140, niveau: 0, clair: '#74e6d4', profond: '#2a86c4', fond: 4, houle: 0.85, fin: { x0: -120, x1: 110, z0: -170, z1: 4, pas: 2.5 } }
       : { x0: -1400, x1: 1400, z0: -1400, z1: 140, niveau: 0, clair: '#5fc4c0', profond: '#1f5c9e' },
     // (la caméra d'un téléphone droit : assez basse pour passer SOUS les linteaux des torii ; plus haute, elle ne montrait que leur dessus)
-    cadre: DX ? { champ: 58, distance: 7.8, tangage: 0.38, haut: 1.1 } : null, fleurDouce: DX ? 1 : 0,
+    cadre: DX ? { champ: 58, distance: 7.8, tangage: 0.38, haut: 1.1, large: { champ: 52, distance: 7.8, tangage: 0.34, haut: 1.0 } } : null, fleurDouce: DX ? 1 : 0,
     centreRive: [0, -40],
     vent: { dir: [0.35, 0.94], force: 1.0 }, oiseaux: ['milan', 'mouette'], ambiances: ['vagues', 'insectes'],
     brume: [180, 1700],

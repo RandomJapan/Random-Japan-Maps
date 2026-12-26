@@ -4467,7 +4467,7 @@ export function construire(ctx) {
     brume: [150, 1500],
     soleil: [-0.45, 0.78, 0.44],
     // (doux, au téléphone tenu droit : d'assez haut pour voir le pied de la cascade par-dessus le chapeau, et un champ serré qui la rapproche)
-    cadre: DX ? { champ: 58, distance: 5, tangage: 0.37, haut: 1 } : null,
+    cadre: DX ? { champ: 58, distance: 5, tangage: 0.37, haut: 1, large: { champ: 54, distance: 5.6, tangage: 0.34, haut: 0.8 } } : null,
     // (doux : du bout est du pont, tourné un peu vers l'ouest : du milieu, le mur de l'escalier cachait la moitié de la cascade, et le chapeau l'autre)
     depart: DX ? { x: 7, z: DEPART.z, cap: PI + 0.18 } : { x: DEPART.x, z: DEPART.z, cap: PI },
     photos: {

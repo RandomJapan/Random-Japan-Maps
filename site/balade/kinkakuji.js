@@ -3187,7 +3187,7 @@ export function construire(ctx) {
     // (doux : au bord de la rambarde, tourné un peu à gauche du pavillon : il est à droite du chapeau, son reflet dessous, la branche du pin au-dessus. La caméra du téléphone, plus serrée : le
     // pavillon est à soixante mètres, de l'autre côté de l'étang ; à 62°, il faisait le tiers de l'image)
     depart: DX ? { x: 28.9, z: 51.9, cap: Math.atan2(-28.9, -51.9) + 0.07 } : { x: DEPART.x, z: DEPART.z, cap: Math.atan2(-DEPART.x, -DEPART.z) },
-    cadre: DX ? { champ: 54, distance: 6.4, tangage: 0.21, haut: 0.9 } : null,
+    cadre: DX ? { champ: 54, distance: 6.4, tangage: 0.21, haut: 0.9, large: { champ: 50, distance: 6.6, tangage: 0.18, haut: 0.85 } } : null,
     photos: {
       heros: { x: DEPART.x, z: DEPART.z, cap: Math.atan2(-DEPART.x, -DEPART.z), lacet: Math.atan2(-DEPART.x, -DEPART.z) + PI + 0.15, tangage: 0.12, distance: 6.5 },
       perso: { x: 12, z: -4, cap: -PI / 2, lacet: -PI / 2 + 0.3, tangage: 0.1, distance: 4 },

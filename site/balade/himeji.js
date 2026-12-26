@@ -3068,7 +3068,7 @@ export function construire(ctx) {
     },
     aspectSol: (x, z, h) => aspectSol(P, x, z, h, DX),
     // (V4 : la caméra d'un téléphone tenu droit : plus basse, tournée vers le haut, un champ un peu plus serré ; le donjon grand et entier, peu de ciel vide au-dessus)
-    cadre: DX ? { champ: 60, distance: 6.0, tangage: 0.2, haut: 1.12 } : null, fleurDouce: DX ? 1 : 0,
+    cadre: DX ? { champ: 60, distance: 6.0, tangage: 0.2, haut: 1.12, large: { champ: 54, distance: 6.6, tangage: 0.14, haut: 1.0 } } : null, fleurDouce: DX ? 1 : 0,
     etendue: { x0: -720, x1: 720, z0: -720, z1: 720, pas: 4, fin: { x0: -82, x1: 82, z0: -96, z1: 62, pas: 1 } },
     // le vent de la plaine ; le milan noir tourne au-dessus du château, la bouscarle chante sur la colline ; les insectes
     // la nuit

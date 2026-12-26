@@ -3474,7 +3474,7 @@ export function construire(ctx) {
     // une vallée abritée : peu de vent ; la bouscarle et le milan ; le héron ; la rivière en bas, le ruisseau, les
     // grenouilles et les insectes la nuit, la kokiriko
     vent: { dir: [0.35, 0.94], force: 0.75 }, oiseaux: ['uguisu', 'milan', 'aosagi'], ambiances: ['riviere', 'ruisseau', 'grenouilles', 'insectes', 'kokiriko'],
-    brume: [110, 1700], fleurDouce: DX ? 1 : 0, nuagesLeve: DX ? 1750 : 0, cadre: DX ? { champ: 71, distance: 5.6, tangage: 0.13, haut: 1.25 } : null,
+    brume: [110, 1700], fleurDouce: DX ? 1 : 0, nuagesLeve: DX ? 1750 : 0, cadre: DX ? { champ: 71, distance: 5.6, tangage: 0.13, haut: 1.25, large: { champ: 54, distance: 6.4, tangage: 0.12, haut: 0.9 } } : null,
     // (2026-10-24) la brume posée au fond de la vallée, sur la rivière et au pied des forêts d'en face, d'où sortent les
     // montagnes ; les rais de soleil entre les cèdres du sanctuaire et autour du marchand (balade.js, creerRais)
     brumeVallee: { bas: RIVIERE_Y, haut: 32, force: DX ? 0.26 : 0.58, debut: DX ? 75 : 50 },

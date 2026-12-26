@@ -2787,7 +2787,7 @@ export function construire(ctx) {
     soleil: [0.5, 0.74, 0.46],
     depart,
     // (la caméra du téléphone tenu droit : plus basse et plus près, le grand toit et les branches entrent dans l'image)
-    cadre: DX ? { champ: 66, distance: 5.4, tangage: 0.2, haut: 0.75 } : null,
+    cadre: DX ? { champ: 66, distance: 5.4, tangage: 0.2, haut: 0.75, large: { champ: 52, distance: 6.2, tangage: 0.17, haut: 0.75 } } : null,
     photos: {
       heros: { x: -28.4, z: -20.0, cap: PI + 0.2, lacet: 0.2 + 0.15, tangage: 0.18, distance: 6.5 },
       perso: { x: 6.6, z: 9.8, cap: PI, lacet: 0.3, tangage: 0.12, distance: 4 },

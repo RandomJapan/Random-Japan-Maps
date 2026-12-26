@@ -2003,7 +2003,7 @@ export function construire(ctx) {
       milans: [{ x: 0, z: 5, r: 38, h: 36, sens: 1 }, { x: -14, z: 16, r: 24, h: 28, sens: -1 }],
     },
     aspectSol: (x, z, h) => aspectSol(P, x, z, h, DX),
-    cadre: DX ? { champ: 55, distance: 5.5, tangage: 0.24, haut: 0.5 } : null, // (la caméra d'un téléphone droit)
+    cadre: DX ? { champ: 55, distance: 5.5, tangage: 0.24, haut: 0.5, large: { champ: 52, distance: 6.0, tangage: 0.2, haut: 0.6 } } : null, // (la caméra d'un téléphone droit)
     centreRive: [0, 0], // les lignes d'eau font le tour de l'île
     etendue: { x0: -420, x1: 420, z0: -420, z1: 420, pas: 4, fin: { x0: -100, x1: 100, z0: -104, z1: 100, pas: 1 } },
     eau: { x0: -2000, x1: 2000, z0: -2000, z1: 2000, niveau: MER },

@@ -3734,7 +3734,7 @@ export function construire(ctx) {
     flou: [170, 480],
     soleil: [0.55, 0.7, 0.45],
     depart,
-    cadre: DX ? { champ: 58, distance: 6, tangage: 0.14, haut: 0.95 } : null, fleurDouce: DX ? 1 : 0, // (la caméra d'un téléphone droit)
+    cadre: DX ? { champ: 58, distance: 6, tangage: 0.14, haut: 0.95, large: { champ: 52, distance: 6.6, tangage: 0.12, haut: 0.9 } } : null, fleurDouce: DX ? 1 : 0, // (la caméra d'un téléphone droit)
     // (quand on rentre de Yakushima en bateau : sur le quai de Fukei, à côté du batelier, tourné vers le vieil escalier)
     arrivee: { x: -37.6, z: -31.2, cap: 0.1 },
     photos: {

@@ -4504,7 +4504,7 @@ export function construire(ctx) {
     ...infos, textes: TEXTES,
     objets, monde, terrain, etiquettes, passants, daims, interactions, actionDaim, verbeDaim: 'regarder', vapeurs, bancs, lumieres, animes,
     actionBete: async (jeu, b) => { await jeu.dire(jeu.txn(b.sorte)); },
-    cadre: DX ? { champ: 71, distance: 5.5, tangage: 0.11, haut: 1.12 } : null, // (la caméra d’un téléphone droit : basse et large, un cèdre s’y voit du pied à la cime)
+    cadre: DX ? { champ: 71, distance: 5.5, tangage: 0.11, haut: 1.12, large: { champ: 56, distance: 6.2, tangage: 0.1, haut: 1.0 } } : null, // (la caméra d’un téléphone droit : basse et large, un cèdre s’y voit du pied à la cime)
     fleurDouce: DX ? 1 : 0,
     // (le secret, tresors.js : les petits esprits et le grand cerf ; le marchand, à l'abri de Kosugidani ; les sons en plus ; les feux
     // d'artifice au-dessus de la mer, au nord)

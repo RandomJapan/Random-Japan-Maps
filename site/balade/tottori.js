@@ -2290,7 +2290,7 @@ export function construire(ctx) {
     brume: [300, 3400],
     flou: [240, 700],
     soleil: DX ? SOLEIL_DOUX : [0.3, 0.72, 0.62],
-    cadre: DX ? { champ: 54, distance: 7.6, tangage: 0.21, haut: 1.2 } : null, // (la caméra d'un téléphone droit)
+    cadre: DX ? { champ: 54, distance: 7.6, tangage: 0.21, haut: 1.2, large: { champ: 50, distance: 7.6, tangage: 0.18, haut: 1.05 } } : null, // (la caméra d'un téléphone droit)
     depart,
     photos: {
       heros: { x: 196, z: 38, cap: -PI / 2, lacet: PI / 2 + 0.25, tangage: 0.22, distance: 6.2 },

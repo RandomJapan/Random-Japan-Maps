@@ -2273,7 +2273,7 @@ export function construire(ctx) {
     brume: [6, 520],
     brumeVallee: DX ? { bas: 0, haut: 15, force: 0.56, debut: 20 } : { bas: 0, haut: 14, force: 0.68, debut: 14 },
     // le cadre du téléphone (balade.js, lieu.cadre) : tout est vertical ici (les fûts, l'escalier, les gardiens) ; la caméra descend et vise haut
-    cadre: DX ? { champ: 64, distance: 5.6, tangage: 0.12, haut: 1.3 } : null,
+    cadre: DX ? { champ: 64, distance: 5.6, tangage: 0.12, haut: 1.3, large: { champ: 54, distance: 6.2, tangage: 0.11, haut: 1.05 } } : null,
     flou: [120, 420],
     rais: [...(DX ? [[3.6, 46.5], [-0.5, 41], [1.6, 33], [-2.2, 17.5], [2.4, 18.6]] : []), [0.6, 2], [-1.4, -12], [1.8, -18], [-6, -26], [4, -28], [-2.8, 22]].map(([x, z], i) => ({ x, z, haut: 12, r0: 0.35, r1: 1.3 + 0.3 * (i % 3), force: 0.085 })),
     soleil: [0.5, 0.6, 0.62],

@@ -453,6 +453,8 @@ Même méthode que Beppu, Himeji et Itsukushima, sur le « tu pourras continuer 
 
 **La neige à plat** a maintenant le même ton que celle du sol (styles.js, `neigeFeuillage`, style doux) : à Tsubosaka, les dalles posées au bord de l'allée faisaient des plaques blanches aux bords nets.
 
+**La caméra des écrans larges** (`lieu.cadre.large`, balade.js) : sur ordinateur et sur un téléphone couché, la caméra regardait trop vers le sol (à Himeji, le château ne se voyait pas à l'arrivée). Elle descend et vise plus haut, avec un réglage par lieu, dans les quatorze lieux faits. `?cadre=` accepte huit nombres (droit, puis large) ; `?cadre=avant` montre l'ancienne. Reste à mesurer : on voit plus de décor, donc plus de travail pour un portable modeste.
+
 **Essayé puis écarté, à Tottori** : arriver au bord de l'oasis, au pied de la grande dune. L'image était plus grande, mais l'entrée, le pin et les chameaux restaient à plus de 100 m derrière. Règle : un départ peut bouger, il reste à l'entrée du lieu.
 
 Contrôles faits lieu par lieu, sur ce PC : version des visiteurs à 0 pixel d'écart, toutes les actions atteignables. **Pas encore faits : la fluidité, les secrets joués du début à la fin, un vrai téléphone.**
