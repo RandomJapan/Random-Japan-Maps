@@ -1150,7 +1150,7 @@ for (const [dx, dz, y, l, h, f] of [[-0.6, 0.6, 0.3, 5.4, 1.9, 0.95], [0.9, -0.6
       const xb = x1 - 2.6;
       a.boite(2.6, 0.08, 0.7, BOIS_CLAIR, { x: xb, y: 0.42, z: zz }).boite(2.5, 0.03, 0.62, '#c8322a', { x: xb, y: 0.475, z: zz, trait: false, nuance: 0.02 });
       for (const dx of [-1.1, 1.1]) a.boite(0.08, 0.4, 0.6, BOIS_CLAIR, { x: xb + dx, y: 0.2, z: zz });
-      bancs.push({ de: [xb - 1.1, zz], a: [xb + 1.1, zz], y: 0.49, cap, vue: cap ? 0.5 : PI - 0.5, dango: true });
+      bancs.push({ de: [xb - 1.1, zz], a: [xb + 1.1, zz], y: 0.49, cap, vue: cap ? PI + 0.5 : PI - 0.5, dango: true });
       murRect(xb, zz, 1.3, 0.35, 0.2);
     }
     a.cylindre(0.3, 0.24, 0.42, 10, '#5a5048', { x: x1 - 2.6, y: 0.21, z: zc }).cylindre(0.14, 0.16, 0.16, 8, '#2f2c30', { x: x1 - 2.6, y: 0.5, z: zc });
@@ -1523,7 +1523,7 @@ for (const [dx, dz, y, l, h, f] of [[-0.6, 0.6, 0.3, 5.4, 1.9, 0.95], [0.9, -0.6
       const xv = A[1] + 0.48;
       a.boite(0.9, 0.08, 9.6, BOIS_CLAIR, { x: xv, y: 0.44, z: -14.9 });
       for (let i = 0; i < 6; i++) a.boite(0.14, 0.4, 0.14, BOIS_C, { x: xv + 0.3, y: 0.2, z: -19.4 + i * 1.8 });
-      bancs.push({ de: [xv, -19.2], a: [xv, -10.6], y: 0.48, cap: PI / 2, vue: 0.3 });
+      bancs.push({ de: [xv, -19.2], a: [xv, -10.6], y: 0.48, cap: PI / 2, vue: PI - 0.5 }); // (adossé au mur : la caméra devant lui ; derrière, elle était dans le mur)
       monde.mur(xv, -19.7, xv, -10.1, 0.5);
       const bx0 = A[1] + 0.05, bx1 = A[1] + 1.95, bz0 = -34.6, bz1 = -26.4;
       a.boite(bx1 - bx0, 0.26, bz1 - bz0, GRANIT_F, { x: (bx0 + bx1) / 2, y: 0.13, z: (bz0 + bz1) / 2, nuance: 0.03 }).boite(bx1 - bx0 - 0.3, 0.06, bz1 - bz0 - 0.3, '#5a4a3a', { x: (bx0 + bx1) / 2, y: 0.265, z: (bz0 + bz1) / 2, trait: false });
@@ -1607,7 +1607,7 @@ for (const [dx, dz, y, l, h, f] of [[-0.6, 0.6, 0.3, 5.4, 1.9, 0.95], [0.9, -0.6
       const xb = -124, zb = T_NORD[3] + 0.5;
       a.boite(4.0, 0.07, 0.44, BOIS_CLAIR, { x: xb, y: 0.445, z: zb });
       for (const u of [-1.7, 0, 1.7]) a.boite(0.12, 0.41, 0.36, BOIS_C, { x: xb + u, y: 0.205, z: zb });
-      bancs.push({ de: [xb - 1.7, zb], a: [xb + 1.7, zb], y: 0.48, cap: 0, vue: 0.3 });
+      bancs.push({ de: [xb - 1.7, zb], a: [xb + 1.7, zb], y: 0.48, cap: 0, vue: PI - 0.5 }); // (de même)
       monde.mur(xb - 2, zb, xb + 2, zb, 0.32);
       monde.toit(TSUBAKI_N[0], TSUBAKI_N[1], T_NORD[3], T_NORD[3] + 2.4, 2.8, 4.2);
     }
