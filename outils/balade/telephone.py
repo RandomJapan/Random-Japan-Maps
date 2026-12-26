@@ -23,6 +23,9 @@ morceau = lambda fichier, nom: re.search(nom + r' = """(.*?)"""', (ICI / fichier
 MESURE = r"""(() => {
   const Q = new URLSearchParams(location.search), genre = Q.get('mesure'); if (!genre) return;
   try { if (Q.get('style') === 'doux') localStorage.setItem('modeDev', 'oui'); else localStorage.removeItem('modeDev'); localStorage.setItem('baladeYakushima', 'oui'); } catch {}
+  // (la page d'avant, gardée vivante par le navigateur, prend de la mémoire et freine la suivante : elle est jetée, pour les deux versions ; à une première visite, la qualité automatique repart de zéro)
+  try { const canal = new BroadcastChannel('balade-3d'); canal.onmessage = () => {}; canal.postMessage('essai'); window.canalEssai = canal; } catch {}
+  if (genre === 'ouverture') try { localStorage.removeItem('baladePalier'); } catch {}
   const version = location.pathname.split('/')[1].split('-')[0], minutes = +Q.get('minutes') || 10, numero = Date.now();
   const J = { numero, version, genre, lieu: Q.get('lieu'), style: Q.get('style'), qualite: Q.get('qualite') || 'auto', ecran: [screen.width, screen.height, devicePixelRatio], coeurs: navigator.hardwareConcurrency, appareil: navigator.userAgent, pret: null, marche: null, tranches: [], cachee: 0, erreurs: [], fini: false, chaleur: null };
   const envoyer = () => { const t = JSON.stringify(J); if (!navigator.sendBeacon?.('/mesures', t)) fetch('/mesures', { method: 'POST', body: t, keepalive: true }).catch(() => {}); };
@@ -33,6 +36,7 @@ MESURE = r"""(() => {
   const c = (L, q) => L[Math.min(L.length - 1, Math.floor(L.length * q))], a1 = (v) => Math.round(v * 10) / 10;
   const resumer = (T) => { const L = [...T].sort((a, b) => a - b), s = L.reduce((a, b) => a + b, 0); return { images: L.length, ips: a1((L.length * 1000) / s), mediane: a1(c(L, 0.5)), p95: a1(c(L, 0.95)), p99: a1(c(L, 0.99)), plus33: a1((100 * L.filter((x) => x > 33.4).length) / L.length), plus50: a1((100 * L.filter((x) => x > 50).length) / L.length), pauses: L.filter((x) => x > 100).length, pire: a1(L.at(-1)), points: toile() }; };
   const toile = () => { const e = window.balade?.rendu.domElement; return e ? e.width + '×' + e.height : ''; };
+  const palier = () => { try { return window.balade?.paliers?.palier ?? localStorage.getItem('baladePalier'); } catch { return null; } };
   const mots = (r) => `${r.ips} i/s   95e ${r.p95}   99e ${r.p99} ms\n>33 ms : ${r.plus33} %   pauses : ${r.pauses}   ${r.points}`;
   const suivant = () => { let S = []; try { S = JSON.parse(localStorage.getItem('essaiSuite') || '[]'); } catch {} const u = S.shift(); localStorage.setItem('essaiSuite', JSON.stringify(S)); location.href = u || '/'; };
   let avant = 0, debut = 0, T = [], tout = [], derniers = [], T0 = 0, vu = 0;
@@ -62,14 +66,14 @@ MESURE = r"""(() => {
     const R = window.__robot;
     if (genre !== 'libre') { if (!R?.marche) { bande.textContent = J.pret ? 'ouvert en ' + (J.pret / 1000).toFixed(1) + ' s' : 'ouverture… ' + (performance.now() / 1000).toFixed(0) + ' s'; return; } J.marche ??= Math.round(R.marche); }
     else if (!J.pret) return;
-    if (genre === 'ouverture' || genre === 'retour') { if (!R.fini) return; J.dix = resumer(R.ecarts.slice(1)); J.fini = true; envoyer(); setTimeout(suivant, 900); return; }
+    if (genre === 'ouverture' || genre === 'retour') { if (!R.fini) return; J.dix = resumer(R.ecarts.slice(1)); J.dix.palier = palier(); J.fini = true; envoyer(); setTimeout(suivant, 900); return; }
     if (!T0) { if (genre === 'marche') { if (!R.fini) return; if (!pts) { touche('keyup', 'ArrowUp'); pts = (CHEMIN)().pts; return; } } T0 = debut = avant = t; return; }
     const dt = t - avant; avant = t;
     if (document.hidden || dt > 3000) { debut += dt; T0 += dt; return; } // (l'écran éteint, une autre appli : cette attente ne compte pas)
     T.push(dt); tout.push(dt); derniers.push(dt); if (derniers.length > 120) derniers.shift();
     const s = (t - T0) / 1000; if (genre === 'marche') guider(dt / 1000, s);
     if (tout.length % 30 === 0) bande.textContent = mots(resumer(derniers)) + `\n${Math.floor(s / 60)} min ${String(Math.floor(s % 60)).padStart(2, '0')} sur ${minutes}`;
-    if (t - debut >= 60000) { J.tranches.push(resumer(T)); T = []; debut = t; envoyer(); if (J.tranches.length >= minutes) finir(); }
+    if (t - debut >= 60000) { J.tranches.push({ ...resumer(T), palier: palier() }); T = []; debut = t; envoyer(); if (J.tranches.length >= minutes) finir(); }
   };
   requestAnimationFrame(image);
 })();"""
@@ -110,7 +114,9 @@ for (const b of document.querySelectorAll('button')) b.onclick = async () => {
   const n = Date.now().toString(36), e = b.dataset.e;
   try { localStorage.setItem('modeDev', $('style').value === 'doux' ? 'oui' : 'non'); } catch {}
   if (e === 'ouverture') await new Promise((r) => { try { const q = indexedDB.deleteDatabase('balade-chantier'); q.onsuccess = q.onerror = q.onblocked = r; setTimeout(r, 1500); } catch { r(); } });
-  const S = e === 'ouverture' ? VERSIONS.flatMap((v) => [adresse(v, n, '&mesure=ouverture'), adresse(v, n, '&mesure=retour')]) : [adresse('ici', 'essai', e === 'jouer' ? '' : '&mesure=' + e)];
+  // (une fois sur deux, la version d'ici passe la première : la dernière tombait toujours sur un téléphone plus chaud)
+  const tour = +(localStorage.getItem('essaiTour') || 0); if (e === 'ouverture') localStorage.setItem('essaiTour', 1 - tour);
+  const S = e === 'ouverture' ? (tour ? [...VERSIONS].reverse() : VERSIONS).flatMap((v) => [adresse(v, n, '&mesure=ouverture'), adresse(v, n, '&mesure=retour')]) : [adresse('ici', 'essai', e === 'jouer' ? '' : '&mesure=' + e)];
   const u = S.shift(); localStorage.setItem('essaiSuite', JSON.stringify(S)); location.href = u;
 };
 </script>"""

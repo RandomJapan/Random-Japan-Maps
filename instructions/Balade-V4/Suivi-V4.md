@@ -282,6 +282,31 @@ La demi-seconde de plus au retour du premier passage a disparu au second, et ne 
 
 **Ce que ces essais ne disent pas** : la tenue sur un téléphone modeste, et la marche dans les autres lieux. Le S25 est un modèle haut de gamme. L'outil ne note pas non plus si « Auto » a réduit les ombres ou l'herbe.
 
+**Deux appareils plus faibles, le 26/12/2026** (style doux, qualité « Auto », Chrome ; un Samsung S21 et un Lenovo ThinkBook sur secteur) :
+
+| Beppu, dix minutes | S21 | ThinkBook |
+|---|---|---|
+| Images par seconde, moyenne (minute la plus basse) | 52 (48) | 37 (32) |
+| Pauses de plus de 100 ms | 98, dont 34 la première minute | 11 |
+| Image dessinée | de 288 × 535 à 489 × 909 | de 1824 × 834 à 960 × 439 à la 7e minute, jamais remontée |
+| Au dos, à la fin | tiède | tiède |
+
+| Premier pas, première visite puis retour | V3.1 | V4 |
+|---|---:|---:|
+| Tsubosaka, S21 après dix minutes de Beppu | 17,2 puis 6,0 s | 31,8 puis 7,6 s |
+| Tsubosaka, S21 reposé | 10,7 puis 3,3 s | 19,9 puis 7,2 s |
+| Gokayama, S21 | 11,2 puis 3,5 s | 14,5 puis 4,4 s |
+| Tsubosaka, ThinkBook | 17,9 puis 4,5 s | 12,7 puis 3,5 s |
+
+- Les écarts entre V3.1 et V4 sur le S21 ne prouvent rien : la V4 passait toujours la dernière, avec les pages d'avant encore en mémoire (voir plus bas). À refaire avec l'outil corrigé.
+- Dans les deux versions, les dix premières secondes d'un **retour** sont moins fluides que celles d'une première visite sur le S21 (Gokayama : 59 puis 39 images par seconde en V3.1, 58 puis 27 en V4).
+- Tsubosaka est trop lourd pour le S21, quelle que soit la version.
+
+**Deux défauts trouvés grâce à ces essais, corrigés le jour même (tous les styles) :**
+
+1. **Le son du ThinkBook grésillait, puis se coupait quelques secondes.** La musique, fabriquée note par note en direct, prenait 17 % du temps du fil audio sur ce PC (43 % au pire), contre moins de 1 % pour tous les autres sons. Elle est maintenant fabriquée d'avance : tout le son du jeu passe de 10 % à 0,7 %. À réécouter sur le ThinkBook.
+2. **Le S21 a planté en changeant de lieu.** Le navigateur gardait vivantes les pages quittées : après quatre lieux, 1 134 Mo de mémoire graphique. Un lieu qui s'ouvre fait maintenant jeter les autres : 380 Mo.
+
 L'outil de la V3.1 compare deux versions par le Wi-Fi de la maison. Depuis le dossier de la V4 :
 
 ```powershell
@@ -314,3 +339,4 @@ Les résultats reviennent seuls sur le PC ; `python outils/balade/telephone.py -
 - 26/12/2026 : premiers essais sur un vrai téléphone, le Samsung S25 du propriétaire : 60 images par seconde pendant dix minutes à Beppu, téléphone froid ; Tsubosaka ouvert en 4,4 s.
 - 26/12/2026 : verdict du propriétaire, la différence avec la V3.1 ne saute pas aux yeux (voir « En bref »).
 - Prochaine étape, proposée et pas encore validée : changer les formes et la composition d'un seul lieu, jugé sur téléphone avant de toucher aux autres. Rien en ligne.
+- 26/12/2026 : essais sur un S21 et un ThinkBook ; la musique fabriquée d'avance, la mémoire libérée d'un lieu à l'autre. Le propriétaire demande de se rapprocher davantage des planches et accepte la nouvelle caméra pour l'essai de Gokayama.

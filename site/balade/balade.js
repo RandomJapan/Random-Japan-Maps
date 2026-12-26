@@ -4491,7 +4491,7 @@ if (PHOTO === 'perso' || (!sorte && !PHOTO && !DEMO)) cadrerLesDeux(); else plac
 // (la mini-carte : son fond se dessine maintenant, pendant que le chargement est encore à l'écran)
 if (!PHOTO && M.style.doux) { miniCarte.installer(M, nomDe(M.lieu)); miniCarte.maj(etat.x, etat.z, etat.cap); }
 $('.chargement').hidden = true;
-window.balade = { miniCarte, scene, rendu, camera, monde: () => M, etat, cam, renard, jeu, rappel, ouvrirBoutique, commencerDanse, lancerFeux, ouvrirPhoto, changerSaison, photo, get vie() { return modeDev() ? M.vie : null; } }; // (pour les essais)
+window.balade = { miniCarte, scene, rendu, camera, monde: () => M, etat, cam, renard, jeu, rappel, ouvrirBoutique, commencerDanse, lancerFeux, ouvrirPhoto, changerSaison, photo, get paliers() { return paliers; }, get vie() { return modeDev() ? M.vie : null; } }; // (pour les essais)
 
 /**
  * La qualité qui s'adapte : si l'image peine (la moitié des images de 2 s en plus de 22 ms, moins de 45 par

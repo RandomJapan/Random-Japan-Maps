@@ -15,6 +15,13 @@
        Ligne écrite par outils/balade/infos_lieux.mjs. -->
   <script type="importmap">{"imports":{"https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.core.js":"https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.core.min.js"}}</script>
   <script>
+    // Le navigateur garde vivante la page qu'on vient de quitter, pour un « retour » immédiat : ici, tout un lieu en 3D (environ 600 Mo, et 260 Mo pour la carte graphique). De lieu en lieu, un
+    // téléphone s'y noyait, jusqu'à planter (2026-12-26, le Samsung S21 du propriétaire). Un lieu qui s'ouvre prévient donc les autres : une page endormie qui reçoit un message est jetée.
+    try {
+      window.canalBalade = new BroadcastChannel('balade-3d');
+      window.canalBalade.onmessage = () => {};
+      window.canalBalade.postMessage('un lieu s’ouvre');
+    } catch { /* un vieux navigateur : comme avant */ }
     // Le dessin des textures peintes démarre tout de suite, à côté du jeu (textures.js, preparerDetails, le reprend) : lancé plus tard, il attendait que le jeu ait fini de
     // fabriquer le décor, et le jeu l'attendait ensuite (une demi-seconde, 2026-12-23).
     try {

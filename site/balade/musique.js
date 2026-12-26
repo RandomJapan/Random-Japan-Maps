@@ -784,58 +784,77 @@ const NIVEAU = {
 };
 const PLACE = { koto: -0.3, marimba: 0.3, shaker: 0.35, bois: -0.25, cordes: 0, pizz: -0.1, basse: 0, shamisen: -0.3, kane: 0.35, sasara: 0.3, suzu: 0.32 };
 
+// (2026-12-26 : sur un portable, le propriétaire entendait des grésillements, puis des silences. Fabriquer les notes en direct prenait jusqu'à 43 % du temps du fil audio d'un gros PC, contre moins de
+// 1 % pour tous les autres sons : sur une machine déjà chargée, il débordait. L'air est donc fabriqué d'avance, par morceaux de quatre mesures (OfflineAudioContext, hors du temps réel), et rejoué :
+// au premier tour, morceau par morceau ; ensuite, la boucle entière, un seul enregistrement. Mêmes notes, mêmes instruments. L'air de la fête, court et calé sur la danse, reste joué en direct.)
+/** Un morceau : ses temps ; de combien de morceaux on prend d'avance ; combien de notes on prépare à la fois (tous les 60 ms, pour ne pas freiner l'image). */
+const MORCEAU = 16, DEVANT = 2, PAR_FOIS = 14;
+const DOIGT = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+const attendre = (ms) => new Promise((ok) => setTimeout(ok, ms));
+
+/** Le bruit blanc et la réverbération (une salle douce) d'une fréquence d'échantillonnage : calculés une fois. */
+const MATIERES = new Map();
+function matieres(c) {
+  const sr = c.sampleRate;
+  if (!MATIERES.has(sr)) {
+    const n = Math.floor(sr * 2.2), ir = c.createBuffer(2, n, sr);
+    for (let k = 0; k < 2; k++) {
+      const d = ir.getChannelData(k);
+      for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (sr * 0.45)) * (i < sr * 0.012 ? 0 : 1);
+    }
+    const bruit = c.createBuffer(1, sr, sr), d = bruit.getChannelData(0);
+    for (let i = 0; i < sr; i++) d[i] = Math.random() * 2 - 1;
+    MATIERES.set(sr, { ir, bruit });
+  }
+  return MATIERES.get(sr);
+}
+/** De quoi jouer dans un contexte c (le vrai, ou celui d'un morceau qu'on fabrique) : la sortie, la réverbération, le bruit, les timbres, une voie par instrument. */
+function pupitre(c, sortie) {
+  const { ir, bruit } = matieres(c), reverbe = c.createConvolver(), retour = c.createGain();
+  reverbe.buffer = ir;
+  retour.gain.value = 0.32;
+  reverbe.connect(retour).connect(sortie);
+  // des timbres faits d'harmoniques : le koto (pincé, brillant), la boîte à musique (cloche)
+  const onde = (h) => c.createPeriodicWave(new Float32Array(h.length + 1), new Float32Array([0, ...h]));
+  return { c, sortie, reverbe, bruit, ondes: { koto: onde([1, 0.55, 0.38, 0.22, 0.14, 0.09, 0.05]), basse: onde([1, 0.35, 0.12, 0.05]) }, voies: {} };
+}
+
 export function creerMusique(lieu) {
-  let ctx = null, sortie = null, reverbe = null, bruit = null, ondes = {};
-  let actif = true, coupe = false, moment = null, p = null, lecture = null, minuterie = null, attenue = 1, fete = false;
+  let ctx = null, sortie = null, direct = null, G = null; // (direct : le pupitre du vrai contexte ; G : celui où jouer() écrit)
+  let actif = true, coupe = false, moment = null, p = null, lecture = null, minuterie = null, attenue = 1, fete = false, air = null;
   try { actif = localStorage.getItem('baladeMusique') !== 'non'; } catch { /* navigation privée */ }
 
-  /** Au premier moment où le son joue : la sortie, une réverbération (une salle douce), un peu de bruit blanc. */
+  /** Au premier moment où le son joue : la sortie. */
   function preparer(a) {
     ctx = a;
     sortie = ctx.createGain();
     sortie.gain.value = 0;
     sortie.connect(son.sortie());
-    const sr = ctx.sampleRate, n = Math.floor(sr * 2.2), ir = ctx.createBuffer(2, n, sr);
-    for (let c = 0; c < 2; c++) {
-      const d = ir.getChannelData(c);
-      for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (sr * 0.45)) * (i < sr * 0.012 ? 0 : 1);
-    }
-    reverbe = ctx.createConvolver();
-    reverbe.buffer = ir;
-    const retour = ctx.createGain();
-    retour.gain.value = 0.32;
-    reverbe.connect(retour).connect(sortie);
-    bruit = ctx.createBuffer(1, sr, sr);
-    const d = bruit.getChannelData(0);
-    for (let i = 0; i < sr; i++) d[i] = Math.random() * 2 - 1;
-    // des timbres faits d'harmoniques : le koto (pincé, brillant), la boîte à musique (cloche)
-    const onde = (h) => ctx.createPeriodicWave(new Float32Array(h.length + 1), new Float32Array([0, ...h]));
-    ondes = { koto: onde([1, 0.55, 0.38, 0.22, 0.14, 0.09, 0.05]), basse: onde([1, 0.35, 0.12, 0.05]) };
   }
 
   /** La sortie d'un instrument (faite une fois) : sa place (gauche-droite), et une part vers la réverbération. */
-  const voies = {};
   function voie(i) {
+    const { c, voies } = G;
     if (voies[i]) return voies[i];
-    const g = ctx.createGain();
-    const pan = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
+    const g = c.createGain();
+    const pan = c.createStereoPanner ? c.createStereoPanner() : null;
     if (pan) pan.pan.value = PLACE[i] || 0;
     const vers = pan ? (g.connect(pan), pan) : g;
-    vers.connect(sortie);
-    const envoi = ctx.createGain();
+    vers.connect(G.sortie);
+    const envoi = c.createGain();
     envoi.gain.value = i === 'taiko' || i === 'grosse' || i === 'basse' ? 0.12 : 0.45;
-    vers.connect(envoi).connect(reverbe);
+    vers.connect(envoi).connect(G.reverbe);
     return (voies[i] = g);
   }
   const osc = (type, f, t) => {
-    const o = ctx.createOscillator();
-    if (ondes[type]) o.setPeriodicWave(ondes[type]); else o.type = type;
+    const o = G.c.createOscillator();
+    if (G.ondes[type]) o.setPeriodicWave(G.ondes[type]); else o.type = type;
     o.frequency.setValueAtTime(f, t);
     return o;
   };
   const souffle = (t, d, f, q, v, vers) => {
-    const s = ctx.createBufferSource(), filtre = ctx.createBiquadFilter(), g = ctx.createGain();
-    s.buffer = bruit;
+    const s = G.c.createBufferSource(), filtre = G.c.createBiquadFilter(), g = G.c.createGain();
+    s.buffer = G.bruit;
     filtre.type = 'bandpass'; filtre.frequency.value = f; filtre.Q.value = q;
     g.gain.setValueAtTime(v, t);
     g.gain.exponentialRampToValueAtTime(0.0001, t + d);
@@ -847,17 +866,17 @@ export function creerMusique(lieu) {
   /** Une note (ou un coup) à l'instant t (secondes du contexte), de durée d (secondes). */
   function jouer(i, t, d, m, v) {
     const vers = voie(i), niveau = NIVEAU[i] * v;
-    const env = ctx.createGain();
+    const env = G.c.createGain();
     env.connect(vers);
     const fin = (o, f) => { o.connect(env); o.start(t); o.stop(t + f); };
     const f = m ? hz(m) : 0;
     switch (i) {
       case 'fue': {
         // la flûte de fête (shinobue), une octave plus haut : claire, un vibrato rapide, beaucoup de souffle
-        const o1 = osc('sine', f * 2, t), o2 = osc('triangle', f * 2, t), g2 = ctx.createGain();
+        const o1 = osc('sine', f * 2, t), o2 = osc('triangle', f * 2, t), g2 = G.c.createGain();
         g2.gain.value = 0.18;
         o1.frequency.setValueAtTime(f * 2 * 0.985, t); o1.frequency.linearRampToValueAtTime(f * 2, t + 0.04);
-        const lfo = osc('sine', 6.4, t), prof = ctx.createGain();
+        const lfo = osc('sine', 6.4, t), prof = G.c.createGain();
         prof.gain.setValueAtTime(0, t);
         prof.gain.linearRampToValueAtTime(f * 2 * 0.008, t + Math.min(0.25, d * 0.6));
         lfo.connect(prof); prof.connect(o1.frequency); prof.connect(o2.frequency);
@@ -874,7 +893,7 @@ export function creerMusique(lieu) {
       }
       case 'shamisen': {
         // le shamisen : une corde pincée sèche, brillante, avec son bourdonnement (le « sawari »), vite éteinte
-        const o = osc('sawtooth', f, t), filtre = ctx.createBiquadFilter();
+        const o = osc('sawtooth', f, t), filtre = G.c.createBiquadFilter();
         filtre.type = 'bandpass'; filtre.Q.value = 1.4;
         filtre.frequency.setValueAtTime(Math.min(8000, f * 6), t);
         filtre.frequency.exponentialRampToValueAtTime(f * 2, t + 0.18);
@@ -888,7 +907,7 @@ export function creerMusique(lieu) {
       case 'kane': {
         // la clochette de cuivre qu'on frappe (atarigane) : des harmoniques qui ne tombent pas juste, très brèves
         for (const [k, g] of [[1, 1], [2.76, 0.6], [5.4, 0.35]]) {
-          const o = osc('sine', 2200 * k, t), gk = ctx.createGain();
+          const o = osc('sine', 2200 * k, t), gk = G.c.createGain();
           gk.gain.setValueAtTime(niveau * g, t);
           gk.gain.exponentialRampToValueAtTime(0.0001, t + 0.12 / k ** 0.3);
           o.connect(gk).connect(vers);
@@ -899,10 +918,10 @@ export function creerMusique(lieu) {
       case 'shakuhachi': case 'flute': {
         // une flûte : une sinusoïde et un peu de triangle, un vibrato qui vient après l'attaque, un souffle ;
         // la flûte de bambou glisse vers sa note
-        const o1 = osc('sine', f, t), o2 = osc('triangle', f, t), g2 = ctx.createGain();
+        const o1 = osc('sine', f, t), o2 = osc('triangle', f, t), g2 = G.c.createGain();
         g2.gain.value = i === 'flute' ? 0.22 : 0.12;
         if (i === 'shakuhachi') { o1.frequency.setValueAtTime(f * 0.97, t); o1.frequency.linearRampToValueAtTime(f, t + 0.07); o2.frequency.setValueAtTime(f * 0.97, t); o2.frequency.linearRampToValueAtTime(f, t + 0.07); }
-        const lfo = osc('sine', 5.2, t), prof = ctx.createGain();
+        const lfo = osc('sine', 5.2, t), prof = G.c.createGain();
         prof.gain.setValueAtTime(0, t);
         prof.gain.linearRampToValueAtTime(f * 0.006, t + Math.min(0.35, d * 0.6));
         lfo.connect(prof); prof.connect(o1.frequency); prof.connect(o2.frequency);
@@ -919,7 +938,7 @@ export function creerMusique(lieu) {
       }
       case 'boite': {
         // la boîte à musique : une lame frappée, qui sonne longtemps (avec son harmonique aigu, bref)
-        const o1 = osc('sine', f * 2, t), o2 = osc('sine', f * 6, t), g2 = ctx.createGain();
+        const o1 = osc('sine', f * 2, t), o2 = osc('sine', f * 6, t), g2 = G.c.createGain();
         g2.gain.setValueAtTime(niveau * 0.35, t);
         g2.gain.exponentialRampToValueAtTime(0.0001, t + 0.25);
         o2.connect(g2).connect(vers);
@@ -931,7 +950,7 @@ export function creerMusique(lieu) {
       }
       case 'koto': {
         // une corde pincée : brillante à l'attaque, puis le son s'assombrit et s'éteint
-        const o = osc('koto', f * 1.006, t), filtre = ctx.createBiquadFilter();
+        const o = osc('koto', f * 1.006, t), filtre = G.c.createBiquadFilter();
         o.frequency.exponentialRampToValueAtTime(f, t + 0.04);
         filtre.type = 'lowpass';
         filtre.frequency.setValueAtTime(Math.min(9000, f * 7), t);
@@ -945,7 +964,7 @@ export function creerMusique(lieu) {
       }
       case 'marimba': {
         // une lame de bois : la note et son harmonique (×4), qui s'éteint très vite
-        const o1 = osc('sine', f, t), o2 = osc('sine', f * 4, t), g2 = ctx.createGain();
+        const o1 = osc('sine', f, t), o2 = osc('sine', f * 4, t), g2 = G.c.createGain();
         g2.gain.setValueAtTime(niveau * 0.3, t);
         g2.gain.exponentialRampToValueAtTime(0.0001, t + 0.07);
         o2.connect(g2).connect(vers);
@@ -956,7 +975,7 @@ export function creerMusique(lieu) {
         break;
       }
       case 'pizz': case 'basse': {
-        const o = osc(i === 'pizz' ? 'triangle' : 'basse', f, t), filtre = ctx.createBiquadFilter();
+        const o = osc(i === 'pizz' ? 'triangle' : 'basse', f, t), filtre = G.c.createBiquadFilter();
         filtre.type = 'lowpass'; filtre.frequency.value = i === 'pizz' ? 900 : 700;
         o.connect(filtre).connect(env);
         env.gain.setValueAtTime(0, t);
@@ -968,7 +987,7 @@ export function creerMusique(lieu) {
       }
       case 'cordes': {
         // deux dents de scie un peu désaccordées, adoucies : une nappe de cordes
-        const filtre = ctx.createBiquadFilter();
+        const filtre = G.c.createBiquadFilter();
         filtre.type = 'lowpass'; filtre.frequency.value = 1300; filtre.Q.value = 0.4;
         filtre.connect(env);
         for (const dt of [-6, 6]) {
@@ -1006,7 +1025,7 @@ export function creerMusique(lieu) {
         // juste et tremblent, en deux secousses
         for (const t1 of [t, t + 0.06]) {
           for (let k = 0; k < 6; k++) {
-            const o = osc('sine', 3150 * (1 + k * 0.137 + Math.random() * 0.02), t1), gk = ctx.createGain();
+            const o = osc('sine', 3150 * (1 + k * 0.137 + Math.random() * 0.02), t1), gk = G.c.createGain();
             gk.gain.setValueAtTime(niveau * (1 - k * 0.12) * (t1 > t ? 0.6 : 1), t1);
             gk.gain.exponentialRampToValueAtTime(0.0001, t1 + 0.32);
             o.connect(gk).connect(vers);
@@ -1031,15 +1050,95 @@ export function creerMusique(lieu) {
     }
   }
 
-  // ---------------------------------------------------------------- La lecture (en avance de 0,35 s)
+  // ---------------------------------------------------------------- L'air fabriqué d'avance
+  /**
+   * L'air d'un moment (jour, nuit), fabriqué au fil de la lecture : tranches[0] l'introduction, puis les morceaux de la boucle, chacun avec sa traîne (les notes qui finissent, la réverbération) qui
+   * déborde sur le suivant (depart : 0, ou 1 sans l'introduction) ; boucle : le tour entier, où chaque traîne est ajoutée à sa place (celle de la fin, au début). fini : la boucle est complète. vivant : faux, on l'abandonne.
+   */
+  function creerAir(m, depart) {
+    const q = partition(lieu, m), spb = 60 / q.tempo, sr = DOIGT ? Math.min(32000, ctx.sampleRate) : ctx.sampleRate; // (au téléphone, un tiers de mémoire en moins ; les notes n'ont rien d'audible au-dessus)
+    const n = Math.ceil(q.tempsBoucle / MORCEAU), N = Math.round(q.tempsBoucle * spb * sr);
+    const A = { m, n, spb, duree: N / sr, intro: q.tempsIntro * spb, tranches: [], boucle: null, fini: false, vivant: true, lu: depart };
+    (async () => {
+      for (let k = depart; k <= n && A.vivant; k++) {
+        while (A.vivant && k > A.lu + DEVANT) await attendre(120);
+        const b0 = k ? (k - 1) * MORCEAU : 0, notes = k ? q.boucle.filter((e) => e.b >= b0 && e.b < b0 + MORCEAU) : q.intro;
+        const fin = notes.reduce((v, e) => Math.max(v, (e.b - b0) * spb + Math.max(1.7, (e.d || 0.25) * spb + 0.75)), 0) + 2.25;
+        const c = new OfflineAudioContext(2, Math.ceil(fin * sr), sr), P = pupitre(c, c.destination);
+        for (let i = 0; i < notes.length && A.vivant; i++) {
+          const e = notes[i];
+          G = P;
+          jouer(e.i, (e.b - b0) * spb, (e.d || 0.25) * spb, e.m, e.v);
+          if (i % PAR_FOIS === PAR_FOIS - 1) await attendre(60);
+        }
+        if (!A.vivant) return;
+        const son1 = await c.startRendering();
+        if (!A.vivant) return;
+        if (k) {
+          A.boucle ??= ctx.createBuffer(2, N, sr);
+          const d0 = Math.round(b0 * spb * sr);
+          for (let v = 0; v < 2; v++) { const de = son1.getChannelData(v), vers = A.boucle.getChannelData(v), l = de.length; for (let i = 0, j = d0 % N; i < l; i++) { vers[j] += de[i]; if (++j === N) j = 0; } }
+        }
+        A.tranches[k] = son1;
+      }
+      A.fini = A.vivant;
+    })().catch(() => { A.rate = true; });
+    return A;
+  }
+  function oublier() { if (air) air.vivant = false; air = null; }
+
+  // ---------------------------------------------------------------- La lecture
   const AVANCE = 0.35;
   /** Commence l'air de ce moment (jour ou nuit) : l'introduction (sauf avec intro: false), puis la boucle. */
   function commencer(m, { intro = true } = {}) {
     moment = m;
-    p = m === 'fete' ? partition('odori', 'jour') : partition(lieu, m);
-    lecture = { phase: intro ? 'intro' : 'boucle', i: 0, t0: ctx.currentTime + 0.15 };
+    clearInterval(minuterie);
     sortie.gain.cancelScheduledValues(ctx.currentTime);
     sortie.gain.setTargetAtTime(VOLUME[m] * attenue, ctx.currentTime, 0.4);
+    if (m === 'fete' || typeof OfflineAudioContext !== 'function') { enDirect(m, intro); return; }
+    if (air && (air.m !== m || !air.fini)) oublier();
+    air ??= creerAir(m, intro ? 0 : 1);
+    // (k : la prochaine tranche ; t : son heure, null tant que rien n'a commencé)
+    lecture = { k: air.fini ? -1 : intro ? 0 : 1, t: null, sources: [] };
+    minuterie = setInterval(enchainer, 100);
+    enchainer();
+  }
+  /** Un enregistrement à l'instant t ; coupe : quand l'arrêter ; tourne : sans fin. */
+  function passer(buffer, t, { fin = null, tourne = false } = {}) {
+    const s = ctx.createBufferSource();
+    s.buffer = buffer;
+    s.loop = tourne;
+    s.connect(sortie);
+    s.start(t);
+    if (fin !== null) s.stop(fin);
+    const L = lecture;
+    L.sources.push(s);
+    s.onended = () => { L.sources.splice(L.sources.indexOf(s), 1); };
+  }
+  function enchainer() {
+    const L = lecture, A = air;
+    if (!L || !A || ctx.state !== 'running') return;
+    if (A.rate) { oublier(); enDirect(moment, false); return; } // (la fabrication a échoué : comme avant, en direct)
+    const maintenant = ctx.currentTime;
+    if (L.k < 0) { if (L.t === null) { L.t = maintenant + 0.1; passer(A.boucle, L.t, { tourne: true }); } return; }
+    // (on part avec deux tranches d'avance)
+    if (L.t === null) { if (!A.fini && !A.tranches[L.k + 1]) return; L.t = maintenant + 0.1; }
+    while (L.k >= 0 && L.t < maintenant + 1.2) {
+      if (L.k > A.n) { passer(A.boucle, L.t, { tourne: true }); L.k = -1; A.tranches.length = 0; return; }
+      const b = A.tranches[L.k];
+      if (!b) { L.t = Math.max(L.t, maintenant + 0.25); return; } // (pas prête : la musique attend, puis reprend en mesure)
+      const t = Math.max(L.t, maintenant + 0.02), suite = t + (L.k === 0 ? A.intro : L.k === A.n ? A.duree - (A.n - 1) * MORCEAU * A.spb : MORCEAU * A.spb);
+      passer(b, t, L.k === A.n ? { fin: suite } : {}); // (la traîne de la dernière est déjà au début de la boucle)
+      A.tranches[L.k] = null;
+      L.t = suite;
+      A.lu = ++L.k;
+    }
+  }
+  /** Les notes une à une, en avance de 0,35 s (l'air de la fête ; ou un navigateur qui ne sait pas fabriquer d'avance). */
+  function enDirect(m, intro) {
+    direct ??= pupitre(ctx, sortie);
+    p = m === 'fete' ? partition('odori', 'jour') : partition(lieu, m);
+    lecture = { phase: intro ? 'intro' : 'boucle', i: 0, t0: ctx.currentTime + 0.15, sources: [] };
     clearInterval(minuterie);
     minuterie = setInterval(avancer, 60);
     avancer();
@@ -1047,6 +1146,7 @@ export function creerMusique(lieu) {
   function avancer() {
     if (!lecture || ctx.state !== 'running') return;
     const spb = 60 / p.tempo, maintenant = ctx.currentTime;
+    G = direct;
     for (let n = 0; n < 200; n++) {
       const liste = lecture.phase === 'intro' ? p.intro : p.boucle;
       if (lecture.i >= liste.length) {
@@ -1062,10 +1162,14 @@ export function creerMusique(lieu) {
       lecture.i++;
     }
   }
+  /** Les enregistrements en cours s'arrêtent dans d secondes (la sortie, elle, a baissé d'ici là). */
+  function taire(d) { for (const s of lecture?.sources || []) { try { s.stop(ctx.currentTime + d); } catch { /* déjà finie */ } } }
   function arreter(apres) {
     clearInterval(minuterie);
     minuterie = null;
+    if (sortie) taire(1.4);
     lecture = null;
+    if (air && !air.fini) oublier();
     if (sortie) {
       sortie.gain.cancelScheduledValues(ctx.currentTime);
       sortie.gain.setTargetAtTime(0, ctx.currentTime, 0.35);
@@ -1111,6 +1215,9 @@ export function creerMusique(lieu) {
       if (!ctx) preparer(pret);
       if (oui) {
         clearInterval(minuterie);
+        taire(0.29);
+        lecture = null;
+        if (air && !air.fini) oublier();
         sortie.gain.cancelScheduledValues(ctx.currentTime);
         sortie.gain.setTargetAtTime(0, ctx.currentTime, 0.08);
         attenue = 1;
