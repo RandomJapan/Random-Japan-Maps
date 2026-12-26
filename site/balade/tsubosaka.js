@@ -28,10 +28,28 @@ import { MATIERES as M } from './textures.js';
 import { secretTrouve, indiceVu } from './tresors.js';
 import { nio } from './sanjubutsu.js';
 
-// Ses arbres, sculptés dans Blender (le style doux ; arbres.js). Un raté du réseau : ceux de l'atelier.
+// Ses arbres et ses statues, sculptés dans Blender (le style doux ; arbres.js, sculptures.js ; outils/balade/blender/tsubosaka.py). Un raté du réseau : ceux de l'atelier.
+let SCULPTURES = null;
 export async function preparer() {
-  await (await import('./arbres.js')).planter(import('./sculptures/cerisiers.js'), import('./sculptures/feuillus.js'), import('./sculptures/pins.js'), import('./sculptures/cedres.js'));
+  const arbres = import('./arbres.js').then(({ planter }) => planter(import('./sculptures/cerisiers.js'), import('./sculptures/feuillus.js'), import('./sculptures/pins.js'), import('./sculptures/cedres.js')));
+  const [{ lireSculpture, poserSculpture }, statues, gardiens] = await Promise.all([import('./sculptures.js'), import('./sculptures/tsubosaka.js'), import('./sculptures/sanjubutsu.js'), arbres]);
+  SCULPTURES = { ...lireSculpture(gardiens.default), ...lireSculpture(statues.default), poser: poserSculpture };
 }
+// (vrai seulement quand construire(ctx) l'a demandé, et que les sculptures sont là : les visiteurs, à l'encre, gardent tout comme avant)
+let DOUX = false;
+// (la lumière glisse d'un triangle à l'autre : une pierre polie, pas des facettes)
+const LISSE = { arrondi: 0.001, volume: [0, 0, 0, 1e6] };
+/** Pose une forme sculptée ; de loin, sa version légère (toujours : la même à toute distance, pour les statues géantes, qui remplissent l'écran même à cinquante mètres). */
+const sculpte = (THREE, a, nom, c1, c2, o, toujours = false) => {
+  if (a.muet) return a;
+  const poser = (n) => SCULPTURES.poser(THREE, a, SCULPTURES[n], c1, c2, o);
+  if (toujours) poser(nom); else a.niveau(3, () => poser(nom)).niveau(4, () => poser(`loin_${nom}`));
+  return a;
+};
+// (le granit clair des statues venues d'Inde ; sa patine, dans les creux et sur ce qui regarde le ciel)
+const GRANIT_DOUX = '#e2dac8', PATINE = '#8b8a74';
+/** Une statue sculptée, haute de h, posée à y dans le repère R (face vers +z). */
+const statueDouce = (THREE, a, nom, R, y, h) => sculpte(THREE, a, h > 4 ? nom : `${nom}Petit`, GRANIT_DOUX, PATINE, { ...R(0, y, 0), s: h / 3, ...LISSE }, h > 4);
 
 const PI = Math.PI;
 const melange = (a, b, t) => a + (b - a) * t;
@@ -105,6 +123,10 @@ const CLAIRIERE = { x: 103, z: 86, r: 6, y: 43.6 };
 
 // ce qu'il y a sur les terrasses (les vraies places du temple, d'après sa photo aérienne et celle du GSI, un peu arrangées)
 const DEPART = { x: -152, z: -31, cap: PI / 2 };
+// (le style doux, la V4, 2026-12-26 : on arrive en haut du premier escalier, passé la porte des gardiens, au bord de la place du grand Bouddha, lui tout entier devant soi. Depuis l'arrêt du bus, une
+// allée de soixante mètres, et pas une statue)
+const BANDE = { x0: -128, x1: -69, z0: -36.5, z1: -26.5 }; // (la bande dallée de la grande allée, entre ses deux bords de mousse)
+const DEPART_DOUX = { x: -124, z: -35, cap: 1.342 }, VUE_BAS = { x: -129.9, z: -36.2, y: 6.4 }, ARBRE_BAS = { x: -120.2, z: -38.4, h: 9, g: 0.75, large: 1.3, essence: 'A' }; // (le départ du style doux, dans la grande allée ; l'œil, derrière lui : plafondVue)
 const BUS = { x: -160, z: -38, cap: PI / 2 };
 const PARKING = { x0: -167, x1: -128, z0: -76, z1: -44 };
 const ALLEE = { x0: -130, x1: -64, z0: -40, z1: -24 };
@@ -319,6 +341,13 @@ function aspectSol(P, x, z, h) {
   // le parking et la route du bus : l'asphalte
   if (x < PARKING.x1 && z > PARKING.z0 && z < PARKING.z1 && x > BAS.x0 - 0.1) return [b > 0.5 ? '#5f5e5c' : '#595856', M.route];
   if (x < BAS.x0 + 0.5 && z > -40 && z < -22) return [b > 0.5 ? '#5f5e5c' : '#595856', M.route];
+  // (doux : la grande allée, seize mètres de dalles nues, a deux bords de mousse, sous ses lanternes ; les dalles restent au milieu, et devant les chemins qui en partent)
+  if (DOUX && dansRect(ALLEE, x, z, 0) && (z < BANDE.z0 || z > BANDE.z1) && x > BANDE.x0 && x < BANDE.x1 && !dansDallage(x, z < -32 ? -41 : -23)) return [b > 0.5 ? '#6d8a4c' : '#5f7c44', M.mousse];
+  // (ses dalles : des tons par plaques, plus claires ou plus grises, et verdies près des bords, là où la mousse prend dans les joints)
+  if (DOUX && dansRect(BANDE, x, z, 0)) {
+    const bord = Math.min(z - BANDE.z0, BANDE.z1 - z), t = bruitDoux(x * 1.7, z, 2.3);
+    return [bord < 2.4 && bruitDoux(x + 5, z * 1.6, 1.9) > 0.42 ? '#8f9a72' : t < 0.36 ? '#c4bba8' : t < 0.62 ? '#a8a296' : '#8d8a80', M.dalles];
+  }
   // les allées de dalles de pierre
   if (dansRect(ALLEE, x, z, 0) || (Math.abs(z - NIOMON.z) < 2.2 && x > MILIEU.x0 - 0.1 && x < -36)) return [b > 0.5 ? '#aca89e' : '#a6a297', M.dalles];
   for (const T of TERRASSES) {
@@ -535,6 +564,7 @@ function agrandir(fin, k) {
  * la sagesse (肉髻), les yeux mi-clos, la marque entre les sourcils (白毫), les longs lobes d'oreilles. c : (graine) → teinte.
  */
 function bouddhaAssis(THREE, a, R, y, h, c, C, leger = false) {
+  if (DOUX) return void statueDouce(THREE, a, 'assis', R, y, h);
   // (leger : une petite statue parmi beaucoup (les rangs de bouddhas de Tsubosaka) : sept côtés, le crâne lisse sans ses boucles, pas les plis du cou)
   const k = h, t = c(3.1), f = leger ? 7 : Math.max(10, Math.min(18, Math.round(h * 1.6)));
   const o = (lx, ly, lz, e = {}) => ({ ...R(lx * k, y + ly * k, lz * k, e), teinte: 'teinte' in e ? e.teinte : t, nuance: 0.012 });
@@ -599,6 +629,7 @@ function bouddhaAssis(THREE, a, R, y, h, c, C, leger = false) {
  * qui tient un vase, le collier, la couronne et le haut chignon, le visage doux. c : (graine) → teinte.
  */
 function kannonDebout(THREE, a, R, y, h, c, C) {
+  if (DOUX) return void statueDouce(THREE, a, 'debout', R, y, h);
   const k = h, t = c(5.3), f = Math.max(10, Math.min(18, Math.round(h * 0.9)));
   const o = (lx, ly, lz, e = {}) => ({ ...R(lx * k, y + ly * k, lz * k, e), teinte: 'teinte' in e ? e.teinte : t, nuance: 0.012 });
   const p = (lx, ly, lz) => { const q = R(lx * k, y + ly * k, lz * k); return [q.x, q.y, q.z]; };
@@ -647,6 +678,7 @@ function kannonDebout(THREE, a, R, y, h, c, C) {
  * détails » : cinq ovales et un bloc, où l'on ne voyait ni visage, ni mains, ni pieds.)
  */
 function bouddhaCouche(THREE, a, R, y, L, c, C) {
+  if (DOUX) return void statueDouce(THREE, a, 'couche', R, y, L);
   const k = L, t = c(7.7);
   const o = (lx, ly, lz, e = {}) => ({ ...R(lx * k, y + ly * k, lz * k, e), teinte: 'teinte' in e ? e.teinte : t, nuance: 0.012 });
   const p = (lx, ly, lz) => { const q = R(lx * k, y + ly * k, lz * k); return [q.x, q.y, q.z]; };
@@ -836,6 +868,7 @@ function tri(pos, A, B, C, n) {
 export function construire(ctx) {
   const { THREE, atelier, P } = ctx;
   const DX = !!ctx.perso?.doux; // (le style doux)
+  DOUX = DX && !!SCULPTURES;
   rakanTrouves.clear();
   const objets = [], bancs = [], lumieres = [], animes = [], etiquettes = [], vapeurs = [];
   // (la grotte de pierre : on marche sous la colline, sur son sol à elle ; 2026-11-12)
@@ -1306,6 +1339,13 @@ export function construire(ctx) {
     const CB = { PIERRE: '#6e4430', PIERRE_F: '#55331f', tachee: (g = 0) => (wx, wy, wz) => (bruitDoux(wx * 3.1 + g, wy * 2.7 + wz * 2.3, 1) > 0.72 ? '#8a3a24' : bruitDoux(wx * 2 + g, wy * 3 + wz, 1) < 0.25 ? '#4a2c1c' : '#6e4430') };
     for (const s of [-1, 1]) {
       const g = atelier();
+      if (DOUX) {
+        // (sculptés, comme leurs frères de pierre des Trente Bouddhas : ici, de bois sombre, une trace de rouge ; la même place, la même taille ; leur roche dans le socle)
+        const q = R(s * (l / 3), 0, -0.6);
+        sculpte(THREE, g, s < 0 ? 'agyo' : 'ungyo', '#8a5a3e', '#6a3a26', { s: 1.42 });
+        poser(g.fin(), q.x, q.z, { y: y + 0.14 + 0.64 * 1.62 - 0.02, ry: q.ry });
+        continue;
+      }
       nio(THREE, g, (lx, ly, lz, e = {}) => ({ ...e, x: lx, y: ly, z: lz }), 0, s < 0, -s, CB);
       const fin = agrandir(g.fin(), 1.62), q = R(s * (l / 3), 0, -0.6);
       poser(fin, q.x, q.z, { y: y + 0.14 + 0.64 * 1.62 - 0.02, ry: q.ry });
@@ -1363,12 +1403,13 @@ export function construire(ctx) {
     // le socle : trois gradins de granit, puis le lotus (deux rangs de pétales)
     for (let i = 0; i < 3; i++) a.boite(10.4 - i * 1.4, 1.1, 9.4 - i * 1.4, i % 2 ? GRANIT_F : GRANIT, R(0, 0.55 + i * 1.1, -0.4, { nuance: 0.03, teinte: granit(i) }));
     const yL = 3.3;
-    a.cylindre(3.9, 3.3, 1.0, 24, GRANIT_F, R(0, yL + 0.5, -0.4));
-    for (let r = 0; r < 2; r++) for (let i = 0; i < 16; i++) {
+    if (DOUX) sculpte(THREE, a, 'lotus', GRANIT_DOUX, PATINE, { ...R(0, yL - 0.02, -0.4), sx: 4.3, sy: 3.95, sz: 3.75, ...LISSE }, true);
+    else a.cylindre(3.9, 3.3, 1.0, 24, GRANIT_F, R(0, yL + 0.5, -0.4));
+    if (!DOUX) for (let r = 0; r < 2; r++) for (let i = 0; i < 16; i++) {
       const ang = ((i + r * 0.5) / 16) * 2 * PI;
       a.ovale(0.9, r ? GRANIT : GRANIT_F, { ...R(Math.sin(ang) * (3.85 - r * 0.45), yL + 1.05 + r * 0.42, -0.4 + Math.cos(ang) * (3.45 - r * 0.4), { ry: ang }), sx: 0.85, sy: 0.55, sz: 0.4, rx: -0.5, nuance: 0.03 }, 8);
     }
-    a.cylindre(3.4, 3.5, 0.3, 24, GRANIT, R(0, yL + 1.55, -0.4));
+    if (!DOUX) a.cylindre(3.4, 3.5, 0.3, 24, GRANIT, R(0, yL + 1.55, -0.4));
     poser(a.fin(), 0, 0, { y });
     const b = atelier();
     bouddhaAssis(THREE, b, R, y + yL + 1.7, 10.0, granit, CS);
@@ -1721,12 +1762,14 @@ export function construire(ctx) {
   const SCENES = ['naissance', 'portes', 'depart', 'ascese', 'eveil', 'sermon', 'nirvana'];
   {
     const F = FRESQUE, a = atelier(), y = HAUT.y, L = F.x1 - F.x0, n = SCENES.length;
-    a.boite(L + 0.6, F.h + 0.5, 0.7, GRANIT_F, { x: (F.x0 + F.x1) / 2, y: y + (F.h + 0.5) / 2 - 0.1, z: F.z + 0.35, nuance: 0.03, teinte: granit(41) })
+    // (doux : le mur un peu en retrait, et ses sept scènes en vrai bas-relief devant lui)
+    a.boite(L + 0.6, F.h + 0.5, DOUX ? 0.51 : 0.7, GRANIT_F, { x: (F.x0 + F.x1) / 2, y: y + (F.h + 0.5) / 2 - 0.1, z: F.z + (DOUX ? 0.445 : 0.35), nuance: 0.03, teinte: granit(41) })
       .boite(L + 1.0, 0.24, 0.9, GRANIT, { x: (F.x0 + F.x1) / 2, y: y + F.h + 0.5, z: F.z + 0.3, nuance: 0.03 });
-    for (let i = 0; i <= n; i++) a.boite(0.24, F.h + 0.2, 0.16, GRANIT, { x: F.x0 + (i * L) / n, y: y + (F.h + 0.2) / 2, z: F.z - 0.04, nuance: 0.03, teinte: granit(43 + i) });
+    for (let i = 0; i <= n; i++) a.boite(DOUX ? 0.31 : 0.24, F.h + 0.2, DOUX ? 0.36 : 0.16, GRANIT, { x: F.x0 + (i * L) / n, y: y + (F.h + 0.2) / 2, z: F.z + (DOUX ? 0.06 : -0.04), nuance: 0.03, teinte: granit(43 + i) });
     for (let i = 0; i < n; i++) {
       const cx = F.x0 + ((i + 0.5) * L) / n;
-      ecrire({ x: cx, y, z: F.z, ry: PI }, { x: 0, y: 0.25 + (F.h - 0.25) / 2, z: 0.004, l: L / n - 0.3, h: F.h - 0.25, fond: null, pixels: 140, dessin: (c, W, H) => peindreScene(c, W, H, SCENES[i]) });
+      if (DOUX) sculpte(THREE, a, `r_${SCENES[i]}`, '#e6ddca', '#a39a86', { x: cx, y: y + 0.25, z: F.z + 0.1, ry: PI, sx: (L / n - 0.3) / 5.4, ...LISSE });
+      else ecrire({ x: cx, y, z: F.z, ry: PI }, { x: 0, y: 0.25 + (F.h - 0.25) / 2, z: 0.004, l: L / n - 0.3, h: F.h - 0.25, fond: null, pixels: 140, dessin: (c, W, H) => peindreScene(c, W, H, SCENES[i]) });
     }
     // les lanternes rondes (提灯) sur le chaperon, tous les deux mètres
     for (let x = F.x0 + 1; x < F.x1; x += 2) {
@@ -1758,8 +1801,9 @@ export function construire(ctx) {
   {
     const K = KANNONZO, y = KANNON.y, R = repere(K.x, K.z, PI), a = atelier();
     a.boite(6.2, 1.2, 6.2, GRANIT_F, R(0, y + 0.6, 0, { teinte: granit(71), nuance: 0.03 })).boite(5.0, 1.0, 5.0, GRANIT, R(0, y + 1.7, 0, { teinte: granit(72) }));
-    a.cylindre(2.3, 2.0, 0.7, 20, GRANIT_F, R(0, y + 2.55, 0));
-    for (let i = 0; i < 14; i++) { const ang = (i / 14) * 2 * PI; a.ovale(0.62, GRANIT, { ...R(Math.sin(ang) * 2.15, y + 2.95, Math.cos(ang) * 2.15, { ry: ang }), sx: 0.9, sy: 0.5, sz: 0.4, rx: -0.5, nuance: 0.03 }, 8); }
+    if (DOUX) sculpte(THREE, a, 'lotus', GRANIT_DOUX, PATINE, { ...R(0, y + 2.18, 0), sx: 3.05, sy: 2.25, sz: 2.8, ...LISSE }, true);
+    else a.cylindre(2.3, 2.0, 0.7, 20, GRANIT_F, R(0, y + 2.55, 0));
+    if (!DOUX) for (let i = 0; i < 14; i++) { const ang = (i / 14) * 2 * PI; a.ovale(0.62, GRANIT, { ...R(Math.sin(ang) * 2.15, y + 2.95, Math.cos(ang) * 2.15, { ry: ang }), sx: 0.9, sy: 0.5, sz: 0.4, rx: -0.5, nuance: 0.03 }, 8); }
     poser(a.fin(), 0, 0, { y: 0 });
     const b = atelier();
     kannonDebout(THREE, b, R, y + 3.15, K.h - 3.15, granit, CS);
@@ -1803,8 +1847,10 @@ export function construire(ctx) {
     tachee: (g = 0, m = 0.16) => (wx, wy, wz) => { const n = bruitDoux(wx * 2.2 + g, wy * 2.6 + wz * 1.9, 1); return n > 0.84 ? '#b9b5a9' : n < m ? MOUSSE : n < m + 0.18 ? '#9d998d' : '#aaa699'; },
   };
   {
-    const a = atelier();
+    // (doux : un objet pour quatre rochers voisins, et leurs rakan simplifiés de loin ; un seul pour tout le sentier se dessinait en entier de partout)
+    const seul = DX ? null : atelier(), groupes = DX ? Array.from({ length: Math.ceil(ROCHERS.length / 4) }, () => atelier()) : [], ateliers = DX ? new Map(ROCHERS.map((Rk, i) => [Rk.nom, groupes[Math.floor(i / 4)]])) : null;
     for (const [ir, Rk] of ROCHERS.entries()) {
+      const a = seul ?? ateliers.get(Rk.nom);
       // le rocher : une masse de pierre écrasée, sa face un peu aplanie vers le sentier, de la mousse dessus
       const ang = Math.atan2(-Rk.n[0], -Rk.n[1]), Rr = repere(Rk.x, Rk.z, ang), y0 = Math.min(terrain(Rk.x, Rk.z), Rk.y) - 0.4;
       // (sa face vers le sentier, presque plane : 72 cm devant son milieu ; les rakan y sont posés, un peu en saillie)
@@ -1832,8 +1878,14 @@ export function construire(ctx) {
     special('plat', 1, 'chapeau');
     special('clairiere', 3, 'visage');
     // (les rakan, d'une pierre plus claire que leur rocher : on les voit de loin)
-    for (const r of RAKANS) if (!r.special) rakan(THREE, a, repere(r.x, r.z, r.ry), r.y, 0.95, r.g, CR);
-    poser(a.fin(), 0, 0, { y: 0 });
+    for (const r of RAKANS) if (!r.special) {
+      const R = repere(r.x, r.z, r.ry);
+      if (seul) { rakan(THREE, seul, R, r.y, 0.95, r.g, CR); continue; }
+      const a = ateliers.get(r.rocher);
+      a.niveau(3, () => rakan(THREE, a, R, r.y, 0.95, r.g, CR));
+      a.niveau(4, () => a.ovale(0.24, PIERRE, { ...R(0, r.y + 0.25, 0.09), sx: 1.15, sy: 1.2, sz: 0.62 }, 6).ovale(0.145, '#a9a796', { ...R(0, r.y + 0.63, 0.09) }, 6));
+    }
+    for (const a of seul ? [seul] : groupes) poser(a.fin(), 0, 0, { y: 0 });
   }
   // les trois à part : une pièce par sorte et par variante (le compagnon choisi, le voyageur), montrée seulement si c'est la bonne
   const RAKANS_SPECIAUX = {};
@@ -2442,17 +2494,49 @@ export function construire(ctx) {
     a.sugi(x, z, h, { y, loin: o.loin });
     return a;
   };
+  // (le style doux, la V4 : les trois mille arbres du lointain pesaient plus que tout le temple. Des silhouettes de quarante à quatre-vingts triangles, par carrés de 200 m)
+  const PROFIL_CEDRE = [[0.02, 0.05], [0.165, 0.12], [0.115, 0.46], [0.135, 0.5], [0.06, 0.78], [0, 1]];
+  const FORME_CEDRE = DX ? new THREE.LatheGeometry(PROFIL_CEDRE.map(([r, h]) => new THREE.Vector2(r, h)), 6) : null, FORME_FEUILLU = DX ? new THREE.IcosahedronGeometry(1, 1) : null;
+  if (DX) FORME_FEUILLU.gardee = true; // (une forme sans index : l'atelier la déplacerait sur place, à chaque arbre un peu plus loin)
+  /**
+   * (doux) La vue de l'arrivée : du bas de l'allée (VUE_BAS), le grand Bouddha dépasse des arbres. Jusqu'où un arbre peut monter en x, z sans le cacher : en dessous de la ligne qui va de l'œil
+   * au lotus ; Infinity hors de la vue. r : le rayon de l'arbre.
+   */
+  const MASSIFS_VUE = [];
+  const plafondVue = (x, z, r) => {
+    if (!DX || x < VUE_BAS.x + 4 || x > DAIBUTSU.x - 6) return Infinity;
+    const t = (x - VUE_BAS.x) / (DAIBUTSU.x - VUE_BAS.x), zc = VUE_BAS.z + (DAIBUTSU.z - VUE_BAS.z) * t;
+    return Math.abs(z - zc) > 7.5 * t + r ? Infinity : VUE_BAS.y + (MILIEU.y + 2.6 - VUE_BAS.y) * t;
+  };
+  const arbreLointain = (x, z, y, h, u, g) => {
+    const a = morceau(x, z, 200), cedre = u < 0.55, [bas, haut] = cedre ? (g < 0.5 ? ['#2c5a36', '#5c9049'] : ['#26523a', '#4f8348']) : u < 0.9 ? ['#3d6b33', '#7fae4e'] : ['#4a7a34', '#93bd58'];
+    const o = { x, z, ry: g * 6.28, nuance: 0, fil: false, arrondi: 0.35, parSommet: (px, py) => [bas, haut, Math.min(1, Math.max(0, (py - y) / h)) ** 1.5, 1] };
+    if (cedre) a.piece(FORME_CEDRE, bas, { ...o, y: y - 0.3, sx: h * (1 + 0.3 * u), sy: h, sz: h * (1.1 + 0.3 * g), sorte: 'conifere', graine: 0.5, volume: [x, y + 0.4 * h, z, 0.5 * h] });
+    else a.piece(FORME_FEUILLU, bas, { ...o, y: y + 0.56 * h, sx: 0.4 * h, sy: 0.46 * h, sz: 0.38 * h, sorte: u < 0.9 ? 'persistant' : 'houppierErable', graine: 0.5, volume: [x, y + 0.5 * h, z, 0.45 * h],
+      deformer: (px, py, pz) => { const k = 1 + 0.13 * Math.sin(px * 4.1 + g * 9) * Math.cos(py * 3.7 + g * 5) + 0.1 * Math.sin(pz * 4.7 + u * 9); return [px * k, py * k, pz * k]; } });
+  };
   {
     for (let gx = -300; gx <= 240; gx += 6.5) for (let gz = -260; gz <= 240; gz += 6.5) {
       const x = gx + (hasard(gx, gz) - 0.5) * 4.6, z = gz + (hasard(gz, gx) - 0.5) * 4.6;
       const d = Math.hypot(x + 30, z);
       if (!libreArbre(x, z)) continue;
-      const loin = d > 120 || !dansLeCadreLarge(x, z);
+      // (doux : la distance à ce qu'on parcourt ; à moins de 26 m, un vrai arbre, même au bout de l'arrêt du bus et le long du sentier des rakan ; jusqu'à 48 m, sa version de loin ; au-delà, une silhouette)
+      const pres = DX ? Math.min(surLaLigne(SENTIER, x, z).d, Math.hypot(x - CLAIRIERE.x, z - CLAIRIERE.z) - CLAIRIERE.r, ...TERRASSES.map((T) => Math.hypot(Math.max(T.x0 - x, 0, x - T.x1), Math.max(T.z0 - z, 0, z - T.z1)))) : 0;
+      const loin = DX ? pres > 26 && (d > 120 || !dansLeCadreLarge(x, z)) : d > 120 || !dansLeCadreLarge(x, z);
       if (loin && hasard(x * 0.31, z * 0.17) < 0.35) continue;
       const y = terrain(x, z), u = hasard(x * 1.7, z * 2.3), g = hasard(x, z), hA = u < 0.55 ? 15 + 9 * g : u < 0.9 ? 9 + 6 * g : 7 + 3 * g;
+      if (DX && loin && pres > 48) { arbreLointain(x, z, y, hA, u, g); continue; }
       if (cacheLaVue(x, z, y + hA)) continue;
       if (feuillageGene(x, z, y, hA, u < 0.55)) continue;
-      const a = morceau(x, z, loin ? 60 : 25);
+      const plafond = plafondVue(x, z, hA * 0.22);
+      if (y + hA > plafond) {
+        // (le talus, sous la vue du grand Bouddha : des cerisiers bas, et des massifs entre eux, à la place des cèdres)
+        const m = morceau(x, z), hb = Math.min(plafond - y, 5.2 + 1.6 * g);
+        if (hb > 3.6 && u < 0.7) m.arbreTouffu(x, z, hb, VERTS_CERISIER, { y, sorte: 'houppierCerisier', caduc: true, graine: g, tronc: '#5a4334', large: 1.3 });
+        for (const [dx, dz, r] of [[1.9, 1.4, 1.15], [-1.7, 1.9, 0.95], [0.6, -2.1, 1.05]]) if (libreArbre(x + dx, z + dz, 1.2)) MASSIFS_VUE.push([x + dx, z + dz, r]); // (dessinés plus bas, avec les hortensias)
+        continue;
+      }
+      const a = morceau(x, z, loin ? (DX ? 120 : 60) : DX && (x > HAUT.x1 || x < -130) ? 50 : 25); // (doux : à l'est du temple, le long du sentier des rakan, et derrière l'arrêt du bus, par carrés de 50 m : de l'allée, on en dessinait une quarantaine, cachés)
       if (u < 0.55) cedre(a, x, z, hA, y, { loin });
       else if (u < 0.9) a.arbreTouffu(x, z, hA, VERTS_FEUILLU, { y, sorte: 'persistant', large: 1.2, loin });
       else a.arbreTouffu(x, z, hA, ['#5f9a3e', '#6aa846'], { y, sorte: 'houppierErable', caduc: !loin, large: 1.1, loin });
@@ -2463,24 +2547,43 @@ export function construire(ctx) {
     const a = atelier();
     const CERISIERS = [[-46, -2], [-22.5, 24], [-46, -46], [-2.5, 18], [-3, -64], [47, -8], [47, 10], [30, -78], [-160, -72], [-150, 2], [-128, 2], [-22, 40.5], [-50, 40.5], [-50, 60], [-26, 60]];
     for (const [x, z] of CERISIERS) {
+      if (DX && x === -46 && z === -2) continue; // (il cachait le grand Bouddha à l'arrivée : un autre, un pas au nord, plus bas)
       const y = terrain(x, z), g = hasard(x * 0.7, z * 1.3), h = 6.5 + 2.5 * g;
-      a.arbreTouffu(x, z, h, VERTS_CERISIER, { y, sorte: 'houppierCerisier', caduc: true, graine: g, tronc: '#5a4334', large: 1.3 });
+      // (doux : chacun dans son carré de 25 m ; tous dans le même objet, grand comme le temple, on les dessinait tous de près, partout)
+      (DX ? morceau(x, z) : a).arbreTouffu(x, z, h, VERTS_CERISIER, { y, sorte: 'houppierCerisier', caduc: true, graine: g, tronc: '#5a4334', large: 1.3 });
       monde.cercle(x, z, 0.061 * h + 0.15);
     }
     const ERABLES = [[-2.5, -40], [-3, -12], [47, -30], [47, -48], [-46, -24], [-22, -56], [-66, -46], [-66, -18], [-94, -42]];
     for (const [x, z0] of ERABLES) {
       const garde = DX && x === -46 && z0 === -24, z = garde ? -22.7 : z0, y = terrain(x, z), h = 5.5 + 2 * hasard(x, z0);
       // (celui de la porte des gardiens, dans le style doux : plus étroit et un pas plus loin, ses branches entraient sous l'avant-toit ; 2026-12-24)
-      a.arbreTouffu(x, z, h, ['#5f9a3e', '#6aa846', '#78b250'], { y, sorte: 'houppierErable', caduc: true, graine: hasard(z0, x), large: garde ? 0.72 : 1.2 });
+      (DX ? morceau(x, z) : a).arbreTouffu(x, z, h, ['#5f9a3e', '#6aa846', '#78b250'], { y, sorte: 'houppierErable', caduc: true, graine: hasard(z0, x), large: garde ? 0.72 : 1.2 });
       monde.cercle(x, z, 0.061 * h + 0.15);
     }
-    poser(a.fin(), 0, 0, { y: 0 });
+    if (!DX) poser(a.fin(), 0, 0, { y: 0 });
   }
 
   // ---------------------------------------------------------------- Les hortensias, leurs jizō, les ombrelles japonaises (和傘), allumées la nuit
   const OMBRELLES = ['#e0603a', '#3a6ab8', '#e8b83a', '#f2ecd8', '#c84a7a', '#4a9a8a'];
   /** Un hortensia : une touffe verte, des boules de fleurs bleues, roses, mauves. */
+  const TONS_HORTENSIA = [['#7a9cf0', '#9ab4f6', '#8f8ae6'], ['#ee92bc', '#f4b2ce', '#e082b0'], ['#b492ea', '#ccaef4', '#9a86dc']];
+  /** Le style doux : un massif sculpté d'un seul tenant (outils/balade/blender/tsubosaka.py), ses boules de fleurs d'un ton chacune, plus claires en haut. */
+  const hortensiaDoux = (a, x, z, y, r, g) => {
+    if (a.muet) return;
+    const tons = TONS_HORTENSIA[Math.min(2, Math.floor(g * 3))], ry = g * 40;
+    for (const [n, nom] of [[3, 'hortensia'], [4, 'loin_hortensia']]) {
+      const F = SCULPTURES[nom], geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(F.sommets, 3)); geo.setIndex(new THREE.BufferAttribute(F.index, 1));
+      a.niveau(n, () => a.piece(geo, '#5f9a45', { x, y, z, ry, s: r * 1.12, nuance: 0, fil: false, arrondi: 0.12, volume: [x, y + 0.4 * r, z, r], parSommet: (px, py, pz, i) => {
+        // (un sommet sur deux ou trois plus clair, au hasard : les petites fleurs des boules)
+        const j = F.index[i], q = F.creux[j] / 200, h = (py - y) / r, k = Math.floor(Math.atan2(px - x, pz - z) * 1.6 + 9), fleur = hasard(j * 0.37, 4.1);
+        return F.ton[j] > 127 ? [tons[k % 3], '#fbf6ff', Math.min(0.75, Math.max(0, (h - 0.55) * 0.4) + (fleur > 0.6 ? 0.42 : 0)), 0.62 + 0.42 * q] : ['#3f7a3a', '#84b84e', Math.min(1, Math.max(0, h * 1.5)), 0.5 + 0.52 * q];
+      } }));
+    }
+  };
+  for (const [x, z, r] of MASSIFS_VUE) hortensiaDoux(morceau(x, z), x, z, terrain(x, z) - 0.12, r, hasard(x, z));
   const hortensia = (a, x, z, y, r, g) => {
+    if (DOUX) return hortensiaDoux(a, x, z, y, r, g);
     a.houppe(r, '#4f7f3a', { x, y: y + r * 0.55, z, sy: 0.8, sorte: 'buisson', graine: g });
     const tons = g < 0.33 ? ['#6a8ad8', '#8aa2e0', '#7a7ad0'] : g < 0.66 ? ['#e08ab0', '#e8a4c0', '#d87aa0'] : ['#a88ad8', '#c0a0e0', '#9a7ac8'];
     for (let i = 0; i < 7; i++) {
@@ -2631,11 +2734,12 @@ export function construire(ctx) {
   // les allées et les massifs (sol.js), le parking et ses voitures, l'abribus, les distributeurs, le guichet, les bannières, le tronc d'ablutions,
   // les arbres, les statues, le couloir des hortensias (あじさい回廊)
   const VERTS_ERABLE = ['#5f9a3e', '#6aa846', '#78b250'];
-  const cerisier = (a, x, z, y, h, g, large = 1.3) => { a.arbreTouffu(x, z, h, VERTS_CERISIER, { y, sorte: 'houppierCerisier', caduc: true, graine: g, tronc: '#5a4334', large }); monde.cercle(x, z, 0.061 * h + 0.15); };
+  const cerisier = (a, x, z, y, h, g, large = 1.3, essence = undefined) => { a.arbreTouffu(x, z, h, VERTS_CERISIER, { y, sorte: 'houppierCerisier', caduc: true, graine: g, tronc: '#5a4334', large, essence }); monde.cercle(x, z, 0.061 * h + 0.15); };
   const erable = (a, x, z, y, h, g, large = 1.2) => { a.arbreTouffu(x, z, h, VERTS_ERABLE, { y, sorte: 'houppierErable', caduc: true, graine: g, large }); monde.cercle(x, z, 0.061 * h + 0.15); };
   const rocher = (a, x, z, y, r, g) => {
     const sx = 1.05 + g * 0.5, sz = 0.85 + (1 - g) * 0.3, ry = g * 6;
-    a.ovale(r, g < 0.5 ? '#8a877e' : '#7c7970', { x, y: y + r * 0.28, z, sx, sy: 0.62 + g * 0.3, sz, ry, nuance: 0.05 }, 7);
+    if (DOUX) sculpte(THREE, a, 'roche', '#a9a497', '#7c9a50', { x, y: y - 0.02, z, ry, sx: r * sx * 0.98, sy: r * (1.05 + g * 0.35), sz: r * sz * 1.05 });
+    else a.ovale(r, g < 0.5 ? '#8a877e' : '#7c7970', { x, y: y + r * 0.28, z, sx, sy: 0.62 + g * 0.3, sz, ry, nuance: 0.05 }, 7);
     // (pour le marcheur, une gélule le long du grand axe du rocher : sa demi-largeur et 15 cm. Un cercle plus petit que lui laissait entrer le corps ; un cercle
     // de son grand rayon laissait, de travers, un mur invisible à 35-55 cm de sa face : 2026-11-10)
     const [ux, uz] = sx >= sz ? [Math.cos(ry), -Math.sin(ry)] : [Math.sin(ry), Math.cos(ry)], d = r * Math.abs(sx - sz), e = r * Math.min(sx, sz) + 0.15;
@@ -2643,6 +2747,13 @@ export function construire(ctx) {
   };
   /** Un buisson bas, taillé en boule (une azalée, des fleurs rose vif, blanches ou mauves). */
   const azalee = (a, x, z, y, r, g) => {
+    if (DX) {
+      // (taillée en coussin ; en fleur, toute sa surface l'est : pas des boules posées dessus)
+      const c = ['#ee86b4', '#5f9a45', '#f4f0f6', '#6fa84c', '#dd92d2'][Math.floor(g * 5)], o = { x, y: y + r * 0.42, z, sy: 0.74, sorte: g * 5 % 2 < 1 ? undefined : 'buisson', graine: 0.5 };
+      a.niveau(3, () => a.houppe(r * 1.06, c, o, 1)).niveau(4, () => a.houppe(r * 1.06, c, o, 0));
+      monde.cercle(x, z, r * 1.06 + 0.2);
+      return;
+    }
     a.houppe(r, g < 0.5 ? '#4e7a3c' : '#467036', { x, y: y + r * 0.72, z, sy: 0.82, sorte: 'buisson', graine: g * 9 });
     const c = ['#e87aa8', '#f2f0ea', '#d88ac8'][Math.floor(g * 3)];
     for (let i = 0; i < 6; i++) { const t = i * 2.4 + g * 6; a.ovale(r * 0.26, c, { x: x + Math.cos(t) * r * 0.68, y: y + r * (1.15 + 0.22 * (i % 2)), z: z + Math.sin(t) * r * 0.68, sy: 0.72, trait: false }, 5); }
@@ -2658,6 +2769,7 @@ export function construire(ctx) {
   };
   /** Un hortensia léger, pour le couloir (une touffe, quatre grosses fleurs) : moins de facettes, il y en a beaucoup. */
   const hortensiaLeger = (a, x, z, y, r, g) => {
+    if (DOUX) return hortensiaDoux(a, x, z, y, r, (g * 7) % 1);
     a.houppe(r, '#4f7f3a', { x, y: y + r * 0.55, z, sy: 0.8, sorte: 'buisson', graine: g * 7 });
     const tons = g < 0.33 ? ['#6a8ad8', '#8aa2e0'] : g < 0.66 ? ['#e08ab0', '#e8a4c0'] : ['#a88ad8', '#c0a0e0'];
     for (let i = 0; i < 5; i++) { const t = i * 2.4 + g * 6, rr = r * (0.4 + 0.36 * hasard(i, g * 9)); a.boule(r * 0.36, tons[i % 2], { x: x + Math.cos(t) * rr, y: y + r * (0.98 + 0.22 * hasard(g, i)), z: z + Math.sin(t) * rr, sy: 0.85, trait: false }, 1); }
@@ -2745,12 +2857,40 @@ export function construire(ctx) {
       ecrire({ x: xg, y, z: zg, ry: PI }, { texte: '拝観受付', x: 0, y: 2.32, z: pf / 2 + 0.07, l: 1.5, h: 0.26, fond: '#f4efe2', encre: '#2a2420' });
     }
     // les arbres de l'allée, derrière ses lanternes ; les bannières
+    // (doux : un autre cerisier avancé au bord des dalles, entre deux lanternes, au pied de l'escalier : l'allée y a son ombre et ses pétales ; pas plus à l'ouest, il cacherait la porte à l'arrivée)
+    const AU_BORD = [{ x: -79, z: -37.9, h: 7.8, g: 0.15, essence: 'A' }];
     for (let x = -124; x < -66; x += 11) {
       if (Math.abs(x + 106) < 6) continue;
-      cerisier(morceau(x + 3, -41.9), x + 3, -41.9, y, 7.2, hasard(x, 2.2));
+      // (doux : le premier, au bord des dalles : son tronc entre dans l'image de l'arrivée, ses branches couvrent l'allée, d'ombre et de pétales)
+      if (DX && x === -124) monde.cercle(ARBRE_BAS.x, ARBRE_BAS.z, 1.15), cerisier(morceau(ARBRE_BAS.x, ARBRE_BAS.z), ARBRE_BAS.x, ARBRE_BAS.z, y, ARBRE_BAS.h, ARBRE_BAS.g, ARBRE_BAS.large, ARBRE_BAS.essence);
+      else if (DX && AU_BORD.some((b) => Math.abs(b.x - x - 3) < 6)) { const b = AU_BORD.find((q) => Math.abs(q.x - x - 3) < 6); monde.cercle(b.x, b.z, 1.05); cerisier(morceau(b.x, b.z), b.x, b.z, y, b.h, b.g, 1.35, b.essence); }
+      else cerisier(morceau(x + 3, -41.9), x + 3, -41.9, y, 7.2, hasard(x, 2.2));
       if (Math.abs(x + 94) > 3) erable(morceau(x + 3, -22.3), x + 3, -22.3, y, 6.2, hasard(x, 5.1));
     }
+    // (doux : au sud, un cerisier aussi, plus bas que la vue du grand Bouddha : des pétales et de l'ombre au milieu de l'allée)
+    if (DX) { monde.cercle(-97, -25.6, 0.9); cerisier(morceau(-97, -25.6), -97, -25.6, y, 6.6, 0.55, 1.5, 'B'); }
     for (let x = -127; x < -66; x += 12) for (const z of [-40.6, -23.4]) nobori(morceau(x, z), x, z, y, z < -30 ? 0 : PI, '#f4f0e6', '#3a2a5a', '西国第六番 壺阪観世音');
+    // (doux : entre les lanternes, sur les bords de mousse, des hortensias et des azalées tour à tour ; rien devant les chemins, ni devant les bancs)
+    if (DOUX) for (let x = -121; x < -70; x += 6) for (const z of [-39.1, -24.9]) {
+      if (dansDallage(x, z < -32 ? -41 : -23) || (z < -32 ? AU_BORD.some((b) => b.x === x) : x === -97) || (z > -32 && (Math.abs(x + 110) < 3 || Math.abs(x + 80) < 3))) continue;
+      const g = hasard(x * 1.3, z * 0.7), a = morceau(x, z);
+      if (Math.round((x + 121) / 6 + (z < -32 ? 0 : 1)) % 2) { azalee(a, x - 0.7, z, y, 0.5 + 0.14 * g, g); azalee(a, x + 0.75, z + 0.15, y, 0.62 - 0.14 * g, (g * 3.7) % 1); }
+      else { hortensia(a, x, z, y, 0.72 + 0.12 * g, g); monde.cercle(x, z, (0.72 + 0.12 * g) * 1.12 + 0.2); }
+    }
+    // (doux : le long de la bande, des dalles de toutes les tailles, la mousse dans leurs joints ; à plat, un à trois centimètres au-dessus du sol (lui-même dessiné 3 cm plus haut que le terrain). Pas sous le premier cerisier : ses pétales tombent sur le sol)
+    if (DOUX) for (const s of [0, 1]) for (let x = s ? -127.4 : -115; x < -70; ) {
+      const g = hasard(x, s + 0.5), l = 1.0 + 1.5 * g, zb = s ? BANDE.z1 - 0.12 : BANDE.z0 + 0.12, v = s ? -1 : 1, D = morceau(x, s ? -27 : -36), p1 = 0.75 + 0.75 * hasard(x, 4.4), p2 = 0.6 + 0.8 * hasard(x, 7.7);
+      if (g < 0.86) {
+        const plat = (x0, x1, z0, z1, c, h) => D.piece(new THREE.PlaneGeometry(x1 - x0, Math.abs(z1 - z0)).rotateX(-PI / 2), c, { x: (x0 + x1) / 2, y: y + h, z: (z0 + z1) / 2, trait: false, nuance: 0.05 });
+        const ton = (k) => ['#b8b0a0', '#a49e93', '#c2baa8', '#9a968c'][Math.floor(hasard(x, k) * 4)];
+        plat(x, x + l, zb, zb + v * (p1 + p2 + 0.16), hasard(x, 1.1) < 0.5 ? '#6d8a4c' : '#62803f', 0.046);
+        const m = x + l * (0.35 + 0.4 * hasard(x, 2.9));
+        plat(x + 0.04, x + l - 0.04, zb + v * 0.05, zb + v * (0.05 + p1), ton(3.1), 0.062);
+        plat(x + 0.04, m - 0.04, zb + v * (0.13 + p1), zb + v * (0.13 + p1 + p2), ton(5.3), 0.062);
+        plat(m + 0.04, x + l - 0.04, zb + v * (0.13 + p1), zb + v * (0.13 + p1 + p2 * 0.8), ton(6.7), 0.062);
+      }
+      x += l;
+    }
     // la pierre gravée du nom du temple, à l'entrée de l'allée
     {
       const x = -131.4, z = -42.3;
@@ -2840,7 +2980,7 @@ export function construire(ctx) {
   // ---- le bord des allées dallées : des pierres plates, au ras du sol (la matière du sol change par cases de 50 cm, en dents de scie : elles les couvrent, et dessinent l'allée)
   {
     const a = atelier(), estDalle = (x, z) => aspectSol(null, x, z, 0)[1] === M.dalles;
-    const ZONES = [...DALLAGES, ALLEE, { x0: MILIEU.x0, x1: -30, z0: -2, z1: 26 }, { x0: HAKKAKU.x - 2.1, x1: HAKKAKU.x + 2.1, z0: RAIDO.z1, z1: 22 }];
+    const ZONES = [...DALLAGES, ...(DOUX ? [BANDE] : []), ALLEE, { x0: MILIEU.x0, x1: -30, z0: -2, z1: 26 }, { x0: HAKKAKU.x - 2.1, x1: HAKKAKU.x + 2.1, z0: RAIDO.z1, z1: 22 }];
     const LX = 0.74, LZ = 0.5, PX = new THREE.PlaneGeometry(LX, LZ).rotateX(-PI / 2), PZ = new THREE.PlaneGeometry(LZ, LX).rotateX(-PI / 2), dehors = (x, z) => dansLeCadre(x, z) && !ESCALIERS.some((E) => x > E.x0 - 1.2 && x < E.x1 + 1.2 && z > E.z0 - 1.2 && z < E.z1 + 1.2);
     const pierre = (geo, x, z) => { const g = hasard(x * 1.3, z * 0.7); a.piece(geo, g < 0.5 ? '#918d83' : '#8a867c', { x, y: terrain(x, z) + 0.05, z, trait: false, nuance: 0.03 }); };
     for (const D of ZONES) {
@@ -2898,8 +3038,9 @@ export function construire(ctx) {
     const statue = (x, z, ry, h, assis) => {
       const R = repere(x, z, ry);
       a.boite(1.5, 0.8, 1.5, GRANIT_F, R(0, y + 0.4, 0, { nuance: 0.04 }));
-      a.cylindre(0.62, 0.74, 0.24, 14, GRANIT, R(0, y + 0.9, 0));
-      for (let i = 0; i < 12; i++) { const t = (i / 12) * 2 * PI; a.ovale(0.2, GRANIT_F, { ...R(Math.sin(t) * 0.68, y + 0.97, Math.cos(t) * 0.68, { ry: t }), sx: 0.9, sy: 0.5, sz: 0.4, rx: -0.5, nuance: 0.03, trait: false }, 5); }
+      if (DOUX) sculpte(THREE, a, 'lotus', GRANIT_DOUX, PATINE, { ...R(0, y + 0.79, 0), sx: 0.78, sy: 0.54, sz: 0.78, ...LISSE });
+      else a.cylindre(0.62, 0.74, 0.24, 14, GRANIT, R(0, y + 0.9, 0));
+      if (!DOUX) for (let i = 0; i < 12; i++) { const t = (i / 12) * 2 * PI; a.ovale(0.2, GRANIT_F, { ...R(Math.sin(t) * 0.68, y + 0.97, Math.cos(t) * 0.68, { ry: t }), sx: 0.9, sy: 0.5, sz: 0.4, rx: -0.5, nuance: 0.03, trait: false }, 5); }
       bouddhaPierre(a, R, y + 1.02, h, !assis);
       // (1,03 : le demi-diagonal du socle est 1,06 ; à 1,1, minces2.mjs voyait un mur invisible à 35 cm de sa face)
       monde.cercle(x, z, 1.03);
@@ -2913,7 +3054,9 @@ export function construire(ctx) {
     // (à l'ouest de la place, devant les hortensias : au sud, la maison de thé)
     for (const [x, z, h, assis] of [[-43.4, 12.4, 1.9, true], [-43.4, 7.4, 2.2, false], [-43.4, 1.6, 2.2, false]]) statue(x, z, PI / 2 + 0.2, h, assis);
     // les cerisiers autour de la place, au pied de ses bords
-    for (const [x, z] of [[-44.5, -3.4], [-37.8, -6.2], [-29.6, -6.4], [-44.8, 15.6], [-22.2, -3.6], [-21.8, 21.4]]) cerisier(a, x, z, y, 7 + 2 * hasard(x, z), hasard(z, x));
+    // (doux : on arrive sur cette place ; l'un ombrage le départ, le tronc d'un autre borde l'image à gauche, le grand Bouddha entre eux, en plein soleil)
+    if (DX) { cerisier(morceau(-45.4, -5.2), -45.4, -5.2, y, 8.6, 0.3, 1.3, 'A'); cerisier(morceau(-35.2, 0.4), -35.2, 0.4, y, 6.6, 0.6, 1.1, 'B'); monde.cercle(-45.4, -5.2, 0.95); }
+    for (const [x, z] of DX ? [[-37.8, -6.6], [-29.6, -6.4], [-44.8, 15.6], [-22.2, -3.6], [-21.8, 21.4]] : [[-44.5, -3.4], [-37.8, -6.2], [-29.6, -6.4], [-44.8, 15.6], [-22.2, -3.6], [-21.8, 21.4]]) cerisier(DX ? morceau(x, z) : a, x, z, y, 7 + 2 * hasard(x, z), hasard(z, x));
     poser(a.fin(), 0, 0, { y: 0 });
   }
 
@@ -3336,8 +3479,8 @@ export function construire(ctx) {
   const PELERIN = (o = {}) => ({ taille: 1.0, peau: PEAU, cheveux: '#5a5650', coiffure: 'court', chapeau: { sorte: 'paille', c: '#d8c088', c2: '#d8c088' }, haut: BLANC_P, manches: 'kimono', col: BLANC_P, bas: { sorte: 'hakama', c: '#ece8dc' }, chaussures: BLANC_P, semelle: '#c8a868', canne: true, ...o });
   const passants = [
     { id: 'chauffeur', x: BUS.x + 1.6, z: BUS.z + 5.2, cap: PI / 2 + 0.3, tenue: { taille: 1.02, peau: '#e8bf98', cheveux: NOIR, coiffure: 'court', chapeau: { sorte: 'casquette', c: '#2a3550', c2: '#2a3550' }, haut: '#f4f2ea', manches: 'longues', bas: { sorte: 'pantalon', c: '#2a3550' }, chaussures: '#2a2a30', semelle: SEM } },
-    { id: 'pelerin', x: -118, z: -30, cap: PI / 2, ronde: [[-122, -30.5], [-74, -30.5]], vitesse: 0.6, attente: [4, 9], tenue: PELERIN() },
-    { id: 'pelerine', x: -86, z: -33.5, cap: -PI / 2, ronde: [[-76, -33.6], [-120, -33.6]], vitesse: 0.55, attente: [5, 10], tenue: PELERIN({ taille: 0.9, peau: '#f0c8a6', cheveux: '#d8d4cc', coiffure: 'chignon', yeux: 'plisses' }) },
+    { id: 'pelerin', x: DX ? -98 : -118, z: -30, cap: PI / 2, ronde: [[DX ? -101 : -122, -30.5], [-74, -30.5]], vitesse: 0.6, attente: [4, 9], tenue: PELERIN() },
+    { id: 'pelerine', x: -86, z: -33.5, cap: -PI / 2, ronde: [[-76, -33.6], [DX ? -101 : -120, -33.6]], vitesse: 0.55, attente: [5, 10], tenue: PELERIN({ taille: 0.9, peau: '#f0c8a6', cheveux: '#d8d4cc', coiffure: 'chignon', yeux: 'plisses' }) },
     { id: 'gardien', x: -40.4, z: -37.2, cap: -PI / 2, tenue: { ...MOINE, yeux: undefined } },
     { id: 'guide', x: -41.6, z: 4.6, cap: 0.6, tenue: { taille: 0.95, peau: '#f2c9a8', cheveux: CH, coiffure: 'chignon', haut: '#3a5a7a', manches: 'longues', bas: { sorte: 'jupe', c: '#2f3a4a' }, chaussures: '#2a2a30', semelle: SEM } },
     { id: 'enfant', x: -41.2, z: 15.8, cap: 1.9, tenue: { taille: 0.68, peau: PEAU, cheveux: NOIR, coiffure: 'court', chapeau: { sorte: 'ecolier', c: '#f2c443' }, haut: '#e8583e', manches: 'courtes', bas: { sorte: 'short', c: '#3d5a8f' }, chaussures: '#f4f2ea', semelle: SEM } },
@@ -3599,7 +3742,7 @@ export function construire(ctx) {
   const ENFANT = (haut, bas, o = {}) => ({ taille: 0.68, peau: PEAU, cheveux: NOIR, coiffure: 'court', chapeau: { sorte: 'ecolier', c: '#f2c443' }, haut, manches: 'courtes', bas, chaussures: '#f4f2ea', semelle: SEM, ...o });
   aussi(
     { id: 'guichet', x: GUICHET.x - 2.8, z: GUICHET.z - 1.6, cap: PI - 0.3, tenue: CIVIL('#f4f2ea', '#2f3a4a', { taille: 0.96, cheveux: '#5a5650', tablier: '#3a5a7a', yeux: 'plisses' }) },
-    { id: 'moineAllee', x: -96, z: -27.2, cap: PI / 2, ronde: [[-118, -27.2], [-76, -27.2]], vitesse: 0.5, attente: [6, 12], tenue: MOINE },
+    { id: 'moineAllee', x: -96, z: -27.2, cap: PI / 2, ronde: [[DX ? -101 : -118, -27.2], [-76, -27.2]], vitesse: 0.5, attente: [6, 12], tenue: MOINE },
     { id: 'moineKodo', x: -110.6, z: -2.6, y: KODO_SOL, dedans: KODO_DEDANS, cap: PI / 2 + 0.4, tenue: { ...MOINE, yeux: undefined } },
     { id: 'hinaDame', x: -96.6, z: -4.0, y: KODO_SOL, dedans: KODO_DEDANS, cap: PI / 2 + 0.2, tenue: CIVIL('#c87a8a', '#3a3a44', { taille: 0.94, peau: '#f2c9a8', cheveux: '#5a3a28', coiffure: 'chignon', bas: { sorte: 'jupe', c: '#3a3a44' } }) },
     { id: 'hinaFillette', x: -115.2, z: -7.6, y: KODO_SOL, dedans: KODO_DEDANS, cap: -PI / 2 + 0.3, tenue: ENFANT('#f2a0b0', { sorte: 'jupe', c: '#4a4a7a' }, { coiffure: 'queue', chapeau: undefined, taille: 0.66 }) },
@@ -4040,7 +4183,7 @@ export function construire(ctx) {
   const actionBete = async (jeu, b) => { await jeu.dire(jeu.tx(b.sorte)); };
 
   // ---------------------------------------------------------------- Ce que le lieu rend au jeu
-  const depart = { x: DEPART.x, z: DEPART.z, cap: DEPART.cap };
+  const D0 = DX ? DEPART_DOUX : DEPART, depart = { x: D0.x, z: D0.z, cap: D0.cap };
   // les morceaux du décor : près, avec leur trait et leur ombre ; au loin (les forêts des collines), sans
   for (const [k, a] of morceaux) poser(a.fin(), 0, 0, { y: 0, ...(Number(k.split(':')[0]) >= 60 ? { trait: false, ombre: false } : {}) });
   return {
@@ -4051,7 +4194,8 @@ export function construire(ctx) {
     // tournée vers celui qui arrive : on le voit dès l'arrivée, sur ordinateur et sur téléphone. Avant, au bord de l'esplanade, derrière à droite :
     // le propriétaire, le 2026-11-20 : « quand on spawn, on est obligé de tourner la caméra pour le voir […] l'allée elle est grande au début, donc il
     // pourrait être sur l'allée ». Le second tableau au pied du mur, à côté du grand Bouddha)
-    peintre: { x: -134.0, z: -35.0, cap: -1.35, tableau: 'junrei', autre: { x: -23.2, z: 4.8, cap: 3.14, tableau: 'jardinier' } },
+    // (doux : au bord sud de l'allée, devant le départ, à droite ; les promeneurs de l'allée font demi-tour neuf mètres avant lui)
+    peintre: DX ? { x: -110.6, z: -27.6, cap: -1.9, tableau: 'junrei', autre: { x: -23.2, z: 4.8, cap: 3.14, tableau: 'jardinier' } } : { x: -134.0, z: -35.0, cap: -1.35, tableau: 'junrei', autre: { x: -23.2, z: 4.8, cap: 3.14, tableau: 'jardinier' } },
     // (le rôle du compagnon, en mode développeur : les talents en balade, talents.js, et le concours de fête, concours.js ; des endroits inventés pour le jeu)
     talents: [{ id: 'kon', x: -77.0, z: -20.0 }, { id: 'saya', x: -135.0, z: -14.0 }, { id: 'fuwa', x: -106.0, z: -23.0 }],
     concours: { x: -148.0, z: -23.2, cap: PI },
@@ -4071,12 +4215,15 @@ export function construire(ctx) {
     etendue: ETENDUE,
     vent: { dir: [0.4, -0.9], force: 0.45 }, oiseaux: ['uguisu'], ambiances: ['insectes'],
     // une lumière douce de montagne, un ciel un peu voilé ; la brume dans les vallées (la plaine de Nara, au loin)
-    jour: { lumiere: { ciel: '#c8d6dc', sol: '#9ca688', ambiance: 1.55, soleil: '#fff2dc', force: 1.35 }, cielHaut: '#9db7c8', horizon: '#c6d2d0' },
+    // (doux : un clair après-midi de printemps, le soleil du sud-ouest sur le visage du grand Bouddha, qui regarde l'ouest ; sous l'ancien ciel gris, le granit était du ciment)
+    jour: DX ? { lumiere: { ciel: '#cfe0ff', sol: '#ecd9ae', ambiance: 1.7, soleil: '#ffedcb', force: 2.35 }, cielHaut: '#6fa9e2', horizon: '#dbe9f0' } : { lumiere: { ciel: '#c8d6dc', sol: '#9ca688', ambiance: 1.55, soleil: '#fff2dc', force: 1.35 }, cielHaut: '#9db7c8', horizon: '#c6d2d0' },
     brume: [40, 900],
     brumeVallee: { bas: -40, haut: 2, force: 0.5, debut: 60 },
     flou: [140, 520],
-    soleil: [0.45, 0.7, 0.55],
+    soleil: DX ? [-0.62, 0.7, 0.16] : [0.45, 0.7, 0.55],
     depart,
+    // (la caméra d'un téléphone droit : basse, elle regarde un peu vers le haut : le lieu est fait de statues debout)
+    cadre: DX ? { champ: 65, distance: 6, tangage: 0.07, haut: 1.4, large: { champ: 54, distance: 6.4, tangage: 0.08, haut: 1.1 } } : null, fleurDouce: DX ? 1 : 0,
     photos: {
       heros: { x: DAIBUTSU.x - 14, z: DAIBUTSU.z + 2, cap: PI / 2, lacet: -PI / 2 + 0.25, tangage: 0.2, distance: 6.6 },
       // (le choix du voyageur et celui du compagnon : face à l'objectif, l'allée du temple et ses lanternes derrière eux)

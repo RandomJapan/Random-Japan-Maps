@@ -432,6 +432,10 @@ export const SAISONS_GLSL = `
     float hiver = saisons.z * (1.0 - abri);
     if (hiver < 0.001) return c;
     bool feuillage = (s > 0.5 && s < 4.5) || abs(s - 11.0) < 0.5 || abs(s - 12.0) < 0.5;
+    #ifdef STYLE_DOUX
+      // (à plat, la neige a le ton de celle du sol, sol.onBeforeCompile : des dalles posées dessus faisaient des plaques blanches ; Tsubosaka, 2026-12-26)
+      if (!feuillage) return mix(neigeSaison(c, nf, hiver), vec3(0.745, 0.782, 0.87), smoothstep(0.985, 0.998, nf.y) * hiver * 0.92);
+    #endif
     if (!feuillage || dot(nl, nl) < 0.01) return neigeSaison(c, nf, hiver);
     vec3 n = normalize(nl);
     float ondule = (hasardSaison(floor(p.xz * 2.3)) - 0.5) * 0.12 + sin(p.x * 3.1 + p.z * 2.3) * sin(p.z * 2.7 - p.x * 1.3) * 0.12;

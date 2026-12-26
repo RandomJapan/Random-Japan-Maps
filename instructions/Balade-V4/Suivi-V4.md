@@ -441,6 +441,7 @@ Même méthode que Beppu, Himeji et Itsukushima, sur le « tu pourras continuer 
 | Yakushima | cèdres millénaires d'une seule peau, forêt fermée aux troncs hauts, brume et rais, clairière de mousse, banian au port ; plus léger dans toutes les vues mesurées | goudron de la route ; un peu de ciel au portique et au pont ; scènes animées pas rejouées |
 | Tottori | arrivée en haut de l'escalier, sur le sable, sous un grand pin, avec l'abri des chameaux et la mer ; chameaux et caravane d'une seule peau ; versants dorés et à l'ombre ; oasis refaite, sans miroir | la grande dune reste plate vue de l'entrée ; le musée du sable n'a pas été retouché ; pas de version légère des chameaux |
 | Iiyama | grand chat de neige qui salue (mon ajout, à valider), bannière et lampions, montagne à plis et ravins, cèdres enneigés, dragon, vieux au chapeau, Jizō et daruma sculptés d'une seule peau, huttes rondes, traces de pas | on ne voit pas les stands de la fête à l'arrivée ; traces à facettes tout près de la caméra ; duel de sumo pas rejoué à sa nouvelle place |
+| Tsubosaka | arrivée dans la grande allée, sous un cerisier : la porte des Niō à gauche, le grand Bouddha au-dessus des arbres ; quatorze statues sculptées d'une seule peau, visages repris ; dalles variées, mousse et pétales ; 24 à 34 % de triangles en moins | sur un écran large, la tête du grand Bouddha est coupée ; vers le milieu de l'allée, le bas de l'image reste surtout du dallage ; shamisen, nuit du jardinier, lunettes, marche les yeux fermés, cloche, poupées et grotte pas rejoués |
 
 **L'étal de Sumi.** Quand le départ d'un lieu bouge, l'étal doit rester visible dès l'arrivée (règle du propriétaire du 20/11). Il a donc bougé en style doux à Motonosumi (à la place d'un banc), aux Trente Bouddhas, à Udo et à Tottori ; il n'a pas bougé ailleurs.
 
@@ -449,6 +450,8 @@ Même méthode que Beppu, Himeji et Itsukushima, sur le « tu pourras continuer 
 **Les congères d'Iiyama** cachaient les jambes du voyageur dans les ruelles du village. Une caméra qui monte n'y suffit pas (le talus est collé au dos : essayé, écarté). Le terrain s'efface donc lui aussi en pointillés autour du voyageur (`lieu.solPerce`, styles.js) : à Iiyama seulement, parce qu'un `discard` dans la matière du sol coûte cher sur téléphone. À mesurer avec la fluidité.
 
 **L'eau dessinée, la nuit** : trop vive (le ruisseau de Dōgo luisait, turquoise), elle suit maintenant la nuit du lieu, sombre et bleutée (balade.js, `creerEauCourante`).
+
+**La neige à plat** a maintenant le même ton que celle du sol (styles.js, `neigeFeuillage`, style doux) : à Tsubosaka, les dalles posées au bord de l'allée faisaient des plaques blanches aux bords nets.
 
 **Essayé puis écarté, à Tottori** : arriver au bord de l'oasis, au pied de la grande dune. L'image était plus grande, mais l'entrée, le pin et les chameaux restaient à plus de 100 m derrière. Règle : un départ peut bouger, il reste à l'entrée du lieu.
 

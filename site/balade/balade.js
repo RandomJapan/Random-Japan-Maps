@@ -239,7 +239,11 @@ const vue = { tangage: 0.24, distance: 6.4, leve: 0 };
 // partout remplissait la moitié de l'écran de ciel vide là où rien n'est haut. Le menu, en mode développeur, bascule de l'un à l'autre ; ?cadre=avant ou ?cadre=nouveau l'impose, ?cadre=68,5.6,0.16,1
 // en essaie un.
 const NOUVEAU_CADRE = { champ: 71, distance: 5.6, tangage: 0.13, haut: 1.25 };
-const lireCadre = (v) => { const n = v?.split(',').map(Number); return n?.length === 4 && n.every(Number.isFinite) ? { champ: n[0], distance: n[1], tangage: n[2], haut: n[3] } : v === 'nouveau' ? NOUVEAU_CADRE : null; };
+// (large : la même idée sur un écran large, ordinateur ou téléphone couché ; lieu.cadre.large, sinon la caméra d'avant. ?cadre= : quatre nombres de plus)
+const lireCadre = (v) => {
+  const n = v?.split(',').map(Number), un = (k) => ({ champ: n[k], distance: n[k + 1], tangage: n[k + 2], haut: n[k + 3] });
+  return (n?.length === 4 || n?.length === 8) && n.every(Number.isFinite) ? { ...un(0), ...(n.length === 8 ? { large: un(4) } : {}) } : v === 'nouveau' ? NOUVEAU_CADRE : null;
+};
 let cadreDuLieu = null, cadrePortrait = null; // (posés avec le lieu, construire)
 const cadreVoulu = (v = params.get('cadre') || memoire.lire('baladeCadre')) => (!DOUX || v === 'avant' ? null : v && v !== 'nouveau' ? lireCadre(v) : cadreDuLieu ?? lireCadre(v));
 
@@ -4262,7 +4266,7 @@ function dessiner(dt, temps) {
   vue.y = saut || vue.y == null ? etat.y : vue.y + (etat.y - vue.y) * (1 - Math.exp(-dt * 12));
   const vise = deux ? new THREE.Vector3((etat.x + ap.x) / 2, vue.y + 1.05, (etat.z + ap.z) / 2) : new THREE.Vector3(etat.x, vue.y + 1.15, etat.z);
   const abri = monde.abri(etat.x, etat.z, vise.y);
-  const droit = innerWidth < innerHeight, NC = droit && !deux ? cadrePortrait : null;
+  const droit = innerWidth < innerHeight, NC = deux ? null : droit ? cadrePortrait : cadrePortrait?.large ?? null;
   let distance = cam.distance * (deux && droit ? 1.55 : NC ? NC.distance / 6.4 : 1), tangage = NC ? Math.max(-0.05, cam.tangage + NC.tangage - 0.24) : cam.tangage;
   if (abri < Infinity) {
     distance = Math.min(distance, 4.8);
@@ -4408,7 +4412,7 @@ function dimensionner() {
   const l = innerWidth, h = innerHeight;
   rendu.setSize(l, h, false);
   // en portrait, un champ plus large : on voit à peu près autant de décor qu'en paysage
-  champBase = l < h ? cadrePortrait?.champ ?? 62 : 48;
+  champBase = l < h ? cadrePortrait?.champ ?? 62 : cadrePortrait?.large?.champ ?? 48;
   camera.fov = M?.cadre?.champ ?? champBase;
   camera.aspect = l / h;
   camera.updateProjectionMatrix();
