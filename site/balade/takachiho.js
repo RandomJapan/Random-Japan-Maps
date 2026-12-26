@@ -24,11 +24,16 @@ import { secretTrouve, indiceVu } from './tresors.js';
 import { creerPersonnage } from './personnages.js';
 import { poigneesRames } from './postures.js';
 import { fabriquerCarpe, nager, onduler } from './carpes.js';
+import { lireSculpture } from './sculptures.js';
 
 // Ses arbres, sculptés dans Blender (le style doux ; arbres.js). Un raté du réseau : ceux de l'atelier.
 export async function preparer() {
+  // (les parois de la gorge, sculptées elles aussi : outils/balade/blender/takachiho.py ; un raté du réseau : les colonnes d'avant)
+  const orgues = import('./sculptures/takachiho.js').then((m) => { ORGUES = lireSculpture(m.default); }).catch(() => {});
   await (await import('./arbres.js')).planter(import('./sculptures/cerisiers.js'), import('./sculptures/feuillus.js'), import('./sculptures/pins.js'), import('./sculptures/cedres.js'));
+  await orgues;
 }
+let ORGUES = null;
 
 const PI = Math.PI;
 
@@ -622,6 +627,8 @@ function appareil(pos, couleurs, morceaux, n) {
 
 export function construire(ctx) {
   const { THREE, atelier, P, peinture } = ctx;
+  // (la V4 : le style doux seulement ; les visiteurs du style à l'encre gardent leur image)
+  const DX = !!ctx.perso?.doux;
   HAIES.clear();
   const objets = [];
   const monde = creerMonde({ terrain, cadre: dansLeCadre, profond: null, pente: null });
@@ -890,35 +897,159 @@ export function construire(ctx) {
       }
     }
   }
-  // l'eau de la cascade passe par une encoche dans le bord ; le palier de l'escalier est posé sur les colonnes ; la
-  // rivière Iwato tombe dans la gorge par une autre encoche ; sous les deux ponts, les colonnes s'arrêtent sous le tablier
-  // (leurs dessus le traversaient, entre les parapets). Les deux encoches, juste sous l'eau qui y passe, sur sa largeur : le
-  // seuil de pierre d'où elle tombe (2026-10-26 : 40 et 70 cm plus bas, l'eau flottait au-dessus du vide)
-  const sousPont = (x, z) => { const t = sousTablier(x, z, 0.75); return t === null ? null : t - 0.12; };
-  paroi(-1, 122, -164, (x, z) => {
-    if (Math.abs(z - CANAL[2][1]) < 1.0) return ETANG.eau - 0.24;
-    if (z > ESCALIER.z0 - 2.4 && z < ESCALIER.z0 + 0.2) return -0.18;
-    if (Math.abs(z - FIN_I.z) < FIN_I.large / 2 + 0.3) return NIV_I - 0.12;
-    return sousPont(x, z);
-  });
-  paroi(1, 122, -164, sousPont);
-  // la falaise au nord de la rivière Iwato (sans colonnes là où s'ouvrent les deux grottes), du ravin du sud, où elle
-  // commence, par le virage de l'ouest, jusqu'au bord de la gorge : le long de l'axe (ses normales lissées). Dans le ravin et le
-  // virage, des morceaux le long de z (morceau 3), un seul rang derrière dans le ravin (on ne le voit que de loin)
-  {
+  /** Le pied de la falaise au nord de l'Iwato ; là où s'ouvrent les deux grottes, pas de colonnes ; la hauteur de son bord. */
+  function faceIwato() {
     const face = [];
     for (const [x, z, sa, nx, nz] of AXE_I) {
       if (sa < S_FALAISE || x > -8.5) continue;
       const pied = PIED_NORD(x);
       face.push([x + nx * pied, z + nz * pied, nx, nz]);
     }
-    paroiLigne(face, 2, {
+    return face;
+  }
+  const grotteEn = (x) => Math.abs(x - YASU.x) < YASU.rx + 1.35 || Math.abs(x - GROTTE.x) < 3.05;
+  // (à côté de la grotte des dieux, le sol 2,6 m derrière est son sol creusé : on prend aussi celui de 10,5 m derrière)
+  const bordIwato = (fx, fz, ox, oz) => { const t = terrain(fx + ox * 2.6, fz + oz * 2.6); return Math.abs(fx - YASU.x) < YASU.rx + 5 ? Math.max(t, terrain(fx + ox * 10.5, fz + oz * 10.5) - 0.6) : t; };
+  // l'eau de la cascade passe par une encoche dans le bord ; le palier de l'escalier est posé sur les colonnes ; la
+  // rivière Iwato tombe dans la gorge par une autre encoche ; sous les deux ponts, les colonnes s'arrêtent sous le tablier
+  // (leurs dessus le traversaient, entre les parapets). Les deux encoches, juste sous l'eau qui y passe, sur sa largeur : le
+  // seuil de pierre d'où elle tombe (2026-10-26 : 40 et 70 cm plus bas, l'eau flottait au-dessus du vide)
+  const sousPont = (x, z) => { const t = sousTablier(x, z, 0.75); return t === null ? null : t - 0.12; };
+  const couperOuest = (x, z) => {
+    if (Math.abs(z - CANAL[2][1]) < 1.0) return ETANG.eau - 0.24;
+    if (z > ESCALIER.z0 - 2.4 && z < ESCALIER.z0 + 0.2) return -0.18;
+    if (Math.abs(z - FIN_I.z) < FIN_I.large / 2 + 0.3) return NIV_I - 0.12;
+    return sousPont(x, z);
+  };
+  // (doux : les rebords des parois où poussent les fougères : [x, y, z, ox, oz] ; ceux du mur de l'escalier)
+  const REBORDS = [], REBORDS_MUR = [];
+  /**
+   * (doux) Le mur qui porte l'escalier des barques, vu de l'eau : en bas, des orgues de basalte ; au-dessus, un parement de pierres ; une couronne moussue le long des marches (2026-12-26 : un grand plan de
+   * briques grises, à côté de la cascade). ligne : son pied, du ponton vers le nord, puis l'angle arrondi sous le palier et le retour vers la falaise : [x, z, ox, oz] (o : vers la roche) ; haut(x, z) : le
+   * dessus du mur ; coupe(x, z) : là où s'arrêtent les orgues, en marches irrégulières. Rien n'avance de plus de 12 cm au-delà de l'ancien mur sous NIV + 6,9 m : la barque passe à 16 cm.
+   */
+  const MUR = DX && ORGUES ? (() => {
+    const { z0, z1, l } = ESCALIER, zN = z0 - 2.4, xE = X_PALIER - 0.05, R = 0.7, pente = PONTON.y / (z1 - z0), ligne = [];
+    const xMur = (z) => { const a = Math.floor(z), x = (q) => piedParoi(-1, q)[0]; return x(a) + (x(a + 1) - x(a)) * (z - a) + l + 0.04; };
+    for (let z = z1; z > zN + R + 0.01; z -= 0.4) ligne.push([z > z0 ? xMur(z) : xE, z, -1, 0]);
+    for (let k = 0; k <= 6; k++) { const t = (k / 6) * PI / 2; ligne.push([xE - R + R * Math.cos(t), zN + R - R * Math.sin(t), -Math.cos(t), Math.sin(t)]); }
+    const xF = piedParoi(-1, zN)[0] - 0.6;
+    for (let x = xE - R - 0.3; x > xF; x -= 0.3) ligne.push([x, zN, 0, 1]);
+    let s = 0;
+    ligne.forEach((q, i) => { if (i) s += Math.hypot(q[0] - ligne[i - 1][0], q[1] - ligne[i - 1][1]); q.s = s; });
+    const haut = (z) => (z < z0 ? -0.28 : 0.12 + pente * (z - z0));
+    // (une marche tous les 85 cm ; au nord, le long du retour, selon x)
+    const coupe = (x, z) => { const q = z < zN + R ? x - 40 : z, c = Math.floor(q / 0.85), m = z < zN + R ? zN : Math.max(zN, (c + 0.5) * 0.85); return haut(m) - 1.35 - 1.9 * hasard(c * 1.7, 3.1); };
+    /** Le point du mur à s mètres du ponton : x, z, et la direction de l'eau. */
+    const en = (d) => {
+      let a = 0, b = ligne.length - 1;
+      while (b - a > 1) { const m = (a + b) >> 1; if (ligne[m].s <= d) a = m; else b = m; }
+      const A = ligne[a], B = ligne[b], t = (d - A.s) / (B.s - A.s), nx = -(A[2] + (B[2] - A[2]) * t), nz = -(A[3] + (B[3] - A[3]) * t), n = Math.hypot(nx, nz);
+      return [A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t, nx / n, nz / n];
+    };
+    return { ligne, long: s, en, haut, coupe, pente, sPalier: ligne.find((q) => q[1] <= z0).s };
+  })() : null;
+  /**
+   * (doux, la V4, 2026-12-26) La paroi d'un côté de la gorge, en pans de basalte sculptés dans Blender : contrefort (il avance au-dessus de l'eau), gradins (ses colonnes cassées, en éventail), droit (sans
+   * avancée : derrière l'escalier et le ponton, au seuil de la cascade, sous les ponts). Chaque pan est plié le long du pied de la paroi, retourné ou non, et se fond dans son voisin sur 40 cm. Une seule
+   * règle pour la barque : rien ne dépasse le pied de la paroi (4 cm) sous NIV + 6,9 m ; les avancées sont plus haut. couper(x, z) : comme abaisser, plus haut.
+   */
+  function orgues(cote, z0, z1, couper) {
+    const ligne = AXE.filter((p) => p[1] <= z0 && p[1] >= z1).map((p) => [p[0] + cote * p[3] * p[2], p[1] + cote * p[4] * p[2], cote * p[3], cote * p[4]]);
+    pansDeRoche(ligne, cote, { couper });
+  }
+  /** Des pans le long d'une ligne de pied [[x, z, ox, oz], …]. iwato : la falaise du nord de l'Iwato, moitié moins haute, où un sentier longe son pied : aucune avancée. */
+  function pansDeRoche(ligne, cote, { couper = () => null, iwato = false, mur = false, rebordsDans = REBORDS, bordDe = (x, z, ox, oz) => terrain(x + ox * 2.6, z + oz * 2.6) } = {}) {
+    const BAS = FOND - 0.9, LIBRE = iwato ? Infinity : NIV + 6.9, EAU = iwato ? NIV_I : NIV;
+    let s = 0;
+    ligne.forEach((q, i) => { if (i) s += Math.hypot(q[0] - ligne[i - 1][0], q[1] - ligne[i - 1][1]); q[4] = s; q[5] = bordDe(...q); });
+    const PAS = iwato || mur ? s / Math.max(1, Math.round(s / 6.75)) : 6.75, LONG = PAS + 0.45;
+    // (le point du pied à la distance d du début : x, z, la direction de la roche, la hauteur du bord)
+    const en = (d) => {
+      let a = 0, b = ligne.length - 1;
+      while (b - a > 1) { const m = (a + b) >> 1; if (ligne[m][4] <= d) a = m; else b = m; }
+      const A = ligne[a], B = ligne[b], f = (d - A[4]) / (B[4] - A[4]);
+      return [0, 1, 2, 3, 5].map((k) => A[k] + (B[k] - A[k]) * f);
+    };
+    let avant = 1;
+    for (let k = 0, d0 = 0; d0 < s - 0.01; k++, d0 += PAS) {
+      const [mx, mz] = en(d0 + PAS / 2);
+      const droit = iwato ? hasard(mx * 0.31, mz) < 0.4 : Math.abs(mz - PONT_S.z) < 5.5 || Math.abs(mz - PONT_N.z) < 5.5 || (cote < 0 && ((mz > CASCADE.z - 5 && mz < PONTON.z1 + 3) || Math.abs(mz - FIN_I.z) < 7));
+      const tirage = hasard(mz * 0.31, cote * 2.7 + 5), nom = mur ? (mz > 20.5 && mz < 28 ? 'contrefort' : 'droit') : droit ? 'droit' : iwato ? 'gradins' : (tirage < 0.36 ? 1 - avant : avant ? 1 : 0) ? 'gradins' : 'contrefort';
+      if (!droit) avant = nom === 'gradins' ? 0 : 1;
+      const miroir = hasard(mz * 0.77, cote * 1.3) < 0.5, tourne = (cote > 0) !== miroir, loin = iwato ? mx < -99 : mz > 94 || mz < -142;
+      const poserPan = ({ sommets, index, creux, ton }, m, rebords) => {
+        const n = sommets.length / 3, W = new Float32Array(3 * n), V = new Float32Array(n);
+        for (let i = 0; i < n; i++) {
+          const x = sommets[3 * i] / 0.72, y = sommets[3 * i + 1], v = 0.2 - 10 * sommets[3 * i + 2];
+          const [fx, fz, ox, oz, bord] = en(d0 - 0.22 + (miroir ? 1 - x : x) * LONG), h0 = iwato ? bord - (2 - y) * (droit ? 9 : 6) : BAS + (y / 2) * (bord - BAS), w = h0 < LIBRE ? Math.max(v, -0.04) : v;
+          const px = fx + ox * w, pz = fz + oz * w;
+          let h = h0;
+          for (const q of [-0.3, 0, 0.3]) { const c = couper(px, pz + q); if (c !== null) h = Math.min(h, c - 0.012 * (k % 3)); }
+          W[3 * i] = px; W[3 * i + 1] = h; W[3 * i + 2] = pz; V[i] = v;
+        }
+        for (let t = 0; t < index.length; t += 3) {
+          const I = [index[t], index[t + (tourne ? 2 : 1)], index[t + (tourne ? 1 : 2)]];
+          // (le dos du pan, dans la roche, et son dessous, sous le lit : personne ne les voit)
+          if (I.every((i) => V[i] > 2.6) || I.every((i) => sommets[3 * i + 1] < 0.06) || (iwato && I.every((i) => W[3 * i + 1] < NIV_I - 1.3)) || (mur && I.every((i) => W[3 * i + 1] < NIV - 1.2))) continue;
+          // (la falaise derrière le mur de l'escalier, sous les marches : cachée elle aussi)
+          if (MUR && !iwato && !mur && cote < 0 && I.every((i) => W[3 * i + 2] > ESCALIER.z0 - 1.6 && W[3 * i + 2] < ESCALIER.z1 - 0.6 && W[3 * i + 1] < MUR.haut(W[3 * i + 2]) - 0.9)) continue;
+          const [a, b, c] = I.map((i) => [W[3 * i], W[3 * i + 1], W[3 * i + 2]]);
+          const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2], nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, l = Math.hypot(nx, ny, nz);
+          if (l < 1e-5) continue;
+          const x = (a[0] + b[0] + c[0]) / 3, y = (a[1] + b[1] + c[1]) / 3, z = (a[2] + b[2] + c[2]) / 3, g = ton[I[0]] / 255, pousse = bruitDoux(x * 0.8 + 3, z * 0.8 + y * 0.3, 2.4);
+          // (sa couleur : la pierre de chaque colonne ; mouillée et verte d'algues au ras de l'eau ; la mousse sur les rebords et les cassures, et par plaques, plus nombreuses vers le haut)
+          let teinte = g < 0.3 ? P.basalteFonce : g < 0.72 ? P.basalte : P.basalteClair;
+          if (y < EAU + (iwato ? 0.35 : 0.7)) teinte = pousse > 0.62 ? P.mousseRocheFonce : P.basalteMouille;
+          else if (ny / l > 0.42) teinte = pousse > 0.22 ? P.mousseRoche : P.mousseRocheFonce;
+          else if (pousse > 0.95 - 0.2 * lisse(EAU + 4, -1, y) && bruitDoux(x * 1.7 + 30, z * 1.7 + y * 0.5, 1.4) > 0.55) teinte = P.mousseRoche;
+          for (const p of [a, b, c]) m.pos.push(...p);
+          m.couleurs.push(teinte);
+          for (const i of I) m.ombres.push(0.4 + 0.6 * Math.min(1, creux[i] / 190));
+          if (rebords && ny / l > 0.7 && l > 0.5 && y > EAU + 2 && V[I[0]] < 1.6) { const [, , ox, oz] = en(d0 + PAS / 2); rebordsDans.push([x, y, z, ox, oz, l / 2]); }
+        }
+      };
+      const cle = iwato ? `I,${Math.floor(mx / 24)}` : `${cote},${Math.floor(mz / 24)}`;
+      if (!ORGUES_POSES.has(cle)) ORGUES_POSES.set(cle, [0, 1, 2].map(() => ({ pos: [], couleurs: [], ombres: [] })));
+      const [pres, deLoin, toujours] = ORGUES_POSES.get(cle);
+      if (loin) poserPan(ORGUES[`loin_${nom}`], toujours);
+      else { poserPan(ORGUES[nom], pres, true); poserPan(ORGUES[`loin_${nom}`], deLoin); }
+    }
+  }
+  const ORGUES_POSES = new Map();
+  if (DX && ORGUES) {
+    orgues(-1, 122, -164, couperOuest);
+    orgues(1, 122, -164, sousPont);
+    pansDeRoche(MUR.ligne.map(([x, z, ox, oz]) => [x - 0.07 * ox, z - 0.07 * oz, ox, oz]), -1, { mur: true, rebordsDans: REBORDS_MUR, couper: MUR.coupe, bordDe: () => 0 });
+    // (la falaise de l'Iwato, entre les deux grottes et de part et d'autre)
+    const troncons = [[]];
+    for (const q of faceIwato()) { if (grotteEn(q[0])) { if (troncons.at(-1).length) troncons.push([]); } else troncons.at(-1).push(q); }
+    for (const q of troncons) if (q.length > 1) pansDeRoche(q, -1, { iwato: true, bordDe: bordIwato });
+    for (const morceaux of ORGUES_POSES.values()) {
+      const a = atelier();
+      morceaux.forEach((m, k) => {
+        if (!m.pos.length) return;
+        const g = new THREE.BufferGeometry();
+        g.setAttribute('position', new THREE.Float32BufferAttribute(m.pos, 3));
+        a.niveau([3, 4, 0][k], () => a.piece(g, P.basalte, { couleurs: m.couleurs, ombres: m.ombres, nuance: 0 }));
+      });
+      poser(a.fin(0, peinture), 0, 0, { y: 0 });
+    }
+  }
+  else {
+    paroi(-1, 122, -164, couperOuest);
+    paroi(1, 122, -164, sousPont);
+  }
+  // la falaise au nord de la rivière Iwato (sans colonnes là où s'ouvrent les deux grottes), du ravin du sud, où elle
+  // commence, par le virage de l'ouest, jusqu'au bord de la gorge : le long de l'axe (ses normales lissées). Dans le ravin et le
+  // virage, des morceaux le long de z (morceau 3), un seul rang derrière dans le ravin (on ne le voit que de loin)
+  if (!(DX && ORGUES)) {
+    paroiLigne(faceIwato(), 2, {
       bas: NIV_I - 1.3,
-      sauter: (x) => Math.abs(x - YASU.x) < YASU.rx + 1.35 || Math.abs(x - GROTTE.x) < 3.05,
+      sauter: grotteEn,
       rangs: (fx, fz) => (fx < -100 && fz > -116 ? [1] : [1, 2]),
       morceau: (fx) => (fx < -96 ? 3 : 2),
-      // (à côté de la grotte des dieux, le sol 2,6 m derrière est son sol creusé : on prend aussi celui de 10,5 m derrière)
-      bordDe: (fx, fz, ox, oz) => { const t = terrain(fx + ox * 2.6, fz + oz * 2.6); return Math.abs(fx - YASU.x) < YASU.rx + 5 ? Math.max(t, terrain(fx + ox * 10.5, fz + oz * 10.5) - 0.6) : t; },
+      bordDe: bordIwato,
     });
   }
   for (const [k, m] of MORCEAUX_PAROI) {
@@ -955,6 +1086,74 @@ export function construire(ctx) {
   }
 
   // ---------------------------------------------------------------- L'escalier des barques et le ponton
+  /**
+   * (doux) Le parement du mur de l'escalier : des pierres à plusieurs côtés, ajustées, sans deux pareilles (des cellules de Voronoï), bombées, leurs joints en creux : une seule peau, que la pente des marches
+   * coupe net ; puis les pierres de la couronne et leur mousse.
+   */
+  function parement(a) {
+    const { long, en, haut, coupe, pente, sPalier } = MUR, PL = 0.8, PH = 0.5, sZ = (s) => ESCALIER.z1 - s;
+    const graineDe = (i, j) => [(i + (j & 1 ? 0.5 : 0) + 0.5 * (hasard(i * 1.3, j * 2.1) - 0.5)) * PL, NIV - 1.6 + (j + 0.55 * (hasard(j * 1.7, i * 2.9) - 0.5)) * PH];
+    // (la part du polygone où ps·s + py·y ≤ c)
+    const absente = (i, j) => hasard(i * 2.7 + 4, j * 3.3) < 0.24, couperPar = (poly, ps, py, c) => {
+      const R = [];
+      for (let i = 0; i < poly.length; i++) {
+        const A = poly[i], B = poly[(i + 1) % poly.length], da = ps * A[0] + py * A[1] - c, db = ps * B[0] + py * B[1] - c;
+        if (da <= 0) R.push(A);
+        if ((da < 0 && db > 0) || (da > 0 && db < 0)) { const t = da / (da - db); R.push([A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t]); }
+      }
+      return R;
+    };
+    const pres = { pos: [], couleurs: [], ombres: [] }, deLoin = { pos: [], couleurs: [], ombres: [] };
+    // (sous le haut des orgues, il recule de 40 cm : elles passent devant, sans que les deux se mêlent)
+    const point = (s, y, d) => { const [x, z, nx, nz] = en(s), c = coupe(x, z), q = d - 0.4 * lisse(c + 0.12, c - 0.2, y) - 0.04 * lisse(NIV + 4, NIV + 2.5, y); return [x + nx * q, y, z + nz * q]; };
+    const poserPierre = (poly, i, j) => {
+      if (poly.length < 3) return;
+      const n = poly.length, cs = poly.reduce((t, p) => t + p[0], 0) / n, cy = poly.reduce((t, p) => t + p[1], 0) / n, h1 = hasard(i * 3.3 + 1, j * 1.9), sort = 0.05 * h1, [, , nx, nz] = en(cs), N = [nx, 0, nz];
+      const teinte = cy < NIV + 0.7 ? P.basalteMouille : ['#8b8475', '#7b7568', '#989080', '#847c6e', '#706a5f'][Math.floor(h1 * 5)], pousse = bruitDoux(cs * 0.9 + 7, cy * 0.9, 2.1), verte = pousse > 0.38 || cy > haut(sZ(cs)) - 0.7;
+      const dedans = poly.map(([s, y]) => { const l = Math.hypot(s - cs, y - cy) || 1, k = Math.max(0.55, 1 - 0.055 / l); return [cs + (s - cs) * k, cy + (y - cy) * k]; });
+      const C0 = point(cs, cy, 0.02 + sort + 0.03 * hasard(j, i)), J = poly.map(([s, y]) => point(s, y, -0.075)), D = dedans.map(([s, y]) => point(s, y, sort));
+      for (let k = 0; k < n; k++) {
+        const m = (k + 1) % n, versLeHaut = (poly[k][1] + poly[m][1]) / 2 - cy > 0.1, mousse = versLeHaut && verte ? (h1 > 0.5 ? P.mousseRoche : P.mousseRocheFonce) : null;
+        triangle(pres.pos, J[k], J[m], D[m], N); triangle(pres.pos, J[k], D[m], D[k], N); triangle(pres.pos, D[k], D[m], C0, N);
+        pres.couleurs.push(mousse ?? teinte, mousse ?? teinte, mousse && pousse > 0.6 ? mousse : teinte);
+        // (triangle() peut retourner l'ordre des points : une ombre par triangle, sombre au joint)
+        pres.ombres.push(0.55, 0.55, 0.75, 0.55, 0.75, 0.75, 0.97, 0.97, 1);
+        triangle(deLoin.pos, J[k], J[m], C0, N);
+        deLoin.couleurs.push(mousse ?? teinte); deLoin.ombres.push(0.7, 0.7, 1);
+      }
+    };
+    for (let j = 0; j < 36; j++) for (let i = -1; i * PL < long + 1; i++) {
+      if (absente(i, j)) continue; // (une sur quatre manque : ses voisines grandissent)
+      const [gs, gy] = graineDe(i, j), z = sZ(gs), [x, zr] = en(Math.min(long, Math.max(0, gs)));
+      if (gy > haut(z) + 0.6 || gy < Math.min(coupe(x, zr), coupe(x, zr - 0.6), coupe(x, zr + 0.6), z > 19 && z < 28 ? -6.4 : 9) - 0.9) continue;
+      let poly = [[gs - 2, gy - 1.6], [gs + 2, gy - 1.6], [gs + 2, gy + 1.6], [gs - 2, gy + 1.6]];
+      for (let dj = -4; dj <= 4; dj++) for (let di = -3; di <= 3; di++) {
+        if ((!di && !dj) || absente(i + di, j + dj)) continue;
+        const [vs, vy] = graineDe(i + di, j + dj), es = vs - gs, ey = vy - gy;
+        poly = couperPar(poly, es, ey, (vs * vs + vy * vy - gs * gs - gy * gy) / 2);
+      }
+      poly = couperPar(couperPar(couperPar(poly, 0, -1, -(NIV - 1.3)), -1, 0, 0), 1, 0, long);
+      // (sous les marches, puis sous le palier)
+      const sous = couperPar(couperPar(poly, 1, 0, sPalier), pente, 1, haut(ESCALIER.z0) - pente * 0 + pente * sPalier - 0.05), palier = couperPar(couperPar(poly, -1, 0, -sPalier), 0, 1, -0.29);
+      poserPierre(sous, i, j); poserPierre(palier, i, j);
+    }
+    for (const [n, m] of [[3, pres], [4, deLoin]]) {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(m.pos, 3));
+      a.niveau(n, () => a.piece(g, P.pierre, { couleurs: m.couleurs, ombres: m.ombres, nuance: 0.03 }));
+    }
+    // la couronne : de grosses pierres couchées le long des marches, leur dessus là où était le chaperon, et des coussins de mousse
+    const t = -Math.atan(pente), mousse = [];
+    for (let z = ESCALIER.z0 + 0.05, i = 0; z < ESCALIER.z1 - 0.1; i++) {
+      const lg = Math.min(ESCALIER.z1 - z, 0.75 + 0.6 * hasard(i * 2.7, 4.4)), zm = z + lg / 2, [x] = en(ESCALIER.z1 - zm), ep = 0.24 + 0.05 * hasard(i, 7);
+      // (en bas, à hauteur de barque, plus minces du côté de l'eau : elles entraient d'un centimètre là où l'on rame)
+      const mince = haut(zm) < NIV + 3.4 ? 0.07 : 0;
+      a.boite(0.25 + 0.02 * hasard(i, 2) - mince, ep, lg / Math.cos(t) - 0.014, i % 3 === 1 ? P.pierreFonce : P.pierre, { x: x - 0.025 + 0.015 * hasard(3, i) + mince * 0.1, y: haut(zm) - (ep / 2) / Math.cos(t), z: zm, rx: t });
+      z += lg;
+    }
+    for (let k = 0; k <= 90; k++) { const z = ESCALIER.z0 + 0.1 + (k / 90) * (ESCALIER.z1 - ESCALIER.z0 - 0.2), [x] = en(ESCALIER.z1 - z), w = 0.1 * lisse(0.38, 0.62, bruitDoux(z * 1.1, 5, 1.8)); mousse.push([x - (haut(z) < NIV + 3.4 ? 0.06 : 0.02), haut(z) - 0.012, z, w]); }
+    coussin(a, mousse, 1, 0, 0.032);
+  }
   {
     const a = atelier(), yBas = PONTON.y, n = ESCALIER.n, L = ESCALIER.z1 - ESCALIER.z0, giron = L / n, monte = (0 - yBas) / n;
     const ligne = [], rampe = [];
@@ -986,6 +1185,7 @@ export function construire(ctx) {
       // (le pan, par morceaux le long de z ; sous le palier, droit, sous son bord est : X_PALIER)
       const morceaux = [{ a: [X_PALIER - 0.05, zN], b: [xMur(ESCALIER.z0), ESCALIER.z0], h0: yPalier, h1: yPalier }];
       for (let i = 0; i < n; i++) { const z0 = ESCALIER.z0 + i * giron, z1 = z0 + giron; morceaux.push({ a: [xMur(z0), z0], b: [xMur(z1), z1], h0: -monte * i + 0.12, h1: -monte * (i + 1) + 0.12 }); }
+      if (MUR) parement(a); else {
       appareil(pos, couleurs, morceaux.map((m) => ({ ...m, bas: FOND - 0.5 })), [1, 0, 0]);
       // le chaperon : une bande de dessus, 18 cm, le long des marches
       for (let i = 0; i < n; i++) {
@@ -994,10 +1194,11 @@ export function construire(ctx) {
         triangle(pos, [x0 - 0.18, h0, z0], [x1, h1, z1], [x1 - 0.18, h1, z1], [0, 1, 0]);
         couleurs.push(P.pierreFonce, P.pierreFonce);
       }
+      }
       // le bout nord, sous le palier (du fond du lit au-dessous du palier, de la falaise au mur), et le bout sud, sous la
       // dernière marche (au ras du ponton)
       const pN = piedParoi(-1, zN)[0], zS = ESCALIER.z1, pS = piedParoi(-1, zS)[0];
-      appareil(pos, couleurs, [{ a: [pN - 0.6, zN], b: [X_PALIER - 0.05, zN], bas: FOND - 0.5, h0: yPalier, h1: yPalier }], [0, 0, -1]);
+      if (!MUR) appareil(pos, couleurs, [{ a: [pN - 0.6, zN], b: [X_PALIER - 0.05, zN], bas: FOND - 0.5, h0: yPalier, h1: yPalier }], [0, 0, -1]);
       appareil(pos, couleurs, [{ a: [pS - 0.6, zS], b: [xMur(zS), zS], bas: FOND - 0.5, h0: yBas - 0.36, h1: yBas - 0.36 }], [0, 0, 1]);
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
@@ -1317,13 +1518,47 @@ export function construire(ctx) {
    * promenade), ses parapets, et dessous la voûte de pierre qui s'appuie sur les parois, les tympans pleins. haut : la
    * flèche de la voûte sous le tablier.
    */
+  /**
+   * (doux) Un coussin de mousse le long d'une ligne : points [x, y, z, demi-largeur], en travers selon (ax, az) ; bombé de e, ses bords posés sur la pierre.
+   */
+  function coussin(a, points, ax, az, e = 0.045) {
+    const pos = [], couleurs = [], T = [[-1, -0.02], [-0.62, 0.8], [0.1, 1.1], [0.7, 0.75], [1, -0.02]];
+    for (let i = 0; i < points.length - 1; i++) {
+      if (points[i][3] + points[i + 1][3] < 0.01) continue; // (la pierre nue)
+      for (let k = 0; k < T.length - 1; k++) {
+        const P4 = [[i, k], [i + 1, k], [i + 1, k + 1], [i, k + 1]].map(([u, v]) => { const [x, y, z, w] = points[u], [t, h] = T[v]; return [x + ax * w * t, y + e * h * Math.min(1, w * 9), z + az * w * t]; });
+        triangle(pos, P4[0], P4[1], P4[2], [0, 1, 0]);
+        triangle(pos, P4[0], P4[2], P4[3], [0, 1, 0]);
+        const c = bruitDoux(P4[0][0] * 1.7, P4[0][2] * 1.7 + k, 1.3) > 0.5 ? P.mousseRoche : P.mousseRocheFonce;
+        couleurs.push(c, c);
+      }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    a.piece(g, P.mousseRoche, { couleurs, nuance: 0 });
+  }
   function pontPierre(Pt, { haut = 6.5 } = {}) {
     const a = atelier(), { g, x0, x1, y0, y1, yA } = tablier(Pt), l = Pt.l;
     // le tablier : une dalle épaisse en pente, couverte de dalles ; les parapets
     const n = 12, pos = [], couleurs = [];
+    // (doux : trois files de dalles de longueurs inégales, leurs joints au fond d'un creux de 2 cm)
+    if (DX) {
+      for (let j = 0; j < 3; j++) {
+        const za = Pt.z - l / 2 + 0.3 + (j * (l - 0.6)) / 3 + 0.02, zb = Pt.z - l / 2 + 0.3 + ((j + 1) * (l - 0.6)) / 3 - 0.02;
+        for (let x = x0 - 0.4 * j, i = 0; x < x1; i++) {
+          const long = 0.8 + 0.7 * hasard(i * 1.7 + j, Pt.z + j), xa = Math.max(x0, x + 0.02), xb = Math.min(x1, x + long - 0.02);
+          x += long;
+          if (xb - xa < 0.05) continue;
+          triangle(pos, [xa, yA(xa), za], [xb, yA(xb), za], [xb, yA(xb), zb], [0, 1, 0]);
+          triangle(pos, [xa, yA(xa), za], [xb, yA(xb), zb], [xa, yA(xa), zb], [0, 1, 0]);
+          const c = TONS_PIERRE[Math.floor(hasard(i * 3.1, j + Pt.z) * 4)];
+          couleurs.push(c, c);
+        }
+      }
+    }
     for (let i = 0; i < n; i++) {
-      const xa = x0 + ((x1 - x0) * i) / n, xb = x0 + ((x1 - x0) * (i + 1)) / n, ya = yA(xa), yb = yA(xb);
-      const c = i % 2 ? '#c9c2b2' : '#bfb8a8';
+      const xa = x0 + ((x1 - x0) * i) / n, xb = x0 + ((x1 - x0) * (i + 1)) / n, ya = yA(xa) - (DX ? 0.02 : 0), yb = yA(xb) - (DX ? 0.02 : 0);
+      const c = DX ? '#8f8778' : i % 2 ? '#c9c2b2' : '#bfb8a8';
       triangle(pos, [xa, ya, Pt.z - l / 2], [xb, yb, Pt.z - l / 2], [xb, yb, Pt.z + l / 2], [0, 1, 0]);
       triangle(pos, [xa, ya, Pt.z - l / 2], [xb, yb, Pt.z + l / 2], [xa, ya, Pt.z + l / 2], [0, 1, 0]);
       couleurs.push(c, c);
@@ -1355,8 +1590,26 @@ export function construire(ctx) {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     a.piece(geo, P.pierre, { couleurs, nuance: 0.05 });
+    // (doux : une couronne d'un seul tenant, ses pierres jointives ; espacées d'un mètre, elles semblaient des dalles qui flottent sous le parapet)
+    if (DX) {
+      const pos = [], couleurs = [];
+      for (let i = 0; i < nv; i++) {
+        const [ax, ay] = arc(i / nv), [bx, by] = arc((i + 1) / nv), c = TONS_PIERRE[(i * 3) % 4];
+        for (const s of [-1, 1]) {
+          const z0 = Pt.z + (s * l) / 2 - s * 0.02, z1 = Pt.z + s * (l / 2 + 0.11), A = [ax, ay - 0.05], B = [bx, by - 0.05], h = 0.55;
+          for (const [p, q, r, t, sens] of [
+            [[...A, z1], [...B, z1], [B[0], B[1] + h, z1], [A[0], A[1] + h, z1], [0, 0, s]],
+            [[...A, z0], [...B, z0], [...B, z1], [...A, z1], [0, -1, 0]],
+            [[A[0], A[1] + h, z0], [B[0], B[1] + h, z0], [B[0], B[1] + h, z1], [A[0], A[1] + h, z1], [0, 1, 0]],
+          ]) { triangle(pos, p, q, r, sens); triangle(pos, p, r, t, sens); couleurs.push(c, c); }
+        }
+      }
+      const g2 = new THREE.BufferGeometry();
+      g2.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      a.piece(g2, P.pierre, { couleurs, nuance: 0.05 });
+    }
     // les claveaux de la voûte, sur ses deux faces : une couronne de pierres un peu en saillie
-    for (let i = 0; i <= nv; i++) {
+    else for (let i = 0; i <= nv; i++) {
       const [ax, ay] = arc(i / nv), t = Math.atan2(arc(Math.min(1, (i + 1) / nv))[1] - arc(Math.max(0, (i - 1) / nv))[1], portee / nv * 2);
       for (const s of [-1, 1]) a.boite(0.42, 0.62, 0.12, i % 2 ? P.pierreFonce : P.pierre, { x: ax, y: ay + 0.24, z: Pt.z + s * (l / 2 + 0.06), rz: t });
     }
@@ -1365,10 +1618,27 @@ export function construire(ctx) {
       // (12 mm en retrait du plan des tympans : le muret descend sous le tablier, il les recouvrait dans le même plan)
       const zz = Pt.z + s * (l / 2 - 0.162);
       const L = Math.hypot(x1 - x0, y1 - y0), t = Math.atan2(y1 - y0, x1 - x0);
+      // (doux : un muret bas de gros blocs, couvert de mousse : à 72 cm, tout en béton lisse, il cachait la rivière à l'arrivée ; ce qui arrête le corps ne change pas)
+      if (DX) {
+        const H = 0.5, yM = (x) => yA(x) + H, dessus = [], pied = [];
+        for (let x = x0, i = 0; x < x1 - 0.05; i++) {
+          const long = Math.min(x1 - x, 0.85 + 0.55 * hasard(i * 2.3, zz)), xm = x + long / 2, h = 0.85 + 0.05 * hasard(i, zz * 1.7);
+          a.boite(long - 0.012, h, 0.31 + 0.03 * hasard(zz, i), i % 3 === 1 ? P.pierreFonce : P.pierre, { x: xm, y: yM(xm) + h - 0.85 - h / 2, z: zz, rz: t });
+          x += long;
+        }
+        for (let k = 0, n = 104; k <= n; k++) {
+          const x = x0 + ((x1 - x0) * k) / n, frange = 0.035 * (hasard(k, zz) - 0.5), m = bruitDoux(x * 0.8 + 40, zz * 3.1, 2.2), q = bruitDoux(x * 0.8 + 9, zz * 2.3, 1.9);
+          const large = 0.19 * Math.sqrt(lisse(0.25, 0.75, m)), l2 = 0.2 * Math.sqrt(lisse(0.35, 0.9, q));
+          dessus.push([x, yM(x) + 0.035, zz + s * (0.17 - large) * 0.8, large < 0.03 ? 0 : large + frange]);
+          pied.push([x, yA(x) + 0.004, zz - s * (0.14 + l2 * 0.7), l2 < 0.03 ? 0 : l2 + frange]);
+        }
+        coussin(a, dessus, 0, 1, 0.06);
+        coussin(a, pied, 0, 1, 0.05);
+      }
       // (le muret descend 35 cm sous le tablier : à côté, le sol plonge sous le tablier)
-      a.boite(L, 1.03, 0.3, P.pierre, { x: (x0 + x1) / 2, y: (y0 + y1) / 2 + 0.165, z: zz, rz: t })
+      else a.boite(L, 1.03, 0.3, P.pierre, { x: (x0 + x1) / 2, y: (y0 + y1) / 2 + 0.165, z: zz, rz: t })
         .boite(L + 0.06, 0.08, 0.38, P.pierreFonce, { x: (x0 + x1) / 2, y: (y0 + y1) / 2 + 0.72, z: zz + s * 0.004, rz: t });
-      for (const xb2 of [x0, x1]) a.boite(0.42, 1.3, 0.42, P.pierreFonce, { x: xb2, y: yA(xb2) + 0.3, z: zz });
+      for (const xb2 of [x0, x1]) a.boite(0.42, DX ? 1.1 : 1.3, 0.42, P.pierreFonce, { x: xb2, y: yA(xb2) + (DX ? 0.2 : 0.3), z: zz });
       // (le milieu du joueur à 45 cm de l'axe du muret, son corps avant la pierre ; à 20 cm, on y entrait jusqu'à la taille,
       // et dans les bornes des deux bouts : 2026-10-26)
       monde.mur(x0, zz, x1, zz, 0.45);
@@ -1425,12 +1695,20 @@ export function construire(ctx) {
     // une eau pâle et immobile, comme une vitre, finissait au bord, et la cascade partait de là, verte et blanche)
     const [ax, az] = CANAL[1], [bx2, bz2] = CANAL[2], lc = Math.hypot(bx2 - ax, bz2 - az);
     cascades.push({
-      x: bx2, z: bz2, y0: ETANG.eau - 0.14, y1: NIV, large: CASCADE.large, evase: CASCADE.evase, sortie: [(bx2 - ax) / lc, (bz2 - az) / lc], avance: CASCADE.avance, arcEnCiel: 3.2,
+      x: bx2, z: bz2, y0: ETANG.eau - 0.14, y1: NIV, large: CASCADE.large, evase: DX ? 3.7 : CASCADE.evase, sortie: [(bx2 - ax) / lc, (bz2 - az) / lc], avance: CASCADE.avance, arcEnCiel: 3.2,
       amont: { long: DALLE.l - DALLE.s - 0.5, pente: 0.12 / (lc + Math.hypot(ax - CANAL[0][0], az - CANAL[0][1])) },
     });
     // la brume du pied de la chute, et les embruns
     const bx = lx - ox * (CASCADE.avance + 0.4), bz = lz - oz * (CASCADE.avance + 0.4);
     vapeurs.push({ x: bx, z: bz, y: NIV + 0.1, n: 26, haut: 5.5, large: 2.6, taille: 2.8 }, { x: bx - ox * 1.6, z: bz - oz * 1.6, y: NIV + 0.1, n: 14, haut: 3.5, large: 3.4, taille: 2.2 });
+    // (doux, 2026-12-26 : du pont, où l'on arrive, on la voyait par la tranche, un fil blanc. L'eau se partage juste sous le bord : un second voile, tourné vers le pont, montre sa largeur ; et la
+    // brume monte plus haut, le long de la paroi)
+    if (DX) {
+      cascades.push({ x: bx2 - ox * 0.12, z: bz2 + 0.3, y0: ETANG.eau - 0.55, y1: NIV, large: 1.05, evase: 3.4, sortie: [0.5, 0.866], avance: 1.25 });
+      // (de part et d'autre, l'eau qui suinte de la paroi et tombe en deux minces filets)
+      for (const [z, y0, large] of [[6.9, -2.6, 0.34], [13.4, -3.4, 0.28]]) { const [fx, fz, px, pz] = piedParoi(-1, z); cascades.push({ x: fx + px * 0.12, z: fz + pz * 0.12, y0, y1: NIV, large, evase: 2.6, sortie: [-px, -pz], avance: 0.75 }); }
+      vapeurs.push({ x: bx - ox * 0.6, z: bz + 1.2, y: NIV + 0.2, n: 26, haut: 9, large: 3.2, taille: 4.2, opacite: 0.45 });
+    }
     CASCADE_PIED.x = bx; CASCADE_PIED.z = bz;
   }
   // (la rivière Iwato tombe dans la gorge, au nord : sa cascade part du bout de son eau, plus bas, la vallée de l'Iwato)
@@ -2915,6 +3193,108 @@ export function construire(ctx) {
   const morceauBord = (z) => { const k = Math.floor(z / 30); if (!MORCEAUX_BORD.has(k)) MORCEAUX_BORD.set(k, atelier()); return MORCEAUX_BORD.get(k); };
   {
     const ERABLE = [P.feuillage, P.herbeFonce, '#7aa848'], PERSISTANT = [P.jungleFonce, P.feuillage, '#4f7f42'];
+    // (doux, la V4 : quelques grands érables choisis, qui encadrent la gorge et se penchent sur l'eau, au lieu d'un rang serré dont les troncs la cachaient ; puis un arbre tous les douze mètres là où l'on
+    // ne se promène pas. Au bord : des fougères et de petits buissons bas ; dans les parois, des fougères sur les rebords, et de jeunes arbres accrochés haut)
+    if (DX && ORGUES) {
+      const auBord = (cote, z, v) => { const [x, zz, ox, oz] = piedParoi(cote, z); return { x: x + ox * v, z: zz + oz * v, ox, oz, y: terrain(x + ox * 2.6, zz + oz * 2.6) }; };
+      const planter = (cote, z, h, essence, large, ry, couleurs = ERABLE, sorte = 'houppierErable') => { const q = auBord(cote, z, 1.95 - 0.045 * Math.max(0, h * large - 6) - (Math.abs(z + 46) < 6 ? 0.35 : 0)); morceauBord(q.z).arbreTouffu(q.x, q.z, h, couleurs, { y: q.y - 0.12, bas: q.y - 0.6, essence, large, ry, sorte, caduc: sorte === 'houppierErable', graine: hasard(auBord(cote, z, 1.95).x, auBord(cote, z, 1.95).z) }); };
+      planter(-1, 60.6, 11.5, 'erable2', 1.35, 0.6);
+      // (l'arbre de l'arrivée : son tronc entre par la droite de l'image, sa grosse branche passe devant le ciel ; tourné pour qu'aucune racine ne pointe au-dessus de l'eau, le pied dans la roche et les
+      // fougères. Un second, au sud du pont, derrière la caméra : son ombre tachetée tombe sur les dalles)
+      {
+        const q = auBord(1, 55.6, 1.75), a = morceauBord(q.z);
+        a.arbreTouffu(q.x, q.z, 16.5, ERABLE, { y: q.y - 1.55, bas: q.y - 2, essence: 'penche', large: 1.1, ry: 3.86, sorte: 'houppierErable', caduc: true, graine: 0.4 });
+        for (const [dz, v, r] of [[-1.75, 0.0, 0.62], [1.75, -0.05, 0.72], [1.2, 0.9, 0.55], [0.1, 0.25, 0.5]]) { const p = auBord(1, 55.6 + dz, v); a.houppe(r, dz === 1.2 ? '#5f9c48' : P.jungleFonce, { x: p.x, y: p.y - (v < 0.2 ? 1.75 : 0.45), z: p.z, sy: 0.75, sx: 1.25, sorte: 'persistant', graine: 0.5 }, 1); }
+        planter(1, 71.8, 15, 'erable2', 1.2, 1.0);
+      }
+      planter(-1, 40.5, 7.4, 'erable', 1.2, 4.1);
+      planter(1, 34.0, 7.6, 'erable2', 1.2, 5.2);
+      planter(-1, 2.6, 7.6, 'erable', 1.2, 3.0);
+      planter(1, -4.5, 7.8, 'erable2', 1.2, 0.2);
+      for (const cote of [-1, 1]) {
+        let dernier = Infinity;
+        for (let z = 117; z > -158; z -= 1.5) {
+          if ((z < 74 && z > -10) || Math.abs(z - PONT_N.z) < 5 || (cote < 0 && Math.abs(z + 121) < 6)) continue;
+          if (dernier - z < 10 + 6 * hasard(z, cote)) continue;
+          dernier = z;
+          const t = hasard(z * 0.37, cote * 1.7), h = 6.5 + 3 * hasard(z, 2.2);
+          if (t < 0.6) planter(cote, z, h, t < 0.3 ? 'erable' : 'erable2', 1.2, t * 40);
+          else planter(cote, z, h * 1.05, t < 0.8 ? 'ovale' : 'rond', 1.1, t * 40, PERSISTANT, 'persistant');
+        }
+      }
+      /** Une fougère : n frondes arquées, larges au milieu, qui sortent du même pied ; plus claires vers la pointe ; fin : dentelées (celles du bord, tout près). */
+      const fougere = (a, x, y, z, R, n, fin = false) => {
+        const pos = [], t0 = hasard(x, z) * 6.28, N = 3;
+        for (let i = 0; i < n; i++) {
+          const an = t0 + i * 2.399, r = R * (0.75 + 0.45 * hasard(i, x)), cx = Math.sin(an), cz = Math.cos(an), haut = r * (0.75 - 0.35 * (i / n));
+          const p = (t, s) => { const d = r * t, l = 0.14 * R * [0.25, 1, 0.75, 0][Math.round(t * N)] * s; return [x + cx * d + cz * l, y + haut * Math.sin(Math.min(1, t * 1.02) * 2.35) - Math.abs(s) * 0.05 * R, z + cz * d - cx * l]; };
+          // (des folioles en triangle de part et d'autre de la nervure, longues au milieu, tournées vers la pointe)
+          if (fin) {
+            const nervure = (t) => [x + cx * r * t, y + haut * Math.sin(Math.min(1, t * 1.02) * 2.35), z + cz * r * t];
+            for (let k = 0; k < 8; k++) {
+              const t = 0.1 + k * 0.105, A = nervure(t), B = nervure(t + 0.125), w = 0.3 * R * Math.sin(PI * (0.16 + 0.8 * k / 8)) ** 0.8, c = nervure(Math.min(1, t + 0.16));
+              for (const s of [-1, 1]) triangle(pos, A, B, [c[0] + cz * w * s, c[1] - 0.12 * w, c[2] - cx * w * s], [0, 1, 0]);
+            }
+            triangle(pos, nervure(0.9), [nervure(0.92)[0] + cz * 0.03 * R, nervure(0.92)[1], nervure(0.92)[2] - cx * 0.03 * R], nervure(1.08), [0, 1, 0]);
+            continue;
+          }
+          for (let k = 0; k < N; k++) {
+            const t = k / N, u = (k + 1) / N;
+            for (const s of [-1, 1]) { const A = p(t, 0), B = p(t, s), C = p(u, s), D = p(u, 0); pos.push(...A, ...D, ...B, ...A, ...B, ...D); if (k < N - 1) pos.push(...B, ...D, ...C, ...B, ...C, ...D); }
+          }
+        }
+        const g = new THREE.BufferGeometry();
+        g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+        a.piece(g, '#4c9a3e', { parSommet: (px, py, pz) => ['#3a7f36', '#7dbb50', Math.min(1, Math.hypot(px - x, pz - z) / R)], sorte: 'persistant', graine: 0.5, trait: false, nuance: 0 }); // (graine : ni fleurs de cerisier au printemps, ni or à l'automne)
+      };
+      // (sur les rebords : une fougère sur trois ; un jeune arbre de loin en loin, là où la barque ne passe pas dessous)
+      let arbre = 0;
+      REBORDS.forEach(([x, y, z, ox, oz, aire], i) => {
+        if (z > 92 || z < -140) return;
+        const t = hasard(x * 3.1, z * 2.7), a = morceauBord(z), prisE = Math.abs(z - CASCADE.z) < 3;
+        if (aire > 0.35 && y > NIV + 8 && y < -1.6 && t > 0.8 && Math.abs(z - arbre) > 7 && !prisE) { arbre = z; a.arbreTouffu(x + ox * 0.15, z + oz * 0.15, 2.4 + 1.2 * hasard(z, 3), i % 2 ? ERABLE : PERSISTANT, { y: y - 0.12, bas: y - 0.3, essence: i % 2 ? 'erable' : 'penche', large: 1.15, ry: t * 30, sorte: i % 2 ? 'houppierErable' : 'persistant', caduc: false }); }
+        else if (t < 0.42) a.niveau(3, () => fougere(a, x, y - 0.03, z, 0.42 + 0.3 * hasard(z, x), 9));
+      });
+      // (le mur de l'escalier : des fougères sur les orgues et dans les joints du parement, du lierre qui pend de la couronne. Sous NIV + 6,9 m, où passe la barque, rien qui dépasse de 14 cm)
+      REBORDS_MUR.forEach(([x, y, z, ox, oz]) => { const t = hasard(x * 3.1, z * 2.7), a = morceauBord(z); if (t < 0.5) a.niveau(3, () => fougere(a, x + ox * 0.1, y - 0.03, z + oz * 0.1, y > NIV + 7.4 ? 0.36 + 0.26 * hasard(z, x) : 0.2, 9)); });
+      /** Un rideau de lierre pendu en x, y, z, contre un mur tourné vers nx, nz : n brins, longs de L au plus, leurs feuilles deux à deux ; pas : l'écart entre les feuilles (plus grand : de loin). */
+      const lierre = (a, x, y, z, nx, nz, L, n, pas) => {
+        const pos = [], couleurs = [];
+        for (let i = 0; i < n; i++) {
+          const u = (i - (n - 1) / 2) * 0.17 + 0.1 * (hasard(i, z) - 0.5), l = L * (0.4 + 0.6 * hasard(z * 1.3, i)), ph = hasard(i * 3, x + z) * 6;
+          // (des feuilles en losange, plus longues que leur écart : chacune recouvre la suivante, le brin est d'un seul tenant)
+          for (let d = 0, k = 0; d < l; d += pas, k++) {
+            const s = k & 1 ? 1 : -1, r = (0.07 + 0.03 * hasard(k, ph)) * (pas > 0.3 ? 2 : 1) * (1 - 0.4 * d / l), w = u + 0.05 * Math.sin(d * 2.1 + ph) + s * r * 0.45, e = 0.045 + 0.03 * hasard(k * 1.7, ph), H = pas * 2.3;
+            const p = (t, h, q) => [x + nz * (w + t) + nx * (e + q), y - d - h, z - nx * (w + t) + nz * (e + q)];
+            const A = p(-s * r * 0.4, 0, -0.03), B = p(r, H * 0.36, 0), C = p(s * r * 0.35, H, 0.012), D = p(-r, H * 0.42, 0);
+            triangle(pos, A, B, C, [nx, 0.2, nz]); triangle(pos, A, C, D, [nx, 0.2, nz]);
+            const c = ['#4c8a3c', '#5f9c48', '#3f7a38'][Math.floor(hasard(k, i + z) * 3)];
+            couleurs.push(c, c);
+          }
+        }
+        const g = new THREE.BufferGeometry();
+        g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+        a.piece(g, '#4c8a3c', { couleurs, sorte: 'persistant', graine: 0.5, trait: false, nuance: 0 });
+      };
+      for (let s = 1.2, i = 0; s < MUR.long - 1.6; i++) {
+        // (en bas, seulement là où l'eau navigable est à plus de 15 cm du mur)
+        const [x, z, nx, nz] = MUR.en(s), G = surGorge(x, z), ecart = G.d - (G.w - ESCALIER.l - 0.2), h = MUR.haut(z), t = hasard(i * 1.9, 6.3), a = morceauBord(z), haute = h > NIV + 7.8, L = Math.min(h - NIV - 0.7, haute ? 1.1 + 2.3 * hasard(i, 2.2) : 0.5 + 0.9 * t), n = 3 + Math.floor(4 * t);
+        if (t < 0.62 && L > 0.3 && (haute || ecart > 0.15)) { a.niveau(3, () => lierre(a, x, h - 0.2, z, nx, nz, L, n, 0.13)); a.niveau(4, () => lierre(a, x, h - 0.2, z, nx, nz, L, n, 0.4)); }
+        else if (haute) a.niveau(3, () => fougere(a, x + nx * 0.05, h - 0.5 - 0.5 * hasard(3, i), z + nz * 0.05, 0.3 + 0.16 * t, 9, true));
+        s += 0.75 + 0.8 * hasard(i, 9.1);
+      }
+      // (le bord, entre le garde-corps et le vide)
+      for (const cote of [-1, 1]) {
+        for (let z = 73; z > -66; z -= 1.15) {
+          const t = hasard(z * 1.9, cote * 5.1), q = auBord(cote, z + 0.6 * t, 1.75 + 0.55 * hasard(z, cote));
+          if (sousTablier(q.x, q.z, 1) !== null || (cote < 0 && (Math.abs(z - CASCADE.z) < 2.2 || Math.abs(z - ESCALIER.z0 + 1.2) < 2.4))) continue;
+          const a = morceauBord(q.z);
+          if (t < 0.46) a.niveau(3, () => fougere(a, q.x, q.y - 0.04, q.z, 0.4 + 0.24 * hasard(q.x, 3), 9, true));
+          else if (t < 0.7) a.houppe(0.34 + 0.2 * hasard(q.z, q.x), t < 0.58 ? P.jungleFonce : '#5f9c48', { x: q.x, y: q.y + 0.12, z: q.z, sy: 0.72, sx: 1.25, sorte: 'persistant', graine: 0.5 }, 0);
+        }
+      }
+    }
+    else {
     let i = 0;
     for (const cote of [-1, 1]) {
       for (let k = 0; k < AXE.length; k += 3) {
@@ -2960,6 +3340,7 @@ export function construire(ctx) {
           a.piece(new THREE.PlaneGeometry(w, l, 1, 3), P.mousseRocheFonce, { x: fx - ox * 0.13, y: haut - l / 2 + 0.2, z: fz - oz * 0.13, ry: Math.atan2(-ox, -oz), trait: false, sorte: 'persistant', deformer: (x2, y2, z2) => [x2 + Math.sin(y2 * 2.1 + fx) * 0.08, y2, z2 + (y2 < -l * 0.3 ? (x2 > 0 ? 0.06 : -0.06) : 0)] });
         }
       }
+    }
     }
     for (const [k, a] of MORCEAUX_BORD) poser(a.fin(0, peinture), 0, 0, { y: 0, trait: k * 30 > -150 && k * 30 < 84 });
   }
@@ -3042,6 +3423,29 @@ export function construire(ctx) {
       const t = tire();
       if (t < 0.62) cedre(x, z, 14 + 9 * tire(), false, loin);
       else feuillu(x, z, 8 + 5 * tire(), t < 0.8 ? [P.feuillage, P.herbeFonce, P.jungle] : [P.jungleFonce, P.feuillage, '#4f7f42'], t < 0.8 ? 'houppier' : 'persistant', false, loin, false);
+    }
+    // (doux : la lisière des montagnes du fond, une dentelle de cimes de cèdres sur chaque crête, et des bois plus sombres sur leurs pentes ; lisses, elles faisaient un papier découpé)
+    if (DX) {
+      const pos = [], couleurs = [], cime = (x, z, h, c) => {
+        const y = terrain(x, z) - 2, l = Math.hypot(x, z), ux = -z / l, uz = x / l, w = h * 0.3;
+        // (deux faces, le milieu avancé vers la vallée)
+        const A = [x - ux * w, y, z - uz * w], B = [x + ux * w, y, z + uz * w], M2 = [x * (1 - w / l), y, z * (1 - w / l)], T = [x, y + h, z], n = [-x / l, 0.4, -z / l];
+        triangle(pos, A, M2, T, n); triangle(pos, M2, B, T, n);
+        couleurs.push(c, c);
+      };
+      for (let k = 0; k < 420; k++) {
+        const an = ((k + 0.7 * hasard(k, 1)) / 420) * 2 * PI, sx = Math.sin(an), cz = Math.cos(an);
+        let r = 440, m = -1;
+        for (let q = 440; q < 712; q += 12) { const p = terrain(sx * q, cz * q) / q; if (p > m) { m = p; r = q; } }
+        cime(sx * r, cz * r, 13 + 13 * hasard(k, 2), hasard(k, 3) > 0.5 ? '#48663c' : '#547443');
+      }
+      for (let k = 0; k < 1500; k++) {
+        const an = hasard(k, 4.1) * 2 * PI, r = 400 + 290 * hasard(k, 5.3), x = Math.sin(an) * r, z = Math.cos(an) * r, b = bruitDoux(x, z, 90);
+        if (b > 0.5) cime(x, z, 14 + 12 * hasard(k, 6), b > 0.62 ? '#3f5c38' : '#4b6a3d');
+      }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      foret(400, 0, true).piece(g, '#48663c', { couleurs, trait: false, nuance: 0.05 });
     }
     // la pente de la rivière Iwato, sous le sanctuaire : des fougères, des buissons (pas sur l'escalier ni la corniche) ; et
     // celle du dedans du virage, puis du ravin (sa rive est)
@@ -4010,6 +4414,8 @@ export function construire(ctx) {
     ...Object.entries(PANNEAUX).map(([id, p]) => ({ id: `panneau-${id}`, x: p.x, z: p.z, rayon: 1.8, verbe: 'lire', action: (jeu) => jeu.dire(jeu.tx(`panneau-${id}`)) })),
     ...interactionsBancs(bancs),
   ];
+  // (doux : l'émeraude claire de Manai ; la même pour la rivière, l'étang et la cascade)
+  const EAU_CLAIRE = DX ? '#8ce4c4' : P.emeraude, EAU_PROFONDE = DX ? '#1c9079' : P.emeraudeFonce;
   // les bêtes : les regarder
   const actionBete = async (jeu, b) => { await jeu.dire(jeu.tx(b.sorte)); };
 
@@ -4047,7 +4453,7 @@ export function construire(ctx) {
     rais: [[-23.5, -74], [-28.5, -79], [-23.5, -84], [MARCHAND.x - 1, MARCHAND.z + 1]].map(([x, z], i) => ({ x, z, haut: 10, r0: 0.35, r1: 1.1 + 0.3 * (i % 3), force: 0.075 })),
     // (l'étang : l'eau émeraude de la rivière, claire au bord, foncée au fond, où l'on voit les carpes ; 2026-10-26, « l'eau n'est
     // pas de la même couleur que l'eau de la rivière et de la cascade » : elle était d'un vert gris de boue)
-    eauCalme: { clair: P.emeraude, profond: P.emeraudeFonce, clarte: 0.4 },
+    eauCalme: { clair: EAU_CLAIRE, profond: EAU_PROFONDE, clarte: 0.4 },
     aspectSol: (x, z, h) => aspectSol(P, x, z, h),
     // (le sol en cases de 25 cm le long du canal : dehors, il reste au ras du haut de ses murs ; avec celles d'un mètre, il
     // descendait vers le lit sur un mètre, un fossé le long de chaque mur)
@@ -4055,12 +4461,15 @@ export function construire(ctx) {
     // (la grille fine du sol jusqu'aux virages des deux bouts de la gorge, et à l'ouest jusqu'au-delà du virage de l'Iwato : la
     // grosse grille, de 4 m, passait devant les colonnes, et à leur jointure le sol se fendait, au bord de l'eau)
     etendue: { x0: -720, x1: 720, z0: -720, z1: 720, pas: 4, fin: { x0: -116, x1: 40, z0: -168, z1: 126, pas: 1 } },
-    eau: { x0: -110, x1: 110, z0: -185, z1: 135, niveau: NIV, son: 'riviere', clair: P.emeraude, profond: P.emeraudeFonce, sensLignes: 1 },
+    eau: { x0: -110, x1: 110, z0: -185, z1: 135, niveau: NIV, son: 'riviere', clair: EAU_CLAIRE, profond: EAU_PROFONDE, sensLignes: 1 },
     // la rivière en bas de la gorge, le grondement de la cascade, les grenouilles kajika et les insectes la nuit, le kagura
     vent: { dir: [0.3, 0.95], force: 0.7 }, oiseaux: ['milan', 'uguisu'], ambiances: ['riviere', 'cascade', 'kajika', 'insectes', 'kagura'],
     brume: [150, 1500],
     soleil: [-0.45, 0.78, 0.44],
-    depart: { x: DEPART.x, z: DEPART.z, cap: PI },
+    // (doux, au téléphone tenu droit : d'assez haut pour voir le pied de la cascade par-dessus le chapeau, et un champ serré qui la rapproche)
+    cadre: DX ? { champ: 58, distance: 5, tangage: 0.37, haut: 1 } : null,
+    // (doux : du bout est du pont, tourné un peu vers l'ouest : du milieu, le mur de l'escalier cachait la moitié de la cascade, et le chapeau l'autre)
+    depart: DX ? { x: 7, z: DEPART.z, cap: PI + 0.18 } : { x: DEPART.x, z: DEPART.z, cap: PI },
     photos: {
       heros: { x: DEPART.x, z: DEPART.z, cap: PI, lacet: 0.25, tangage: 0.2, distance: 6.5 },
       perso: { x: -14.5, z: 62.5, cap: -PI / 2 + 0.35, lacet: -PI / 2 + 0.35 + 0.05, tangage: 0.1, distance: 3.9 },

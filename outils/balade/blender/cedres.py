@@ -26,7 +26,7 @@ def cedre(graine, n, R0, bas, k=7, haut=.86):
     return Cedre([T] + [c for c in racines(r, 5, .05, .07, .014)], E)
 A['sugi'] = cedre(4, 7, .150, .285); A['sugi2'] = cedre(11, 6, .172, .250); A['sugi3'] = cedre(23, 8, .132, .330)
 for n in A: TRI[n] = (260, 1500)
-installer(globals(), A, TRI, couleurs={n: '4f8a4a' for n in A}, loin=(44, 190), pas=(.0050, .0066))
+installer(globals(), A, TRI, couleurs={n: '4f8a4a' for n in A}, loin=(60, 360), pas=(.0050, .0066))
 def teinte(nom, v, n, k):  # (vers le bout des branches : plus loin du tronc que la moyenne à cette hauteur)
     if not nom.startswith('cime'): return np.clip((.9 - k) * 1.4, 0, 1).astype(np.float32)
     d = np.hypot(v[:, 0], v[:, 2]); e = .035 + .19 * np.clip(1 - v[:, 1], 0, .74); return np.clip((d / e - .40) / .60, 0, 1).astype(np.float32)

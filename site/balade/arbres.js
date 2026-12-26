@@ -47,10 +47,10 @@ export const pousse = (essence) => !!E[essence];
 
 /**
  * Pose un arbre de cette essence, de près et de loin (loin : le dessin de loin seulement). x, y, z : son pied ; h : sa hauteur ; large : son envergure (1 : celle de la sculpture) ; ry ; verts : les teintes de sa cime,
- * une par bouquet, tour à tour ; tronc : la couleur du bois ; sorte, graine : ce que la saison en fait.
+ * une par bouquet, tour à tour ; tronc : la couleur du bois ; sorte, graine : ce que la saison en fait. place : [x, z], où il sera posé (faux : aucun obstacle ne suit son pied).
  */
 export function arbre(THREE, a, essence, { x, y = 0, z, h, large = 1, ry = 0, verts, tronc = '#7d5c46', sorte, graine = 0.5, loin = false, place }) {
-  if (!loin) PIEDS.push([essence, ...(place ?? [x, z]), h, h * large]);
+  if (!loin && place !== false) PIEDS.push([essence, ...(place ?? [x, z]), h, h * large]);
   if (a.muet) return a;
   const S = E[essence], pin = sorte === 'conifere', o = { x, y, z, ry, s: h, sx: h * large, sz: h * large }, c2 = sombre(tronc);
   const dessin = (de) => {
@@ -74,7 +74,7 @@ const CERISIERS = ['A', 'B', 'pompon', 'A', 'B', 'pleureur', 'pompon', 'elance']
 /** arbreTouffu (modeles3d.js) : les mêmes demandes. Renvoie faux si l'essence n'est pas chargée. */
 // (o.place : [x, z], où le lieu le posera, s'il le bâtit autour de l'origine)
 function touffu(THREE, a, x0, z0, h, couleurs, o, brun) {
-  const [x, z] = o.place ?? [x0, z0];
+  const [x, z] = o.place || [x0, z0];
   const essence = o.essence ?? (o.sorte === 'houppierCerisier' ? choisir(x, z, CERISIERS) : o.sorte === 'houppierErable' ? choisir(x, z, ERABLES) : h > 11 || o.large > 1.35 ? choisir(x, z, ['rond']) : choisir(x, z, FEUILLUS));
   if (!E[essence]) return false;
   const R = essence === 'elance' ? 1 : (0.25 * (o.large ?? 1) + 0.21) / (RAYONS[essence] ?? 0.5);

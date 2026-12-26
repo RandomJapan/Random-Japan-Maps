@@ -408,6 +408,44 @@ Pas fait : aucun essai sur un vrai téléphone.
 - Itsukushima : les daims sont encore assemblés de volumes (`creerDaim`), la branche du cerisier est en boules ; le sable reste nu par endroits.
 - Himeji : les pins et les azalées viennent du code, pas de Blender.
 
+## Les arbres et les daims sculptés (26/12/2026)
+
+Validation du propriétaire sur la direction des trois lieux, et la suite : « Oui, continue avec les daims, le cerisier et les pins, tu peux aussi faire varier les types d'arbres comme les cerisiers ect dès que tu as finis tu pourra continuer à faire pareil pour les lieux suivants ».
+
+- **Dix-huit arbres** sculptés dans Blender : six cerisiers (deux vieux arbres larges, un pleureur, un jeune, un à fleurs doubles, celui de la plage d'Itsukushima), quatre pins, trois feuillus, deux érables, trois cèdres. Un tronc à racines et une cime d'une seule peau. L'essence change selon la place de l'arbre : deux voisins ne se ressemblent plus.
+- **Dans quinze lieux d'un coup** (tous sauf les Trente Bouddhas et Tottori, qui n'ont pas ces arbres) : l'atelier les dessine à la place des anciens, dans le style doux seulement. Aogashima, Udo et Yakushima n'ont que les feuillus ; leurs autres arbres ne changent pas.
+- **Les daims** d'Itsukushima, d'une seule peau : une biche à l'arrivée, un cerf debout dans la mer.
+- On ne marche pas dans les racines : l'obstacle au pied d'un arbre suit la sculpture.
+
+| Contrôle, sur ce PC seulement (RX 7900 GRE, Edge sans fenêtre) | Résultat |
+|---|---|
+| Version des visiteurs, 14 lieux (`identique.py`) | 0 pixel d'écart sur 42 vues |
+| Les 17 lieux s'ouvrent (`tous.py --dev`) | aucune erreur |
+| Coût d'une image, qualité élevée, avant = commit 8969be9 | Gokayama ×0,97 ; Takachiho ×0,89 ; Pavillon d'or ×1,01 ; Nagoro ×0,98 ; Himeji ×0,96 ; Tsubosaka ×0,95 |
+| Tout reste atteignable (Takachiho, Nagoro, Gokayama) | oui (le miroir de Takachiho : en barque, comme avant) |
+
+Pas fait : aucun essai sur un vrai téléphone ; les toits (`toits.py`), les tournées sous la pluie (`chemins.py`) et le grésillement (`gresille.py`) n'ont pas été repassés depuis les arbres.
+
+## Les lieux suivants : premières versions (26/12/2026)
+
+Même méthode que Beppu, Himeji et Itsukushima, sur le « tu pourras continuer à faire pareil pour les lieux suivants » du propriétaire : une arrivée qui montre le sujet dès la première seconde, une caméra réglée pour le téléphone droit (`lieu.cadre`), des formes sculptées dans Blender (`outils/balade/blender/<lieu>.py` → `site/balade/sculptures/<lieu>.js`), le tout en style doux seulement. Chaque lieu est relu sur images et renvoyé en retouche avant d'être montré.
+
+| Lieu | Ce qui change | Ce qui reste faible |
+|---|---|---|
+| Pavillon d'or | le pavillon et son reflet sous un grand pin, rives et cascade refaites | beaucoup de ciel, l'île de gauche un peu nue |
+| Takachiho | la cascade entière à l'arrivée, parois en colonnes de basalte, plus de mur de briques | la cascade presque cachée depuis la promenade ; sur PC, le muret du pont |
+| Aogashima | forêt sculptée autour du cratère, arbre et ombre à l'arrivée, rangées de camélias | la route grise ; escalier et belvédère 6 à 10 % plus lourds |
+| Motonosumi | arrivée sur la file des torii et la mer (plus sur le parking), rochers ronds, houle, flaques | parking vide ; piliers devant la caméra au dernier virage |
+| Trente Bouddhas | gardiens de pierre d'une seule peau, cèdres géants, escalier moussu, arrivée face à la forêt | fougères pointues ; arrivée 31 % plus lourde |
+| Udo | camphrier et dalles à l'arrivée, bancs de roche rayés, voûte de la grotte, mer turquoise | l'étal de Sumi petit à l'arrivée ; le fond de la grotte noir la nuit (déjà avant) |
+| Yakushima | cèdres millénaires d'une seule peau, forêt fermée aux troncs hauts, brume et rais, clairière de mousse, banian au port ; plus léger dans toutes les vues mesurées | goudron de la route ; un peu de ciel au portique et au pont ; scènes animées pas rejouées |
+
+**L'étal de Sumi.** Quand le départ d'un lieu bouge, l'étal doit rester visible dès l'arrivée (règle du propriétaire du 20/11). Il a donc bougé en style doux à Motonosumi (à la place d'un banc), aux Trente Bouddhas et à Udo ; il n'a pas bougé ailleurs.
+
+**La neige en hiver.** Sur les rochers et les branches sculptés, elle suivait chaque triangle et faisait des éclats de papier. Dans le style doux, elle suit maintenant la forme lissée (`styles.js`, `ns`). Regardé à Motonosumi, Udo et Takachiho ; visiteurs à 0 pixel d'écart à Udo et Himeji.
+
+Contrôles faits lieu par lieu, sur ce PC : version des visiteurs à 0 pixel d'écart, toutes les actions atteignables. **Pas encore faits : la fluidité, les secrets joués du début à la fin, un vrai téléphone.**
+
 ## Journal
 
 - 25/12/2026 : la V4 est finie sur la branche locale `balade-v4`, contrôlée sur ce PC, dans le style doux seulement. Rien en ligne, rien envoyé.
@@ -422,3 +460,7 @@ Pas fait : aucun essai sur un vrai téléphone.
 - Prochaine étape, proposée et pas encore validée : Beppu (la planche V4 le montre), avec son propre cadrage ; puis Himeji et Itsukushima.
 - 26/12/2026 : Beppu, Himeji et Itsukushima ont leur première version, l'ogre rouge est validé par le propriétaire, les cerisiers de Himeji sont sculptés dans Blender. En local seulement, rien en ligne.
 - Prochaine étape : l'avis du propriétaire sur les premières images, puis les détails (daims, camphriers, pins, cerisier d'Itsukushima dans Blender) et l'essai sur téléphone.
+- 26/12/2026 : la direction des trois lieux est validée par le propriétaire ; les daims et dix-huit arbres sont sculptés dans Blender et plantés dans quinze lieux (commit local f96bb1e). Rien en ligne.
+- Prochaine étape : la même méthode pour les lieux suivants, trois à la fois ; d'abord Aogashima, Takachiho et le Pavillon d'or.
+- 26/12/2026 : premières versions du Pavillon d'or, de Takachiho, d'Aogashima, de Motonosumi, des Trente Bouddhas et d'Udo ; planches avant / maintenant envoyées au propriétaire, son avis attendu. Yakushima, Tottori et Tsubosaka en cours. En local seulement, rien en ligne.
+- Prochaine étape : finir ces trois lieux, puis Iiyama, Dōgo, Isaniwa et Nagoro ; ensuite la fluidité, les secrets et l'essai sur téléphone.

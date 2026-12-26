@@ -12,6 +12,7 @@
 //  Le lieu déclare : talents: [{ id: 'kon' (le compagnon, donc le talent : un seul endroit par compagnon et par lieu), x, z, ry }], et dans
 //  ses infos role.talents: ['kon', …] (pour le carnet, qui ne bâtit pas les lieux).
 // ================================================================
+import { arbresSculptes } from '../modeles3d.js';
 import { lireRole, noterRole } from './role.js';
 
 const PI = Math.PI;
@@ -101,9 +102,14 @@ const BATIR = {
     for (const [x, z, r] of [[0.36, -0.16, 0.05], [-0.34, 0.14, 0.04], [0.1, 0.36, 0.035]]) a.boule(r, '#9a9288', { x, z, y: r * 0.5, sy: 0.7, trait: false }, 0);
     for (const [x, z, h] of [[-0.12, 0.26, 0.2], [-0.04, 0.3, 0.14]]) a.cone(0.035, h, 5, '#6a9a4a', { x, z, y: 0.03 + h / 2, trait: false });
   },
-  arbre(a) {
-    a.boite(0.84, 0.4, 0.84, '#8a6a48', { y: 0.2 }).boite(0.92, 0.07, 0.92, '#7a5a3c', { y: 0.4 }).boite(0.7, 0.03, 0.7, '#5a4030', { y: 0.445, trait: false })
-      .cylindre(0.065, 0.095, 1.25, 7, '#6a4a30', { y: 1.05 })
+  arbre(a, THREE, doux) {
+    a.boite(0.84, 0.4, 0.84, '#8a6a48', { y: 0.2 }).boite(0.92, 0.07, 0.92, '#7a5a3c', { y: 0.4 }).boite(0.7, 0.03, 0.7, '#5a4030', { y: 0.445, trait: false });
+    // (la V4 : un vrai mandarinier, sculpté d'une seule peau, ses fruits à demi dans le feuillage ; là où le lieu n'a pas chargé cette essence, l'ancien)
+    if (doux && arbresSculptes()?.touffu(THREE, a, 0, 0, 1.95, ['#4a8a4a', '#57994f', '#427f44'], { y: 0.42, essence: 'ovale', ry: 0, sorte: 'persistant', place: false }, '#6a4a30')) {
+      for (const [x, y, z] of [[0.04, 1.38, 0.86], [-0.31, 1.6, -0.77], [0.68, 1.85, -0.1], [-0.77, 1.42, 0.18], [-0.31, 2.02, 0.46], [0.45, 1.29, -0.59], [0.66, 1.46, 0.47], [-0.45, 1.94, -0.18], [0.17, 1.88, -0.52], [0.34, 1.98, 0.52], [-0.32, 1.42, 0.48]]) a.boule(0.078, '#f29a2e', { x, y, z, trait: false });
+      return;
+    }
+    a.cylindre(0.065, 0.095, 1.25, 7, '#6a4a30', { y: 1.05 })
       .boule(0.62, '#4a8a4a', { y: 1.95, sy: 0.82, nuance: 0.04 }).boule(0.4, '#57994f', { x: 0.36, y: 1.75, z: 0.2, sy: 0.85 }).boule(0.38, '#427f44', { x: -0.38, y: 1.8, z: -0.12, sy: 0.85 });
     for (const [x, y, z] of [[0.3, 1.62, 0.5], [-0.42, 1.66, 0.36], [0.62, 1.86, -0.05], [-0.1, 1.5, -0.5], [0.05, 2.02, 0.6], [-0.62, 1.95, -0.1], [0.4, 2.2, 0.3]]) a.boule(0.075, '#f29a2e', { x, y, z, trait: false });
   },

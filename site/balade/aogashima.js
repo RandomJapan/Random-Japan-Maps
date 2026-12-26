@@ -18,9 +18,13 @@ import { panneau, trepied, PAPIER_PANNEAU } from './decor.js';
 import { MATIERES as M } from './textures.js';
 import { secretTrouve } from './tresors.js';
 
-// Ses arbres, sculptés dans Blender (le style doux ; arbres.js). Un raté du réseau : ceux de l'atelier.
+// Ses arbres, et ce qui pousse au bord de la route (la lave moussue, la fougère nid d'oiseau, l'ashitaba), sculptés dans Blender (le style doux ; arbres.js, sculptures.js).
+// null : le style à l'encre, ou un raté du réseau ; le lieu se passe alors de ces plantes.
+let SCULPTURES = null;
 export async function preparer() {
-  await (await import('./arbres.js')).planter(import('./sculptures/feuillus.js'));
+  const arbres = import('./arbres.js').then(({ planter }) => planter(import('./sculptures/feuillus.js')));
+  const [{ lireSculpture, poserSculpture }, ile] = await Promise.all([import('./sculptures.js'), import('./sculptures/aogashima.js'), arbres]);
+  SCULPTURES = { poser: poserSculpture, ile: lireSculpture(ile.default) };
 }
 
 const MER = -40;
@@ -35,6 +39,16 @@ const MARMITE = { x: -30.6, z: 17 };
 const CAMPING = { x0: -9, x1: 15, z0: 37, z1: 51 };
 const TUNNEL = { a: -0.92 };
 const PALMERAIE = { x0: -46, x1: -38.5, z0: -22, z1: -11 }; // le champ de palmiers (les « roebelenii » de l'île)
+// (le style doux, V4) les rangs de camélias du petit volcan : tant qui vont jusqu'en haut, autant qui s'arrêtent à mi-pente
+const RANGS = 16;
+// les arbres sculptés qui cadrent les vues : [x, z, hauteur, largeur, essence, tour]
+const ARBRES_DOUX = [[-35.0, -28.85, 8.2, 1.1, 'penche', 2.6], [-39.35, -22.75, 8.4, 1.1, 'penche', 0.6]];
+// les massifs des premiers pas : [forme, x, z, taille, tour, enfoncé de]
+const PIED_ESCALIER = [['lave2', 31.7, -57.5, 1.1, 2.0, 0.1], ['lave2', 23.4, -57.6, 1.05, 0.7, 0.12], ['otani', 21.6, -57.2, 0.95, 1.2], ['otani', 24.6, -56.0, 0.8, 2.2], ['ashitaba', 22.8, -55.8, 0.7, 0.4], ['otani', 19.6, -58.2, 1.0, 0.6], ['lave', 18.0, -57.6, 0.8, 1.9, 0.1], ['ashitaba', 20.3, -56.4, 0.75, 2.5], ['otani', 23.9, -59.3, 0.72, 0.3], ['ashitaba', 22.2, -60.0, 0.7, 1.4], ['otani', 25.3, -57.7, 0.6, 2.0]];
+const MASSIFS = [
+  ['ashitaba', -36.33, -29.37, 0.62, 1.0], ['otani', -34.0, -27.6, 0.8, 1.0], ['lave', -33.85, -26.0, 0.75, 2.4, 0.06], ['otani', -34.0, -30.15, 1.1, 2.0], ['ashitaba', -32.7, -24.2, 0.9, 2.0], ['lave2', -30.5, -25.2, 1.25, 0.6, 0.1], ['otani', -30.8, -22.7, 1.05, 2.2], ['ashitaba', -28.4, -22.6, 0.85, 1.4],
+  ['lave', -27.9, -20.4, 0.95, 1.2, 0.08], ['otani', -30.1, -20.2, 0.95, 0.9], ['otani', -30.2, -29.2, 1.0, 0.2],
+];
 const CAMION = { x: -38.5, z: 16.6 }; // le petit camion (kei) garé à côté du sauna
 const MIROIR = { x: -28.4, z: -12.6 }; // le miroir de virage, au carrefour du chemin de l'escalier
 // sur la crête, à l'ouest du haut de l'escalier (un coin d'herbe vide, 2026-10-23) : un abri de bois (azumaya) face à
@@ -280,7 +294,7 @@ export const infos = {
 
 export function construire(ctx) {
   const { THREE, atelier, P, peinture } = ctx;
-  const PI = Math.PI;
+  const PI = Math.PI, DX = !!ctx.perso?.doux; // (DX : le style doux ; la nouvelle composition du lieu, V4, 2026-12-26)
   const objets = [];
   const monde = creerMonde({ terrain, cadre: dansLeCadre, profond: null, pente: 0.85 });
   const poser = (fin, x, z, o = {}) => objets.push({ fin, x, z, y: o.y ?? terrain(x, z), ry: o.ry || 0, ombre: o.ombre !== false });
@@ -665,7 +679,7 @@ export function construire(ctx) {
     }
     for (const [x, z] of EVENTS) {
       for (let k = 0; k < 5; k++) a.rocher(x + Math.sin(k * 2.4) * 0.7, terrain(x, z) + 0.05, z + Math.cos(k * 2.4) * 0.7, 0.18 + hasard(x + k, z) * 0.12, k % 2 ? P.terreClaire : P.paroi);
-      vapeurs.push({ x, z, n: 14, haut: 3.8, large: 0.8, taille: 1.3 });
+      vapeurs.push(DX ? { x, z, n: 16, haut: 6.5, large: 1.1, taille: 1.9 } : { x, z, n: 14, haut: 3.8, large: 0.8, taille: 1.3 }); // (le style doux : des panaches plus hauts, on les voit de la route)
     }
     poser(a.fin(0, peinture), 0, 0, { y: 0 });
     monde.cercle(HINGYA.x, HINGYA.z, HINGYA.r + 0.35);
@@ -1300,7 +1314,7 @@ export function construire(ctx) {
   const VERTS = [P.jungle, P.jungleFonce, P.feuillage, P.pin];
   // les buissons [x, z, rayon] : ils arrêtent (on entrait dedans, 2026-10-22), sauf sur un chemin ou la ronde d'un
   // passant ; leurs cercles sont posés avec les gens (voir plus bas)
-  const buissons = [];
+  const buissons = [], fougeres = []; // (fougeres : où le style doux plante ses fougères nid d'oiseau)
   // les bosquets du fond du cratère, en quatre morceaux (la caméra ne dessine que ceux qu'elle voit)
   {
     const quarts = [atelier(), atelier(), atelier(), atelier()];
@@ -1352,6 +1366,7 @@ export function construire(ctx) {
         a.rocher(x, y + 0.05, z, 0.22 + hasard(k, 8.8) * 0.16, P.paroi).boule(0.16, P.jungleFonce, { x, y: y + 0.22, z, sy: 0.4, trait: false, sorte: 'herbe' }, 0);
         continue;
       }
+      if (DX && SCULPTURES) { fougeres.push([x, z]); continue; }
       for (let f = 0; f < 7; f++) {
         const b = (f / 7) * 2 * PI + hasard(k, f);
         a.cone(0.16, 1.0, 4, f % 2 ? P.fougere : P.jungle, { x: x + Math.sin(b) * 0.38, y: y + 0.42, z: z + Math.cos(b) * 0.38, rx: Math.cos(b) * 1.05, rz: -Math.sin(b) * 1.05, sz: 0.35, trait: false, sorte: 'persistant' });
@@ -1380,7 +1395,9 @@ export function construire(ctx) {
       if (Math.hypot(x - T_X, z - T_Z) < 13 || Math.hypot(x - MIROIR.x, z - MIROIR.z) < 1.5) continue;
       if (Math.hypot(x - TRESOR.x, z - TRESOR.z) < 4 || Math.hypot(x - MARCHAND.x, z - MARCHAND.z) < MARCHAND.clairiere) continue;
       const y = terrain(x, z);
+      if (DX && Math.hypot(x - MARUYAMA.x, z - MARUYAMA.z) < MARUYAMA.r) { for (let k = tire() < 0.6 ? 7 : 1; k > 0; k--) tire(); n++; continue; } // (les rangs de camélias ; autant de tirages, le reste ne bouge pas)
       if (tire() < 0.6) {
+        if (DX && SCULPTURES) { for (let k = 0; k < 7; k++) tire(); fougeres.push([x, z]); n++; continue; } // (sculptée, d'un seul tenant : bordDeRoute)
         // une fougère : des frondes en rosette, penchées vers l'extérieur
         for (let k = 0; k < 7; k++) {
           const b = (k / 7) * 2 * PI + tire();
@@ -1410,6 +1427,7 @@ export function construire(ctx) {
       // pas d'arbres sur le plateau du nord (de l'herbe, et la vue)
       if (!surLaParoi && ta > PLATEAU[0] - 0.1 && ta < PLATEAU[1] + 0.1 && rr < r1 + PAROI + largeurCrete(ta) + 6) continue;
       const r = 1.8 + tire() * 1.8;
+      if (DX && surLaParoi) { tire(); continue; } // (la forêt de la paroi a sa forme à elle, plus bas : couvert)
       (surLaParoi ? paroi : flancs).houppe(r, VERTS[Math.floor(tire() * VERTS.length)], { x, y: y + r * 0.25, z, sy: 0.8, sorte: 'persistant' }, 1);
       // au pied de la paroi, on marche jusqu'à eux : ils arrêtent aussi (leur largeur au ras du sol)
       if (surLaParoi) buissons.push([x, z, r * 0.95]);
@@ -1435,6 +1453,7 @@ export function construire(ctx) {
         if (Math.hypot(x - SOMMET.x, z - SOMMET.z) < 4 || Math.hypot(x - TRESOR.x, z - TRESOR.z) < 4) continue;
       }
       const r = 0.55 + tire() * 0.45;
+      if (DX && !sommet) { tire(); continue; } // (à leur place, les rangs de camélias : rangsDeCamelias)
       a.buisson(x, terrain(x, z) + 0.25, z, r, tire() < 0.5 ? P.jungleFonce : P.jungle, { touffu: true });
       buissons.push([x, z, r]);
     }
@@ -1562,6 +1581,219 @@ export function construire(ctx) {
   const lignes = [ROUTE, ...CHEMINS, MARCHES, ...passants.filter((p) => p.ronde).map((p) => [...p.ronde, p.ronde[0]])];
   for (const [x, z, r] of buissons) {
     if (lignes.every((l) => surLaLigne(l, x, z).d > r + 1.4)) monde.cercle(x, z, r + 0.15);
+  }
+  // ce que d'autres fichiers posent ensuite (Sumi, le sumo, les talents) et ce qui doit rester dégagé : [x, z, rayon]
+  const RESERVES = [[-43.4, -26, 3.2], [-24.5, -4.25, 3.6], [25, -41, 1.6], [-42, 16.5, 1.6], [-35, -43, 1.6], [HINGYA.x, HINGYA.z, HINGYA.r + 0.9], [MARMITE.x, MARMITE.z, 3.4], [TRESOR.x, TRESOR.z, 4]];
+  const devantPanneau = (x, z, m) => Object.values(PANNEAUX).some((p) => { const l = Math.hypot(p.vx - p.x, p.vz - p.z); return Math.hypot(x - p.x - ((p.vx - p.x) / l) * 1.1, z - p.z - ((p.vz - p.z) / l) * 1.1) < 1.5 + m; });
+  if (DX) { rangsDeCamelias(); couvert(); if (SCULPTURES) bordDeRoute(); }
+
+  // ---------------------------------------------------------------- La nouvelle composition (le style doux, V4, 2026-12-26)
+  /** Loin de ce qui se marche, se lit ou s'actionne : la route, les chemins, les rondes, tout ce qui est déjà posé, et ce que d'autres fichiers posent ensuite (Sumi, le sumo, les talents). */
+  function libreDe(x, z, m) {
+    if (surLaLigne(ROUTE, x, z).d < 2.25 + m || CHEMINS.some((l) => surLaLigne(l, x, z).d < 1.25 + m) || lignes.slice(1 + CHEMINS.length).some((l) => surLaLigne(l, x, z).d < 0.6 + m)) return false;
+    if (RESERVES.some(([cx, cz, r]) => Math.hypot(x - cx, z - cz) < r + m)) return false;
+    // (devant un panneau, on se tient pour le lire)
+    if (devantPanneau(x, z, m)) return false;
+    if ((x > PALMERAIE.x0 - 0.6 - m && x < PALMERAIE.x1 + 0.6 + m && z > PALMERAIE.z0 - 0.6 - m && z < PALMERAIE.z1 + 0.6 + m) || (x > SAUNA.x - 6 && x < SAUNA.x + 6 && z > SAUNA.z - 6.5 && z < SAUNA.z + 9.5)) return false;
+    return monde.cercles.every(([cx, cz, cr]) => Math.hypot(x - cx, z - cz) > cr + 0.2 + m) && monde.murs.every(([x0, z0, x1, z1, mr]) => surLaLigne([[x0, z0], [x1, z1]], x, z).d > mr + 0.2 + m);
+  }
+  /**
+   * Maruyama et ses rangs de camélias : les rayures du petit volcan sont des rangées de tsubaki, plantées de haut en bas dans les années 1975-1985 pour leur huile. Chaque rang est une seule peau
+   * bosselée, taillée ronde, qui suit la pente ; il s'arrête au sentier et aux rondes. Un rang sur deux seulement va jusqu'en haut (en montant, ils se rejoindraient).
+   */
+  function rangsDeCamelias() {
+    const m = MARUYAMA, a = atelier();
+    for (let i = 0; i < 2 * RANGS; i++) {
+      const A = ((i + 0.5) / (2 * RANGS)) * 2 * PI - PI, sn = Math.sin(A), cs = Math.cos(A), suite = [];
+      const passe = (d) => {
+        const x = m.x + sn * d, z = m.z + cs * d;
+        for (let k = 0; k < 2; k++) { const u = ((A + PI - 0.6) / (2 * PI) + k) / 1.6; if (u <= 1.02 && Math.abs(d - (m.r - 2.5 - u * (m.r - m.cratere - 3.3))) < 1.75) return false; }
+        return Math.hypot(x - SOMMET.x, z - SOMMET.z) > 3.2 && libreDe(x, z, 0.72);
+      };
+      for (let d = i % 2 ? 14.5 : 6.6; d <= 24; d += 0.3) { if (!passe(d)) { suite.push(null); continue; } const q = suite[suite.length - 1]; if (q) q[1] = d; else suite.push([d, d]); }
+      for (const q of suite) {
+        if (!q || q[1] - q[0] < 1.5) continue;
+        rang(a, A, q[0], q[1], i);
+        monde.mur(m.x + sn * (q[0] + 0.55), m.z + cs * (q[0] + 0.55), m.x + sn * (q[1] - 0.55), m.z + cs * (q[1] - 0.55), 0.92);
+      }
+    }
+    poser(a.fin(0, peinture), 0, 0, { y: 0 });
+  }
+  /** Un rang : un boudin posé sur la pente, de la distance d0 à d1 du milieu du volcan ; ses bosses sont ses buissons. */
+  function rang(a, A, d0, d1, g) {
+    if (a.muet) return;
+    const m = MARUYAMA, sn = Math.sin(A), cs = Math.cos(A);
+    /** Le point du rang à la distance d, à l'angle q de sa coupe (0 : un côté, PI / 2 : le dessus). */
+    const coupe = (d) => {
+        const bout = Math.min(1, Math.sqrt(Math.min(d - d0, d1 - d) / 0.8 + 0.04)), v = d / 1.55 + g * 0.37, b = Math.abs(Math.sin(v * PI)), w = (0.56 + 0.24 * b + 0.10 * hasard(Math.floor(v), g)) * bout, h = (0.80 + 0.34 * b + 0.22 * hasard(g, Math.floor(v))) * bout;
+        const e = 0.12 * Math.sin(d * 0.7 + g * 2), x = m.x + sn * d + cs * e, z = m.z + cs * d - sn * e, y = terrain(x, z);
+        return (q) => [x + cs * w * Math.cos(q), y + h * Math.sin(q), z - sn * w * Math.cos(q)];
+    };
+    const peau = (pas, tour) => {
+      const n = Math.max(3, Math.round((d1 - d0) / pas)), M2 = tour.length, P0 = [], pos = [];
+      for (let k = 0; k <= n; k++) P0.push(tour.map(coupe(d0 + ((d1 - d0) * k) / n)));
+      for (let k = 0; k < n; k++) for (let j = 0; j + 1 < M2; j++) { const [q1, q2, q3, q4] = [P0[k][j], P0[k][j + 1], P0[k + 1][j], P0[k + 1][j + 1]]; pos.push(...q1, ...q4, ...q3, ...q1, ...q2, ...q4); }
+      for (const [k, s] of [[0, 1], [n, -1]]) for (let j = 1; j + 1 < M2; j++) pos.push(...P0[k][0], ...P0[k][s > 0 ? j + 1 : j], ...P0[k][s > 0 ? j : j + 1]);
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      return geo;
+    };
+    const t = hasard(g, 3.7), c0 = t < 0.5 ? '#2c6b3a' : '#2a6238', c1 = t < 0.3 ? '#4f9a47' : t < 0.7 ? '#458c44' : '#5aa34b';
+    const o = { trait: false, nuance: 0.05, sorte: 'persistant', graine: 0.55 + 0.4 * t, parSommet: (x, y, z) => [c0, c1, Math.min(1, Math.max(0, (y - terrain(x, z)) / 0.95))] };
+    // (pas de fleurs rouges posées dessus : le bord du feuillage est découpé en feuilles, et vues de profil elles flottaient à côté)
+    a.niveau(3, () => a.piece(peau(0.52, [-0.3, 0.42, 1.05, 1.57, 2.09, 2.72, 3.44]), c0, o)).niveau(4, () => a.piece(peau(1.5, [-0.3, 0.75, 1.57, 2.39, 3.44]), c0, o));
+  }
+  /** La forêt de la paroi : deux nappes de cimes sculptées dans Blender sur la pente (une quinzaine de cimes d'une seule peau), reprises en miroir, tournées, de toutes les tailles, du pied à la crête ; un bosquet, pour les vides et les bords. */
+  function couvert() {
+    if (!SCULPTURES) return;
+    const N = 8, parts = Array.from({ length: N }, () => atelier()), posees = [], pied = new Float32Array(300).fill(Infinity), bin = (t) => Math.min(299, Math.floor(((t + PI) / (2 * PI)) * 300));
+    const TONS = [['#2c6d3c', '#62ab4b'], ['#337840', '#74b850'], ['#28643a', '#4f9c48'], ['#3a8043', '#86c254'], ['#2f7440', '#58a24c']];
+    const { ile } = SCULPTURES, formes = ['nappe', 'nappe2', 'bosquet'].flatMap((n) => [[ile[n], ile['loin_' + n]], [enMiroir(ile[n]), enMiroir(ile['loin_' + n])]]);
+    /** Une nappe de cimes, large de 2,4 s, posée sur la pente à l'angle t, à la part u de la paroi ; elle ne se pose pas si un seul de ses points gêne (les marches, un chemin, le tunnel, la vue du plateau). */
+    const nappe = (t, u, s, g, serre = 0.8) => {
+      const rr = rayonPied(t) + PAROI * u, x = rr * Math.sin(t), z = -rr * Math.cos(t), aval = rr < rayonMarches(t), talus = aval && serre < 0.7, y = terrain(x, z) - (talus ? 0.22 : 0.04) * s, h = hasard(g, 1.3), h2 = hasard(2.7, g);
+      if (posees.some(([px, py, pz, ps]) => Math.hypot(px - x, py - y, pz - z) < serre * (s + ps))) return;
+      const q = Math.sqrt(hauteurCrete(t) / (PAROI * (1 - PIED / 2)) / 1.5), ry = -t + (h - 0.5) * 0.5, sx = s * (0.92 + 0.22 * h2), sy = s * q * (talus ? 0.72 : 1), sz = s / q, c = Math.cos(ry), sn = Math.sin(ry), [pres, loin] = formes[s < 2.7 ? 4 + (Math.floor(h2 * 97) % 2) : Math.floor(h2 * 97) % 4];
+      const nord = t > PLATEAU[0] - 0.25 && t < PLATEAU[1] + 0.25, voisins = monde.cercles.filter(([cx, cz, cr]) => cr !== 0.41 && Math.hypot(cx - x, cz - z) < cr + 1.6 * s), S = pres.sommets;
+      for (let i = 0; i < S.length; i += 24) {
+        const ax = S[i] * sx, az = S[i + 2] * sz, vx = x + ax * c + az * sn, vz = z - ax * sn + az * c, vy = y + S[i + 1] * sy, [lx, d] = versTunnel(vx, vz), al = Math.abs(lx);
+        if (al < 9.6 && d > -7 && d < 20 && (d < 1 || (al < 3.8 && vy < T_Y + 6.8))) return;
+        const sol = terrain(vx, vz);
+        if (vy < sol - 0.1) continue;
+        const e = surLaLigne(MARCHES, vx, vz), a = angle(vx, vz), r = Math.hypot(vx, vz);
+        if (e.d < 1.75 || (aval && e.d < 5 && vy > e.h + 0.3 + 0.3 * (e.d - 1.75))) return; // (rien au-dessus des marches, rien qui les cache d'en bas)
+        if (nord && vy > hauteurCrete(a) - (s < 2 ? 0.05 : 1.0)) return;
+        if (vy - sol > 2.4) continue;
+        if (r < rayonPied(a) - 2.5) return; // (contre la paroi, pas au milieu du pré)
+        if (devantPanneau(vx, vz, 0.4) || RESERVES.some(([cx, cz, cr]) => Math.hypot(vx - cx, vz - cz) < cr + 0.4) || Math.hypot(vx - (BAS[0] - 4.2), vz - (BAS[1] + 2.2)) < 2 || voisins.some(([cx, cz, cr]) => Math.hypot(cx - vx, cz - vz) < cr + 0.1) || (r < rayonPied(a) + 3 && lignes.some((l) => l !== MARCHES && surLaLigne(l, vx, vz).d < 2.4))) return;
+      }
+      // (le bord de ses feuilles, à hauteur de voyageur : c'est là qu'on s'arrête)
+      if (rr < rayonPied(t) + 3 + 1.4 * s) for (let i = 0; i < S.length; i += 3) {
+        const ax = S[i] * sx, az = S[i + 2] * sz, vx = x + ax * c + az * sn, vz = z - ax * sn + az * c, r = Math.hypot(vx, vz), a = angle(vx, vz), k = bin(a);
+        const auPas = Math.hypot(vx - BAS[0], vz - BAS[1]) < 9;
+        if ((r >= pied[k] && !auPas) || r > rayonPied(a) + 6) continue;
+        const e = y + S[i + 1] * sy - terrain(vx, vz);
+        // (autour des premières marches, on vient aussi de côté : chaque bosquet a son tour)
+        if (auPas && e > -0.05 && e < 1.7 && lignes.every((l) => surLaLigne(l, vx, vz).d > 1.55) && monde.cercles.every(([cx, cz, cr]) => cr !== 0.41 || Math.hypot(cx - vx, cz - vz) > 0.55)) monde.cercle(vx, vz, 0.41);
+        if (r >= pied[k]) continue;
+        if (e > -0.05 && e < 1.7) pied[k] = r;
+      }
+      posees.push([x, y, z, s]);
+      const a = parts[Math.floor(((t + PI) / (2 * PI)) * N + 0.5) % N]; // (le tunnel au milieu de son morceau : à l'arrivée, un seul est dessiné en détail)
+      if (a.muet) return;
+      const [c0, c1] = TONS[Math.floor(h * 5)], o = { x, y, z, ry, sx, sy, sz, sorte: 'persistant', graine: 0.55 + 0.4 * h2 };
+      const deTresPres = s < 2.7; // (un bosquet : sa version légère suffit à onze mètres)
+      a.niveau(deTresPres ? 1 : 3, () => SCULPTURES.poser(THREE, a, pres, c0, c1, o)).niveau(deTresPres ? 2 : 4, () => SCULPTURES.poser(THREE, a, loin, c0, c1, o));
+    };
+    // les grandes d'abord, en trois rangs décalés (celles d'en haut dépassent la crête, plus ou moins) ; puis, dans les vides, de plus en plus petites, jusqu'au bord de l'escalier et du tunnel
+    let g = 0;
+    for (const [nb, rangs, s0, s1] of [[33, [0.2, 0.53, 0.88], 5.6, 7.4], [70, [0.12, 0.36, 0.6, 0.8, 0.94], 3.4, 4.6], [150, [0.08, 0.22, 0.36, 0.5, 0.64, 0.78, 0.9], 2.0, 2.69]])
+      rangs.forEach((u, k) => { for (let i = 0; i < nb; i++) { g++; const t = ((i + (k % 2) / 2 + 0.5 * (hasard(i, k * 3.1 + nb) - 0.5)) / nb) * 2 * PI - PI; nappe(Math.max(-PI, Math.min(PI - 1e-6, t)), u + 0.09 * (hasard(k * 1.7 + nb, i) - 0.5), s0 + (s1 - s0) * hasard(i * 1.3, k + nb), g); } });
+    // la paroi de l'escalier, sous les yeux de qui monte : des petites, serrées, des deux côtés, et sous le bord du plateau
+    for (let i = 0; i < 46; i++) for (const [k, e] of [2.9, 4.2, 5.8, 7.4, -3.5, -4.2, -5.1, -6.3].entries()) {
+      g++;
+      const t = ESCALIER.a1 - 0.05 + ((i + (k % 2) / 2 + 0.4 * (hasard(i, k + 61) - 0.5)) / 46) * (ESCALIER.a0 + 0.09 - ESCALIER.a1);
+      nappe(t, (rayonMarches(t) + e * 1.12 - rayonPied(t)) / PAROI, Math.abs(e) < 4.5 && e !== 4.2 ? 0.75 + 0.4 * hasard(i, k + 5) : 1.2 + 0.8 * hasard(k, i + 5), g, 0.62);
+    }
+    for (let k = 0; k < 9; k++) for (let i = 0; i < 40; i++) { g++; nappe(-0.32 + ((i + 0.7 * hasard(i, k + 81)) / 40) * 1.04, 0.07 + k * 0.1 + 0.05 * hasard(k + 81, i), 1.5 + 0.8 * hasard(i, k + 91), g, 0.6); }
+    // au-dessus des premières marches, où les grandes n'ont pas la place
+    for (let k = 0; k < 7; k++) for (let i = 0; i < 14; i++) { g++; nappe(0.40 + ((i + 0.7 * hasard(i, k + 41)) / 14) * 0.36, 0.10 + k * 0.075 + 0.03 * hasard(k + 41, i), 1.1 + 0.8 * hasard(i, k + 51), g, 0.5); }
+    for (let i = 0; i < 90; i++) { g++; nappe(PLATEAU[0] - 0.2 + ((i + 0.6 * hasard(i, 71)) / 90) * (PLATEAU[1] - PLATEAU[0] + 0.4), 0.90 + 0.09 * hasard(71, i), 1.0 + 0.7 * hasard(i, 72), g, 0.55); }
+    // leur pied : on marche jusqu'aux premières feuilles
+    const bord = (k) => { const t = ((k + 0.5) / 300) * 2 * PI - PI, r = pied[(k + 300) % 300] + 0.32; return r < 1e3 ? [r * Math.sin(t), -r * Math.cos(t)] : null; };
+    for (let k = 0; k < 300; k++) {
+      const p = bord(k), n = [1, 2, 3].find((j) => bord(k + j)), q = n && bord(k + n);
+      if (!p) continue;
+      if (q && [p, q, [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]].every(([x, z]) => lignes.every((l) => surLaLigne(l, x, z).d > 1.62))) monde.mur(p[0], p[1], q[0], q[1], 0.45);
+      else if (lignes.every((l) => surLaLigne(l, ...p).d > 1.62)) monde.cercle(p[0], p[1], 0.45);
+    }
+    for (const a of parts) poser(a.fin(0, peinture), 0, 0, { y: 0, ombre: false });
+  }
+  /** Le rayon de l'escalier à l'angle t (il monte d'est en ouest, à travers la paroi) ; au-delà de ses bouts, celui du bout. */
+  function rayonMarches(t) {
+    for (let k = 0; k + 1 < VOLEE.length; k++) {
+      const a0 = angle(VOLEE[k][0], VOLEE[k][1]), a1 = angle(VOLEE[k + 1][0], VOLEE[k + 1][1]);
+      if (t <= a0 && t >= a1) { const f = (a0 - t) / (a0 - a1 || 1); return Math.hypot(VOLEE[k][0] + (VOLEE[k + 1][0] - VOLEE[k][0]) * f, VOLEE[k][1] + (VOLEE[k + 1][1] - VOLEE[k][1]) * f); }
+    }
+    return t > ESCALIER.a0 ? Math.hypot(BAS[0], BAS[1]) : Math.hypot(HAUT[0], HAUT[1]);
+  }
+  /** Une forme sculptée, vue dans un miroir (les triangles retournés pour regarder toujours dehors). */
+  function enMiroir({ sommets, index, creux, ton }) {
+    return { sommets: sommets.map((v, i) => (i % 3 ? v : -v)), index: index.map((v, i) => index[i % 3 === 1 ? i + 1 : i % 3 === 2 ? i - 1 : i]), creux, ton };
+  }
+  /** Le bord de la route et du chemin de l'escalier : la jungle du cratère, en massifs (la fougère nid d'oiseau, l'ashitaba, la lave moussue, les hautes herbes) coupés de passages ; un arbre penché ouvre l'image. */
+  function bordDeRoute() {
+    const parts = new Map(), part = (x, z) => { const c = Math.hypot(x, z) > rayonPied(angle(x, z)) - 1 ? `marches${x > 14 ? 0 : 1}` : `${Math.floor((x + 62) / 34)},${Math.floor((z + 60) / 34)}`; if (!parts.has(c)) parts.set(c, atelier()); return parts.get(c); };
+    const TONS = { lave: ['#8d867f', '#78ab48'], lave2: ['#857f7a', '#82b24c'], otani: ['#2f7f36', '#a6dc55'], ashitaba: ['#3c8a3a', '#a9cf4a'] };
+    /** Une forme sculptée, posée dans l'herbe : large de 2 s environ. */
+    const plante = (nom, x, z, s, ry = hasard(x, z) * 6.28, creux = 0, cercle = true, detail = 3) => {
+      const a = part(x, z), y = terrain(x, z) - creux, o = { x, y, z, ry, s, sorte: nom.startsWith('lave') ? undefined : 'persistant', graine: 0.55 + 0.4 * hasard(z, x) }, [c0, c1] = TONS[nom];
+      if (!a.muet) a.niveau(detail, () => SCULPTURES.poser(THREE, a, SCULPTURES.ile[nom], c0, c1, o)).niveau(detail === 1 ? 2 : 4, () => SCULPTURES.poser(THREE, a, SCULPTURES.ile['loin_' + nom], c0, c1, o));
+      if (cercle) monde.cercle(x, z, s * (nom === 'otani' ? 1.06 : 0.98));
+    };
+    /** Une touffe de hautes herbes (le susuki de Hachijō, qui tient dans le vent) : n lames arquées, plus claires vers la pointe. */
+    const lames = (x, z, h, n, large = 1.5, c0 = '#4f9a38', c1 = '#b9e06a') => {
+      const a = part(x, z), y = terrain(x, z) - 0.03, pos = [], t0 = hasard(x, z) * 6.28;
+      if (a.muet) return;
+      for (let i = 0; i < n; i++) {
+        const an = t0 + i * 2.399, e = 0.04 + 0.26 * Math.sqrt(hasard(i, x)), hh = h * (0.7 + 0.5 * hasard(x + i, z)), p = hh * (0.3 + 0.45 * hasard(z, i)), l = (0.024 + 0.013 * hasard(i, z)) * large, cx = Math.sin(an), cz = Math.cos(an), bx = x + cx * e, bz = z + cz * e, ex = cz * l, ez = -cx * l;
+        const A = [bx - ex * 1.2, y, bz - ez * 1.2], B = [bx + ex * 1.2, y, bz + ez * 1.2], C = [bx + cx * p * 0.35 - ex, y + hh * 0.62, bz + cz * p * 0.35 - ez], D = [bx + cx * p * 0.35 + ex, y + hh * 0.62, bz + cz * p * 0.35 + ez], E = [bx + cx * p, y + hh * 0.96, bz + cz * p];
+        pos.push(...A, ...B, ...D, ...A, ...D, ...C, ...C, ...D, ...E, ...B, ...A, ...D, ...D, ...A, ...C, ...D, ...C, ...E);
+      }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      a.niveau(3, () => a.piece(g, c0, { parSommet: (px, py) => [c0, c1, Math.min(1, Math.max(0, (py - y) / h))], sorte: hasard(x * 3.1, z * 2.3) < 0.3 ? 'herbe' : 'riz', trait: false, nuance: 0.05 }));
+    };
+    // les arbres qui ouvrent l'image : l'un à gauche des premiers pas, d'autres au bord des vues suivantes
+    for (const [x, z, h, large, essence, ry] of ARBRES_DOUX) {
+      const y = terrain(x, z);
+      part(x, z).arbreTouffu(x, z, h, ['#57a045', '#6fb84c', '#4a9142'], { y, bas: y - 0.12, sorte: 'persistant', graine: 0.8, tronc: P.tronc, large, essence, ry });
+      monde.cercle(x, z, 0.5);
+    }
+    // les massifs posés à la main : ce que l'on voit en sortant du tunnel
+    for (const [nom, x, z, s, ry, creux] of MASSIFS) if (libreDe(x, z, s * 0.75)) plante(nom, x, z, s, ry, creux);
+    // puis tout le long : des massifs de quelques mètres, des trous d'un ou deux mètres entre eux, deux rangs
+    for (const [n, L, debut, fin, bord] of [[0, ROUTE, 5, 78, 2.3], [1, CHEMINS[0], 3, 60, 1.35]]) {
+      let s0 = 0;
+      for (let k = 0; k + 1 < L.length; k++) {
+        const [x0, z0] = L[k], [x1, z1] = L[k + 1], l = Math.hypot(x1 - x0, z1 - z0), ux = (x1 - x0) / l, uz = (z1 - z0) / l;
+        for (let f = 0.4; f < l; f += 0.8) for (const sg of [-1, 1]) {
+          const s = s0 + f;
+          if (s < debut || s > fin) continue;
+          const h1 = hasard(s * 1.7 + n, sg * 3.1), h2 = hasard(sg + 5.2, s * 2.3), amas = bruitDoux(s * 1.0 + 40 * sg + 90 * n, 7, 6), en = (d) => [x0 + ux * f - uz * d * sg, z0 + uz * f + ux * d * sg];
+          // l'herbe haute, au ras du bord : elle cache la coupure entre la route et le pré
+          { const [x, z] = en(bord + 0.25 + 0.5 * h2); if (h1 < 0.35 + 0.6 * amas && libreDe(x, z, 0.02 - 0.0)) lames(x, z, 0.18 + 0.2 * h2, 7); }
+          if (amas < 0.36) continue;
+          const T = h1 < 0.30 ? ['otani', 0.72 + 0.4 * h2] : h1 < 0.58 ? ['ashitaba', 0.6 + 0.3 * h2] : h1 < 0.72 ? [h2 < 0.5 ? 'lave' : 'lave2', 0.55 + 0.5 * h2] : null, d = bord + 0.75 + (T ? T[1] : 0.3) + 1.5 * h2, [x, z] = en(d);
+          if (T) { if (libreDe(x, z, T[1] * 0.8)) plante(T[0], x, z, T[1]); } else if (libreDe(x, z, 0.3)) { lames(x, z, 0.55 + 0.35 * h2, 13, 1.7); monde.cercle(x, z, 0.58); }
+        }
+        s0 += l;
+      }
+    }
+    // au pied de l'escalier, contre le talus
+    for (const [nom, x, z, s, ry, creux] of PIED_ESCALIER) plante(nom, x, z, s, ry, creux);
+    // l'escalier du belvédère : des fougères, de l'ashitaba, de la lave moussue, au ras des marches (contre la pente, et plus bas qu'elles côté vide)
+    for (let s = 1.2, i = 0; s < LONG_VOLEE - 2.5; s += 0.74, i++) for (const sg of [1, -1]) {
+      const h1 = hasard(i * 1.9, sg + 4), h2 = hasard(sg + 7, i * 2.3), d = 2.05 + 1.1 * h2 * h2;
+      if (h1 < 0.22) continue;
+      let k = 0, q = s;
+      for (; k + 2 < VOLEE.length; k++) { const l = Math.hypot(VOLEE[k + 1][0] - VOLEE[k][0], VOLEE[k + 1][1] - VOLEE[k][1]); if (q <= l) break; q -= l; }
+      const [x0, z0] = VOLEE[k], [x1, z1] = VOLEE[k + 1], l = Math.hypot(x1 - x0, z1 - z0), nx = (z1 - z0) / l, nz = -(x1 - x0) / l, haut = Math.hypot(x0 + nx, z0 + nz) > Math.hypot(x0, z0) ? sg : -sg;
+      const x = x0 + ((x1 - x0) * q) / l + nx * d * sg, z = z0 + ((z1 - z0) * q) / l + nz * d * sg, y = terrain(x, z);
+      if (Math.hypot(x - (BAS[0] - 4.2), z - (BAS[1] + 2.2)) < 2.6 || CHEMINS.some((c) => surLaLigne(c, x, z).d < 1.9)) continue;
+      const T = h1 < 0.55 ? 'otani' : h1 < 0.72 ? 'ashitaba' : h2 < 0.5 ? 'lave' : 'lave2', t = (haut > 0 ? 0.42 + 0.4 * h2 : 0.34 + 0.2 * h2) * (T === 'ashitaba' ? 0.9 : 1), r = t * 1.02;
+      if (d - r < 1.42) continue;
+      if (y < 1.6 ? libreDe(x, z, r * 0.8) : true) plante(T, x, z, t, undefined, T.startsWith('lave') ? 0.12 : 0.03, y < 1.6, 1);
+    }
+    for (const [x, z] of fougeres) { const s = 0.7 + 0.35 * hasard(z, x); if (libreDe(x, z, s * 0.85)) plante('otani', x, z, s); }
+    // le pré entre la route et le petit volcan, le pied de la forêt : d'autres massifs, plus espacés (avant : de l'herbe rase)
+    for (let gx = -46; gx <= 40; gx += 2.7) for (let gz = -46; gz <= 48; gz += 2.7) {
+      const h1 = hasard(gx * 1.3, gz * 0.7), h2 = hasard(gz * 1.9, gx * 0.6), x = gx + (h1 - 0.5) * 1.9, z = gz + (h2 - 0.5) * 1.9, amas = bruitDoux(x + 70, z, 8), dm = Math.hypot(x - MARUYAMA.x, z - MARUYAMA.z);
+      if (amas < 0.5 || dm < MARUYAMA.r - 0.5 || Math.hypot(x, z) > rayonPied(angle(x, z)) - 2 || (x > CAMPING.x0 - 1 && x < CAMPING.x1 + 1 && z > CAMPING.z0 - 1) || surLaLigne(MARCHES, x, z).d < 5 || Math.hypot(x - T_X, z - T_Z) < 9 || Math.hypot(x - MARCHAND.x, z - MARCHAND.z) < MARCHAND.clairiere + 1) continue;
+      const T = h1 < 0.26 ? ['otani', 0.75 + 0.45 * h2] : h1 < 0.42 ? ['ashitaba', 0.65 + 0.3 * h2] : h1 < 0.54 ? [h2 < 0.5 ? 'lave' : 'lave2', 0.6 + 0.7 * h2] : null;
+      if (T) { if (libreDe(x, z, T[1] * 0.85)) plante(T[0], x, z, T[1], undefined, undefined, true, 1); } else if (libreDe(x, z, 0.35)) { lames(x, z, 0.6 + 0.4 * h2, 12, 2); monde.cercle(x, z, 0.6); }
+    }
+    for (const [c, a] of parts) poser(a.fin(0, peinture), 0, 0, { y: 0, ombre: !c.startsWith('marches') });
   }
 
   // ---------------------------------------------------------------- Ce qu'on peut faire (tout passe par `jeu`)
@@ -1744,7 +1976,7 @@ export function construire(ctx) {
 
   // ---------------------------------------------------------------- Pour la caméra et les captures
   const dM = [MARUYAMA.x, MARUYAMA.z];
-  const depart = { x: -37.5, z: -28.5, cap: vers(-37.5, -28.5, ...dM) };
+  const depart = { x: -37.5, z: -28.5, cap: DX ? 0.95 : vers(-37.5, -28.5, ...dM) }; // (le style doux : la route entre par la droite, le petit volcan au milieu)
   const heros = { x: 14.5, z: -77.6 };
   const capHeros = vers(heros.x, heros.z, ...dM);
   return {
@@ -1770,7 +2002,8 @@ export function construire(ctx) {
       papillons: [[-12.6, -79.2], [6, 35], [-24, 5], [-14, -76]],
       milans: [{ x: 0, z: 5, r: 38, h: 36, sens: 1 }, { x: -14, z: 16, r: 24, h: 28, sens: -1 }],
     },
-    aspectSol: (x, z, h) => aspectSol(P, x, z, h),
+    aspectSol: (x, z, h) => aspectSol(P, x, z, h, DX),
+    cadre: DX ? { champ: 55, distance: 5.5, tangage: 0.24, haut: 0.5 } : null, // (la caméra d'un téléphone droit)
     centreRive: [0, 0], // les lignes d'eau font le tour de l'île
     etendue: { x0: -420, x1: 420, z0: -420, z1: 420, pas: 4, fin: { x0: -100, x1: 100, z0: -104, z1: 100, pas: 1 } },
     eau: { x0: -2000, x1: 2000, z0: -2000, z1: 2000, niveau: MER },
@@ -1931,7 +2164,7 @@ function canettes(c, W, H) {
 }
 
 /** La couleur et le motif (styles.js) du sol : la mer et ses falaises, la forêt, la paroi, la route, les chemins, les lieux. */
-function aspectSol(P, x, z, h) {
+function aspectSol(P, x, z, h, doux = false) {
   if (h < MER + 1) return [P.rocheSombre, M.roche];
   const r = Math.hypot(x, z), a = angle(x, z), r1 = rayonPied(a), r2 = r1 + PAROI, r3 = r2 + largeurCrete(a);
   const pente = Math.hypot(terrain(x + 0.5, z) - h, terrain(x, z + 0.5) - h) / 0.5;
@@ -1949,9 +2182,16 @@ function aspectSol(P, x, z, h) {
   const marches = surLaLigne(MARCHES, x, z).d;
   if (marches < 1.15) return [P.pierre, M.pierre];
   if (marches < 2.1 + 0.3 * bruit) return [P.chemin, M.terre]; // l'accotement, au bout des marches
-  if (marches < 5) return bruit > 0.5 ? [P.jungle, M.sousBois] : [P.herbeFonce, M.herbe];
+  // (le style doux : la paroi n'a qu'un sous-bois, de deux tons voisins ; ses taches et ses bandes faisaient de grands festons)
+  const sousLaForet = () => [bruitDoux(x + 9, z - 4, 6) > 0.5 ? '#36743b' : '#3b7a3e', M.sousBois];
+  if (marches < 5 && doux) { if ((r > r1 - 0.5 || h > 0.9) && r < r2 - 0.3) return sousLaForet(); } else if (marches < 5) return bruit > 0.5 ? [P.jungle, M.sousBois] : [P.herbeFonce, M.herbe];
   if (surLaLigne(ROUTE, x, z).d < 2.1) return [P.route, M.route];
   for (const c of CHEMINS) if (surLaLigne(c, x, z).d < 1.1) return [P.chemin, M.terre];
+  // (le style doux : le bord de la route n'est plus coupé net ; un peu de terre, de largeur inégale)
+  if (doux) {
+    const dr = surLaLigne(ROUTE, x, z).d, b2 = bruitDoux(x + 17, z - 9, 1.3);
+    if (dr < 2.0 + 0.5 * b2) return ['#b3a688', M.terre];
+  }
   // le champ de palmiers : la terre sombre, en sillons
   if (x > PALMERAIE.x0 && x < PALMERAIE.x1 && z > PALMERAIE.z0 && z < PALMERAIE.z1) return [Math.floor((x - PALMERAIE.x0) / 1.25) % 2 ? '#8a6a4f' : '#7d5f47', M.terre];
   // les fumerolles : la terre rouge, pâlie autour des bouches de vapeur
@@ -1963,11 +2203,17 @@ function aspectSol(P, x, z, h) {
   // Maruyama : rayé de vert (les ravines de ses flancs), un sentier qui monte en spirale, son cratère
   const m = MARUYAMA, dm = Math.hypot(x - m.x, z - m.z);
   if (dm < m.cratere + 0.2) return [P.herbeFonce, M.herbe];
-  if (dm < m.r - 1.5) {
+  if (dm < m.r - (doux ? 0.5 : 1.5)) {
     const am = Math.atan2(x - m.x, z - m.z);
     for (let k = 0; k < 2; k++) {
       const u = ((am + PI_ - 0.6) / (2 * PI_) + k) / 1.6;
       if (u <= 1 && Math.abs(dm - (m.r - 2.5 - u * (m.r - m.cratere - 3.3))) < 0.9) return [P.chemin, M.terre];
+    }
+    // (le style doux : l'ombre et les feuilles mortes sous les rangs de camélias, l'herbe claire entre eux)
+    if (doux) {
+      const q = ((am + PI_) / (2 * PI_)) * 2 * RANGS, i = Math.floor(q), e = Math.abs(q - i - 0.5) * ((2 * PI_) / (2 * RANGS)) * dm;
+      if (dm > (i % 2 ? 14 : 6.2) && dm < 24.6 && e < 0.85 + 0.35 * bruit) return ['#62a043', M.herbe];
+      return ['#84c24a', M.herbe];
     }
     // (2026-10-24) des ravines de largeurs inégales, qui serpentent un peu, entre des croupes d'herbe plus ou moins
     // sombre (avant : des bandes toutes égales, comme un melon)
@@ -1978,6 +2224,7 @@ function aspectSol(P, x, z, h) {
   }
   // la paroi : la forêt en bandes verticales, et la roche nue là où c'est le plus raide
   if (r > r1 + 0.8 && r < r2 - 0.5) {
+    if (doux) return sousLaForet();
     if (pente > 1.7 && bruit > 0.55) return [P.paroi, M.roche];
     return [Math.floor(a * 70 + bruitDoux(x, z, 3) * 1.6) % 2 ? P.jungle : P.jungleFonce, M.sousBois];
   }
@@ -1986,6 +2233,7 @@ function aspectSol(P, x, z, h) {
   // les flancs de l'île : la forêt
   if (r >= r3) return [bruit > 0.5 ? P.jungleFonce : P.jungle, M.sousBois];
   // le fond du cratère : des prés et des sous-bois
+  if (doux) { const g = bruitDoux(x - 20, z + 30, 7); return [g > 0.66 ? '#64a342' : g > 0.4 ? '#70b045' : '#7dbd49', M.herbe]; } // (des tons plus proches : les taches faisaient un camouflage)
   return bruit > 0.62 ? [P.jungle, M.sousBois] : [bruit > 0.3 ? P.herbeFonce : P.herbe, M.herbe];
 }
 const PI_ = Math.PI;

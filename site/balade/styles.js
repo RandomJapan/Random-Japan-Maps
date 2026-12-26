@@ -1304,11 +1304,15 @@ export function matieresStyle(THREE, style, { anisotropie = 4, vivant = false, d
           ${serres ? 'diffuseColor.rgb = barreaux(diffuseColor.rgb, normalize(vCoupeN));' : ''}
           diffuseColor.rgb = feuillageSaison(diffuseColor.rgb, vSaison.x, vSaison.z, vSaison.y, vCoupe, true);
           ${doux ? `vec3 peint = feuilles(diffuseColor.rgb, couche, nf);
+          // (ns : la normale de sa lumière, lissée sur une sculpture, celle de la face sur une planche. Avec la face, la neige et le dessus clair
+          // des rochers sculptés suivaient leurs triangles : des éclats de papier ; 2026-12-26)
+          vec3 ns = dot(vCoupeN, vCoupeN) > 0.01 ? normalize(vCoupeN) : nf;
+          if (dot(ns, nf) < 0.0) ns = -ns;
           // (la roche : le dessus clair, un peu chaud, les flancs plus froids ; le relief se lit de loin)
-          if (couche == ${MATIERES.roche}.0) peint *= mix(vec3(0.84, 0.85, 0.94), vec3(1.2, 1.16, 1.1), smoothstep(-0.15, 0.9, nf.y));
+          if (couche == ${MATIERES.roche}.0) peint *= mix(vec3(0.84, 0.85, 0.94), vec3(1.2, 1.16, 1.1), smoothstep(-0.15, 0.9, ns.y));
           if (vSaison.x < 0.5 && couche != ${MATIERES.tuiles}.0 && couche != ${MATIERES.chaume}.0) peint = mousseSur(peint, nf);
           peint *= adoucir(nf);` : 'vec3 peint = peindre(diffuseColor.rgb, couche, vCoupe, nf, vPan);'}
-          diffuseColor.rgb = neigeFeuillage(peint, vSaison.x, nf, vLisse, vCoupe, saisons.z > 0.001 ? ${serres ? 'max(abrite(vCoupe), 0.85 * dessin)' : 'abrite(vCoupe)'} : 0.0);
+          diffuseColor.rgb = neigeFeuillage(peint, vSaison.x, ${doux ? 'ns' : 'nf'}, vLisse, vCoupe, saisons.z > 0.001 ? ${serres ? 'max(abrite(vCoupe), 0.85 * dessin)' : 'abrite(vCoupe)'} : 0.0);
           ${vivant ? `diffuseColor.rgb = decorMouille(diffuseColor.rgb, vSaison.x > 20.5 ? floor(vSaison.x + 0.5) - 20.0 : floor(vSaison.x + 0.5), vCoupe, nf);` : ''}
           ${doux ? 'if (partVue < 0.12) discard;\n          diffuseColor.a = partVue;' : ''}
         }`);
