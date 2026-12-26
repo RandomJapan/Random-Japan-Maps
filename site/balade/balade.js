@@ -233,11 +233,13 @@ const cam = { lacet: 0, tangage: 0.24, distance: 6.4 };
 const vue = { tangage: 0.24, distance: 6.4, leve: 0 };
 // Le nouveau cadre, au téléphone tenu droit (la V4, 2026-12-26 ; le propriétaire : « se rapprocher des rendus des planches », « avec la nouvelle caméra ») : le sol vide occupait près de la moitié de
 // l'image et l'on ne voyait pas le ciel. La caméra descend et vise plus haut : le voyageur, de la même taille, est plus bas dans l'image ; les maisons, les arbres et le ciel prennent la place du sol.
-// champ (degrés), distance (m), tangage (radians), haut (de combien de mètres elle vise au-dessus). Style doux, à Gokayama seulement (l'essai) ; le menu, en mode développeur, bascule de l'un à
-// l'autre ; ?cadre=avant ou ?cadre=nouveau l'impose, ?cadre=68,5.6,0.16,1 en essaie un.
+// champ (degrés), distance (m), tangage (radians), haut (de combien de mètres elle vise au-dessus). Style doux, dans les lieux qui ont le leur (lieu.cadre) : le même
+// partout remplissait la moitié de l'écran de ciel vide là où rien n'est haut. Le menu, en mode développeur, bascule de l'un à l'autre ; ?cadre=avant ou ?cadre=nouveau l'impose, ?cadre=68,5.6,0.16,1
+// en essaie un.
 const NOUVEAU_CADRE = { champ: 71, distance: 5.6, tangage: 0.13, haut: 1.25 };
 const lireCadre = (v) => { const n = v?.split(',').map(Number); return n?.length === 4 && n.every(Number.isFinite) ? { champ: n[0], distance: n[1], tangage: n[2], haut: n[3] } : v === 'nouveau' ? NOUVEAU_CADRE : null; };
-let cadrePortrait = DOUX ? lireCadre(params.get('cadre') || memoire.lire('baladeCadre') || (LIEU === 'gokayama' ? 'nouveau' : 'avant')) : null;
+let cadreDuLieu = null, cadrePortrait = null; // (posés avec le lieu, construire)
+const cadreVoulu = (v = params.get('cadre') || memoire.lire('baladeCadre')) => (!DOUX || v === 'avant' ? null : v && v !== 'nouveau' ? lireCadre(v) : cadreDuLieu ?? lireCadre(v));
 
 async function construire() {
   outiller(THREE);
@@ -315,6 +317,7 @@ async function construire() {
   // (les reflets du soleil au fond de l'eau : jusqu'au niveau de la mer ou de la rivière)
   mats.versSoleil.value.set(...lieu.soleil).normalize();
   mats.fleurDouce.value = lieu.fleurDouce ?? 0;
+  cadreDuLieu = lieu.cadre ?? null; cadrePortrait = cadreVoulu();
   mats.eauSol.value.set(lieu.eau?.niveau || 0, lieu.eau ? 1 : 0, 0, 0);
   // (le sable d'une dune : ses rides, styles.js, sableDunes ; le sens du vent qui les dessine)
   if (lieu.dunes) mats.dunes.value.set(1, ...lieu.dunes.vent, 0);
@@ -2329,7 +2332,7 @@ $('.menu').addEventListener('click', (e) => {
     return;
   }
   if (d.menuqualite) { paliers.choisir(d.menuqualite); ouvrirMenu(); return; }
-  if (d.menucadre) { memoire.ecrire('baladeCadre', d.menucadre); cadrePortrait = lireCadre(d.menucadre); dimensionner(); ouvrirMenu(); return; }
+  if (d.menucadre) { memoire.ecrire('baladeCadre', d.menucadre); cadrePortrait = cadreVoulu(d.menucadre); dimensionner(); ouvrirMenu(); return; }
   if (d.menuvoyageur) {
     sorte = d.menuvoyageur;
     memoire.ecrire('baladePerso', sorte);
