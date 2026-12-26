@@ -4,7 +4,7 @@ Demande du propriétaire du 25/12/2026 : « Je souhaite une amélioration graphi
 
 La V4 reste en essai : branche locale `balade-v4`, issue de la fin de la V3.1 (`0a2994f`). Rien en ligne, rien envoyé, rien fusionné, aucun indicateur changé. Tout est dans le style doux, réservé au mode développeur.
 
-Toutes les mesures viennent du PC du propriétaire, ou d'un téléphone simulé sur ce PC. Un premier essai sur un vrai téléphone Android a suivi le 26/12/2026 : voir « À vérifier sur un vrai téléphone ».
+Toutes les mesures viennent du PC du propriétaire, ou d'un téléphone simulé sur ce PC. Un premier essai sur un vrai téléphone (Samsung S25) a suivi le 26/12/2026 : voir « À vérifier sur un vrai téléphone ».
 
 ## En bref
 
@@ -12,7 +12,7 @@ Toutes les mesures viennent du PC du propriétaire, ou d'un téléphone simulé 
 - **Pour les visiteurs, rien ne change** : 0 pixel d'écart avec la V3.1, sur les 14 lieux publics.
 - **La fluidité tient sur ce PC et sur le téléphone simulé.** Une image coûte de 1 à 6 % de plus à la carte graphique dans presque toutes les vues, jusqu'à 25 % au sanctuaire de Gokayama selon la mesure.
 - **La première ouverture d'un lieu prend 0,2 à 0,7 seconde de plus.** Le retour dans un lieu déjà visité est aussi rapide qu'avant.
-- **Sur un vrai téléphone Android** (26/12/2026) : 60 images par seconde à Beppu pendant huit minutes, sans ralentir. Il manque un téléphone modeste et les autres lieux.
+- **Sur un vrai téléphone, un Samsung S25** (26/12/2026) : 60 images par seconde à Beppu pendant dix minutes, sans ralentir ni chauffer. C'est un modèle haut de gamme : il manque un téléphone modeste.
 - **Mon avis** : le gain est net dans les rues, les forêts et sur la pierre. Il est faible à Tottori, Iiyama, Nagoro et Tsubosaka.
 
 ## Voir la V3.1 et la V4 l'une après l'autre
@@ -255,19 +255,30 @@ En gras : la V4 fait mieux. Elle monte nettement à un seul endroit, le pied du 
 
 ## À vérifier sur un vrai téléphone
 
-**Premier essai, le 26/12/2026, sur un téléphone Android du propriétaire** (Chrome 159, écran de 360 × 780, 8 cœurs ; le modèle n'est pas connu). Beppu, style doux, qualité « Auto », marche automatique, arrêtée après huit minutes sur dix :
+**Premier essai, le 26/12/2026, sur le Samsung S25 du propriétaire** (Chrome 159, écran de 360 × 780, 8 cœurs). Beppu, style doux, qualité « Auto », dix minutes de marche automatique, allées au bout :
 
 | Mesure | Résultat |
 |---|---|
-| Images par seconde, minute par minute | 59,9 à 60,6, sans baisse |
+| Images par seconde, minute par minute | 59,9 à 63, sans baisse |
 | 95e et 99e centiles | 16,7 et 16,8 ms |
-| Images de plus de 33,3 ms | 0,1 % dans une minute, 0 % dans les sept autres |
+| Images de plus de 33,3 ms | 0,1 % dans une minute, 0 % dans les neuf autres |
 | Pauses de plus de 100 ms ; la pire image | aucune ; 66,7 ms |
 | Image dessinée | 576 × 1102 points, toute sa finesse, du début à la fin |
 | Premier pas | 3,7 s |
 | Erreurs | aucune |
+| Au dos du téléphone, à la fin | froid |
 
-**Ce que cet essai ne dit pas** : les dix minutes entières, la chaleur (la question se pose à la fin), la V3.1 sur le même téléphone, les autres lieux, un téléphone modeste. L'outil ne note pas non plus si « Auto » a réduit les ombres ou l'herbe.
+**L'ouverture de Tsubosaka, même téléphone, un seul passage par version :**
+
+| | V3.1 | V4 |
+|---|---:|---:|
+| Première visite, premier pas | 3,9 s | 4,4 s |
+| Retour, premier pas | 1,6 s | 2,1 s |
+| Les dix secondes suivantes | 60 images par seconde | 60 images par seconde |
+
+La demi-seconde de plus au retour ne se retrouve pas sur ce PC (téléphone simulé, six passages par version : 2,6 à 2,9 s pour la V3.1, 2,6 à 3,0 s pour la V4, les mêmes temps étape par étape). Un seul passage ne permet pas de trancher : à refaire. À la première visite, une des deux séries de la V4 sur ce PC a pris 11,1 s au lieu de 9,1 s ; tout y était plus lent, sans cause trouvée.
+
+**Ce que ces essais ne disent pas** : la tenue sur un téléphone modeste, et la marche dans les autres lieux. Le S25 est un modèle haut de gamme. L'outil ne note pas non plus si « Auto » a réduit les ombres ou l'herbe.
 
 L'outil de la V3.1 compare deux versions par le Wi-Fi de la maison. Depuis le dossier de la V4 :
 
@@ -298,5 +309,5 @@ Les résultats reviennent seuls sur le PC ; `python outils/balade/telephone.py -
 
 - 25/12/2026 : la V4 est finie sur la branche locale `balade-v4`, contrôlée sur ce PC, dans le style doux seulement. Rien en ligne, rien envoyé.
 - Prochaine étape : ton avis sur les planches et les films, puis l'essai sur téléphone. La mise en ligne attend ton feu vert.
-- 26/12/2026 : premier essai sur un vrai téléphone, 60 images par seconde pendant huit minutes à Beppu.
-- Prochaine étape : l'essai d'ouverture (V3.1 puis V4), un téléphone plus modeste si possible, et l'avis du propriétaire. Rien en ligne.
+- 26/12/2026 : premiers essais sur un vrai téléphone, le Samsung S25 du propriétaire : 60 images par seconde pendant dix minutes à Beppu, téléphone froid ; Tsubosaka ouvert en 4,4 s.
+- Prochaine étape : un téléphone plus modeste, l'essai d'ouverture une seconde fois, et l'avis du propriétaire sur les images. Rien en ligne.
