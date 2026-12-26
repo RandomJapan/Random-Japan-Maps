@@ -323,6 +323,7 @@ async function construire() {
   mats.eauSol.value.set(lieu.eau?.niveau || 0, lieu.eau ? 1 : 0, 0, 0);
   // (le sable d'une dune : ses rides, styles.js, sableDunes ; le sens du vent qui les dessine)
   if (lieu.dunes) mats.dunes.value.set(1, ...lieu.dunes.vent, 0);
+  if (DOUX && lieu.solPerce) mats.sol.defines = { ...mats.sol.defines, SOL_PERCE: 1 }; // (un talus devant le voyageur s'efface, styles.js ; Iiyama)
   const ciel = creerCiel(P, lieu.soleil);
   const eau = lieu.eau ? creerEau(lieu, P, mats.lampes, ciel) : null;
   // l'eau qui coule (un ruisseau : lieu.courants, des rubans le long de son lit) ; l'eau calme (les rizières)

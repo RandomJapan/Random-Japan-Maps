@@ -1422,6 +1422,25 @@ export function matieresStyle(THREE, style, { anisotropie = 4, vivant = false, d
           ${vivant ? 'diffuseColor.rgb = sableRive(solMouille(diffuseColor.rgb, couche, vMonde, nl), couche, vMonde);' : ''}
         }`)
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += caustiques(vMonde);');
+    // (le style doux, lieu.solPerce : un talus du terrain entre l'œil et le voyageur s'efface lui aussi en pointillés, plus haut que ses genoux ; les congères d'Iiyama lui cachaient les jambes, 2026-12-26.
+    // Seulement où il le faut : un « discard » dans la matière du sol coûte cher à la puce d'un téléphone)
+    if (doux) {
+      Object.assign(s.uniforms, { coupeOeil: coupe.oeil, coupeCible: coupe.cible });
+      s.fragmentShader = s.fragmentShader.replace('void main() {', `#ifdef SOL_PERCE
+  uniform vec3 coupeOeil, coupeCible;
+  float trame2(vec2 a) { a = floor(a); return fract(dot(a, vec2(0.5, a.y * 0.75))); }
+  void percerSol() {
+    vec3 v = vMonde - coupeOeil, d = coupeCible - vec3(0.0, 0.35, 0.0) - coupeOeil;
+    float L = max(length(d), 0.001), u = dot(v, d / L), r = length(v - u * d / L), R = mix(0.45, 1.05, clamp(u / L, 0.0, 1.0));
+    float f = (1.0 - smoothstep(R * 0.65, R, r)) * step(0.0, u) * smoothstep(0.25, 0.5, vMonde.y - coupeCible.y + 0.95);
+    if (f > trame2(0.5 * gl_FragCoord.xy) * 0.25 + trame2(gl_FragCoord.xy) + 0.02) discard;
+  }
+  #endif
+void main() {
+  #ifdef SOL_PERCE
+    percerSol();
+  #endif`);
+    }
     // (le style doux : l'herbe à l'ombre, d'un vert plus froid, style.verdure)
     if (style.ombre) s.uniforms.lueur = lueur;
     // (le temps vivant : le sol mouillé, les flaques et ce qu'elles reflètent, vivant-glsl.js)

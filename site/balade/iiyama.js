@@ -1923,6 +1923,7 @@ export function construire(ctx) {
     talents: [{ id: 'pon', x: 17.5, z: 19.5 }, { id: 'chapu', x: -13.5, z: 19.5 }, { id: 'gao', x: 13.5, z: -13.05 }],
     sumo: DOUX ? { x: -10.4, z: 22.6, cap: PI / 2, cote: -1 } : { x: -2.5, z: 22.5, cap: PI / 2, cote: -1 },
     cadre: DOUX ? { champ: 60, distance: 5.8, tangage: 0.145, haut: 0.95 } : null, // (la caméra d'un téléphone droit)
+    solPerce: DOUX, // (les congères des traverses, entre la caméra et le voyageur, s'effacent)
     get feux() { return zJoueur > Z_CRETE ? { x: 150, y: 0, z: -40, large: 90, haut: [70, 105], echelle: 1.5, loin: 150 } : { x: 0, y: YB, z: -490, large: 90, haut: [70, 105], echelle: 1.5, loin: 150 }; },
     sons: ['pelle', 'saisen', 'claque', 'slurp', 'pouf', 'oiseau/top', 'oiseau/depart', 'oiseau/rate', 'oiseau/arrivee', 'oiseau/torche', 'oiseau/feu', 'oiseau/glisse'],
     aspectSol: (x, z, h) => aspectSol(P, x, z, h),

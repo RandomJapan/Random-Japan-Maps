@@ -440,10 +440,15 @@ Même méthode que Beppu, Himeji et Itsukushima, sur le « tu pourras continuer 
 | Udo | camphrier et dalles à l'arrivée, bancs de roche rayés, voûte de la grotte, mer turquoise | l'étal de Sumi petit à l'arrivée ; le fond de la grotte noir la nuit (déjà avant) |
 | Yakushima | cèdres millénaires d'une seule peau, forêt fermée aux troncs hauts, brume et rais, clairière de mousse, banian au port ; plus léger dans toutes les vues mesurées | goudron de la route ; un peu de ciel au portique et au pont ; scènes animées pas rejouées |
 | Tottori | arrivée en haut de l'escalier, sur le sable, sous un grand pin, avec l'abri des chameaux et la mer ; chameaux et caravane d'une seule peau ; versants dorés et à l'ombre ; oasis refaite, sans miroir | la grande dune reste plate vue de l'entrée ; le musée du sable n'a pas été retouché ; pas de version légère des chameaux |
+| Iiyama | grand chat de neige qui salue (mon ajout, à valider), bannière et lampions, montagne à plis et ravins, cèdres enneigés, dragon, vieux au chapeau, Jizō et daruma sculptés d'une seule peau, huttes rondes, traces de pas | on ne voit pas les stands de la fête à l'arrivée ; traces à facettes tout près de la caméra ; duel de sumo pas rejoué à sa nouvelle place |
 
 **L'étal de Sumi.** Quand le départ d'un lieu bouge, l'étal doit rester visible dès l'arrivée (règle du propriétaire du 20/11). Il a donc bougé en style doux à Motonosumi (à la place d'un banc), aux Trente Bouddhas, à Udo et à Tottori ; il n'a pas bougé ailleurs.
 
 **La neige en hiver.** Sur les rochers et les branches sculptés, elle suivait chaque triangle et faisait des éclats de papier. Dans le style doux, elle suit maintenant la forme lissée (`styles.js`, `ns`). Regardé à Motonosumi, Udo et Takachiho ; visiteurs à 0 pixel d'écart à Udo et Himeji.
+
+**Les congères d'Iiyama** cachaient les jambes du voyageur dans les ruelles du village. Une caméra qui monte n'y suffit pas (le talus est collé au dos : essayé, écarté). Le terrain s'efface donc lui aussi en pointillés autour du voyageur (`lieu.solPerce`, styles.js) : à Iiyama seulement, parce qu'un `discard` dans la matière du sol coûte cher sur téléphone. À mesurer avec la fluidité.
+
+**L'eau dessinée, la nuit** : trop vive (le ruisseau de Dōgo luisait, turquoise), elle suit maintenant la nuit du lieu, sombre et bleutée (balade.js, `creerEauCourante`).
 
 **Essayé puis écarté, à Tottori** : arriver au bord de l'oasis, au pied de la grande dune. L'image était plus grande, mais l'entrée, le pin et les chameaux restaient à plus de 100 m derrière. Règle : un départ peut bouger, il reste à l'entrée du lieu.
 
