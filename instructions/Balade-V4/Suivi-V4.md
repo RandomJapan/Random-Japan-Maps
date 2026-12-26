@@ -304,7 +304,7 @@ La demi-seconde de plus au retour du premier passage a disparu au second, et ne 
 
 **Deux défauts trouvés grâce à ces essais, corrigés le jour même (tous les styles) :**
 
-1. **Le son du ThinkBook grésillait, puis se coupait quelques secondes.** La musique, fabriquée note par note en direct, prenait 17 % du temps du fil audio sur ce PC (43 % au pire), contre moins de 1 % pour tous les autres sons. Elle est maintenant fabriquée d'avance : tout le son du jeu passe de 10 % à 0,7 %. À réécouter sur le ThinkBook.
+1. **Le son du ThinkBook grésillait, puis se coupait quelques secondes.** La musique, fabriquée note par note en direct, prenait 17 % du temps du fil audio sur ce PC (43 % au pire), contre moins de 1 % pour tous les autres sons. Elle est maintenant fabriquée d'avance : tout le son du jeu passe de 10 % à 0,7 %. Confirmé sur le ThinkBook et le S21 le jour même.
 2. **Le S21 a planté en changeant de lieu.** Le navigateur gardait vivantes les pages quittées : après quatre lieux, 1 134 Mo de mémoire graphique. Un lieu qui s'ouvre fait maintenant jeter les autres : 380 Mo.
 
 L'outil de la V3.1 compare deux versions par le Wi-Fi de la maison. Depuis le dossier de la V4 :
@@ -352,7 +352,30 @@ Mesures sur ce PC (écran de téléphone simulé, 624 × 1350, qualité Élevé)
 - grésillement en marchant, contre la V3.1 : 2,1 % contre 3,2 % ; 2,7 % contre 2,0 % ; 7,8 % contre 6,9 % à l'arrivée. Au ralenti, l'arrivée en a deux fois plus (1,5 % contre 0,7 %) : l'herbe haute et les pétales ;
 - contrôles : image des visiteurs identique au pixel près (5 lieux), 17 lieux ouverts sans erreur, 56 actions sur 56 atteignables, aucun toit qui flotte, aucune face superposée visible.
 
-Pas encore vérifié : un vrai téléphone. Ce qui reste faible : au milieu du village le terrain n'a pas changé de forme ; adossé à une maison, le voyageur remplit l'image (comme avant contre les autres murs).
+**Validé par le propriétaire le 26/12/2026, sur son téléphone** : « Oui cette fois avec la caméra et les détails c'est beaucoup mieux ».
+
+Mesures du même jour sur ses trois appareils (style doux, qualité « Auto ») :
+
+| Gokayama, dix minutes de marche | S25 | S21 | ThinkBook |
+|---|---|---|---|
+| Images par seconde, moyenne (minute la plus basse) | 60 (58) | 47 (42) | 47 (40) |
+| Pauses de plus de 100 ms | 2 | 71, dont 51 dans les trois dernières minutes | 0 |
+| Image dessinée | 576 × 1102 du début à la fin | de 357 × 663 à 518 × 963 | 1440 × 659 du début à la fin |
+| Au dos, à la fin | froid | tiède | tiède |
+
+| Gokayama, l'ouverture (V3.1, puis essai) | S25 | S21 | ThinkBook |
+|---|---|---|---|
+| Premier pas, première visite | 2,9 / 3,6 s | 14,1 / 14,9 s | 7,4 / 9,5 s |
+| Premier pas, retour | 1,8 / 1,8 s | 4,3 / 7,3 s | 3,4 / 3,9 s |
+| Images par seconde, les dix premières secondes (première visite) | 60 / 60 | 39 / 30 | 26 / 24 |
+
+- Au-dessus des 30 images par seconde visées pendant les dix minutes, partout. Mais au départ, à finesse d'image égale, l'essai est plus lourd que la V3.1 sur le S21 (39 → 30), avant que la qualité automatique n'allège. L'essai passait en second, sur un téléphone déjà tiède : une partie de l'écart peut venir de là.
+- **Le son** : aucune coupure sur le ThinkBook. Sur le S21, des coupures pendant les deux premières ouvertures seulement : les deux pages de la V3.1, qui a encore l'ancienne musique (l'ordre des essais le montre). Aucune dans les pages de la V4 ni pendant ses dix minutes de marche : la musique fabriquée d'avance est confirmée sur les deux appareils.
+- Aucun plantage signalé cette fois ; un passage par quatre lieux différents à la suite n'a pas été refait.
+
+**La nouvelle caméra ne se pose pas telle quelle ailleurs** (l'arrivée des seize autres lieux photographiée avec les deux) : elle va à Himeji ; à Itsukushima, Aogashima, Motonosumi, Takachiho et au Pavillon d'or, elle rapetisse le sujet et remplit la moitié de l'écran de ciel vide. Le cadrage se règle lieu par lieu, avec ses formes.
+
+Ce qui reste faible : au milieu du village le terrain n'a pas changé de forme ; adossé à une maison, le voyageur remplit l'image (comme avant contre les autres murs).
 
 ## Journal
 
@@ -364,3 +387,5 @@ Pas encore vérifié : un vrai téléphone. Ce qui reste faible : au milieu du v
 - 26/12/2026 : essais sur un S21 et un ThinkBook ; la musique fabriquée d'avance, la mémoire libérée d'un lieu à l'autre. Le propriétaire demande de se rapprocher davantage des planches et accepte la nouvelle caméra pour l'essai de Gokayama.
 - 26/12/2026 : l'essai de Gokayama est fait (deux maisons, ruisselet, forêt, toits, nouvelle caméra), à poids à peu près égal, contrôlé sur ce PC. En local seulement, rien en ligne.
 - Prochaine étape : l'avis du propriétaire sur son téléphone, puis étendre à d'autres lieux ou s'arrêter là.
+- 26/12/2026 : le nouveau Gokayama est validé par le propriétaire sur son téléphone ; essais finis sur S25, S21 et ThinkBook, son confirmé. En local seulement, rien en ligne.
+- Prochaine étape, proposée et pas encore validée : Beppu (la planche V4 le montre), avec son propre cadrage ; puis Himeji et Itsukushima.
