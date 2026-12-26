@@ -474,7 +474,36 @@ Restent, plus anciens et mineurs : un poteau devant la cloche des Trente Bouddha
 
 ### Contrôles d'ensemble des 17 lieux (26/12/2026, ce PC : carte RX 7900 GRE, Edge sans fenêtre)
 
-Version des visiteurs : 51 vues sur 51 sans un pixel de différence avec le commit 8969be9 ; les 17 lieux s'ouvrent sans erreur ; 484 toits, aucun ne flotte. La fluidité reste à mesurer, puis à vérifier sur de vrais appareils.
+Version des visiteurs : 51 vues sur 51 sans un pixel de différence avec le commit 8969be9 ; les 17 lieux s'ouvrent sans erreur ; 484 toits, aucun ne flotte. La fluidité, mesurée depuis, est ci-dessous ; elle reste à vérifier sur de vrais appareils.
+
+### La vitesse des 17 lieux, contre la V3.1 (26/12/2026, ce PC : carte RX 7900 GRE, Edge sans fenêtre)
+
+**Une image** (carte graphique, écran de téléphone 624 × 1350, Élevé, vue du départ) : de ×0,73 (Pavillon d'or) à ×1,13 (Himeji), presque partout ×1,03 au plus. Cette carte est bien plus rapide que celle d'un téléphone : seul le rapport entre les deux versions compte.
+
+**L'ouverture** (téléphone moyen simulé : processeur ÷4, 4G), première visite puis retour, en secondes. Les six lieux du bas ont été mesurés deux fois au lieu de trois : première visite plus incertaine.
+
+| Lieu | V3.1 | V4 |
+|---|---:|---:|
+| Gokayama | 5,7 / 3,9 | 6,3 / 4,4 |
+| Yakushima | 6,2 / 4,3 | 6,4 / 4,5 |
+| Iiyama | 6,2 / 4,6 | 5,5 / 4,3 |
+| Nagoro | 5,0 / 3,4 | 5,6 / 3,7 |
+| Pavillon d'or | 6,1 / 4,5 | 6,4 / 4,6 |
+| Tsubosaka | 5,5 / 3,8 | 6,3 / 4,0 |
+| Beppu | 6,8 / 4,4 | 7,2 / 4,4 |
+| Udo | 5,7 / 4,0 | 5,6 / 3,9 |
+| Aogashima | 4,3 / 2,7 | 5,3 / 3,5 |
+| Takachiho | 6,3 / 4,6 | 6,8 / 4,7 |
+| Tottori | 6,6 / 5,0 | 6,6 / 5,0 |
+| Dōgo | 4,5 / 3,0 | 5,1 / 3,3 |
+
+Himeji, Itsukushima, Motonosumi, les Trente Bouddhas et Isaniwa n'ont pas été mesurés à l'ouverture. Une partie de l'écart vient des formes sculptées, 0,2 à 0,5 Mo de plus à recevoir.
+
+Deux pannes silencieuses corrigées : à Yakushima et à Udo, un ouvrier du chantier tombait en panne, et la page refabriquait tout seule le décor (Yakushima : 17 s). `ouvriers.py` le vérifie maintenant dans les 17 lieux et les deux styles. La page ne refait plus non plus les calculs de formes dont elle n'a pas besoin ; `chantier_pareil.py` : le décor des ouvriers est le même que celui de la page seule, dans les 17 lieux.
+
+**La mémoire des modèles** : de 44 Mo de moins (Isaniwa) à 11 Mo de plus (Beppu). La page de Tsubosaka avait planté une fois, sixième lieu d'une série dans le même navigateur, avant ces corrections ; la même série est repassée sans planter. La cause n'est pas prouvée.
+
+**Le grésillement à la marche** (point de départ, écran large 960 × 540) : moins qu'en V3.1 dans 6 lieux (Beppu, Pavillon d'or, Takachiho, Aogashima, Trente Bouddhas, Iiyama), plus dans 11. Les pétales tombés, plus petits qu'un pixel au loin, faisaient le pire : ils se fondent maintenant en plaques roses. Tsubosaka : 7,9 → 6,6 % (V3.1 : 5,0), et au ralenti 3 250 → 1 951 clignotements (V3.1 : 2 541) ; Nagoro : 3,9 → 3,4 % (V3.1 : 2,2). Ailleurs, dans les six lieux regardés de près, ce sont surtout les contours des objets, plus nombreux : non corrigé.
 
 ## Journal
 
@@ -494,3 +523,5 @@ Version des visiteurs : 51 vues sur 51 sans un pixel de différence avec le comm
 - Prochaine étape : la même méthode pour les lieux suivants, trois à la fois ; d'abord Aogashima, Takachiho et le Pavillon d'or.
 - 26/12/2026 : premières versions du Pavillon d'or, de Takachiho, d'Aogashima, de Motonosumi, des Trente Bouddhas et d'Udo ; planches avant / maintenant envoyées au propriétaire, son avis attendu. Yakushima, Tottori et Tsubosaka en cours. En local seulement, rien en ligne.
 - Prochaine étape : finir ces trois lieux, puis Iiyama, Dōgo, Isaniwa et Nagoro ; ensuite la fluidité, les secrets et l'essai sur téléphone.
+- 26/12/2026 : les 17 lieux ont leur première version ; secrets rejoués, vitesse mesurée contre la V3.1, deux pannes d'ouverture et le grésillement des pétales corrigés. En local seulement, rien en ligne.
+- Prochaine étape : l'essai du propriétaire sur ses téléphones et son avis sur les treize derniers lieux.

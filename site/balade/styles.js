@@ -1006,7 +1006,7 @@ const SOL_SAISON_GLSL = `
           #ifdef STYLE_DOUX
             // (ce qu'un pixel couvre de sol, en mètres, dans le sens où il s'étire : en rasant, un pétale de 10 cm passe sous le pixel dès 10 m ; un à un, ils grésillaient, 2026-12-26)
             float grain = max(length(dFdx(p.xz)), length(dFdy(p.xz)));
-            vec3 net = 1.0 - smoothstep(vec3(0.45), vec3(1.25), vec3(grain) / vec3(0.13, 0.095, 0.07));
+            vec3 net = 1.0 - smoothstep(vec3(0.17), vec3(0.55), vec3(grain) / vec3(0.13, 0.095, 0.07));
             float v = max(max(net.x * feuilleSol(p.xz, 0.13, k.r * k.g, 2.0, h), net.y * feuilleSol(p.xz + 0.031, 0.095, k.r * k.g * 0.8, 2.0, h2)), net.z * feuilleSol(p.xz + 0.071, 0.07, k.r * k.g * 0.6, 2.0, h3));
           #else
           float v = max(max(feuilleSol(p.xz, 0.13, k.r * k.g, 2.0, h), feuilleSol(p.xz + 0.031, 0.095, k.r * k.g * 0.8, 2.0, h2)), feuilleSol(p.xz + 0.071, 0.07, k.r * k.g * 0.6, 2.0, h3));
@@ -1020,6 +1020,11 @@ const SOL_SAISON_GLSL = `
             petaleVu = max(v, k.r * k.g * 0.5 * auLoin) * saisons.x;
           #endif
           pr = mix(pr, pr * vec3(1.06, 0.94, 0.98) + vec3(0.07, 0.02, 0.05), k.r * k.g * teint);
+          #ifdef STYLE_DOUX
+            // (le voile : des plaques de pétales d'un pas ou deux, qui se lisent encore de loin ; uni, il teignait la route en mauve, 2026-12-26)
+            float plaques = smoothstep(0.34, 0.66, 0.62 * bruitLisse(p.xz * 1.7) + 0.38 * bruitLisse(p.xz * 5.3 + 7.0));
+            pr = mix(pr, vec3(0.99, 0.76, 0.84), k.r * k.g * auLoin * plaques * 0.45);
+          #endif
           pr = mix(pr, mix(vec3(0.98, 0.62, 0.74), vec3(1.0, 0.84, 0.89), h), v);
         }
         if (saisons.y > 0.001) {
