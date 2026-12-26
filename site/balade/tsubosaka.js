@@ -3513,7 +3513,8 @@ export function construire(ctx) {
         jeu.cadrer({ de: [KANNONZO.x + 1.4, y + 1.5, KANNONZO.z - 9.5], vers: [KANNONZO.x, y + 15, KANNONZO.z], champ: 58 });
         await jeu.attendre(900);
         await jeu.dire(jeu.txn('kannon1'));
-        jeu.cadrer({ de: [KANNONZO.x - 6, y + 9, KANNONZO.z - 16], vers: [KANNONZO.x, y + 11, KANNONZO.z], champ: 50 });
+        // (style doux : de face et de plus près ; de côté, le feuillage d'un arbre cachait son visage ; 2026-12-26)
+        jeu.cadrer(DX ? { de: [KANNONZO.x, y + 6, KANNONZO.z - 14.5], vers: [KANNONZO.x, y + 12, KANNONZO.z], champ: innerWidth < innerHeight ? 26 : 62 } : { de: [KANNONZO.x - 6, y + 9, KANNONZO.z - 16], vers: [KANNONZO.x, y + 11, KANNONZO.z], champ: 50 });
         await jeu.attendre(700);
         await jeu.dire(jeu.txn('kannon2'));
         jeu.cadrer(null);

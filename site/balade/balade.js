@@ -232,7 +232,7 @@ function suiteDePiste(x, z) {
 }
 // la caméra voulue (le joueur la tourne) ; vue : celle qu'on a, rapprochée sous un toit ou devant un bâtiment
 const cam = { lacet: 0, tangage: 0.24, distance: 6.4 };
-const vue = { tangage: 0.24, distance: 6.4, leve: 0 };
+const vue = { tangage: 0.24, distance: 6.4, leve: 0, parle: 0 };
 // Le nouveau cadre, au téléphone tenu droit (la V4, 2026-12-26 ; le propriétaire : « se rapprocher des rendus des planches », « avec la nouvelle caméra ») : le sol vide occupait près de la moitié de
 // l'image et l'on ne voyait pas le ciel. La caméra descend et vise plus haut : le voyageur, de la même taille, est plus bas dans l'image ; les maisons, les arbres et le ciel prennent la place du sol.
 // champ (degrés), distance (m), tangage (radians), haut (de combien de mètres elle vise au-dessus). Style doux, dans les lieux qui ont le leur (lieu.cadre) : le même
@@ -2897,7 +2897,9 @@ const jeu = {
   leverLesYeux(oui) {
     if (oui && !M.nuit.camera) {
       M.nuit.camera = { lacet: cam.lacet, tangage: cam.tangage, distance: cam.distance };
-      Object.assign(cam, { lacet: 0, tangage: -0.3, distance: 3.6 });
+      // (style doux : la Voie lactée au milieu, et personne entre elle et le voyageur ; 2026-12-26)
+      const cache = (l) => M.passants.some((q) => { const x = q.etat.x - etat.x, z = q.etat.z - etat.z, f = x * Math.sin(l) + z * Math.cos(l); return f > 0 && f < 3.6 && Math.abs(x * Math.cos(l) - z * Math.sin(l)) < 0.5; });
+      Object.assign(cam, { lacet: DOUX ? [-0.3, -0.42, -0.18, -0.55, -0.05].find((l) => !cache(l)) ?? -0.3 : 0, tangage: -0.3, distance: 3.6 });
     } else if (!oui && M.nuit.camera) {
       Object.assign(cam, M.nuit.camera);
       M.nuit.camera = null;
@@ -4266,7 +4268,7 @@ function dessiner(dt, temps) {
   vue.y = saut || vue.y == null ? etat.y : vue.y + (etat.y - vue.y) * (1 - Math.exp(-dt * 12));
   const vise = deux ? new THREE.Vector3((etat.x + ap.x) / 2, vue.y + 1.05, (etat.z + ap.z) / 2) : new THREE.Vector3(etat.x, vue.y + 1.15, etat.z);
   const abri = monde.abri(etat.x, etat.z, vise.y);
-  const droit = innerWidth < innerHeight, NC = deux ? null : droit ? cadrePortrait : cadrePortrait?.large ?? null;
+  const droit = innerWidth < innerHeight, NC = deux || M.nuit.camera ? null : droit ? cadrePortrait : cadrePortrait?.large ?? null;
   let distance = cam.distance * (deux && droit ? 1.55 : NC ? NC.distance / 6.4 : 1), tangage = NC ? Math.max(-0.05, cam.tangage + NC.tangage - 0.24) : cam.tangage;
   if (abri < Infinity) {
     distance = Math.min(distance, 4.8);
@@ -4291,8 +4293,10 @@ function dessiner(dt, temps) {
     }
   }
   if (saut) { camera.position.copy(voulu); camera.userData.place = true; } else camera.position.lerp(voulu, 1 - Math.exp(-dt * 12));
-  // (le nouveau cadre vise au-dessus de la tête ; de moins en moins quand on regarde d'en haut, ou de tout près, sous un toit)
-  if (NC) vise.y += NC.haut * (1 - THREE.MathUtils.smoothstep(vue.tangage, 0.35, 0.9)) * Math.min(1, vue.distance / NC.distance);
+  // (le nouveau cadre vise au-dessus de la tête ; de moins en moins quand on regarde d'en haut, ou de tout près, sous un toit : dans la grotte d'Udo, le bonnet remplissait l'image ;
+  // et plus du tout pendant qu'on parle : la boîte du dialogue cachait le voyageur ; 2026-12-26)
+  vue.parle = saut ? +(etat.mode === 'dialogue') : vue.parle + ((etat.mode === 'dialogue') - vue.parle) * (1 - Math.exp(-dt * 5));
+  if (NC) vise.y += NC.haut * (1 - vue.parle) * (1 - THREE.MathUtils.smoothstep(vue.tangage, 0.35, 0.9)) * Math.min(1, vue.distance / NC.distance) * THREE.MathUtils.smoothstep(vue.distance, 1.8, 3.4);
   camera.lookAt(vise);
   // (les feux d'artifice : elle lève les yeux vers le spectacle, le voyageur en bas de l'image ; s'il est devant)
   vue.leve += ((M.regardHaut ? 1 : 0) - vue.leve) * (1 - Math.exp(-dt * 2.2));

@@ -2096,7 +2096,7 @@ export function construire(ctx) {
         jeu.asseoir(null);
         jeu.aCheval(false);
         jeu.placer(pied.x, pied.z, capM + PI);
-        jeu.cameraDerriere(0);
+        jeu.cameraDerriere(DX ? 1.1 : 0); // (style doux : de côté, le chameau remplissait l'image ; 2026-12-26)
         await jeu.dire(jeu.tx('chameauFin'), 'chamelier');
         if (!jeu.aTampon('chameau')) { await jeu.tampon('chameau'); await comp(jeu, 'chameauCompagnon'); }
       },
@@ -3576,7 +3576,7 @@ function creerCaravane(ctx, { zCrete, grains, DIR_LUNE, comp, monde, poser, atel
             // la caméra sur la pente, sous la crête, tournée vers la lune : les bêtes passent devant
             const h = Math.hypot(DIR_LUNE[0], DIR_LUNE[2]), ux = DIR_LUNE[0] / h, uz = DIR_LUNE[2] / h, de = [cx - ux * 44, 0, cz - uz * 44];
             de[1] = Math.max(terrain(de[0], de[2]) + 1.8, cy - 10.5);
-            jeu.cadrer({ de, vers: [cx, cy + 1.6, cz], champ: 42 });
+            jeu.cadrer({ de, vers: [cx, cy + 1.6, cz], champ: ctx.perso?.doux ? 18 : 42 }); // (style doux : de plus près, les bêtes étaient minuscules devant la lune ; 2026-12-26)
             jeu.cacherVoyageur(true);
             await jeu.attendre(1500);
             await jeu.dire(jeu.tx('caravaneVue'));

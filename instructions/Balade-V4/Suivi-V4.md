@@ -462,6 +462,20 @@ Même méthode que Beppu, Himeji et Itsukushima, sur le « tu pourras continuer 
 
 Contrôles faits lieu par lieu, sur ce PC : version des visiteurs à 0 pixel d'écart, toutes les actions atteignables. **Pas encore faits : la fluidité, les secrets joués du début à la fin, un vrai téléphone.**
 
+### Les secrets et les petits jeux rejoués (26/12/2026, téléphone droit simulé, style doux)
+
+Dix lieux rejoués avec les vraies touches (Yakushima, Udo, Trente Bouddhas, Motonosumi, Tottori, Tsubosaka, Pavillon d'or, Takachiho, Aogashima, et un duel de sumo à Iiyama) : tous les secrets vont au bout, aucun décor ajouté ne bouche un accès. Dōgo, Isaniwa et Nagoro ont été joués avec leur propre parcours. Corrigé, style doux seulement :
+- **le voyageur caché par la boîte du dialogue** (partout, un effet de la nouvelle caméra, qui le met plus bas) : la caméra vise plus bas tant qu'on parle (`vue.parle`), sur téléphone et sur ordinateur ;
+- **Aogashima, la Voie lactée** : la tête du campeur remplissait l'image ; l'ancien cadre pour cette scène, tourné vers la Voie lactée ;
+- **Udo, la hutte** : la caméra est collée au voyageur par la paroi ; la hutte a sa propre vue pendant qu'on la regarde ;
+- et trois défauts plus anciens : le visage du grand Kannon caché par un arbre (Tsubosaka), la caravane minuscule devant la lune et le chameau qui remplissait l'image à la fin de la promenade (Tottori).
+
+Restent, plus anciens et mineurs : un poteau devant la cloche des Trente Bouddhas pendant la sonnerie, une barre pendant le lancer de pièce à Motonosumi, un toit de panneau dans la scène de l'éclipse à Takachiho, le panneau « ひんぎゃ » d'Aogashima selon le côté d'où l'on vient, un tronc devant la vieille pèlerine de Tsubosaka.
+
+### Contrôles d'ensemble des 17 lieux (26/12/2026, ce PC : carte RX 7900 GRE, Edge sans fenêtre)
+
+Version des visiteurs : 51 vues sur 51 sans un pixel de différence avec le commit 8969be9 ; les 17 lieux s'ouvrent sans erreur ; 484 toits, aucun ne flotte. La fluidité reste à mesurer, puis à vérifier sur de vrais appareils.
+
 ## Journal
 
 - 25/12/2026 : la V4 est finie sur la branche locale `balade-v4`, contrôlée sur ce PC, dans le style doux seulement. Rien en ligne, rien envoyé.
