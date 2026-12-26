@@ -8,6 +8,8 @@ Toutes les mesures viennent du PC du propriétaire, ou d'un téléphone simulé 
 
 ## En bref
 
+> **Verdict du propriétaire, le 26/12/2026, après essai sur son téléphone** : « ça ne me saute pas spécialement aux yeux car ça reste les mêmes structures qu'avant c'est plus le coté ombres/particules qui change un peu mais rien d'extraordinaire ». L'objectif d'une amélioration « réellement perceptible pendant le gameplay » n'est donc pas atteint. Pourquoi : la V4 a changé les matières et la lumière, pas les formes ni la composition. Au format du téléphone, le sol remplit environ la moitié basse de l'écran et seuls 3 à 10 % de l'image changent nettement (cinq départs comparés). Les planches de l'étape 8 étaient au format d'un écran de PC : elles montraient mieux les différences qu'un téléphone.
+
 - **Ce qui se voit en jouant.** Les boutiques de Beppu ont des portes en creux et des lattes en relief. Les toits de chaume de Gokayama pèsent. Les murs de Himeji et du sanctuaire de Gokayama sont en pierres taillées. La baie d'Itsukushima a de la profondeur. Dans les forêts, les troncs ont une écorce et les conifères de vraies branches.
 - **Pour les visiteurs, rien ne change** : 0 pixel d'écart avec la V3.1, sur les 14 lieux publics.
 - **La fluidité tient sur ce PC et sur le téléphone simulé.** Une image coûte de 1 à 6 % de plus à la carte graphique dans presque toutes les vues, jusqu'à 25 % au sanctuaire de Gokayama selon la mesure.
@@ -268,15 +270,15 @@ En gras : la V4 fait mieux. Elle monte nettement à un seul endroit, le pied du 
 | Erreurs | aucune |
 | Au dos du téléphone, à la fin | froid |
 
-**L'ouverture de Tsubosaka, même téléphone, un seul passage par version :**
+**L'ouverture de Tsubosaka, même téléphone, deux passages par version :**
 
 | | V3.1 | V4 |
 |---|---:|---:|
-| Première visite, premier pas | 3,9 s | 4,4 s |
-| Retour, premier pas | 1,6 s | 2,1 s |
+| Première visite, premier pas | 3,9 puis 3,7 s | 4,4 puis 4,0 s |
+| Retour, premier pas | 1,6 puis 1,8 s | 2,1 puis 1,8 s |
 | Les dix secondes suivantes | 60 images par seconde | 60 images par seconde |
 
-La demi-seconde de plus au retour ne se retrouve pas sur ce PC (téléphone simulé, six passages par version : 2,6 à 2,9 s pour la V3.1, 2,6 à 3,0 s pour la V4, les mêmes temps étape par étape). Un seul passage ne permet pas de trancher : à refaire. À la première visite, une des deux séries de la V4 sur ce PC a pris 11,1 s au lieu de 9,1 s ; tout y était plus lent, sans cause trouvée.
+La demi-seconde de plus au retour du premier passage a disparu au second, et ne se retrouve pas sur ce PC (téléphone simulé, six passages par version : 2,6 à 2,9 s pour la V3.1, 2,6 à 3,0 s pour la V4, les mêmes temps étape par étape). Le retour est donc le même dans les deux versions. À la première visite, une des deux séries de la V4 sur ce PC a pris 11,1 s au lieu de 9,1 s ; tout y était plus lent, sans cause trouvée.
 
 **Ce que ces essais ne disent pas** : la tenue sur un téléphone modeste, et la marche dans les autres lieux. Le S25 est un modèle haut de gamme. L'outil ne note pas non plus si « Auto » a réduit les ombres ou l'herbe.
 
@@ -310,4 +312,5 @@ Les résultats reviennent seuls sur le PC ; `python outils/balade/telephone.py -
 - 25/12/2026 : la V4 est finie sur la branche locale `balade-v4`, contrôlée sur ce PC, dans le style doux seulement. Rien en ligne, rien envoyé.
 - Prochaine étape : ton avis sur les planches et les films, puis l'essai sur téléphone. La mise en ligne attend ton feu vert.
 - 26/12/2026 : premiers essais sur un vrai téléphone, le Samsung S25 du propriétaire : 60 images par seconde pendant dix minutes à Beppu, téléphone froid ; Tsubosaka ouvert en 4,4 s.
-- Prochaine étape : un téléphone plus modeste, l'essai d'ouverture une seconde fois, et l'avis du propriétaire sur les images. Rien en ligne.
+- 26/12/2026 : verdict du propriétaire, la différence avec la V3.1 ne saute pas aux yeux (voir « En bref »).
+- Prochaine étape, proposée et pas encore validée : changer les formes et la composition d'un seul lieu, jugé sur téléphone avant de toucher aux autres. Rien en ligne.
