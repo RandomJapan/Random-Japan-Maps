@@ -1075,7 +1075,8 @@ function creerEauCourante(geo, P, lampes, lieu, ciel) {
           vec2 q = vec2(s * 0.42 - temps * 0.55, w * 0.95);
           q += 0.55 * vec2(bruitE(q * 1.7 + 4.0).x - 0.5, bruitE(q * 1.9 + 9.0).x - 0.5);
           float a = 1.0 - abs(2.0 * bruitE(q).x - 1.0), b = 1.0 - abs(2.0 * bruitE(q * 1.6 + 17.0).x - 1.0), l = fwidth(q.y) * 1.2;
-          float clair = mix(1.0, 0.35, nuit);
+          vec3 clair = mix(vec3(1.0), vec3(0.06, 0.1, 0.17), nuit); // (la nuit, sombre et bleutée comme le reste ; à 0,35, le ruisseau de Dōgo luisait, turquoise : 2026-12-26)
+          c *= mix(1.0, 0.5, nuit);
           c = mix(c, vec3(0.05, 0.62, 0.86) * clair, 0.45 * (1.0 - murets));
           c = mix(c, vec3(0.3, 0.83, 0.96) * clair, smoothstep(0.62, 0.7 + l, a) * 0.7);
           c = mix(c, ecume * clair, max(smoothstep(0.9, 0.94 + l, a), smoothstep(0.93, 0.96 + l, b))
