@@ -22,7 +22,7 @@ for cle, (v, t) in S.items():
     if cle.replace('loin_', '') in O.CALOTTES:  # (des calottes ouvertes : vers l'avant)
         g = np.cross(v[t[:, 1]] - v[t[:, 0]], v[t[:, 2]] - v[t[:, 0]]); sens = g[:, 2].sum()
     else: sens = np.einsum('ij,ij->', v[t[:, 0]] - v.mean(0), np.cross(v[t[:, 1]] - v.mean(0), v[t[:, 2]] - v.mean(0)))
-    if sens < 0: t = t[:, ::-1]
+    if sens < 0 and cle.replace('loin_', '') not in getattr(O, 'TOURNEES', ()): t = t[:, ::-1]  # (TOURNEES : des taches déjà dans le bon sens)
     n = normales(v, t); base = cle.replace('loin_', ''); k = ombre(v, n, base); m = O.teinte(base, v, n, k)
     if base in O.CALOTTES: k = np.full(len(v), 1., np.float32)
     if base in getattr(O, 'FEU', ()): k = np.full(len(v), 1.05, np.float32)

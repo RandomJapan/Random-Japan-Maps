@@ -10,6 +10,7 @@
 //  Ici : le registre (les numéros, les coquilles), l'emballage, et les calculs (normales, sommets communs, sol, herbe, ombres au sol), sans rien de la page.
 // ================================================================
 import { MATIERES } from './textures.js';
+import { arbresSculptes } from '../modeles3d.js';
 
 let THREE = null;
 /** À appeler d'abord : le moteur 3D (la page et les ouvriers n'ont pas le même). */
@@ -31,6 +32,10 @@ function muetDe(vrai) {
   const proto = { muet: true };
   for (const nom of Object.keys(vrai)) proto[nom] = function () { return this; };
   proto.niveau = (n, f) => f();
+  // (les arbres sculptés notent où est leur pied : arbres.js, elargir)
+  proto.arbreTouffu = function (x, z, h, c, o = {}) { arbresSculptes()?.touffu(null, this, x, z, h, c, o); return this; };
+  proto.pinNuages = function (x, z, s, sens = 1, o = {}) { arbresSculptes()?.nuages(null, this, x, z, s, sens, o); return this; };
+  proto.sugi = function (x, z, h, o = {}) { arbresSculptes()?.cedre(null, this, x, z, h, o); return this; };
   proto.verts = () => () => null;
   proto.fin = () => ({ geometrie: coquille(), hauteur: NaN });
   return () => Object.create(proto);
@@ -234,6 +239,7 @@ export function outilsMaillage(R, { doux, fondre }) {
 export function batir({ module, ctx, ctxPerso, peintre, sansPeintre, inkami, actionsInkami, roles, envRole }) {
   // (perso : pour ce que le lieu anime à la manière des personnages : les corbeaux)
   const lieu = module.construire({ ...ctx, perso: ctxPerso });
+  arbresSculptes()?.elargir(lieu.monde);
   // Sumi, le peintre d'Inkami, et ses tableaux (inkami.js, 2026-11-19) : son étal s'ajoute au décor du lieu, à ses passants, à ce qu'on y fait
   // (?peintre=x,z,cap[,x2,z2,cap2] : pour les essais, son étal posé ailleurs, et le second tableau ; ?peintre=non : le lieu sans lui)
   if (peintre === 'non' || sansPeintre) lieu.peintre = null;

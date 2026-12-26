@@ -761,7 +761,9 @@ const FEUILLES_GLSL = `
       // (le dessin des feuilles, adouci dans chaque ton)
       vec3 grain = mix(vec3(1.0), t.rgb * 2.0, 0.4);
       // (la V4 : moins de bleu au milieu et en haut ; les arbres au soleil viraient à la menthe)
-      vec3 vert = base * mix(mix(vec3(1.02, 1.0, 0.76), vec3(0.5, 0.74, 0.74), bas), vec3(1.52, 1.22, 0.5), haut) * grain;
+      // (les arbres sculptés, 2026-12-26 : vu d'en dessous, un houppier était un aplat sombre à facettes ; les feuilles du bord des grappes y laissent passer un peu de soleil)
+      vec3 dessous = mix(vec3(0.46, 0.7, 0.72), vec3(0.78, 0.98, 0.66), smoothstep(-0.02, 0.2, dessin));
+      vec3 vert = base * mix(mix(vec3(1.02, 1.0, 0.76), dessous, bas), vec3(1.52, 1.22, 0.5), haut) * grain;
       // (la V4 : le ton du milieu plus tendre, celui de l'ombre moins violet : un cerisier est presque blanc, il ne vire au rose que dans ses creux)
       vec3 fleur = base * mix(mix(mix(vec3(1.14, 0.7, 0.96), vec3(1.16, 0.88, 1.1), fleurDouce), mix(vec3(1.0, 0.4, 0.7), vec3(1.04, 0.62, 0.92), fleurDouce), bas), vec3(1.24, 1.17, 1.22), haut) * mix(vec3(1.0), t.rgb * 2.0, 0.34);
       c = mix(vert, mix(t.rgb, fleur, t.a), fl);

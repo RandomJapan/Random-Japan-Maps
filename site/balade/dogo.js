@@ -24,6 +24,11 @@ import { MATIERES as M } from './textures.js';
 import { indiceVu } from './tresors.js';
 import { facadeImmeuble, flancImmeuble, flancsLibres } from './assemblages.js';
 
+// Ses arbres, sculptés dans Blender (le style doux ; arbres.js). Un raté du réseau : ceux de l'atelier.
+export async function preparer() {
+  await (await import('./arbres.js')).planter(import('./sculptures/feuillus.js'), import('./sculptures/pins.js'), import('./sculptures/cedres.js'));
+}
+
 const PI = Math.PI;
 const melange = (a, b, t) => a + (b - a) * t;
 // (les records des petits jeux : le demi-tour de la locomotive)

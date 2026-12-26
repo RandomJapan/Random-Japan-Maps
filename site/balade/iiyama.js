@@ -25,6 +25,11 @@ import { secretTrouve } from './tresors.js';
 import { aLeTampon } from './carnet.js';
 import { creerPersonnage } from './personnages.js';
 
+// Ses arbres, sculptés dans Blender (le style doux ; arbres.js). Un raté du réseau : ceux de l'atelier.
+export async function preparer() {
+  await (await import('./arbres.js')).planter(import('./sculptures/cerisiers.js'), import('./sculptures/cedres.js'));
+}
+
 const PI = Math.PI;
 const melange = (a, b, t) => a + (b - a) * t;
 /** Le plus haut des deux, en douceur sur k mètres (pas d'arête où deux buttes se rejoignent). */
@@ -228,21 +233,21 @@ function tableDe(Z, formes, degage) {
   return { Z, nx, nz, H, D };
 }
 let TA = null, TB = null;
-const preparer = () => { TA = tableDe(ZONE_A, FORMES_A, DEGAGE_A); TB = tableDe(ZONE_B, FORMES_B, DEGAGE_B); };
+const preparerSol = () => { TA = tableDe(ZONE_A, FORMES_A, DEGAGE_A); TB = tableDe(ZONE_B, FORMES_B, DEGAGE_B); };
 function lire(T, tab, x, z) {
   const fx = (x - T.Z.x0) / PAS_T, fz = (z - T.Z.z0) / PAS_T, i = Math.min(T.nx - 2, fx | 0), j = Math.min(T.nz - 2, fz | 0), u = fx - i, v = fz - j, k = j * T.nx + i;
   return (tab[k] * (1 - u) + tab[k + 1] * u) * (1 - v) + (tab[k + T.nx] * (1 - u) + tab[k + T.nx + 1] * u) * v;
 }
 /** La hauteur du sol (la neige) en x, z. */
 function terrain(x, z) {
-  if (!TA) preparer();
+  if (!TA) preparerSol();
   if (dansZone(ZONE_A, x, z)) return lire(TA, TA.H, x, z);
   if (dansZone(ZONE_B, x, z)) return lire(TB, TB.H, x, z);
   return relief(x, z) + (Math.abs(x) < 400 && z > -700 && z < 300 ? epaisseur(x, z) : 0.95);
 }
 /** À peu près la distance au bord de là où l'on marche (les tables : pour peindre le sol ; le cadre, lui, la calcule au plus juste). */
 function dTable(x, z) {
-  if (!TA) preparer();
+  if (!TA) preparerSol();
   if (dansZone(ZONE_A, x, z)) return lire(TA, TA.D, x, z);
   if (dansZone(ZONE_B, x, z)) return lire(TB, TB.D, x, z);
   return 30;

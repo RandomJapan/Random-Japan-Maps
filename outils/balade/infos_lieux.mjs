@@ -37,7 +37,7 @@ const OUVRIER = [...readFileSync(path.join(B, 'chantier-ouvrier.js'), 'utf8').ma
 const empreintes = Object.fromEntries(LIEUX.map((id) => {
   const vus = new Set([path.join(B, 'chantier-ouvrier.js')]), h = createHash('sha256').update(trois);
   for (const f of [...OUVRIER, path.join(B, id + '.js')]) appels(f, vus);
-  for (const [, q] of readFileSync(path.join(B, id + '.js'), 'utf8').matchAll(/import\('(\.\/sculptures[^']*)'\)/g)) vus.add(path.resolve(B, q)); // (preparer : ce que Blender a sculpté)
+  for (const [, q] of readFileSync(path.join(B, id + '.js'), 'utf8').matchAll(/import\('(\.\/(?:sculptures|arbres)[^']*)'\)/g)) vus.add(path.resolve(B, q)); // (preparer : ce que Blender a sculpté)
   for (const f of [...vus].sort()) h.update(court(f)).update(readFileSync(f, 'utf8').replace(/\r\n/g, '\n'));
   return [id, h.digest('hex').slice(0, 12)];
 }));

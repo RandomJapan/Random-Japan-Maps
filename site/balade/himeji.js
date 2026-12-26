@@ -21,11 +21,9 @@ import { secretTrouve, indiceVu } from './tresors.js';
 import { fabriquerCarpe, nager, onduler } from './carpes.js';
 import { piedPierre, pierresTaillees, rangsPignon, rangsTuiles } from './assemblages.js';
 
-// Les cerisiers sculptés dans Blender (le style doux ; sculptures.js). null : le style à l'encre, ou un raté du réseau : ceux du code, plus bas.
-let SCULPTURES = null;
+// Les arbres sculptés dans Blender (le style doux ; arbres.js). Un raté du réseau : ceux de l'atelier.
 export async function preparer() {
-  const [{ lireSculpture, poserArbre }, cerisier] = await Promise.all([import('./sculptures.js'), import('./sculptures/cerisier.js')]);
-  SCULPTURES = { poserArbre, cerisier: lireSculpture(cerisier.default) };
+  await (await import('./arbres.js')).planter(import('./sculptures/cerisiers.js'), import('./sculptures/pins.js'), import('./sculptures/feuillus.js'), import('./sculptures/cedres.js'));
 }
 
 const PI = Math.PI;
@@ -235,104 +233,14 @@ function masse(THREE, lobes, finesse, { nombre = 40, relief = 0.07, plat = 1, gr
   g.gardee = true;
   return { g, ombres, boules };
 }
-/**
- * Des tiges d'un seul tenant (tronc, branches, rameaux) : chacune, un tube lisse le long d'une courbe, qui s'affine sans anneau ni coude. tiges : [{ pts : [x, y, z, rayon]…, cotes, pas,
- * pied }]. Une branche part de l'intérieur du tronc, dans son fil, et s'en écarte peu à peu : on ne voit pas de raccord. pied : le tronc s'évase en racines.
- */
-function tiges(THREE, liste, graine = 1, loin = false) {
-  const pos = [];
-  liste.forEach(({ pts, cotes: cotes0 = 7, pas: pas0 = 8, pied = 0 }, n) => {
-    // (au loin : quatre côtés, moins d'anneaux, sans les rameaux)
-    if (loin && cotes0 < 6) return;
-    const cotes = loin ? 4 : cotes0, pas = loin ? Math.ceil(pas0 / 3) : pas0;
-    const C = new THREE.CatmullRomCurve3(pts.map(([x, y, z]) => new THREE.Vector3(x, y, z)), false, 'centripetal'), m = pts.length - 1, anneaux = [];
-    let N = new THREE.Vector3(1, 0.05, 0.1);
-    for (let i = 0; i <= pas; i++) {
-      const u = i / pas, f = u * m, j = Math.min(m - 1, Math.floor(f)), k = lisse(0, 1, f - j), q0 = pts[j][3] + (pts[j + 1][3] - pts[j][3]) * k, c = C.getPoint(u), d = C.getTangent(u).normalize();
-      N = N.addScaledVector(d, -N.dot(d)).normalize();
-      const V = new THREE.Vector3().crossVectors(d, N), e = pied ? Math.max(0, 1 - u * pas / (pas * 0.22)) ** 2 : 0;
-      anneaux.push(Array.from({ length: cotes }, (_, s) => {
-        const an = (s / cotes) * 2 * PI, q = q0 * (1 + 0.06 * Math.sin(an * 2 + graine + n * 1.3 + u * 5) + 0.04 * Math.sin(an * 3 - u * 7 + n)) * (1 + e * pied * (0.55 + 0.45 * Math.cos(an * 3 + graine)));
-        return c.clone().addScaledVector(N, Math.cos(an) * q).addScaledVector(V, Math.sin(an) * q).toArray();
-      }));
-    }
-    for (let i = 0; i < pas; i++) for (let s = 0; s < cotes; s++) {
-      const A = anneaux[i][s], B = anneaux[i][(s + 1) % cotes], D = anneaux[i + 1][s], E = anneaux[i + 1][(s + 1) % cotes];
-      pos.push(...A, ...B, ...E, ...A, ...E, ...D);
-    }
-    // (le bout, fermé : l'hiver, on le voit)
-    const b = C.getPoint(1).toArray(), F = anneaux[pas];
-    for (let s = 0; s < cotes; s++) pos.push(...F[s], ...F[(s + 1) % cotes], ...b);
-  });
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.gardee = true;
-  return g;
-}
-/** Un point le long d'un tronc (pts : [x, y, z, rayon]) à la hauteur y. */
-const surTronc = (pts, y) => { for (let i = 1; i < pts.length; i++) if (y <= pts[i][1]) { const k = (y - pts[i - 1][1]) / (pts[i][1] - pts[i - 1][1]); return pts[i].map((v, q) => pts[i - 1][q] + (v - pts[i - 1][q]) * k); } return pts[pts.length - 1]; };
-/** (une lumière sans facettes : modeles3d.js, arrondi ; sans changer la couleur selon la hauteur) */
-const LISSE = { arrondi: 0.001, volume: [0, 0, 0, 1e6] };
 
-/** Un vieux cerisier : le tronc évasé en racines, cinq maîtresses branches qui sortent du tronc dans son fil et portent leurs rameaux ; une seule cime, dont les lobes sont au bout des branches. */
-function cerisier(THREE, a, x, z, h, { y = 0, graine = 0.4, large = 1.2, vert = '#6f9a4c' } = {}) {
-  if (SCULPTURES) {
-    const S = SCULPTURES.cerisier, v = hasard(x * 1.3, z * 0.7) < 0.5 ? 'A' : 'B', o = { x, y, z, h, large: large / 1.2, ry: hasard(z * 0.9, x * 1.1) * 6.28, vert, sorte: 'houppierCerisier', graine };
-    if (!a.muet) for (const [n, de] of [[3, ''], [4, 'loin_']]) a.niveau(n, () => SCULPTURES.poserArbre(THREE, a, S[`${de}bois${v}`], S[`${de}cime${v}`], o));
-    return;
-  }
-  const s = Math.floor(hasard(x * 1.3, z * 0.7) * 4), H = (i, k = 0) => hasard(s * 7.3 + i * 1.9, k * 3.1 + s);
-  const M = garder(`cerisier${s}`, () => {
-    const tronc = [[0, -0.03, 0, 0.044], [0.012 * (s - 1.5), 0.1, 0.01, 0.036], [0.02 * (1.5 - s), 0.26, -0.008, 0.031], [0, 0.42, 0, 0.026], [0.02, 0.6, 0.01, 0.014], [0.01, 0.8, 0, 0.005]];
-    const L = Array.from({ length: 5 }, (_, i) => { const an = (i / 5) * 2 * PI + (H(i) - 0.5) * 0.6, d = 0.29 + 0.07 * H(i, 1); return [Math.sin(an) * d, 0.63 + 0.09 * H(i, 2), Math.cos(an) * d, 0.19 + 0.035 * H(i, 3)]; });
-    const liste = [{ pts: tronc, cotes: 12, pas: 13, pied: 0.95 }];
-    L.forEach(([lx, ly, lz], i) => {
-      const y0 = 0.2 + 0.05 * H(i, 4), A = surTronc(tronc, y0), B = surTronc(tronc, y0 + 0.13), M1 = [lx * 0.42, ly - 0.17, lz * 0.42], F = [lx * 0.98, ly + 0.02, lz * 0.98];
-      liste.push({ pts: [[A[0], A[1], A[2], 0.02], [B[0] + lx * 0.05, B[1], B[2] + lz * 0.05, 0.021], [...M1, 0.017], [lx * 0.75, ly - 0.07, lz * 0.75, 0.011], [...F, 0.004]], cotes: 6, pas: 7 });
-      for (let k = 0; k < 3; k++) {
-        const c = Math.atan2(lx, lz) + (k - 1) * 0.95 + (H(i, 5 + k) - 0.5) * 0.5, d = 0.12 + 0.05 * H(i, 8 + k), de = k === 1 ? 0.62 : 0.45 + 0.12 * k;
-        const P0 = [lx * de, ly - 0.17 + 0.17 * lisse(0.4, 1, de), lz * de];
-        liste.push({ pts: [[...P0.map((v, q) => v - (q === 1 ? 0.012 : 0.03 * (q ? lz : lx))), 0.008], [...P0, 0.008], [P0[0] + Math.sin(c) * d * 0.55, P0[1] + 0.06, P0[2] + Math.cos(c) * d * 0.55, 0.006], [P0[0] + Math.sin(c) * d, P0[1] + 0.12 + 0.05 * H(k, i), P0[2] + Math.cos(c) * d, 0.0022]], cotes: 4, pas: 3 });
-      }
-    });
-    const c0 = 0.7, lobes = [[0, 0.1, 0, 0.26], ...L.map(([lx, ly, lz, q]) => [lx, ly - c0, lz, q]), ...[0, 1].map((k) => { const an = 1.2 + k * 3.2 + s; return [Math.sin(an) * 0.3, -0.1, Math.cos(an) * 0.3, 0.12]; })];
-    return { bois: tiges(THREE, liste, s + 1), boisLoin: tiges(THREE, liste, s + 1, true), pres: masse(THREE, lobes, 9, { nombre: 84, relief: 0.1, graine: s + 1, fondu: 26, plat: 0.86 }), coeur: masse(THREE, lobes, 3, { nombre: 30, relief: 0.02, graine: s + 1, fondu: 14, plat: 0.86 }), loin: masse(THREE, lobes, 4, { nombre: 84, relief: 0.1, graine: s + 1, fondu: 34, plat: 0.86 }), c0 };
-  });
-  const ry = hasard(z * 0.9, x * 1.1) * 6.28, pose = { x, z, ry, s: h, sx: h * (large / 1.2), sz: h * (large / 1.2) }, vol = [x, y + M.c0 * h, z, 0.36 * h];
-  const bois = (g) => a.piece(g, '#5a4334', { ...pose, y, ...LISSE });
-  // (le style découpe le bord des feuillages, là où la peau fuit le regard : le cœur, juste dessous et tourné tout entier vers le dehors, bouche ces jours ; sans lui, on voyait
-  // à travers l'arbre, et des copeaux de fleurs flottaient à côté)
-  const cime = (m, k = 1, arrondi = 1.5) => a.piece(m.g, vert, { ...pose, s: h * k, sx: pose.sx * k, sz: pose.sz * k, y: y + M.c0 * h, sorte: 'houppierCerisier', graine, volume: vol, arrondi, ombres: m.ombres, boules: k < 1 ? null : m.boules });
-  a.niveau(3, () => { bois(M.bois); cime(M.pres); cime(M.coeur, 0.97, 6); }); a.niveau(4, () => { bois(M.boisLoin); cime(M.loin); });
+/** Un cerisier et un pin taillé en nuages, sculptés dans Blender (arbres.js) ; s'ils n'ont pas pu être chargés, ceux de l'atelier. */
+function cerisier(THREE, a, x, z, h, { y = 0, graine = 0.4, large = 1.2, vert = '#6f9a4c', essence } = {}) {
+  a.arbreTouffu(x, z, h, [vert, '#7aa654', '#668f46'], { y, graine, large, essence, tronc: '#6a4a3a', sorte: 'houppierCerisier', caduc: true });
 }
-
-/** Un pin taillé en nuages : un tronc qui ondule et s'affine jusque dans le nuage du sommet, des branches qui sortent du tronc dans son fil, passent sous leur nuage d'aiguilles et y montent en rameaux.
- * jardin : le petit pin trapu des jardins ; sinon le grand pin. sens : de quel côté il penche. */
-function pinTaille(THREE, a, x, z, h, { y = 0, sens = 1, jardin = false, ry = 0 } = {}) {
-  const M = garder(`pin${jardin}`, () => {
-    const tronc = jardin ? [[0, -0.05, 0, 0.066], [0.05, 0.1, 0.01, 0.052], [0.1, 0.24, 0.02, 0.045], [0.04, 0.42, 0.02, 0.037], [-0.05, 0.58, 0, 0.029], [-0.02, 0.75, -0.02, 0.02], [0.03, 0.9, 0, 0.008]]
-      : [[0, -0.03, 0, 0.042], [0.025, 0.14, 0, 0.032], [0.05, 0.3, 0.01, 0.027], [0.005, 0.5, 0.02, 0.022], [-0.035, 0.68, 0, 0.016], [0, 0.84, -0.01, 0.01], [0.012, 0.95, 0, 0.004]];
-    const nuages = jardin ? [[0.3, 0.37, 0.05, 0.17], [-0.24, 0.5, -0.04, 0.185], [0.22, 0.63, -0.07, 0.165], [-0.2, 0.76, 0.06, 0.15], [0.03, 0.93, 0, 0.17], [0.0, 0.45, 0.2, 0.13]]
-      : [[0.2, 0.5, 0.03, 0.135], [-0.2, 0.6, -0.05, 0.145], [0.16, 0.7, -0.09, 0.125], [-0.15, 0.78, 0.08, 0.12], [0.11, 0.87, 0.05, 0.105], [0.012, 0.97, 0, 0.115], [-0.02, 0.56, 0.19, 0.11], [0.0, 0.7, -0.19, 0.1]];
-    const liste = [{ pts: tronc, cotes: 14, pas: 20, pied: 0.9 }], g = jardin ? 1.5 : 1;
-    nuages.forEach(([nx, ny, nz, q], i) => {
-      if (Math.hypot(nx, nz) > 0.06) {
-        const A = surTronc(tronc, ny - 0.16), B = surTronc(tronc, ny - 0.085), bas = ny - 0.13 * q - 0.008;
-        const E = (k, dy) => [B[0] + (nx - B[0]) * k, bas + dy, B[2] + (nz - B[2]) * k];
-        liste.push({ pts: [[A[0], A[1], A[2], 0.012 * g], [B[0] + (nx - B[0]) * 0.06, B[1], B[2] + (nz - B[2]) * 0.06, 0.013 * g], [...E(0.5, -0.02), 0.01 * g], [...E(0.95, -0.004), 0.007 * g], [...E(1.3, 0.012), 0.0025 * g]], cotes: 6, pas: 9 });
-        for (const k of [-1, 1]) { const an = Math.atan2(nx - B[0], nz - B[2]) + k * 0.9, p0 = E(0.72, -0.012); liste.push({ pts: [[...E(0.6, -0.018), 0.005 * g], [...p0, 0.0055 * g], [p0[0] + Math.sin(an) * q * 0.55, bas + 0.012, p0[2] + Math.cos(an) * q * 0.55, 0.002 * g]], cotes: 4, pas: 4 }); }
-      }
-    });
-    const lobes = (i) => [[0, 0, 0, 0.6], ...Array.from({ length: 6 }, (_, k) => { const an = (k / 6) * 2 * PI + i * 1.3 + (hasard(k, i) - 0.5) * 0.5, d = 0.52 + 0.1 * hasard(i, k); return [Math.sin(an) * d, 0.1 * (hasard(k + 2, i) - 0.5), Math.cos(an) * d, 0.34 + 0.1 * hasard(i + 3, k)]; })];
-    return { nuages, bois: tiges(THREE, liste, 2), boisLoin: tiges(THREE, liste, 2, true), pres: [0, 1, 2].map((i) => masse(THREE, lobes(i), 5, { nombre: 30, relief: 0.13, graine: i + 3, fondu: 11, plat: 0.4 })), loin: [0, 1, 2].map((i) => masse(THREE, lobes(i), 2, { nombre: 30, relief: 0.05, graine: i + 3, fondu: 11, plat: 0.4 })) };
-  });
-  const bois = (g) => a.piece(g, '#7a5140', { x, y, z, ry, s: h, ...(sens < 0 ? { ry: ry + PI } : {}), ...LISSE });
-  const c = Math.cos(ry + (sens < 0 ? PI : 0)), sn = Math.sin(ry + (sens < 0 ? PI : 0));
-  const cime = (T) => M.nuages.forEach(([nx, ny, nz, q], i) => {
-    const m = T[i % 3], px = x + (nx * c + nz * sn) * h, pz = z + (-nx * sn + nz * c) * h, py = y + ny * h, R = q * h;
-    a.piece(m.g, i % 2 ? '#66a648' : '#5d9a46', { x: px, y: py, z: pz, s: R, sy: R * 0.8, ry: i * 2.1 + x, sorte: 'conifere', graine: 0.5, volume: [px, py + 0.05 * R, pz, R * 0.6], arrondi: 0.5, ombres: m.ombres, boules: m.boules });
-  });
-  a.niveau(3, () => { bois(M.bois); cime(M.pres); }); a.niveau(4, () => { bois(M.boisLoin); cime(M.loin); });
+/** jardin : le petit pin trapu des jardins ; sinon le grand pin. sens : de quel côté il penche. */
+function pinTaille(THREE, a, x, z, h, { y = 0, sens = 1, jardin = false, essence } = {}) {
+  a.pinNuages(x, z, h / 0.46, sens, { y, vert: '#66a648', tronc: '#7a5140', essence: essence ?? (jardin ? (hasard(x, z) < 0.5 ? 'jardin' : 'jardin2') : 'grand') });
 }
 
 /** Une azalée taillée : un dôme d'un seul tenant, aux rondeurs douces, le pied dans la terre. */

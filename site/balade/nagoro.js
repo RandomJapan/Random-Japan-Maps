@@ -20,6 +20,11 @@ import { indiceVu, secretTrouve } from './tresors.js';
 import { colombage, faceDe } from './dogo.js';
 import { chevronsPans, fenetreCreuse, piedPierre, soubassement } from './assemblages.js';
 
+// Ses arbres, sculptés dans Blender (le style doux ; arbres.js). Un raté du réseau : ceux de l'atelier.
+export async function preparer() {
+  await (await import('./arbres.js')).planter(import('./sculptures/cerisiers.js'), import('./sculptures/feuillus.js'), import('./sculptures/cedres.js'));
+}
+
 const PI = Math.PI;
 const melange = (a, b, t) => a + (b - a) * t;
 // (le record du lancer de balles, et l'épouvantail qu'on a fabriqué : gardés d'une visite à l'autre)

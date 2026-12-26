@@ -289,6 +289,45 @@ export function formesDaim({ THREE, atelier, P, maillageUni: ctxUni }, male) {
   return { corps: ctxUni ? null : c.fin(0, false), tronc: tronc_, pattes, hanches, cou: t.fin(0, false), queue: ctxUni ? queue.fin(0, false) : null, oreilles: oreilles?.map((o) => o.fin(0, false)) };
 }
 
+/**
+ * Le daim sculpté dans Blender (2026-12-26 ; sculptures/daim.js), à la place des volumes assemblés de formesDaim : une seule peau, qui plie autour des mêmes articulations. Le lieu où
+ * il vit le charge avant de se construire (preparer : itsukushima.js) et le donne ici ; sans lui (ou sans le style doux), celui de formesDaim.
+ */
+let DAIM = null; // { poser (poserSculpture), formes (lireSculpture) }
+export function donnerDaim(sculpte) { DAIM = sculpte; }
+export function daimSculpte({ THREE, atelier, P, maillageUni }, male) {
+  if (!DAIM || !maillageUni) return null;
+  const F = DAIM.formes, D = clairci(P.daim, 0.14), O = '#a4683c', CR = '#fff6e4', PA = '#b57d4e', NO = '#33262a', L = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
+  // (où passe le milieu du cou, à chaque hauteur : devant, la gorge claire ; derrière, la raie sombre)
+  const COU = [[0.79, 0.19], [0.92, 0.31], [1.05, 0.418], [1.165, 0.525], [1.235, 0.62]], axe = (y) => { let k = 0; while (k < 3 && y > COU[k + 1][0]) k++; const [a, b] = [COU[k], COU[k + 1]]; return a[1] + ((b[1] - a[1]) * (y - a[0])) / (b[0] - a[0]); };
+  const pelage = (x, y, z) => {
+    const l = Math.abs(x);
+    if (y < 0.52) return [PA, D, L(0.26, 0.5, y)];
+    if (l > 0.15 && y > 1.3) return [D, O, 0.8 * L(0.19, 0.25, l)];
+    const devant = z - axe(y), ventre = L(0.54, 0.6, y) * (1 - L(0.655, 0.73, y)) * (1 - L(0.05, 0.12, l)), gorge = y < 1.2 && z < 0.66 ? L(0.035, 0.085, devant) * L(0.8, 0.95, y) * (1 - L(0.045, 0.085, l)) : 0, menton = z > 0.6 && y > 1.05 ? 1 - L(1.175, 1.214, y) : 0;
+    const clair = Math.max(ventre, gorge, menton);
+    if (clair > 0.01) return [D, CR, clair];
+    return [D, O, 0.85 * (1 - L(0.018, 0.075, l)) * (y < 1.15 && z < 0.5 ? Math.max(L(0.9, 0.955, y), 0) * (1 - L(-0.07, -0.02, devant)) : 0.35 * L(1.3, 1.37, y))];
+  };
+  const a = atelier(), q = atelier(), poser = (ou, nom, c, o = {}) => DAIM.poser(THREE, ou, F[nom], c, c, { trait: false, ...o });
+  poser(a, 'peau', D, { selon: pelage });
+  for (const [nom, c] of [['sabots', NO], ['taches', CR], ['cercle', NO], ['miroir', CR], ['dedans', '#fbdcc6'], ['joues', '#eea58a'], ['yeux', '#20171a'], ['eclats', '#ffffff'], ['truffe', NO], ...(male ? [['bois', '#f0e2c2']] : [])]) poser(a, nom, c);
+  poser(q, 'queue', CR, { selon: (x, y, z) => [CR, O, 0.8 * L(-0.432, -0.462, z)] });
+  // les os que suit chaque point : 0 le corps, 1 le cou, 2 à 5 les pattes, 7 et 8 les oreilles, 9 la naissance du cou (à mi-chemin : l'encolure plie sans se pincer)
+  const habiller = (geo) => {
+    const p = geo.attributes.position, os = new Uint8Array(p.count * 4), poids = new Float32Array(p.count * 4);
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i), y = p.getY(i), z = p.getZ(i), l = Math.abs(x), k = i * 4, s = (y - 0.86) * 0.8 + (z - 0.3) * 0.6;
+      const oreille = y > 1.29 && y < 1.36 + 0.75 * l ? L(0.1, 0.15, l) : 0, patte = (1 - L(0.54, 0.74, y)) * L(0.015, 0.06, l) * (z > 0 ? L(0.06, 0.13, z) : L(-0.04, -0.11, z));
+      if (oreille) { os.set([1, x > 0 ? 8 : 7, 0, 0], k); poids.set([1 - oreille, oreille, 0, 0], k); }
+      else if (patte) { os.set([0, 2 + (z > 0 ? 0 : 2) + (x > 0 ? 1 : 0), 0, 0], k); poids.set([1 - patte, patte, 0, 0], k); }
+      else { const u = L(-0.06, 0.07, s), v = L(0.05, 0.2, s); os.set([0, 9, 1, 0], k); poids.set([1 - u, u * (1 - v), u * v, 0], k); }
+    }
+    geo.setAttribute('skinIndex', new THREE.BufferAttribute(os, 4)); geo.setAttribute('skinWeight', new THREE.BufferAttribute(poids, 4));
+  };
+  return { peau: a.fin(0, false), queue: q.fin(0, false), membre: { habiller }, hanches: [[-0.098, 0.72, 0.23], [0.098, 0.72, 0.23], [-0.102, 0.72, -0.25], [0.102, 0.72, -0.25]] };
+}
+
 // ---------------------------------------------------------------- Bunbuku, le marchand : un vieux tanuki debout, comme les statues de Shigaraki
 //  (le corps, le ventre qui respire, les deux bras, la tête : mêmes pivots que creerMarchand, personnages.js)
 export function formesMarchand({ THREE, atelier }) {

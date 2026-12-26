@@ -37,6 +37,11 @@ import { finirMaison } from './assemblages.js';
 import { secretTrouve, indiceVu, oublierIndice } from './tresors.js';
 import { formesEsprits, creerGrandCerf, PELAGE_CERF } from './esprits.js';
 
+// Ses arbres, sculptés dans Blender (le style doux ; arbres.js). Un raté du réseau : ceux de l'atelier.
+export async function preparer() {
+  await (await import('./arbres.js')).planter(import('./sculptures/feuillus.js'));
+}
+
 const PI = Math.PI;
 
 // ---------------------------------------------------------------- Le plan

@@ -17,6 +17,13 @@ import { creerCorbeaux } from './corbeaux.js';
 import { secretTrouve } from './tresors.js';
 import { piedPierre, soubassement } from './assemblages.js';
 
+// Ce qui est sculpté dans Blender (le style doux ; sculptures.js) : les daims (animaux.js), les arbres (arbres.js). Un raté du réseau : ceux du code.
+export async function preparer() {
+  const arbres = import('./arbres.js').then(({ planter }) => planter(import('./sculptures/plage.js'), import('./sculptures/pins.js'), import('./sculptures/feuillus.js')));
+  const [{ lireSculpture, poserSculpture }, daim, { donnerDaim }] = await Promise.all([import('./sculptures.js'), import('./sculptures/daim.js'), import('./animaux.js'), arbres]);
+  donnerDaim({ poser: poserSculpture, formes: lireSculpture(daim.default) });
+}
+
 const PLANCHER = 1.72; // les planchers du sanctuaire (au-dessus de la mer haute)
 const BORD = 0.35; // on marche à cette distance des garde-corps
 const TORII = { x: 0, z: -70, ecart: 5.6, appui: 2.7 };
@@ -738,15 +745,15 @@ export function construire(ctx) {
   // (V4, 2026-12-26 : à (16, 3), près de l'arrivée, un cerisier penché sur la plage ; avantScene)
   for (const [x, z, s, sens] of [...(DX ? [] : [[16, 3, 17, -1]]), [30, 5, 18, 1], [44, 4.5, 17, -1], DX ? [67, 1.2, 18, 1] : [61, 2, 19, 1], [-40, 20, 19, 1], [-28, 24, 17, -1], [-14, 23, 18, 1], [4, 24, 16, -1], [24, 22, 19, 1], [-48, 14, 18, -1]]) {
     // (2026-10-24 : taillés en nuages, un tronc qui ondule, des plateaux d'aiguilles sombres dessous)
-    poser(atelier().pinNuages(0, 0, s, sens).fin(0, peinture), x, z);
-    monde.cercle(x + 0.05 * s * sens, z, 0.5);
+    poser(atelier().pinNuages(0, 0, s, sens, { place: [x, z] }).fin(0, peinture), x, z);
+    monde.cercle(x + (DX ? 0 : 0.05 * s * sens), z, 0.5);
   }
   // des érables (momiji) au sud, encore verts, quelques-uns qui rougissent
   for (const [x, z, h, rouge] of [[-34, 33, 6, false], [-22, 34, 5.5, true], [-8, 33, 6.2, false], [10, 32, 5.8, true], [28, 31, 6, false], [-44, 30, 5.6, true]]) {
     const a = atelier();
     // (à feuilles caduques : l'hiver, on voit leurs branches ; depuis le 2026-10-24, le feuillu touffu de l'atelier)
-    if (rouge) a.arbreTouffu(0, 0, h, ['#c0522f', '#d9873a', '#b8452a'], { sorte: 'houppierErable', caduc: true });
-    else a.arbreTouffu(0, 0, h, [P.feuillage, P.herbe, '#a8c45a'], { sorte: 'houppier', caduc: true });
+    if (rouge) a.arbreTouffu(0, 0, h, ['#c0522f', '#d9873a', '#b8452a'], { sorte: 'houppierErable', caduc: true, place: [x, z] });
+    else a.arbreTouffu(0, 0, h, [P.feuillage, P.herbe, '#a8c45a'], { sorte: 'houppier', caduc: true, place: [x, z] });
     poser(a.fin(0, peinture), x, z);
     monde.cercle(x, z, 0.5);
   }
@@ -784,37 +791,11 @@ export function construire(ctx) {
    */
   function avantScene() {
     const a = atelier(), v = atelier();
-    // le cerisier : son tronc noueux reste hors de l'image, à gauche ; sa plus longue branche passe au-dessus de la plage. Le tronc et cette branche sont une seule forme, courbe ;
-    // les autres naissent dans son bois, à peine plus minces que lui, et s'affinent (le propriétaire : « plus de morceaux pas attachés entre eux », pas « un assemblage de formes géométriques »)
+    // le cerisier : son tronc noueux reste hors de l'image, à gauche ; sa plus longue branche passe au-dessus de la plage. Sculpté pour cet endroit, d'un seul tenant (plage.py ; le
+    // propriétaire : « plus de morceaux pas attachés entre eux », pas « un assemblage de formes géométriques »)
     {
       const [x, z] = CERISIER, y = terrain(x, z), b = atelier();
-      const courbe = (pts) => new THREE.CatmullRomCurve3(pts.map(([dx, dy, dz]) => new THREE.Vector3(x + dx, y + dy, z + dz)));
-      const membre = (pts, rayons, n, cotes) => {
-        const C = courbe(pts), N = pts.length - 1, Q = [], R = [];
-        for (let i = 0; i <= n; i++) { const t = (i / n) * N, k = Math.min(N - 1, Math.floor(t)), q = C.getPoint(i / n); Q.push([q.x, q.y, q.z]); R.push((rayons[k] + (rayons[k + 1] - rayons[k]) * (t - k)) * (1 + 0.07 * Math.sin(i * 2.1))); }
-        b.tronc(Q, R, P.tronc, cotes);
-      };
-      const LONGUE = [[0, -0.35, 0], [0.02, 0.15, 0], [0.16, 0.95, -0.12], [0.1, 1.8, -0.4], [0.3, 2.65, -0.9], [0.62, 3.4, -1.75], [1.1, 4.0, -2.8], [1.75, 4.45, -3.95], [2.3, 4.85, -5.0], [2.95, 4.95, -6.0], [3.45, 4.7, -6.75]];
-      membre(LONGUE, [0.78, 0.5, 0.38, 0.34, 0.29, 0.22, 0.165, 0.125, 0.09, 0.06, 0.02], 24, 9);
-      membre([[0.18, 2.1, -0.55], [-0.15, 2.9, -0.8], [-0.5, 3.8, -0.85], [-0.8, 4.8, -0.6]], [0.29, 0.2, 0.15, 0.07], 8, 7);
-      membre([[0.12, 1.55, -0.32], [0.38, 2.4, -0.05], [0.6, 3.3, 0.3], [0.8, 4.4, 0.55]], [0.3, 0.19, 0.14, 0.07], 8, 7);
-      membre([[1.1, 4.0, -2.8], [1.2, 4.45, -3.2], [1.05, 5.0, -3.75], [1.1, 5.4, -4.4]], [0.14, 0.095, 0.065, 0.03], 6, 6);
-      membre([[1.75, 4.45, -3.95], [2.2, 4.6, -4.1], [2.75, 4.95, -4.25]], [0.11, 0.07, 0.03], 5, 6);
-      // les rameaux de la longue branche, cachés par les fleurs ; l'hiver, elle n'est plus une perche nue
-      [[4.85, 0.35, 0.75, -0.3, 0.13], [5.7, -0.45, 0.5, -0.7, 0.1], [6.3, 0.75, 0.25, -0.2, 0.085], [7.35, -0.5, 0.3, -0.6, 0.075], [7.7, 0.55, 0.55, -0.45, 0.065], [8.35, -0.35, 0.45, -0.55, 0.05], [8.7, 0.45, -0.1, -0.5, 0.045], [9.2, 0.1, 0.4, -0.6, 0.035]].forEach(([u, dx, dy, dz, r]) => {
-        const i = Math.floor(u), f = u - i, [A, B] = [LONGUE[i], LONGUE[i + 1]], O = [0, 1, 2].map((k) => A[k] + (B[k] - A[k]) * f);
-        membre([O, [O[0] + dx * 0.5, O[1] + dy * 0.38, O[2] + dz * 0.5], [O[0] + dx, O[1] + dy, O[2] + dz]], [r, r * 0.6, 0.012], 4, 5);
-      });
-      const F = [[-0.8, 5.0, -0.6, 1.1], [0.35, 5.0, -0.2, 1.05], [0.85, 4.6, 0.6, 0.95], [-0.5, 4.3, -1.5, 0.75]];
-      // le long de la branche : des bouquets qui se touchent et tiennent au bois, dessus, dessous et de côté, de plus en plus petits ; vers le tronc, le bois nu
-      const C = courbe(LONGUE);
-      for (let k = 0; k < 17; k++) {
-        const q = C.getPoint(0.6 + (k / 16) * 0.4), t = hasard(k, 3.1) * 6.28, r = (0.56 - 0.3 * (k / 16)) * (0.8 + 0.4 * hasard(k, 7.7)), e = r * 0.62;
-        F.push([q.x - x + Math.cos(t) * e, q.y - y + (k % 3 ? 0.5 : -0.45) * e, q.z - z + Math.sin(t) * e, r]);
-      }
-      F.push([1.1, 5.35, -4.3, 0.42], [1.05, 4.95, -3.75, 0.38], [2.7, 4.95, -4.25, 0.42]);
-      const touffes = (f) => F.forEach(([dx, dy, dz, r], k) => b.houppe(r, [P.feuillage, P.herbeFonce, '#6aa34a'][k % 3], { x: x + dx, y: y + dy, z: z + dz, sy: 0.74, sorte: 'houppierCerisier', graine: 0.37 }, f(k)));
-      b.niveau(3, () => touffes((k) => (F[k][3] > 0.34 ? 1 : 0))); b.niveau(4, () => touffes(() => 0));
+      b.arbreTouffu(x, z, 5.5, [P.feuillage, '#6aa34a', P.herbeFonce], { y, essence: 'longue', ry: 0, sorte: 'houppierCerisier', graine: 0.37, caduc: true, tronc: '#6f5040' });
       poser(b.fin(0, peinture), 0, 0, { y: 0 });
       monde.cercle(x + 0.05, z - 0.08, 0.6);
     }
@@ -1628,9 +1609,9 @@ export function construire(ctx) {
   ];
   // (V4 : à l'arrivée, sur la planche, une biche au bord de l'eau et un cerf qui broute les algues, les pattes dans la mer, sous le torii ; toujours cinq)
   const daims = DX ? [
-    { x: 15.9, z: -11.4, cap: -PI / 2 - 0.2, male: true },
+    { x: 15.9, z: -11.4, cap: -PI / 2 - 0.2, male: true, debout: true },
     { x: 41, z: 0.6, cap: PI / 2 + 0.4, male: false },
-    { x: 18.42, z: -6.6, cap: -2.3, male: false },
+    { x: 18.42, z: -6.6, cap: -2.3, male: false, vu: 2.9 },
     { x: -18, z: 21.5, cap: 2.2, male: false },
     { x: 52.2, z: 31.4, cap: -1.9, male: true },
   ] : [

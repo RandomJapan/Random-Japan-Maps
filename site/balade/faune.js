@@ -9,11 +9,11 @@ import { droit, chercherChemin } from './chemins.js';
 
 const PI = Math.PI, ecart = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
 
-/** betes : [{ x, z, cap, taille?, b (creerDaim), couche }] (M.daims) ; autres() : les cercles à éviter [x, z, rayon]. */
+/** betes : [{ x, z, cap, taille?, b (creerDaim), couche, vu? (de si près seulement, elle lève la tête) }] (M.daims) ; autres() : les cercles à éviter [x, z, rayon]. */
 export function creerFaune(monde, betes, { hasard = Math.random, autres = () => [] } = {}) {
   const L = betes.map((d) => ({
     d, etat: 'calme', t: 0, v: 0, maison: { x: d.x, z: d.z, cap: d.cap }, chemin: null, aller: [], recherche: null, eveil: 0,
-    vu: 4.6 + 1.6 * hasard(), peur: 4.2 + 1.6 * hasard(), cercle: monde.cercles.find((c) => Math.abs(c[0] - d.x) < 1e-6 && Math.abs(c[1] - d.z) < 1e-6),
+    vu: d.vu ?? 4.6 + 1.6 * hasard(), peur: 4.2 + 1.6 * hasard(), cercle: monde.cercles.find((c) => Math.abs(c[0] - d.x) < 1e-6 && Math.abs(c[1] - d.z) < 1e-6),
   }));
   for (const g of L) g.d.mouv = { v: 0, vers: 0, eveil: 0, pente: 0 };
   /** Fait quelque chose sans que la bête se gêne elle-même. */

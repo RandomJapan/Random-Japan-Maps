@@ -22,22 +22,10 @@ export function lireSculpture({ pas, parts, octets }) {
   return formes;
 }
 
-/** Pose une pièce d'une forme dans un atelier : c1, c2, ses deux couleurs ; o : où (comme atelier.piece). */
+/** Pose une pièce d'une forme dans un atelier : c1, c2, ses deux couleurs ; o : où (comme atelier.piece) ; o.selon(x, y, z) → [c1, c2, t] : la couleur d'après la place (le pelage du daim). */
 export function poserSculpture(THREE, a, { sommets, index, creux, ton }, c1, c2, o) {
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(sommets, 3));
   g.setIndex(new THREE.BufferAttribute(index, 1));
-  return a.piece(g, c1, { nuance: 0, fil: false, ...o, parSommet: (x, y, z, n) => { const i = index[n]; return [c1, c2, ton[i] / 255, creux[i] / 200]; } });
-}
-
-/** Pose un arbre sculpté : le bois, et la cime, que la saison peint (sorte). La teinte de sa cime porte le numéro de chaque bouquet : modeles3d.js en varie la nuance. bois : { c1, c2 } ;
- *  o : { x, y, z, h (sa hauteur), large, ry, vert, sorte, graine } ; de près et de loin (atelier.niveau). */
-export function poserArbre(THREE, a, bois, cime, { x, y, z, h, large = 1, ry = 0, c1 = '#7d5c46', c2 = '#543d31', vert, sorte, graine }) {
-  const o = { x, y, z, ry, s: h, sx: h * large, sz: h * large };
-  poserSculpture(THREE, a, bois, c1, c2, { ...o, arrondi: 0.001, volume: [0, 0, 0, 1e6] });
-  const { sommets, index, creux, ton } = cime, g = new THREE.BufferGeometry(), ombres = new Float32Array(index.length), boules = new Array(index.length / 3);
-  for (let i = 0; i < index.length; i++) { ombres[i] = 0.42 + 0.58 * Math.min(1, creux[index[i]] / 200); if (i % 3 === 0) boules[i / 3] = ton[index[i]]; }
-  g.setAttribute('position', new THREE.BufferAttribute(sommets, 3));
-  g.setIndex(new THREE.BufferAttribute(index, 1));
-  return a.piece(g, vert, { ...o, fil: false, sorte, graine, ombres, boules, arrondi: 0.7, volume: [x, y + 0.7 * h, z, 0.36 * h] });
+  return a.piece(g, c1, { nuance: 0, fil: false, ...o, parSommet: (x, y, z, n) => { const i = index[n]; return o?.selon ? [...o.selon(x, y, z), creux[i] / 200] : [c1, c2, ton[i] / 255, creux[i] / 200]; } });
 }

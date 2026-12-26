@@ -29,7 +29,8 @@ import { secretTrouve, indiceVu } from './tresors.js';
 // Les sculptures faites dans Blender (le style doux ; sculptures.js) : le grand démon rouge. null : le style à l'encre, ou un raté du réseau, garde l'ancien.
 let SCULPTURES = null;
 export async function preparer() {
-  const [{ lireSculpture, poserSculpture }, oni] = await Promise.all([import('./sculptures.js'), import('./sculptures/oni.js')]);
+  const arbres = import('./arbres.js').then(({ planter }) => planter(import('./sculptures/cerisiers.js'), import('./sculptures/feuillus.js'), import('./sculptures/cedres.js')));
+  const [{ lireSculpture, poserSculpture }, oni] = await Promise.all([import('./sculptures.js'), import('./sculptures/oni.js'), arbres]);
   SCULPTURES = { poser: poserSculpture, oni: lireSculpture(oni.default) };
 }
 
@@ -1048,84 +1049,18 @@ export function construire(ctx) {
       g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
       a.niveau(3, () => a.piece(g, '#5f9f3c', { parSommet: (px, py) => ['#5f9f3c', '#b4dc68', Math.min(1, Math.max(0, (py - y) / h))], sorte: hasard(x * 3.1, z * 2.3) < 0.24 ? 'herbe' : 'riz', trait: false, nuance: 0.05 }));
     };
-    /**
-     * Un arbre dont le tronc, les racines et les maîtresses branches sont une seule peau (modeler) ; son houppier, une autre. branches : [les points
-     * (dx, dy, dz) depuis le pied, le rayon au départ, au bout] ; touffes : [dx, dy, dz, r].
-     */
-    const arbreSculpte = (x, z, { branches, touffes, tons, sorte, ecorce, clair, boite, pas = 0.16, caduc = false, graine, maille = 0.3, bosses = 0.26 }) => {
-      const a = atelier(), y = terrain(x, z) - 0.05;
-      if (!a.muet) {
-        const membres = branches.flatMap(([pts, r0, r1]) => pts.slice(1).map((p, i) => [pts[i], p, r0 + ((r1 - r0) * i) / (pts.length - 1), r0 + ((r1 - r0) * (i + 1)) / (pts.length - 1)]));
-        const f = (px, py, pz) => { let v = 9; for (const [A, B, r0, r1] of membres) v = fondre(v, enMembre(px, py, pz, A, B, r0, r1), 0.16); return v; };
-        // (de loin, la même peau par mailles deux fois plus larges)
-        for (const [niv, e] of [[3, pas], [4, pas * 1.9]]) {
-          const m = modeler(THREE, f, boite, e), C = m.points.map(([px, py, pz, nx, ny, nz]) => {
-            const creux = Math.min(1, Math.max(0, f(px + nx * 0.18, py + ny * 0.18, pz + nz * 0.18)) / 0.18);
-            return [ecorce, clair, Math.max(0, Math.min(1, 0.35 + 0.35 * ny + 0.25 * Math.sin(py * 7 + Math.atan2(nx, nz) * 3))) * creux, 0.7 + 0.3 * creux];
-          });
-          a.niveau(niv, () => a.piece(m.geo, ecorce, { x, y, z, nuance: 0, fil: false, parSommet: (px, py, pz, n) => C[m.idx[n]] }));
-        }
-      }
-      // (le houppier : une seule peau aussi, bosselée comme un nuage ; des touffes posées côte à côte, on voyait les boules)
-      if (!a.muet) {
-        const B = [0, 1, 2].flatMap((k) => { const q = touffes.map((t) => t[k]), e = touffes.map((t) => t[3] + 0.35); return [Math.min(...q.map((v, n) => v - e[n])), Math.max(...q.map((v, n) => v + e[n]))]; }), c = touffes.reduce((m, t) => [m[0] + t[0] / touffes.length, m[1] + t[1] / touffes.length, m[2] + t[2] / touffes.length], [0, 0, 0]);
-        const f = (px, py, pz) => {
-          let v = 9;
-          for (const [tx, ty, tz, tr] of touffes) { const ux = px - tx, uy = (py - ty) * 1.22, uz = pz - tz, d2 = ux * ux + uy * uy + uz * uz, l = tr + v + 0.6; if (l > 0 && d2 < l * l) v = fondre(v, Math.sqrt(d2) - tr, 0.55); }
-          return v > 0.8 ? v : v - bosses * (Math.sin(px * 2.5 + 1.2 * Math.sin(pz * 1.6 + graine * 9)) * Math.sin(pz * 2.7 + 1.1 * Math.sin(py * 1.9)) * Math.sin(py * 2.9 + 1.3 * Math.sin(px * 1.4)) + 0.42 * Math.sin(px * 5.3 + py * 2.1) * Math.sin(pz * 5.6 - py * 1.7) * Math.sin(py * 5.1 + px));
-        };
-        // (de près, un cœur plus sombre 40 cm dessous : au ras du bord, les feuilles peintes laissent des jours ; on y voyait le ciel au travers de tout l'arbre)
-        for (const [niv, e, creuse] of [[3, maille, 0], [3, 0.6, 0.4], [4, 0.62, 0]]) {
-          const m = modeler(THREE, creuse ? (px, py, pz) => f(px, py, pz) + creuse : f, B, e), O = m.points.map(([px, py, pz, nx, ny, nz]) => 0.66 + 0.34 * Math.min(1, Math.max(0, f(px + nx * 0.4, py + ny * 0.4, pz + nz * 0.4) / 0.4))) * (creuse ? 0.8 : 1), T = m.points.map(([px, py, pz]) => 0.5 + 0.5 * Math.sin(px * 1.1 + pz * 0.9 + py * 0.7));
-          a.niveau(niv, () => a.piece(m.geo, tons[0], { x, y, z, sorte, graine, nuance: 0.02, volume: [x + c[0], y + c[1], z + c[2], 3.4], parSommet: (px, py, pz, n) => [tons[0], tons[1], T[m.idx[n]], O[m.idx[n]]] }));
-        }
-      }
-      // (l'hiver, les touffes tombent : dans chacune, un rameau parti du point le plus proche des branches, et ses quatre brindilles)
-      if (caduc) for (const [dx, dy, dz, r] of touffes) {
-        let P0 = null, d0 = 99;
-        for (const [pts, r0, r1] of branches.slice(1, -4)) for (let i = 1; i < pts.length; i++) for (const t of [0.5, 1]) { const q = [0, 1, 2].map((k) => pts[i - 1][k] + (pts[i][k] - pts[i - 1][k]) * t), d = Math.hypot(q[0] - dx, q[1] - dy, q[2] - dz); if (d < d0) { d0 = d; P0 = [...q, r0 + ((r1 - r0) * (i - 1 + t)) / (pts.length - 1)]; } }
-        const c = [dx, dy - r * 0.1, dz], p = (t, u, v, w) => [x + P0[0] + (c[0] - P0[0]) * t + u, y + P0[1] + (c[1] - P0[1]) * t + v, z + P0[2] + (c[2] - P0[2]) * t + w], e = Math.min(0.06, P0[3] * 0.62);
-        a.fut(p(0, 0, 0, 0), p(1, 0, r * 0.4, 0), e, e * 0.25, ecorce, 5);
-        for (let k = 0; k < 4; k++) { const an = k * 2.4 + dx * 3, l = r * (0.72 - 0.08 * k); a.fut(p(0.3 + 0.18 * k, 0, r * 0.4 * (0.3 + 0.18 * k), 0), p(0.45 + 0.18 * k, Math.sin(an) * l, r * 0.4, Math.cos(an) * l), e * 0.5, e * 0.14, ecorce, 4); }
-      }
-      emprises.push({ x, z, r: 0.7 });
-      poser(a.fin(), 0, 0, { y: 0 });
-    };
+    /** Un arbre sculpté dans Blender (arbres.js), choisi et tourné pour sa place. */
+    const planterLa = (x, z, h, verts, o) => { const a = atelier(); a.arbreTouffu(x, z, h, verts, { y: terrain(x, z), ...o }); emprises.push({ x, z, r: 0.7 }); poser(a.fin(), 0, 0, { y: 0 }); };
     // le grand cerisier, devant le bain de vapeur : sa plus longue branche passe au-dessus de la rue
     {
       const x = 40.7, z = -3.8;
-      arbreSculpte(x, z, {
-        graine: 0.37, caduc: true, sorte: 'houppierCerisier', tons: [P.feuillage, P.herbeFonce, '#6aa34a'], ecorce: '#5f4638', clair: '#9a7a63', boite: [-4.4, 4.4, -0.5, 7.6, -3.2, 5.6], pas: 0.165,
-        branches: [
-          [[[0, -0.3, 0], [0.06, 0.9, 0.08], [-0.1, 1.9, 0.3], [0.04, 2.7, 0.45]], 0.44, 0.28],
-          [[[-0.05, 2.3, 0.35], [-0.35, 3.4, 1.5], [-0.2, 4.3, 2.9], [0.1, 4.95, 4.4]], 0.26, 0.115],
-          [[[0.0, 2.6, 0.4], [1.3, 3.8, 0.9], [2.5, 4.8, 1.5], [3.4, 5.4, 2.1]], 0.24, 0.115],
-          [[[0.0, 2.6, 0.4], [-1.3, 3.9, 0.3], [-2.5, 4.9, 0.4], [-3.4, 5.5, 0.8]], 0.24, 0.115],
-          [[[0.04, 2.7, 0.45], [0.25, 4.2, 0.3], [0.0, 5.8, 0.1], [0.1, 7.0, 0.3]], 0.23, 0.115],
-          [[[0.0, 2.7, 0.3], [0.6, 4.0, -0.9], [1.0, 5.1, -2.0]], 0.2, 0.09],
-          ...[[0.62, 0.15], [-0.35, 0.55], [-0.45, -0.4], [0.3, -0.6]].map(([u, w]) => [[[u * 0.3, 0.25, w * 0.3], [u * 1.15, -0.12, w * 1.15]], 0.2, 0.09]),
-        ],
-        touffes: [[0.1, 7.6, 0.4, 2.1], [0.1, 5.7, 4.3, 1.7], [3.1, 6.2, 2.0, 1.95], [-3.1, 6.3, 0.8, 1.95], [1.2, 6.3, -1.8, 1.9], [-1.7, 6.1, 2.9, 1.8], [1.6, 6.0, 3.4, 1.7], [-1.5, 6.8, -1.2, 1.7], [0.1, 6.5, 1.9, 1.9], [1.9, 7.1, 0.6, 1.7], [-1.6, 7.2, 1.0, 1.6], [3.9, 5.3, 1.2, 1.1], [0.3, 5.0, 5.6, 1.0], [-3.9, 5.5, 1.5, 1.05]],
-      });
+      planterLa(x, z, 9.2, [P.feuillage, '#6aa34a', P.herbeFonce], { essence: 'A', ry: 0.6, large: 1.08, sorte: 'houppierCerisier', graine: 0.37, caduc: true, tronc: '#6f5040' });
       monde.cercle(x, z, 0.72);
     }
     // les camphriers (楠, toujours verts, l'arbre de Kyūshū) : un entre l'arrêt de bus et la maison d'à côté, un au coin du bain de pieds, un penché sur la rue derrière la
     // haie de l'enfer des crânes ; le même arbre, tourné, plus ou moins haut, penché vers la rue
-    for (const [x, z, ry, e, penche, pas] of [[62.9, 7.55, 0, 1, 0, 0.14], [31.0, 6.0, 2.1, 1.05, -0.1, 0.165], [10.4, -6.9, 3.5, 1.14, 0.56, 0.18]]) {
-      const c = Math.cos(ry), s = Math.sin(ry), T = ([dx, dy, dz]) => [(dx * c + dz * s) * e, dy * e, (dz * c - dx * s) * e + penche * Math.max(0, dy) * Math.min(1, dy / 2.4)];
-      const l = 2.7 * e + 0.2, d = 6 * penche;
-      arbreSculpte(x, z, {
-        graine: 0.62, sorte: 'persistant', tons: ['#86c84a', '#76ba42', '#98d65a'], ecorce: '#6a5040', clair: '#a08468', boite: [-l, l, -0.5, 5.8 * e, Math.min(0, d) - l, Math.max(0, d) + l], pas,
-        branches: [
-          [[[0, -0.3, 0], [-0.05, 0.9, -0.05], [0.08, 1.8, -0.12]], 0.3, 0.2],
-          [[[0.05, 1.6, -0.1], [-0.3, 2.7, -1.0], [-0.7, 3.5, -2.0]], 0.17, 0.08],
-          [[[0.06, 1.7, -0.1], [0.9, 2.9, -0.5], [1.7, 3.8, -0.8]], 0.17, 0.08],
-          [[[0.06, 1.7, -0.1], [-0.9, 2.9, 0.2], [-1.8, 3.8, 0.4]], 0.16, 0.08],
-          [[[0.08, 1.8, -0.12], [0.2, 3.4, 0.1], [0.1, 4.8, 0.0]], 0.17, 0.08],
-          ...[[0.6, 0.1], [-0.3, 0.55], [-0.35, -0.5]].map(([u, w]) => [[[u * 0.2, 0.2, w * 0.2], [u * 0.85, -0.12, w * 0.85]], 0.14, 0.07]),
-        ].map(([pts, r0, r1]) => [pts.map(T), r0 * e, r1 * e]),
-        touffes: [[0.1, 5.3, 0.0, 1.45], [-0.7, 4.2, -2.1, 1.25], [1.8, 4.4, -0.8, 1.35], [-1.8, 4.5, 0.4, 1.4], [0.6, 4.4, 1.5, 1.3], [0.7, 4.3, -1.7, 1.05], [-1.9, 4.0, -1.1, 1.0], [0.1, 4.6, -0.6, 1.3]].map(([dx, dy, dz, r]) => [...T([dx, dy, dz]), r * e]),
-      });
+    for (const [x, z, h, essence, ry, large] of [[62.9, 7.55, 7.8, 'rond', 0, 0.78], [31.0, 6.0, 7.2, 'rond', 2.1, 0.9], [10.4, -6.9, 7.8, 'penche', -PI / 2, 1.15]]) {
+      planterLa(x, z, h, ['#86c84a', '#76ba42', '#98d65a'], { essence, ry, large, sorte: 'persistant', graine: 0.62, tronc: '#8a6b56' });
       monde.cercle(x, z, 0.5);
     }
     {
@@ -2858,73 +2793,6 @@ export function construire(ctx) {
       perso: { x: 6.6, z: 9.8, cap: PI, lacet: 0.3, tangage: 0.12, distance: 4 },
     },
   };
-}
-
-// ---------------------------------------------------------------- Le modelage : les troncs et les branches d'une seule peau (le style doux, 2026-12-26)
-/**
- * Une forme d'un seul tenant, comme de la terre qu'on modèle : on décrit la matière par un champ f(x, y, z) (la distance à la peau, négative dedans),
- * où les membres se fondent les uns dans les autres (fondre) ; modeler() en tire la peau, par mailles de `pas` mètres. Avant, un tronc et ses branches étaient
- * des tuyaux posés les uns contre les autres : on voyait leurs raccords.
- */
-const fondre = (a, b, k) => { const h = Math.max(k - Math.abs(a - b), 0); return Math.min(a, b) - (h * h) / (4 * k); };
-/** Un membre, de A (rayon r0) à B (rayon r1), qui s'épaissit de `muscle` en son milieu. */
-const enMembre = (x, y, z, A, B, r0, r1, muscle = 0) => {
-  const ux = B[0] - A[0], uy = B[1] - A[1], uz = B[2] - A[2], px = x - A[0], py = y - A[1], pz = z - A[2];
-  const t = Math.min(1, Math.max(0, (px * ux + py * uy + pz * uz) / (ux * ux + uy * uy + uz * uz))), dx = px - t * ux, dy = py - t * uy, dz = pz - t * uz;
-  return Math.sqrt(dx * dx + dy * dy + dz * dz) - (r0 + (r1 - r0) * t + muscle * 4 * t * (1 - t));
-};
-/** Le point le plus proche de la peau de f, `sur` mètres au-dessus d'elle, et la normale : [x, y, z, nx, ny, nz]. */
-function surLaPeau(f, x, y, z, sur = 0, n = 4) {
-  let nx = 0, ny = 1, nz = 0;
-  for (let i = 0; i < n; i++) {
-    const e = 0.004, d = f(x, y, z), gx = (f(x + e, y, z) - d) / e, gy = (f(x, y + e, z) - d) / e, gz = (f(x, y, z + e) - d) / e, g = Math.sqrt(gx * gx + gy * gy + gz * gz) || 1, k = Math.max(-0.12, Math.min(0.12, (d - sur) / g));
-    nx = gx / g; ny = gy / g; nz = gz / g;
-    x -= nx * k; y -= ny * k; z -= nz * k;
-  }
-  return [x, y, z, nx, ny, nz];
-}
-/**
- * La peau de f dans la boîte [x0, x1, y0, y1, z0, z1], par mailles de `pas` : un point par case que la peau traverse, ramené sur elle, et un carreau par arête
- * traversée. Renvoie { geo, points : [x, y, z, nx, ny, nz] par sommet, idx }.
- */
-function modeler(THREE, f, [x0, x1, y0, y1, z0, z1], pas) {
-  const nx = Math.ceil((x1 - x0) / pas) + 1, ny = Math.ceil((y1 - y0) / pas) + 1, nz = Math.ceil((z1 - z0) / pas) + 1, V = new Float32Array(nx * ny * nz), N = (i, j, k) => i + nx * (j + ny * k);
-  // (par blocs de quatre nœuds : loin de la peau, la valeur du milieu du bloc suffit)
-  for (let k = 0; k < nz; k += 4) for (let j = 0; j < ny; j += 4) for (let i = 0; i < nx; i += 4) {
-    const m = f(x0 + (i + 1.5) * pas, y0 + (j + 1.5) * pas, z0 + (k + 1.5) * pas), plein = Math.abs(m) > pas * 5.5;
-    for (let c = k; c < Math.min(nz, k + 4); c++) for (let b = j; b < Math.min(ny, j + 4); b++) for (let a = i; a < Math.min(nx, i + 4); a++) V[N(a, b, c)] = plein ? m : f(x0 + a * pas, y0 + b * pas, z0 + c * pas);
-  }
-  const rang = new Int32Array(nx * ny * nz).fill(-1), points = [], idx = [];
-  const sommet = (i, j, k) => {
-    const n = N(i, j, k);
-    if (rang[n] >= 0) return rang[n];
-    let sx = 0, sy = 0, sz = 0, c = 0;
-    for (let q = 0; q < 12; q++) {
-      const axe = q >> 2, u = q & 1, v = (q >> 1) & 1, A = axe === 0 ? [0, u, v] : axe === 1 ? [u, 0, v] : [u, v, 0], B = [A[0] + (axe === 0), A[1] + (axe === 1), A[2] + (axe === 2)];
-      const p = V[N(i + A[0], j + A[1], k + A[2])], r = V[N(i + B[0], j + B[1], k + B[2])];
-      if (p < 0 === r < 0) continue;
-      const t = p / (p - r);
-      sx += A[0] + (B[0] - A[0]) * t; sy += A[1] + (B[1] - A[1]) * t; sz += A[2] + (B[2] - A[2]) * t; c++;
-    }
-    points.push(surLaPeau(f, x0 + (i + sx / c) * pas, y0 + (j + sy / c) * pas, z0 + (k + sz / c) * pas, 0, 3));
-    return (rang[n] = points.length - 1);
-  };
-  const ecart = (a, b) => { const p = points[a], q = points[b]; return (p[0] - q[0]) ** 2 + (p[1] - q[1]) ** 2 + (p[2] - q[2]) ** 2; };
-  for (let k = 1; k < nz - 1; k++) for (let j = 1; j < ny - 1; j++) for (let i = 1; i < nx - 1; i++) {
-    const p = V[N(i, j, k)] < 0;
-    for (let axe = 0; axe < 3; axe++) {
-      const r = V[N(i + (axe === 0), j + (axe === 1), k + (axe === 2))] < 0;
-      if (p === r) continue;
-      const q = axe === 0 ? [[0, 1, 1], [0, 0, 1], [0, 0, 0], [0, 1, 0]] : axe === 1 ? [[1, 0, 1], [1, 0, 0], [0, 0, 0], [0, 0, 1]] : [[1, 1, 0], [0, 1, 0], [0, 0, 0], [1, 0, 0]];
-      let [a, b, c, d] = q.map((o) => sommet(i - o[0], j - o[1], k - o[2]));
-      if (!p) [a, b, c, d] = [d, c, b, a];
-      if (ecart(a, c) < ecart(b, d)) idx.push(a, b, c, a, c, d); else idx.push(b, c, d, b, d, a);
-    }
-  }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(points.flatMap((p) => p.slice(0, 3)), 3));
-  geo.setIndex(idx);
-  return { geo, points, idx };
 }
 
 // ---------------------------------------------------------------- La boue qui bout (l'enfer des crânes de moines, le chaudron)

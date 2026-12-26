@@ -380,6 +380,11 @@ function bouquetDe(THREE, sorte, finesse) {
   return v;
 }
 
+/** Les arbres sculptés dans Blender (la balade, style doux : balade/arbres.js, 2026-12-26) : { touffu, nuages }, donnés par un lieu avant de se construire ; null : ceux dessinés ici. */
+let SCULPTES = null;
+export const donnerArbres = (arbres) => { SCULPTES = arbres; };
+export const arbresSculptes = () => SCULPTES;
+
 /**
  * Renvoie la fabrique d'« ateliers » : un atelier assemble des formes colorées en un seul objet (une seule forme à
  * dessiner par modèle). repeindre : { couleur de C → autre couleur } (la balade 3D peint ses lieux dans plusieurs styles) ;
@@ -1027,6 +1032,7 @@ export function ateliers(THREE, repeindre = null, matieres = null, sortes = null
        * large (l'envergure, 1 par défaut).
        */
       arbreTouffu(x, z, h, couleurs, o = {}) {
+        if (doux && SCULPTES?.touffu(THREE, a, x, z, h, couleurs, o, C.brun)) return a;
         const y0 = o.y ?? 0, bas = o.bas ?? y0 - 0.12, g = o.graine ?? hasard(x * 1.3, z * 0.7, h), ct = o.tronc ?? C.brun;
         const rb = o.rTronc ?? (doux ? 0.046 : 0.035) * h, L = o.large ?? 1, t0 = hasard(z * 0.9, x * 1.1, h) * 6.28;
         const penche = [(hasard(x, z, 1) - 0.5) * 0.08 * h, (hasard(z, x, 2) - 0.5) * 0.08 * h];
@@ -1073,6 +1079,7 @@ export function ateliers(THREE, repeindre = null, matieres = null, sortes = null
        * petits. o : y (le sol), bas (le pied du tronc), loin (trois étages, pas de pied), vert, vertFonce, rot (tour).
        */
       sugi(x, z, h, o = {}) {
+        if (doux && SCULPTES?.cedre(THREE, a, x, z, h, o, C.pinVert)) return a;
         const y0 = o.y ?? 0, bas = o.bas ?? y0 - 0.25, rb = o.rTronc ?? 0.15 + h * 0.014, rot = o.rot ?? hasard(x, z, h) * 6.28;
         // (doux : d'un seul tenant, le pied qui s'évase doucement jusque sous la terre)
         if (doux && !o.loin) a.tronc([[x, bas, z], [x, y0 + 0.1, z], [x, y0 + 0.7, z], [x, y0 + h * 0.97, z]], [2.1 * rb, 1.55 * rb, 1.06 * rb, 0.25 * rb], o.tronc ?? '#6a4632', 8);
@@ -1148,6 +1155,7 @@ export function ateliers(THREE, repeindre = null, matieres = null, sortes = null
        * de quel côté il penche.
        */
       pinNuages(x, z, s = 1, sens = 1, o = {}) {
+        if (doux && SCULPTES?.nuages(THREE, a, x, z, s, sens, o, C.pinVert, C.brun)) return a;
         const y0 = o.y ?? 0, c = o.vert ?? C.pinVert, ct = o.tronc ?? C.brun;
         const P1 = [x, y0 - 0.05, z], P2 = [x + 0.05 * s * sens, y0 + 0.17 * s, z + 0.01 * s], P3 = [x + 0.01 * s * sens, y0 + 0.3 * s, z + 0.025 * s], P4 = [x - 0.03 * s * sens, y0 + 0.4 * s, z + 0.01 * s];
         // (d'un seul tenant : le tronc ne s'ouvre pas à ses coudes)

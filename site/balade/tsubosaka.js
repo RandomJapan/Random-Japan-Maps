@@ -28,6 +28,11 @@ import { MATIERES as M } from './textures.js';
 import { secretTrouve, indiceVu } from './tresors.js';
 import { nio } from './sanjubutsu.js';
 
+// Ses arbres, sculptés dans Blender (le style doux ; arbres.js). Un raté du réseau : ceux de l'atelier.
+export async function preparer() {
+  await (await import('./arbres.js')).planter(import('./sculptures/cerisiers.js'), import('./sculptures/feuillus.js'), import('./sculptures/pins.js'), import('./sculptures/cedres.js'));
+}
+
 const PI = Math.PI;
 const melange = (a, b, t) => a + (b - a) * t;
 const Y0 = 290;

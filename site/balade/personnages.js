@@ -8,7 +8,7 @@
 //  ctx : { THREE, atelier (un atelier vide à chaque appel), P (la palette du style), maillage(fin) → Object3D }.
 // ================================================================
 
-import { formesDaim, formesMarchand } from './animaux.js';
+import { formesDaim, daimSculpte, formesMarchand } from './animaux.js';
 import { amenerMain, amorti, BRAS, creerJupe, creerMarcheur, creerMembre, creerRessort, JAMBE } from './allures.js';
 import * as FD from './formes.js';
 import { creerFondu, creerPosture, GESTES } from './postures.js';
@@ -4526,7 +4526,7 @@ export function creerDaim(ctx, male = false, decalage = 0) {
   // la croupe ronde), la raie sombre du dos, les rangées de taches blanches du pelage d'été du cerf sika, le miroir
   // blanc de la croupe cerclé de noir et la petite queue ; les pattes en deux morceaux (le haut charnu, le bas fin et
   // plus sombre, le jarret des pattes de derrière qui part en arrière) et leurs sabots noirs
-  const doux = ctx.doux ? formesDaim(ctx, male) : null;   // (le style doux : animaux.js)
+  const sculpte = ctx.doux ? daimSculpte(ctx, male) : null, doux = sculpte || (ctx.doux ? formesDaim(ctx, male) : null);   // (le style doux : animaux.js ; sculpté dans Blender, ou à défaut assemblé)
   const PATTE = '#a06d42', DOS = '#9c6538';
   const corpsDaim = (x, y, z) => {
     const l = Math.hypot(x, y, z) || 1, fz = z / l, fy = y / l;
@@ -4585,7 +4585,7 @@ export function creerDaim(ctx, male = false, decalage = 0) {
   const uni = doux && ctx.maillageUni, cou = pivot(ctx, 0, 0.86, 0.3, ...(uni ? [] : [maillage(doux ? doux.cou : t.fin(0, false))]));
   corps.add(cou);
   const pattes = uni ? doux.hanches.map(([x, y, z]) => { const g = new THREE.Group(); g.position.set(x, y, z); corps.add(g); return g; }) : [];
-  const osDaim = uni ? [new THREE.Group(), new THREE.Group(), new THREE.Group()] : [];
+  const osDaim = uni ? [new THREE.Group(), new THREE.Group(), new THREE.Group()] : [], demi = sculpte ? new THREE.Group() : null;
   if (uni) {
     const [queue, ...oreilles] = osDaim;
     corps.clear(); corps.add(cou, ...pattes);
@@ -4594,10 +4594,14 @@ export function creerDaim(ctx, male = false, decalage = 0) {
     oreilles.forEach((g, i) => { g.position.set((i ? 1 : -1) * 0.105, 0.468, 0.335); cou.add(g); });
     racine.updateMatrixWorld(true);
     const os = [corps, cou, ...pattes, queue, ...oreilles], un = new THREE.Matrix4();
-    racine.add(ctx.maillageUni([{ geo: doux.tronc.geometrie, matrice: un, os: 0 }, { geo: doux.cou.geometrie, matrice: cou.matrixWorld.clone(), os: 1 }, ...doux.pattes.map((q, i) => ({ geo: q.geometrie, matrice: un, os: 2 + i })), { geo: doux.queue.geometrie, matrice: un, os: 6 }, ...doux.oreilles.map((q, i) => ({ geo: q.geometrie, matrice: cou.matrixWorld.clone(), os: 7 + i }))], os, os.map((g) => g.matrixWorld.clone().invert()), racine));
+    if (sculpte) {
+      // (sculpté : une seule peau ; l'os de plus, à la naissance du cou, tourne à moitié)
+      demi.position.copy(cou.position); corps.add(demi); os.push(demi); demi.updateMatrixWorld(true);
+      racine.add(ctx.maillageUni([{ geo: doux.peau.geometrie, matrice: null, os: { membre: doux.membre, numeros: os.map((g, i) => i) } }, { geo: doux.queue.geometrie, matrice: null, os: 6 }], os, os.map((g) => g.matrixWorld.clone().invert()), racine));
+    } else racine.add(ctx.maillageUni([{ geo: doux.tronc.geometrie, matrice: un, os: 0 }, { geo: doux.cou.geometrie, matrice: cou.matrixWorld.clone(), os: 1 }, ...doux.pattes.map((q, i) => ({ geo: q.geometrie, matrice: un, os: 2 + i })), { geo: doux.queue.geometrie, matrice: un, os: 6 }, ...doux.oreilles.map((q, i) => ({ geo: q.geometrie, matrice: cou.matrixWorld.clone(), os: 7 + i }))], os, os.map((g) => g.matrixWorld.clone().invert()), racine));
   }
   let phase = 0, pente = 0;
-  const queue = uni ? osDaim[0] : null, oreilles = uni ? osDaim.slice(1) : [];
+  const pas = [0, 0, 0, 0], queue = uni ? osDaim[0] : null, oreilles = uni ? osDaim.slice(1) : [];
   return {
     objet: racine,
     /** couche : 0 debout, 1 couché (la nuit ; il somnole, la tête tournée sur le côté). */
@@ -4606,7 +4610,7 @@ export function creerDaim(ctx, male = false, decalage = 0) {
         // (la foulée suit la vitesse : le pied ne glisse pas ; au trot, les pattes avancent en diagonale ; mouv : faune.js, { v, vers, eveil })
         const A = mouv.v > 0.05 ? Math.min(0.62, 0.3 + 0.075 * mouv.v) : 0, taille = racine.scale.x;
         if (A) phase += (mouv.v * dt * 2 * Math.PI) / (4 * 0.72 * Math.sin(A) * taille);
-        pattes.forEach((g, i) => { const vise = A * Math.sin(phase + (i === 0 || i === 3 ? 0 : Math.PI)); g.rotation.x += (vise - g.rotation.x) * Math.min(1, dt * (A ? 24 : 9)); });
+        pattes.forEach((g, i) => { const vise = A * Math.sin(phase + (i === 0 || i === 3 ? 0 : Math.PI)); pas[i] += (vise - pas[i]) * Math.min(1, dt * (A ? 24 : 9)); });
       }
       const eveil = mouv ? mouv.eveil * (1 - 0.5 * couche) : 0, bond = mouv ? Math.min(1, mouv.v / 4.6) : 0;
       // il broute : le cou descend, reste, remonte ; une oreille qui bouge
@@ -4625,10 +4629,13 @@ export function creerDaim(ctx, male = false, decalage = 0) {
       if (eveil > 0.001) { cou.rotation.y += (mouv.vers - cou.rotation.y) * eveil; cou.rotation.x += (-0.12 - 0.1 * bond - cou.rotation.x) * eveil * (1 - 0.6 * couche); }
       if (uni) {
         cou.rotation.x -= elan;
+        if (demi) demi.quaternion.identity().slerp(cou.quaternion, 0.5);
         // il suit la pente du sol (faune.js) ; pour brouter, une patte de devant avance, le poids passe à l'arrière
         pente += ((mouv?.pente || 0) * (1 - couche) - pente) * Math.min(1, dt * 6);
         corps.rotation.x = -pente;
-        if (!(mouv?.v > 0.05)) { const f = Math.min(1, dt * 9); pattes[1].rotation.x += (-0.2 * bas - pattes[1].rotation.x) * f; pattes[2].rotation.x += (0.1 * bas - pattes[2].rotation.x) * f; }
+        if (!(mouv?.v > 0.05)) { const f = Math.min(1, dt * 9); pas[1] += (-0.2 * bas - pas[1]) * f; pas[2] += (0.1 * bas - pas[2]) * f; }
+        // (couché : les pattes de devant repliées sous le poitrail, celles de derrière sous le ventre ; elles s'enfonçaient toutes droites dans le sol)
+        pattes.forEach((g, i) => { g.rotation.x = pas[i] * (1 - couche) + (i < 2 ? 1.5 : -1.42) * couche; });
         // une oreille frémit, puis l'autre ; dressées vers celui qui approche ; la queue bat par moments
         oreilles.forEach((g, i) => { const c = (temps * 0.31 + decalage * 3 + i * 0.43) % 1, v = c < 0.07 ? Math.sin((c / 0.07) * Math.PI * 2) * 0.45 : 0, k = i ? 1 : -1; g.rotation.set(-0.15 * eveil + 0.25 * bas, k * (v - 0.35 * eveil), k * (0.18 * eveil - 0.22 * bas)); });
         const q = (temps * 0.17 + decalage * 2) % 1;

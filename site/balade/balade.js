@@ -447,7 +447,7 @@ async function construire() {
   M = {
     carte: null, effets, lueurs, betes, mouilleJoueur, mouilleKon, feuillage: null, bruitage: creerBruitage({ oiseaux: lieu.oiseaux || [], ambiances: lieu.ambiances || [], betes: [...(lieu.betes?.chats?.length ? ['miaou', 'ronron'] : []), ...(lieu.betes?.chiens?.length ? ['ouaf'] : [])], extras: lieu.sons || [] }), musique: creerMusique(lieu.id), focale: 800,
     marchand, feux, chutes, barque, miroir, role, sac: new Set(), trace: null, saison: 'ete', flash: { v: 0, c: new THREE.Color() }, hemiBase: { intensite: 0, couleur: new THREE.Color() },
-    style, jour, ctx, mats, lieu, groupe, decor, decorsDedans, traitsDecor, paliersDecor, voyageurs, compagnons, kon: null, cadre: null, passants, daims, mouettes: null, eau, courants, ciel, nuages, soleil, hemi, etoiles, vapeurs, rais, touffes: null, finale, cible: null, sauvage: null, nuit: { v: 0, cible: 0, fin: null } };
+    style, jour, ctx, unir: style.doux ? ctxPerso.maillageUni : null, mats, lieu, groupe, decor, decorsDedans, traitsDecor, paliersDecor, voyageurs, compagnons, kon: null, cadre: null, passants, daims, mouettes: null, eau, courants, ciel, nuages, soleil, hemi, etoiles, vapeurs, rais, touffes: null, finale, cible: null, sauvage: null, nuit: { v: 0, cible: 0, fin: null } };
   // (lieu.flou : [début, fin] du lointain flou, en mètres ; 2026-10-29, Motonosumi : « le fond est un peu flou », ses falaises
   // à 50–150 m)
   if (lieu.flou) M.finale.reglerFlou(...lieu.flou);
@@ -3803,7 +3803,7 @@ async function daimSauvage() {
   etat.mode = 'dialogue';
   touches.clear();
   etat.vx = etat.vz = 0;
-  const d = creerDaim({ ...M.ctx, doux: M.style.doux }, Math.random() < 0.5, 0.3);
+  const d = creerDaim({ ...M.ctx, doux: M.style.doux, maillageUni: M.unir }, Math.random() < 0.5, 0.3);
   const x = etat.x + Math.sin(etat.cap) * 2.4, z = etat.z + Math.cos(etat.cap) * 2.4;
   d.objet.position.set(x, M.lieu.monde.hauteur(x, z), z);
   d.objet.rotation.y = etat.cap + Math.PI;
@@ -4155,7 +4155,7 @@ function dessiner(dt, temps) {
   }
   // la nuit, les daims se couchent (chacun à son tour)
   for (const d of M.daims) {
-    const voulu = M.nuit.v > 0.5 && !(d.mouv?.v > 0) ? 1 : 0;
+    const voulu = M.nuit.v > 0.5 && !(d.mouv?.v > 0) && !d.debout ? 1 : 0; // (debout : les pattes dans la mer, il ne se couche pas)
     d.couche += Math.sign(voulu - d.couche) * Math.min(Math.abs(voulu - d.couche), dt * d.vitesseCouche);
     d.b.animer(dt, temps, lisse(0, 1, d.couche), d.mouv);
   }

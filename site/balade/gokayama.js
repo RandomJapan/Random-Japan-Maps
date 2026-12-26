@@ -22,6 +22,11 @@ import { MATIERES as M } from './textures.js';
 import { secretTrouve } from './tresors.js';
 import { cadreSaillant, pierresTaillees, riveChaume, soubassement } from './assemblages.js';
 
+// Ses arbres, sculptés dans Blender (le style doux ; arbres.js). Un raté du réseau : ceux de l'atelier.
+export async function preparer() {
+  await (await import('./arbres.js')).planter(import('./sculptures/cerisiers.js'), import('./sculptures/feuillus.js'), import('./sculptures/cedres.js'));
+}
+
 const PI = Math.PI;
 const TAN60 = Math.sqrt(3), SIN60 = Math.sqrt(3) / 2;
 const RIVIERE_Y = -14; // la surface de la rivière Shō
