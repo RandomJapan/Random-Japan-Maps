@@ -4351,6 +4351,9 @@ function dessiner(dt, temps) {
   // le soleil suit le joueur (les ombres se calculent autour de lui), par pas d'un texel de la carte d'ombres :
   // sinon, à chaque pas du joueur, les bords des ombres glissent d'une fraction de texel et scintillent
   const s = M.vie ? M.vie.R.dir.clone() : new THREE.Vector3(...lieu.soleil).normalize();
+  // (le style doux, 2026-12-27, « les ombres scintillent » : le soleil des ombres avance par pas d'un vingtième de degré, pas à chaque image. Plus grands, les
+  // pas scintillent encore moins, mais l'ombre saute : un tiers de degré changeait 10 % de l'image d'un coup. outils/balade/ombres_vivantes.py)
+  if (DOUX) { if (GRILLE.lieu === M && s.dot(GRILLE.s) > 0.99999962) s.copy(GRILLE.s); else GRILLE.s.copy(s); }
   const ax = new THREE.Vector3(0, 1, 0).cross(s).normalize(), ay = new THREE.Vector3().crossVectors(s, ax);
   const texel = (M.soleil.shadow.camera.right - M.soleil.shadow.camera.left) / M.soleil.shadow.mapSize.x;
   const ici = new THREE.Vector3(etat.x, etat.y, etat.z), cale = (v) => Math.round(v / texel) * texel;
@@ -4368,7 +4371,17 @@ function dessiner(dt, temps) {
       ici.z += REGARD.z * portee * 0.34;
     }
   }
-  const pose = s.clone().multiplyScalar(ici.dot(s)).addScaledVector(ax, cale(ici.dot(ax))).addScaledVector(ay, cale(ici.dot(ay)));
+  // (le style doux, 2026-12-27, « les ombres scintillent » : le matin et en fin d'après-midi, le soleil avance à chaque image, et la grille de la carte tournait autour
+  // du centre du monde, parfois à 100 m d'ici : tous les bords glissaient de plusieurs carreaux par seconde. Elle tourne maintenant autour du voyageur : près de lui, chaque
+  // chose garde sa place dans la grille. GRILLE : où passent ses lignes, et ses axes de l'image d'avant)
+  let gx = 0, gy = 0;
+  if (DOUX) {
+    if (GRILLE.lieu !== M) { GRILLE.lieu = M; GRILLE.x = GRILLE.y = 0; } else { GRILLE.x += ici.dot(ax) - ici.dot(GRILLE.ax); GRILLE.y += ici.dot(ay) - ici.dot(GRILLE.ay); }
+    M.mats.ancreTrous.value.set(GRILLE.x, GRILLE.y); // (les taches de soleil sous les arbres : leur dessin tourne autour du même point)
+    GRILLE.ax.copy(ax); GRILLE.ay.copy(ay);
+    gx = GRILLE.x % texel; gy = GRILLE.y % texel;
+  }
+  const pose = s.clone().multiplyScalar(ici.dot(s)).addScaledVector(ax, gx + cale(ici.dot(ax) - gx)).addScaledVector(ay, gy + cale(ici.dot(ay) - gy));
   M.soleil.target.position.copy(pose);
   M.soleil.position.copy(pose).addScaledVector(s, 140);
 
@@ -4412,6 +4425,7 @@ function dessiner(dt, temps) {
   scene.matrixWorldAutoUpdate = true;
 }
 const oeilCoupe = new THREE.Vector3(), cibleCoupe = new THREE.Vector3();
+const GRILLE = { lieu: null, x: 0, y: 0, ax: new THREE.Vector3(), ay: new THREE.Vector3(), s: new THREE.Vector3() }; // (la grille de la carte des ombres, voir plus haut)
 
 let champBase = 48;
 function dimensionner() {

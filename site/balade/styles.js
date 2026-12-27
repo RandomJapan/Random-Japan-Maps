@@ -1328,7 +1328,7 @@ export function matieresStyle(THREE, style, { anisotropie = 4, vivant = false, d
   };
   corps.customProgramCacheKey = () => (vivant ? 'corps-decor-vivant' : doux ? 'corps-decor-doux' : 'corps-decor') + (serres ? '-motifs' : '');
   // l'ombre du décor bouge avec lui (les feuillages)
-  const profondeur = new THREE.MeshDepthMaterial();
+  const profondeur = new THREE.MeshDepthMaterial(), ancreTrous = { value: new THREE.Vector2() }; // (ancreTrous : balade.js, GRILLE)
   profondeur.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, vent, { saisons });
     s.vertexShader = s.vertexShader
@@ -1338,20 +1338,23 @@ export function matieresStyle(THREE, style, { anisotropie = 4, vivant = false, d
   profondeur.customProgramCacheKey = () => 'profondeur-vent';
   // (le style doux : l'ombre des feuillages est ajourée, 2026-12-22 : des trouées en forme de fleur, où passe le soleil. Leur place se compte en travers de la
   // lumière, la même pour tout ce que traverse un rayon : la trouée va jusqu'au sol, aux murs, aux toits ; elle remue un peu avec le vent)
+  // (2026-12-27, « les ombres scintillent » : leur dessin tournait avec le soleil autour du centre du monde ; à 100 m de là, les taches filaient de 30 cm par seconde. Il
+  // tourne autour du voyageur, ancreTrous. Et l'ombre garde le balancement du vent, sans le frisson des feuilles : 3 cm huit fois par seconde, moins qu'un point de la carte)
   if (doux) {
     const sansTrou = profondeur.onBeforeCompile;
     profondeur.onBeforeCompile = (s) => {
       sansTrou(s);
-      s.vertexShader = s.vertexShader
+      s.uniforms.ancreTrous = ancreTrous;
+      s.vertexShader = echanger(s.vertexShader, '+ vec3(0.03, 0.02, 0.03) * frisson', '')
         // (les reliefs des motifs serrés, plus fins qu'un point de la carte d'ombre, n'en jettent pas : elle ne pouvait qu'en faire des pointillés)
-        .replace('#include <common>', '#include <common>\nvarying vec3 vTrou;\n' + (serres ? '\nattribute vec4 motifN;' : ''))
+        .replace('#include <common>', '#include <common>\nvarying vec3 vTrou;\nuniform vec2 ancreTrous;\n' + (serres ? '\nattribute vec4 motifN;' : ''))
         .replace('#include <begin_vertex>', '#include <begin_vertex>' + (serres ? '\nif (dot(motifN.xyz, motifN.xyz) > 0.25) transformed -= motifN.xyz * (max(motifN.w, 0.0) * 0.254);' : ''))
         .replace('#include <project_vertex>', `#include <project_vertex>
           {
             float so = floor(saison.x + 0.5);
             if (so > 20.5) so -= 20.0;
             vec3 pm = (modelMatrix * vec4(transformed, 1.0)).xyz;
-            vTrou = vec3((mat3(viewMatrix) * pm).xy + 0.05 * sin(ventTemps * vec2(1.1, 0.8) + pm.xz * 0.15) * ventForce, (so > 0.5 && so < 4.5) || so == 12.0 ? 1.0 : 0.0);
+            vTrou = vec3((mat3(viewMatrix) * pm).xy - ancreTrous + 0.05 * sin(ventTemps * vec2(1.1, 0.8) + pm.xz * 0.15) * ventForce, (so > 0.5 && so < 4.5) || so == 12.0 ? 1.0 : 0.0);
           }`);
       s.fragmentShader = s.fragmentShader
         .replace('#include <common>', `#include <common>
@@ -1584,7 +1587,7 @@ void main() {
     aretes, focale, motifs,
     corps, corpsPerso, corpsPersoPlie, sol, trait: creerTrait(true, epaisseurs.decor), traitPerso: creerTrait(false, epaisseurs.perso),
     vivant, humide, allume,
-    brume, coupe, ecran, epaisseurs, carte, canopee, ombreSol, abri, eauSol, dunes, details, vent, profondeur, persoMouille, lueur, lampes, saisons,
+    brume, coupe, ecran, epaisseurs, carte, canopee, ombreSol, abri, eauSol, dunes, details, vent, profondeur, ancreTrous, persoMouille, lueur, lampes, saisons,
   };
 }
 
