@@ -5,7 +5,8 @@ glisse les mesures dans la page au moment de l'envoyer au téléphone. Les résu
   python outils/balade/telephone.py --bilan         le tableau de tout ce qui est revenu
   [--port 8150] [--ref AUTRE/site]                  la version de comparaison (par défaut la V3.1, .claude/worktrees/balade-v3.1/site, si elle est là)
   [--ici]                                           ce PC seulement (pour essayer l'outil : le téléphone ne le verrait pas)
-Trois essais : l'ouverture (première visite puis retour, l'ancienne version puis celle d'ici, tout s'enchaîne), dix minutes de marche automatique (toujours le même chemin, celui de parcours.py),
+Quatre essais : l'ouverture (première visite puis retour, l'ancienne version puis celle d'ici, tout s'enchaîne), dix minutes de marche automatique (toujours le même chemin, celui de parcours.py),
+ce qui freine (une minute et demie : au même endroit, on ôte tour à tour les ombres, des triangles, des points, l'interface… ; 2026-12-27, un S20 FE à 29,5 images par seconde sans que rien, sur ce PC, ne l'explique),
 la marche libre. En haut de l'écran : images par seconde, 95e et 99e centiles, part des images de plus de 33,3 ms, pauses de plus de 100 ms, points vraiment dessinés.
 « Première visite » : des adresses neuves et le décor gardé effacé ; seul three.js (pris sur un autre site) peut rester en mémoire d'une fois sur l'autre."""
 import gzip, hashlib, json, mimetypes, re, socket, sys, threading, time
@@ -18,7 +19,7 @@ ICI = Path(__file__).resolve().parent; RACINE = ICI.parents[1]; SORTIE = ICI / '
 AUTRE = Path(opt('--ref')) if opt('--ref') else RACINE.parent / 'balade-v3.1' / 'site'
 SITES = {'ici': RACINE / 'site'} | ({'avant': AUTRE} if (AUTRE / 'balade/index.html').is_file() and AUTRE.resolve() != (RACINE / 'site').resolve() else {})
 nom = lambda site: (site.resolve().parent.name.split('balade-')[1].upper() if 'balade-' in site.resolve().parent.name else site.resolve().parent.name)  # (le dossier balade-v4 : « V4 »)
-NOMS = {'ici': nom(RACINE / 'site'), 'avant': nom(AUTRE), 'v31': 'V3.1', 'v3': 'V3'}; GENRES = {'ouverture': 'première visite', 'retour': 'retour', 'marche': 'marche seule', 'libre': 'marche libre'}
+NOMS = {'ici': nom(RACINE / 'site'), 'avant': nom(AUTRE), 'v31': 'V3.1', 'v3': 'V3'}; GENRES = {'ouverture': 'première visite', 'retour': 'retour', 'marche': 'marche seule', 'libre': 'marche libre', 'freins': 'ce qui freine'}
 morceau = lambda fichier, nom: re.search(nom + r' = """(.*?)"""', (ICI / fichier).read_text(encoding='utf-8'), re.S).group(1)
 MESURE = r"""(() => {
   const Q = new URLSearchParams(location.search), genre = Q.get('mesure'); if (!genre) return;
@@ -39,6 +40,37 @@ MESURE = r"""(() => {
   const palier = () => { try { return window.balade?.paliers?.palier ?? localStorage.getItem('baladePalier'); } catch { return null; } };
   const mots = (r) => `${r.ips} i/s   95e ${r.p95}   99e ${r.p99} ms\n>33 ms : ${r.plus33} %   pauses : ${r.pauses}   ${r.points}`;
   const suivant = () => { let S = []; try { S = JSON.parse(localStorage.getItem('essaiSuite') || '[]'); } catch {} const u = S.shift(); localStorage.setItem('essaiSuite', JSON.stringify(S)); location.href = u || '/'; };
+  // ce qui freine : au même endroit, à la même qualité, on ôte une chose à la fois ; ce qui rend la vitesse est ce qui coûte. js : le temps du jeu par image ; carte : celui de la carte graphique, si le téléphone le dit
+  let js = 0, lance = false; const cartes = [], attendues = []; let glq = null, extq = null, essai = -1;
+  if (genre === 'freins') { const raf = requestAnimationFrame.bind(window); window.requestAnimationFrame = (f) => raf((t) => {
+    const q = extq && attendues.length < 6 ? glq.createQuery() : null; if (q) glq.beginQuery(extq.TIME_ELAPSED_EXT, q);
+    const a = performance.now(); try { f(t); } finally { js += performance.now() - a; if (q) { glq.endQuery(extq.TIME_ELAPSED_EXT); attendues.push([q, essai]); } } }); }
+  const relever = () => { while (attendues.length && glq.getQueryParameter(attendues[0][0], glq.QUERY_RESULT_AVAILABLE)) { const [q, e] = attendues.shift(); if (!glq.getParameter(extq.GPU_DISJOINT_EXT)) cartes[e] = (cartes[e] || 0) + glq.getQueryParameter(q, glq.QUERY_RESULT) / 1e6; glq.deleteQuery(q); } };
+  const freins = async () => {
+    const B = balade, R = B.rendu, gl = R.getContext(), e = B.etat, { PALIERS } = await import(new URL('./qualite.js', location.href).href), dormir = (ms) => new Promise((f) => setTimeout(f, ms)), modele = { ...PALIERS[0] };
+    for (let i = 0; i < 80 && !document.querySelector('.dialogue').hidden; i++) { touche('keydown', 'Enter'); touche('keyup', 'Enter'); await dormir(150); }
+    const H = {}, rendre = R.render, ombres = R.shadowMap.render;
+    R.render = (...a) => { if (!H.dessin) rendre.apply(R, a); }; R.shadowMap.render = (...a) => { if (!H.ombres) ombres.apply(R.shadowMap, a); };
+    for (const [nom, k] of [['drawElements', 1], ['drawArrays', 2], ['drawElementsInstanced', 1], ['drawArraysInstanced', 2]]) { const v = gl[nom].bind(gl); gl[nom] = (...a) => { if (H.triangles) return; if (H.moitie && a[k] > 6) a[k] = Math.floor(a[k] / 6) * 3; v(...a); }; }
+    const poser = (n, plus = {}) => { Object.assign(PALIERS[0], PALIERS[n], plus); const c = localStorage.getItem('baladeQualite'); B.paliers.choisir('eleve'); if (c == null) localStorage.removeItem('baladeQualite'); else localStorage.setItem('baladeQualite', c); if (!n) Object.assign(PALIERS[0], modele); };
+    const autour = [...document.body.children].filter((x) => x !== bande && !x.contains(R.domElement) && !/^(SCRIPT|STYLE)$/.test(x.tagName)), interface_ = (non) => { for (const x of autour) x.style.display = non ? 'none' : ''; };
+    const P = PALIERS.length - 1, ESSAIS = [['tel quel', {}], ['sans rien dessiner', { dessin: 1 }], ['sans les triangles', { triangles: 1 }], ['la moitié des triangles', { moitie: 1 }], ['sans les ombres', { ombres: 1 }], ['la moitié des points', { points: 1 }], ['sans l’interface', { interface: 1 }], ['tel quel, à la fin', {}], ['palier 3', { palier: 3 }], ['palier 1', { palier: 1 }]];
+    pts = (CHEMIN)().pts; const aller = pts.slice(0, Math.ceil(pts.length / 2)), m = B.monde().lieu.monde; J.freins = [];
+    glq = gl; extq = gl.getExtension('EXT_disjoint_timer_query_webgl2'); let y = e.y, i0 = 0;
+    for (const part of [0.04, 0.5]) {
+      const i = Math.min(aller.length - 8, Math.max(2, Math.floor(aller.length * part))), [x, z] = aller[i], [vx, vz] = aller[i + 6]; for (; i0 <= i; i0++) y = m.hauteur(aller[i0][0], aller[i0][1], y + 0.4);
+      for (const [nomE, h] of ESSAIS) {
+        poser(h.palier ?? P, h.points ? { pixels: PALIERS[P].pixels * 0.7 } : {}); Object.assign(H, { dessin: 0, triangles: 0, moitie: 0, ombres: 0 }, h); interface_(h.interface);
+        Object.assign(e, { x, z, y, vx: 0, vz: 0, cap: Math.atan2(vx - x, vz - z) }); B.cam.lacet = e.cap + Math.PI; B.camera.userData.place = false; await dormir(900);
+        const n = essai = J.freins.length, L = []; js = 0; let d = performance.now(); const T1 = d + 3200;
+        await new Promise((f) => { const u = () => { const t = performance.now(); L.push(t - d); d = t; if (extq) relever(); t < T1 ? requestAnimationFrame(u) : f(); }; requestAnimationFrame(u); });
+        L.shift(); if (nomE === 'tel quel') tout.push(...L); J.freins.push({ endroit: part, essai: nomE, ...resumer(L), js: a1(js / L.length), images_: L.length }); bande.textContent = `${n + 1} sur ${ESSAIS.length * 2}\n${nomE} : ${J.freins[n].ips} i/s`;
+      }
+    }
+    Object.assign(H, { dessin: 0, triangles: 0, moitie: 0, ombres: 0 }); interface_(false); poser(P); await dormir(800); if (extq) relever(); J.freins.forEach((f, n) => { f.carte = cartes[n] ? a1(cartes[n] / f.images_) : null; delete f.images_; });
+    finir();
+  };
+  const decrire = async () => { try { const g = balade.rendu.getContext(), x = g.getExtension('WEBGL_debug_renderer_info'); J.puce = x ? g.getParameter(x.UNMASKED_RENDERER_WEBGL) : ''; } catch {} try { const b = await navigator.getBattery(); J.batterie = [Math.round(b.level * 100), b.charging]; } catch {} };
   let avant = 0, debut = 0, T = [], tout = [], derniers = [], T0 = 0, vu = 0;
   const finir = () => {
     J.fini = true; J.total = resumer(tout); envoyer(); arreter();
@@ -62,7 +94,8 @@ MESURE = r"""(() => {
   const image = (t) => {
     requestAnimationFrame(image);
     if (J.fini) return;
-    if (!J.pret && window.__pret) J.pret = Math.round(performance.now());
+    if (!J.pret && window.__pret) { J.pret = Math.round(performance.now()); decrire(); }
+    if (genre === 'freins') { if (J.pret && !lance) { lance = true; bande.textContent = 'l’essai commence, ne touche à rien'; setTimeout(() => freins().catch((x) => { J.erreurs.push(String(x?.stack || x).slice(0, 300)); envoyer(); bande.textContent = 'raté : ' + x; }), 3000); } return; }
     const R = window.__robot;
     if (genre !== 'libre') { if (!R?.marche) { bande.textContent = J.pret ? 'ouvert en ' + (J.pret / 1000).toFixed(1) + ' s' : 'ouverture… ' + (performance.now() / 1000).toFixed(0) + ' s'; return; } J.marche ??= Math.round(R.marche); }
     else if (!J.pret) return;
@@ -78,9 +111,9 @@ MESURE = r"""(() => {
   requestAnimationFrame(image);
 })();"""
 def glisser(page):
-    robot = morceau('jalons.py', 'ROBOT'); mesure = MESURE.replace('(CHEMIN)()', '(' + morceau('parcours.py', 'CHEMIN') + ')()')
+    robot = morceau('jalons.py', 'ROBOT'); mesure = MESURE.replace('(CHEMIN)()', '(' + morceau('parcours.py', 'CHEMIN') + ')()')  # (deux fois : la marche, ce qui freine)
     # (la marche libre : le robot ne touche à rien)
-    return page.replace('<head>', "<head><script>if (new URLSearchParams(location.search).get('mesure') && new URLSearchParams(location.search).get('mesure') !== 'libre') " + robot + ';\n' + mesure + '</script>', 1)
+    return page.replace('<head>', "<head><script>if (new URLSearchParams(location.search).get('mesure') && new URLSearchParams(location.search).get('mesure') !== 'libre' && new URLSearchParams(location.search).get('mesure') !== 'freins') " + robot + ';\n' + mesure + '</script>', 1)
 MEM, DITS = {}, {}
 def corps(version, chemin):
     cle = (version, chemin)
@@ -104,7 +137,7 @@ ACCUEIL = r"""<!DOCTYPE html><html lang="fr"><meta charset="utf-8"><meta name="v
 <h1>Essai de la balade 3D</h1><small>Avant de commencer : batterie au-dessus de 50 %, pas en charge, mode économie d’énergie coupé, écran réglé pour ne pas s’éteindre.</small>
 <label>Lieu</label><select id="lieu">LIEUX</select><label>Style</label><select id="style"><option value="encre">celui des visiteurs</option><option value="doux">le nouveau, doux (mode développeur)</option></select>
 <label>Qualité</label><select id="qualite"><option value="auto">automatique</option><option value="eco">Économie</option><option value="eleve">Élevé</option></select>
-<button data-e="ouverture">1 · Ouverture (3 minutes, tout s’enchaîne)</button><button data-e="marche">2 · Dix minutes de marche automatique</button><button class="b" data-e="libre">3 · Marche libre, mesures à l’écran</button><button class="b" data-e="jouer">Jouer, sans mesure</button>
+<button data-e="ouverture">1 · Ouverture (3 minutes, tout s’enchaîne)</button><button data-e="marche">2 · Dix minutes de marche automatique</button><button data-e="freins">3 · Chercher ce qui freine (une minute et demie)</button><button class="b" data-e="libre">4 · Marche libre, mesures à l’écran</button><button class="b" data-e="jouer">Jouer, sans mesure</button>
 <h1 style="margin-top:26px">Résultats déjà revenus</h1><div class="t">TABLEAU</div>
 <script>
 const $ = (i) => document.getElementById(i), VERSIONS = AVEC; for (const i of ['lieu', 'style', 'qualite']) { const v = localStorage.getItem('essai-' + i); if (v) $(i).value = v; $(i).onchange = () => localStorage.setItem('essai-' + i, $(i).value); }
@@ -149,6 +182,10 @@ class S(BaseHTTPRequestHandler):
 def bilan():
     L = lire()
     print('| ' + ' | '.join(TITRES) + ' |\n|' + '---|' * len(TITRES)); [print('| ' + ' | '.join(ligne(q)) + ' |') for q in L]
+    for q in L:
+        if not q.get('freins'): continue
+        print(f"\n{time.strftime('%d/%m %H:%M', time.localtime(q['numero'] / 1000))}, {q['lieu']} : ce qui freine ({q.get('puce') or 'puce inconnue'} ; batterie {q.get('batterie')})\n| Endroit | Essai | Images/s | Jeu (ms) | Carte (ms) | 95e (ms) |\n|---|---|---|---|---|---|")
+        for f in q['freins']: print(f"| {'départ' if f['endroit'] < 0.3 else 'milieu'} | {f['essai']} | {f['ips']} | {f['js']} | {f['carte'] if f['carte'] is not None else '–'} | {f['p95']} |")
     print(f'\n{len(L)} essais, dans {SORTIE}' if L else 'rien n’est encore revenu')
 def adresse_locale():
     s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
