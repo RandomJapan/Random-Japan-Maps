@@ -11,6 +11,7 @@
 // ================================================================
 import { MATIERES } from './textures.js';
 import { arbresSculptes } from '../modeles3d.js';
+import { ranger, tranches } from './carreaux.js';
 
 let THREE = null;
 /** À appeler d'abord : le moteur 3D (la page et les ouvriers n'ont pas le même). */
@@ -162,7 +163,7 @@ export function emballer(R) {
     cle, n: g.attributes.position?.count || 0, index: g.index && ranger(g.index.array),
     attributs: Object.entries(g.attributes).map(([nom, a]) => (a.isInterleavedBufferAttribute ? [nom, 'E', ranger(a.data.array, a.data.stride), a.itemSize, a.normalized, a.data.stride, a.offset]
       : [nom, a.isFloat16BufferAttribute ? 'D' : 'N', ranger(a.array, a.itemSize), a.itemSize, a.normalized])),
-    donnees: g.userData.paliers ? { paliers: g.userData.paliers } : {},
+    donnees: Object.fromEntries(['paliers', 'carreaux'].filter((k) => g.userData[k]).map((k) => [k, g.userData[k]])),
     boite: g.boundingBox && [...g.boundingBox.min, ...g.boundingBox.max], boule: g.boundingSphere && [...g.boundingSphere.center, g.boundingSphere.radius],
   }));
   const tableaux = Object.fromEntries(Object.entries(R.tableaux).map(([nom, t]) => [nom, Object.fromEntries(Object.entries(t).filter(([, v]) => typeof v !== 'function').map(([k, v]) => [k, ArrayBuffer.isView(v) ? { vue: ranger(v) } : v]))]));
@@ -183,7 +184,7 @@ export function outilsMaillage(R, { doux, fondre }) {
   // (facesExactes : les tuiles et le chaume gardent la normale de leur face, la matière du décor les lisse elle-même, lisser)
   // (compact : le décor du style doux, rangé avec des sommets communs, compacter)
   const maillageDe = (corpsM, traitM, profondeur = null, facesExactes = false, compact = false) => {
-    const preparer = (geo) => { lisser(geo, facesExactes, doux); if (compact) compacter(geo); else delete geo.userData.reunis; };
+    const preparer = (geo) => { lisser(geo, facesExactes, doux); if (compact) { compacter(geo); ranger(geo); } else delete geo.userData.reunis; };
     return ({ geometrie }, ombre = true, trait = true) => {
       R.piece(geometrie, preparer);
       const g = new THREE.Group();
@@ -258,9 +259,15 @@ export function batir({ module, ctx, ctxPerso, peintre, sansPeintre, inkami, act
 /** Le sol et l'herbe d'un lieu, une fois tout posé : { carte, fin, touffes }, où l'on marche ; et les lointains. */
 export function solDuLieu(lieu, style) {
   const f = lieu.etendue.fin, carte = carteDuSol(lieu, f);
-  return { carte, fin: solEnRelief(lieu, f, 0.03, null, carte), touffes: placerTouffes(lieu, carte, style) };
+  const fin = solEnRelief(lieu, f, 0.03, null, carte);
+  if (style.doux) ranger(fin);
+  return { carte, fin, touffes: placerTouffes(lieu, carte, style) };
 }
-export const lointainsDuLieu = (lieu) => solEnRelief(lieu, lieu.etendue, 0, lieu.etendue.fin);
+export function lointainsDuLieu(lieu, style) {
+  const g = solEnRelief(lieu, lieu.etendue, 0, lieu.etendue.fin);
+  if (style.doux) ranger(g);
+  return g;
+}
 
 /** Les ateliers d'un lieu, dans son style : les mêmes pour la page et les ouvriers. (sortesNuit : les couleurs du lieu qui s'allument ou s'illuminent la nuit, styles.js) */
 // (une tenue ou un chapeau sans seconde couleur prenait la dernière que l'atelier avait lue : selon l'ordre du travail. Elles sont fixées ici telles qu'on les voyait, 2026-12-24 ;
@@ -297,7 +304,7 @@ export function jouerLieu({ ateliers, creerStyle, fondre, P: { creerPersonnage, 
     Object.assign(R.tableaux, { carte, touffes });
   }
   peser('lointains');
-  if (R.aMoi('lointains')) { const g = lointainsDuLieu(lieu); R.ouvrir('lointains'); R.piece(g); }
+  if (R.aMoi('lointains')) { const g = lointainsDuLieu(lieu, style); R.ouvrir('lointains'); R.piece(g); }
   chacun('daims', lieu.daims, (d, i) => creerDaim({ ...ctx, doux, maillageUni: ctxKon.maillageUni }, d.male, [0, 0.95, 0.5, 0.25, 0.7][i] ?? i * 0.37));
   const seul = (tache) => { const oui = R.aMoi(tache); if (oui) { R.ouvrir(tache); peser(tache); } return oui; };
   if (seul('betes') && lieu.betes) creerBetes({ ...ctx, doux }, { monde: lieu.monde, ...lieu.betes });
@@ -483,8 +490,8 @@ function densiteFeuillage(lieu, doux) {
     if (!sa) continue;
     const c = Math.cos(o.ry), si = Math.sin(o.ry);
     // (le style doux : ses arbres ont trois niveaux de détail, et des bouquets de petites boules ; on n'en compte que le plus léger, pesé pour que la forêt s'entende comme avant)
-    const [t0, nt] = (doux && g.userData.paliers?.loin) || [0, nb], poids = doux ? 0.5 : 1;
-    for (let t = t0; t < t0 + nt; t += 3) {
+    const poids = doux ? 0.5 : 1;
+    for (const [t0, nt] of doux ? tranches(g, 'loin', nb) : [[0, nb]]) for (let t = t0; t < t0 + nt; t += 3) {
       const i0 = idx ? idx[t] : t, k = i0 * 3;
       // (les feuillus, érables, cerisiers, conifères ; les buissons, la forêt persistante ; les houppiers qui tombent l'hiver)
       const sorte = Math.round(sa.getX(i0));
@@ -560,13 +567,13 @@ export function cartesDuDecor(decor, lieu, doux = false) {
   for (const m of decor) {
     m.updateWorldMatrix(true, false);
     const geo = m.geometry, p = geo.attributes.position.array, sa = geo.attributes.saison, idx = geo.index?.array, e = m.matrixWorld.elements;
-    const nb = Math.min(idx ? idx.length : p.length / 3, (geo.userData.paliers?.pres ?? [0, Infinity])[1]);
+    const deNiveau = tranches(geo, 'pres', idx ? idx.length : p.length / 3);
     if (!geo.boundingBox) geo.computeBoundingBox();
     boite.copy(geo.boundingBox).applyMatrix4(m.matrixWorld);
     if (sa) {
       // (la sorte et la graine de chaque sommet ; en demi-flottants pour le style doux)
       const S = sa.array, pas = sa.itemSize, lire = sa.isFloat16BufferAttribute ? THREE.DataUtils.fromHalfFloat : (v) => v;
-      for (let t = 0; t + 2 < nb; t += 3) {
+      for (const [de, combien] of deNiveau) for (let t = de; t + 2 < de + combien; t += 3) {
         const i = idx ? idx[t] : t;
         let k = Math.round(lire(S[i * pas]));
         if (k > 20) k -= 20;
@@ -592,7 +599,7 @@ export function cartesDuDecor(decor, lieu, doux = false) {
       monde[k + 2] = (e[2] * x + e[6] * y + e[10] * z + e[14]) * w;
     }
     const mouille = eau && !(boite.min.y > niveau || boite.max.y < niveau);
-    for (let k = 0; k + 2 < nb; k += 3) {
+    for (const [de, combien] of deNiveau) for (let k = de; k + 2 < de + combien; k += 3) {
       const a = (idx ? idx[k] : k) * 3, b = (idx ? idx[k + 1] : k + 1) * 3, c = (idx ? idx[k + 2] : k + 2) * 3;
       const ax = monde[a], ay = monde[a + 1], az = monde[a + 2], bx = monde[b], by = monde[b + 1], bz = monde[b + 2], cx = monde[c], cy = monde[c + 1], cz = monde[c + 2];
       const bas = Math.min(ay, by, cy);

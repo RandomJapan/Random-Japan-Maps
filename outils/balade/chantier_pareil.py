@@ -7,9 +7,9 @@ from playwright.sync_api import sync_playwright
 sys.stdout.reconfigure(encoding='utf-8'); ARGS = sys.argv[1:]; opt = lambda n, d=None: ARGS[ARGS.index(n) + 1] if n in ARGS else d
 TOUS = 'itsukushima,aogashima,gokayama,himeji,takachiho,kinkakuji,beppu,motonosumi,sanjubutsu,udo,yakushima,tottori,tsubosaka,iiyama,dogo,isaniwa,nagoro'
 LIEUX = (ARGS[0] if ARGS and not ARGS[0].startswith('--') else TOUS).split(',')
-COMPTE = """() => { const R = { modeles: 0, triangles: 0, obstacles: 0 }; balade.scene.traverse((o) => { const g = o.isMesh && o.geometry; if (!g?.attributes.position) return;
+COMPTE = """() => { const R = { modeles: 0, triangles: 0, obstacles: 0 }, vus = new Set(); balade.scene.traverse((o) => { const g = o.isMesh && o.geometry; if (!g?.attributes.position) return;
   R.modeles++; R.triangles += Math.round((g.index ? g.index.count : g.attributes.position.count) / 3);
-  for (const [nom, q] of Object.entries(g.attributes)) { const T = (q.data || q).array; let s = 0; for (let i = 0; i < T.length; i += 3) s += Math.abs(T[i]) * (1 + (i % 11)); R[nom] = (R[nom] || 0) + s; } });
+  for (const [nom, q] of Object.entries(g.attributes)) { const T = (q.data || q).array, cle = q.data ? q : T; if (vus.has(cle)) continue; vus.add(cle); let s = 0; for (let i = 0; i < T.length; i += 3) s += Math.abs(T[i]) * (1 + (i % 11)); R[nom] = (R[nom] || 0) + s; } });
   const W = balade.monde().lieu.monde; for (const q of [...W.cercles, ...W.murs]) for (const v of q) if (Number.isFinite(v)) R.obstacles += Math.abs(v); return R; }"""
 mauvais = 0
 with sync_playwright() as pw:

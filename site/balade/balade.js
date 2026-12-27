@@ -30,6 +30,7 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.m
 import { ateliers } from '../modeles3d.js';
 import { outiller, coquille, creerRegistre, outilsMaillage, fabriqueDe, batir, solDuLieu, lointainsDuLieu, cartesDuDecor, feuillageAutour, lisible } from './chantier.js';
 import { creerNuages } from './nuages.js';
+import { enCarreaux, ranger } from './carreaux.js';
 import { creerMiniCarte } from './mini-carte.js';
 import { creerQualite, TEXTES as TEXTES_QUALITE } from './qualite.js';
 import { MATIERES, preparerDetails } from './textures.js';
@@ -309,7 +310,7 @@ async function construire() {
   // le sol, l'herbe : un ouvrier s'en charge (avant ce que le jeu ajoute aux obstacles du lieu : ses daims, son marchand)
   const coquilleDe = (serie) => { R.ouvrir(serie); return R.piece(coquille()); };
   const sol = CHANTIER ? { fin: coquilleDe('sol') } : solDuLieu(lieu, style);
-  sol.grand = CHANTIER ? coquilleDe('lointains') : lointainsDuLieu(lieu);
+  sol.grand = CHANTIER ? coquilleDe('lointains') : lointainsDuLieu(lieu, style);
   // les textes des plaques et des enseignes (le nom du tunnel…)
   const etiquettes = lieu.etiquettes?.length && params.get('etiquettes') !== '0' ? creerEtiquettes(THREE, lieu.etiquettes, { anisotropie: Math.min(8, rendu.capabilities.getMaxAnisotropy()) }) : null;
   if (etiquettes) groupe.add(etiquettes);
@@ -474,7 +475,9 @@ async function construire() {
   if (VIE && !(aAchete('calendrier') && memoire.lire('baladeSaison'))) { const q = VIE.saisonDuMonde(memoire, LIEU); if (q) changerSaison(q, { tout: true, noter: false }); }
   M.hemiBase.intensite = hemi.intensity;
   M.hemiBase.couleur.copy(hemi.color);
-  for (const g of [sol.grand, sol.fin]) { const q = new THREE.Mesh(g, mats.sol); q.receiveShadow = true; groupe.add(q); }
+  const terre = style.doux ? new THREE.Group() : groupe, terres = [];
+  for (const g of [sol.grand, sol.fin]) { const q = new THREE.Mesh(g, mats.sol); q.receiveShadow = true; terre.add(q); terres.push(q); }
+  if (style.doux) { terre.matrixAutoUpdate = false; groupe.add(terre); }
   dimensionner();
   // Le décor arrive des ouvriers, et chaque coquille se remplit : le lieu est complet avant sa première image, rien ne surgit devant le voyageur
   if (CHANTIER) {
@@ -485,6 +488,14 @@ async function construire() {
     R.livrer(await CHANTIER.livraison);
     sol.carte = lisible(R.tableaux.carte); sol.touffes = R.tableaux.touffes;
   }
+  // (le style doux : le sol et les grands morceaux du décor en carreaux, pour ne dessiner que ceux qui se voient ; carreaux.js. entiers : le décor d'avant ce découpage, pour qui le lit)
+  const entiers = [];
+  for (const q of terres) enCarreaux(q);
+  const ombreLegere = (c) => {
+    const g = c.geometry, { loin } = g.userData.paliers; let d0 = 0, n0 = 0;
+    c.onBeforeShadow = () => { d0 = g.drawRange.start; n0 = g.drawRange.count; g.setDrawRange(...loin); };
+    c.onAfterShadow = () => { g.setDrawRange(d0, n0); };
+  };
   for (const [o, m] of poses) {
     // (l'enduit du dedans d'une boutique : aucune ombre du dehors n'y tombe ; udo.js, doublure)
     if (o.recoit === false) m.traverse((q) => { q.receiveShadow = false; });
@@ -495,15 +506,20 @@ async function construire() {
     m.matrixAutoUpdate = false;
     for (const c of m.children) { c.updateMatrix(); c.matrixAutoUpdate = false; }
     groupe.add(m);
-    decor.push(m.children[0]);
-    const paliers = m.children[0].geometry.userData.paliers;
-    if (paliers) { m.updateWorldMatrix(true, true); m.children[0].geometry.setDrawRange(...paliers.pres); paliersDecor.push({ geo: m.children[0].geometry, paliers, boite: new THREE.Box3().setFromObject(m.children[0]), palier: 0 }); }
-    // (dans la carte des ombres, toujours sa version légère : une ombre n'a pas besoin des détails, et l'image des arbres y passait une deuxième fois en entier ;
-    // 2026-12-22, un tiers des triangles d'un téléphone en moins)
-    if (paliers && style.doux) {
-      const c = m.children[0], g = c.geometry; let d0 = 0, n0 = 0;
-      c.onBeforeShadow = () => { d0 = g.drawRange.start; n0 = g.drawRange.count; g.setDrawRange(...paliers.loin); };
-      c.onAfterShadow = () => { g.setDrawRange(d0, n0); };
+    const [entier, traitDecor] = m.children, { paliers: siens, carreaux } = entier.geometry.userData, detail = !!(siens || carreaux?.[0].paliers);
+    m.updateWorldMatrix(true, true); // (sa vraie place, avant de le mesurer)
+    entiers.push(style.doux ? { geometry: entier.geometry, matrixWorld: entier.matrixWorld.clone(), updateWorldMatrix() {} } : entier);
+    // (le niveau de détail d'un carreau se choisit d'après la boîte du morceau entier : rien ne change à l'écran)
+    const boite = detail || traitDecor ? new THREE.Box3().setFromObject(entier) : null;
+    for (const c of enCarreaux(entier)) {
+      decor.push(c);
+      const geo = c.geometry, { paliers } = geo.userData;
+      if (!paliers) continue;
+      geo.setDrawRange(...paliers.pres);
+      paliersDecor.push({ geo, paliers, boite, palier: 0 });
+      // (dans la carte des ombres, toujours sa version légère : une ombre n'a pas besoin des détails, et l'image des arbres y passait une deuxième fois en entier ;
+      // 2026-12-22, un tiers des triangles d'un téléphone en moins)
+      if (style.doux) ombreLegere(c);
     }
     // (et sa boîte : la caméra dedans, au milieu de ce décor, on le dessine en premier, voir dessiner ; o.avant : un objet
     // toujours dessiné, lui aussi en premier la caméra dans sa boîte, les murs d'un étage où l'on entre)
@@ -511,7 +527,7 @@ async function construire() {
     if (o.auFond) { m.updateWorldMatrix(true, true); if (new THREE.Box3().setFromObject(m).min.z > o.auFond[0]) o.dedans = o.auFond[1]; }
     if (o.dedans || o.avant) { m.updateWorldMatrix(true, true); decorsDedans.push([m, o.dedans, new THREE.Box3().setFromObject(m)]); }
     // (son trait d'encre, et la boîte du morceau : loin de la caméra, on ne dessine plus le trait, voir dessiner)
-    if (m.children[1]) { m.updateWorldMatrix(true, true); traitsDecor.push([m.children[1], new THREE.Box3().setFromObject(m.children[0])]); }
+    if (traitDecor) traitsDecor.push([traitDecor, boite]);
   }
   /** Une carte du chantier (des octets), en texture. */
   const enTexture = (c, format, lisse) => {
@@ -527,7 +543,7 @@ async function construire() {
   mats.carte.zoneSol.value.set(carte.x0, carte.z0, carte.pas, 1);
   mats.carte.tailleSol.value.set(carte.nx, carte.nz);
   // sous les arbres à feuilles caduques : où tombent les feuilles et les pétales (styles.js, solSaison)
-  const cartes = CHANTIER?.cartes || cartesDuDecor(decor, lieu, style.doux), canopee = enTexture(cartes.canopee, THREE.RGBAFormat, true);
+  const cartes = CHANTIER?.cartes || cartesDuDecor(entiers, lieu, style.doux), canopee = enTexture(cartes.canopee, THREE.RGBAFormat, true);
   CHANTIER?.garder(cartes);
   mats.canopee.canopee.value = canopee.texture;
   mats.canopee.zoneCanopee.value.set(canopee.x0, canopee.z0, canopee.pas, 1);
@@ -566,6 +582,7 @@ async function construire() {
     groupe.traverse((q) => { if (q.isMesh && (q.material === mats.trait || q.material === mats.traitPerso)) q.layers.set(1); });
     for (const o of [touffes.groupe, ...courants, eau, effets.groupe, rais, vapeurs, chutes.groupe]) if (o) hors(o);
   }
+  if (style.doux && eau) enCarreaux(eau);
   if (miroir) vetir();
   // ce qui est à l'abri sous un toit : ni neige, ni feuilles mortes, ni flocons (styles.js, abrite)
   carteAbri(decor, lieu, mats.abri);
@@ -731,6 +748,16 @@ function planEauFin(e, niveau) {
   return g;
 }
 
+/** Une nappe d'eau sans ses cases sous la terre : celles dont tous les sommets, et ceux des cases voisines, sont sous un sol plus haut que l'eau (eleve : 1). */
+function sansTerre(g, eleve) {
+  const I = g.index.array, pres = new Uint8Array(eleve.length);
+  for (let k = 0; k < I.length; k += 3) if (!eleve[I[k]] || !eleve[I[k + 1]] || !eleve[I[k + 2]]) pres[I[k]] = pres[I[k + 1]] = pres[I[k + 2]] = 1;
+  const J = new I.constructor(I.length);
+  let n = 0;
+  for (let k = 0; k < I.length; k += 3) if (pres[I[k]] || pres[I[k + 1]] || pres[I[k + 2]]) { J[n++] = I[k]; J[n++] = I[k + 1]; J[n++] = I[k + 2]; }
+  g.setIndex(new THREE.BufferAttribute(J.slice(0, n), 1));
+}
+
 /**
  * (V4, le style doux) Les reflets sur la mer, rompus par les rides : ce qui sort de l'eau juste derrière le point (la carte des contacts : les pilotis, la barque)
  * y laisse des traits sombres ; les piliers du grand torii (lieu.refletTorii : [x, z, demi-écart]), calculés dans leur plan, sans dessiner la scène une seconde fois.
@@ -773,8 +800,11 @@ function creerEau(lieu, P, lampes, ciel) {
   if (!e.fin) { g.rotateX(-Math.PI / 2); g.translate((e.x0 + e.x1) / 2, niveau, (e.z0 + e.z1) / 2); }
   const p = g.attributes.position;
   const prof = new Float32Array(p.count);
-  for (let i = 0; i < p.count; i++) prof[i] = Math.max(0, niveau - lieu.terrain(p.getX(i), p.getZ(i)));
+  const eleve = DOUX ? new Uint8Array(p.count) : null;
+  for (let i = 0; i < p.count; i++) { const f = niveau - lieu.terrain(p.getX(i), p.getZ(i)); prof[i] = Math.max(0, f); if (eleve && f < -0.3) eleve[i] = 1; }
   g.setAttribute('profondeur', new THREE.BufferAttribute(prof, 1));
+  // (le style doux : ni les cases que la terre recouvre, ni celles qui sont hors de l'image ; à Beppu, Gokayama et Yakushima, 114 000 triangles à chaque image ; carreaux.js)
+  if (DOUX) { sansTerre(g, eleve); ranger(g); }
   const mat = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, fog: true,
     // (lieu.eau.clair, profond : les couleurs d'une eau à elle, l'émeraude des gorges de Takachiho ; sensLignes : 1, les lignes

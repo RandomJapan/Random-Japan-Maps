@@ -539,3 +539,44 @@ Deux pannes silencieuses corrigées : à Yakushima et à Udo, un ouvrier du chan
 - 27/12/2026, 16 h : le S21 à Tsubosaka, style doux, « Auto », version à jour (ombres et lampes comprises). Dix minutes de marche : 53 images par seconde (58 les trois premières minutes, 45 à la plus lente, la quatrième), 4,4 % d'images au-delà de 33,3 ms, 37 pauses dont 16 dans la quatrième minute, image gardée à 85 % (489 × 909), palier 3, tiède. La note du 26/12 « trop lourd pour le S21, quelle que soit la version » ne tient plus. Le chemin fait 263 m, environ un tour par minute, et l'heure ou l'averse ne changent presque rien sur ce PC (846 000 à 916 000 triangles) : la baisse vient sans doute de la chaleur. « Ce qui freine », immobile : 60 images par seconde dans presque tous les essais, l'écran du S21 plafonne, l'essai n'apprend donc rien sur le S20 FE.
 - Ouverture de Tsubosaka, S21 (un seul passage, la V4 en dernier) : première visite 14,6 s en V3.1, 16,0 s en V4 ; retour 3,7 et 6,3 s ; dix premières secondes 40,7 et 44,5 images par seconde, puis au retour 30,3 et 44,6. Sur ce PC, téléphone simulé, ouvriers ralentis 4 fois, deux passages : retour identique (2,6 et 2,7 s), mais première visite 10,0 à 10,2 s en V3.1 contre 13,0 à 13,1 s en V4. Le plus gros de l'écart est l'attente des ouvriers (2,8 → 4,5 s) : leur code est plus long à lire (1,95 → 2,65 s) et le décor plus long à fabriquer (6,3 → 8,1 s).
 - Prochaine étape : « Chercher ce qui freine » sur le S20 FE ; si le propriétaire le veut, raccourcir la première visite de Tsubosaka.
+
+### Ce qui freinait le S20 FE, et l'allègement (27/12/2026, fin d'après-midi)
+
+Essai « Chercher ce qui freine » du S20 FE à Tsubosaka (Adreno 650, tiède, palier 6), images par seconde au départ / au milieu du chemin :
+
+| Essai | Départ | Milieu |
+|---|---|---|
+| tel quel | 25,7 | 27,5 |
+| sans rien dessiner | 59,5 | 60,2 |
+| sans triangles | 60,2 | 60,2 |
+| la moitié des triangles | 33,8 | 52 |
+| sans ombres | 19,7 | 26,7 |
+| la moitié des points | 23,5 | 34,7 |
+| sans l'interface | 19,9 | 27,7 |
+| tel quel, à la fin | 19,3 | 26,4 |
+
+C'est donc le nombre de triangles. Le sol, les forêts et la nappe d'eau étaient d'un seul morceau chacun, dessinés en entier même derrière le joueur. Corrigé dans le style doux (`site/balade/carreaux.js`) :
+- le sol et les grands morceaux du décor sont coupés en carreaux de 7 000 triangles au plus, rangés par les ouvriers ; seuls ceux qui sont dans l'image sont dessinés ;
+- la nappe d'eau perd ses cases sous la terre (Gokayama : 115 000 triangles pour un ruisseau qui en demande 2 900) et se coupe de même.
+
+Triangles par image au palier 6, moyenne de douze vues (`outils/balade/carreaux.py`) :
+
+| Lieu | Avant | Après | | Lieu | Avant | Après |
+|---|---|---|---|---|---|---|
+| Itsukushima | 396 k | 276 k | | Udo | 851 k | 529 k |
+| Aogashima | 603 k | 300 k | | Yakushima | 1 026 k | 569 k |
+| Gokayama | 1 103 k | 578 k | | Tottori | 931 k | 467 k |
+| Himeji | 661 k | 350 k | | Tsubosaka | 659 k | 452 k |
+| Takachiho | 988 k | 524 k | | Iiyama | 822 k | 311 k |
+| Pavillon d'or | 630 k | 347 k | | Dōgo | 777 k | 490 k |
+| Beppu | 1 054 k | 647 k | | Isaniwa | 502 k | 407 k |
+| Motonosumi | 623 k | 333 k | | Nagoro | 733 k | 511 k |
+| Trente Bouddhas | 677 k | 428 k | | | | |
+
+- Au départ de Tsubosaka, là où le S20 FE peine le plus : 918 k → 681 k, un quart en moins seulement. D'après l'essai, cela le mettrait autour de 30 images par seconde : à vérifier sur le téléphone.
+- Prix : 10 à 90 appels de dessin de plus par image, soit 0,7 à 1,3 ms de processeur sur ce PC ralenti 4 fois (la carte graphique, elle, gagne 7 à 12 % à Tsubosaka et Beppu). Ouverture : 0,2 à 0,7 s de plus à la première visite (un seul passage), rien au retour.
+- Image : la même. Restent l'ombre douce au pied des murs, tirée au hasard dans un autre ordre (Dōgo, Gokayama : invisible à l'œil), et l'écriture d'un panneau parfois dessinée un instant plus tard. Visiteurs : 42 vues sur 42 sans un pixel de différence avec 8969be9 ; ouvriers et décor « pareil » dans les 17 lieux.
+- Deux fautes trouvées par ces contrôles avant d'arriver sur un téléphone : Aogashima et Motonosumi ne s'ouvraient plus ; chez les visiteurs, le trait d'encre se coupait au mauvais endroit.
+- Écarté : retirer les faces des arbres lointains tournées vers l'arrière (4 % à Tsubosaka, 16 % à Beppu). S'il faut aller plus loin : les forêts à plus de 200 m, toujours dessinées en entier, et les habitants au loin (5 000 à 13 000 triangles chacun).
+- Où on en est : l'allègement est fait et vérifié sur ce PC, en local, rien en ligne.
+- Prochaine étape : sur le S20 FE, à Tsubosaka, refaire « Chercher ce qui freine », puis les dix minutes de marche ; si le propriétaire le veut, raccourcir la première visite de Tsubosaka.
