@@ -507,6 +507,8 @@ async function construire() {
     }
     // (et sa boîte : la caméra dedans, au milieu de ce décor, on le dessine en premier, voir dessiner ; o.avant : un objet
     // toujours dessiné, lui aussi en premier la caméra dans sa boîte, les murs d'un étage où l'on entre)
+    // (o.auFond, [z, boîte] : cette boîte ne vaut que pour un décor posé tout entier au-delà de z ; mesuré ici, sa forme arrivée)
+    if (o.auFond) { m.updateWorldMatrix(true, true); if (new THREE.Box3().setFromObject(m).min.z > o.auFond[0]) o.dedans = o.auFond[1]; }
     if (o.dedans || o.avant) { m.updateWorldMatrix(true, true); decorsDedans.push([m, o.dedans, new THREE.Box3().setFromObject(m)]); }
     // (son trait d'encre, et la boîte du morceau : loin de la caméra, on ne dessine plus le trait, voir dessiner)
     if (m.children[1]) { m.updateWorldMatrix(true, true); traitsDecor.push([m.children[1], new THREE.Box3().setFromObject(m.children[0])]); }

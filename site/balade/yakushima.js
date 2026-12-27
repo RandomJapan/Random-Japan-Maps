@@ -4482,25 +4482,12 @@ export function construire(ctx) {
     animes.push({ objet: m, maj(dt, temps, C) { m.visible = C.joueur.z > -30; m.material.uniforms.temps.value = temps; m.material.uniforms.nuit.value = C.nuit; return []; } });
   }
   // les morceaux du décor : près, avec leur trait et leur ombre ; au loin (la forêt des montagnes), sans
-  // (doux, V4 : du port et de la route, les morceaux du fond de la forêt sont derrière les arbres du premier rang ; de la forêt, le village aussi ; on ne les dessine que
-  // d'assez près : dedans, la boîte où doit être la caméra)
-  const deLoin = (k) => {
-    const [taille, i, j] = k.split(/[:,]/).map(Number);
-    if (DX && taille === 100 && i === 1) return { dedans: [22, 1e9, -1e9, 1e9] };
-    if (!DX || taille !== 25) return {};
-    const B = [-1e9, 1e9, -1e9, 1e9];
-    if (j >= 2) B[2] = 8;
-    if (j < 0) B[3] = 64;
-    if (i >= 2 && j >= 2) B[0] = 5;
-    return B.some((v) => Math.abs(v) < 1e8) ? { dedans: B } : {};
-  };
+  // (2026-12-27 : en doux, des morceaux de forêt n'étaient plus dessinés depuis le port et la route ; on voyait le ciel entre les troncs. Tout dessiner ne coûte pas plus que la V3.1)
   if (DX) for (const o of objets) {
     if (o.dedans || o.avant || o.ry || o.trait === false) continue; // (les petites pièces du fond, ponts, marches, abris, bassins : cachées par les arbres depuis le port et la rue)
-    const p = o.fin.geometrie.attributes.position; let bas = 1e9;
-    for (let i = 0; i < p.count; i++) bas = Math.min(bas, p.getZ(i));
-    if (o.z + bas > 40) o.dedans = [-1e9, 1e9, -14, 1e9];
+    o.auFond = [40, [-1e9, 1e9, -14, 1e9]]; // (sa place se lit quand sa forme est arrivée, dans balade.js : ici, l'atelier du chantier n'a encore rien rendu ; lue trop tôt, elle cachait aussi le port, 2026-12-27)
   }
-  for (const [k, a] of morceaux) poser(a.fin(), 0, 0, { y: 0, ...deLoin(k), ...(Number(k.split(':')[0]) >= 100 ? { trait: false, ombre: false } : {}) });
+  for (const [k, a] of morceaux) poser(a.fin(), 0, 0, { y: 0, ...(Number(k.split(':')[0]) >= 100 ? { trait: false, ombre: false } : {}) });
 
   return {
     ...infos, textes: TEXTES,

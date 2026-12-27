@@ -947,7 +947,7 @@ export function construire(ctx) {
     monde.toit(vx0 - 0.6, x0, z0 - 0.5, z1 + 0.5, y + 2.7, y + 3.3);
 
     // ---- dedans (dessiné seulement quand la caméra est tout près) : le parquet, les murs clairs, la grande table et ses matériaux
-    const d = atelier(), DED = [x0 - 22, x1 + 1.5, z0 - 12, z1 + 14];
+    const d = atelier(), DED = DX ? [-32, 42, -46, 28] : [x0 - 22, x1 + 1.5, z0 - 12, z1 + 14];
     for (let i = 0; i < 25; i++) d.boite(X1 - X0, 0.05, (Z1 - Z0) / 25 - 0.006, i % 2 ? PLANCHER : PLANCHER2, { x: (X0 + X1) / 2, y: y - 0.025, z: Z0 + ((i + 0.5) * (Z1 - Z0)) / 25, nuance: 0.05, trait: false });
     d.boite(X1 - X0, 0.04, Z1 - Z0, '#efe6d0', { x: (X0 + X1) / 2, y: y + H - 0.12, z: (Z0 + Z1) / 2, trait: false });
     for (let i = 1; i < 5; i++) d.boite(0.16, 0.22, Z1 - Z0, BOIS, { x: X0 + (i * (X1 - X0)) / 5, y: y + H - 0.26, z: (Z0 + Z1) / 2 });
@@ -1011,7 +1011,7 @@ export function construire(ctx) {
 
   // ================================================================ L'ÉCOLE (l'ancienne école primaire de Nagoro, fermée en 2012) : deux étages de béton, le porche orange et son horloge, la classe
   const PE = { z: 6, l: 2.2 }, PC = { x: -59.2, l: 1.7 };              // (la porte du hall ; celle de la classe)
-  const DED_E = [-72, -38, -8, 32];                                    // (le dedans ne se dessine que d'ici : ses fenêtres sont claires dehors, pleines)
+  const DED_E = DX ? [-78, 12, -40, 50] : [-72, -38, -8, 32];                                    // (le dedans ne se dessine que d'ici : ses fenêtres sont claires dehors, pleines ; en doux, de plus loin : par la porte ouverte, on voyait la pièce vide, 2026-12-27)
   const TABLEAU = { x: -59.2, y: YE + 1.62, z: CLASSE[3] - 0.06, l: 5.2, h: 1.24 };
   const BUREAU = { x: -57.75, z: 16.7 };                               // (le bureau vide, près de l'allée)
   const ABSENTE = {};                                                  // (ce qui change quand la petite est revenue)
@@ -1162,7 +1162,7 @@ export function construire(ctx) {
   }
 
   // ================================================================ LE GYMNASE : la fête du sport, le cercle de l'Awa Odori, la mariée sur l'estrade
-  const DED_G = [GYM[0] - 2, GYM[1] + 15, GYM[2] - 3, GYM[3] + 9], PANIER = { x: -51.8, z: -29.6, y: YE + 2.55 }, ROND = { x: -57.6, z: -24.6, r: 2.5 };
+  const DED_G = DX ? [-78, 12, -56, 20] : [GYM[0] - 2, GYM[1] + 15, GYM[2] - 3, GYM[3] + 9], PANIER = { x: -51.8, z: -29.6, y: YE + 2.55 }, ROND = { x: -57.6, z: -24.6, r: 2.5 };
   {
     const [x0, x1, z0, z1] = GYM, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, a = morceau(cx, cz, 60), H = 5.6, e = 0.3, zp = (PORTE_G[0] + PORTE_G[1]) / 2, lp = PORTE_G[1] - PORTE_G[0], CG = '#e6e2d6', CG2 = '#ddd8ca';
     const E = faceDe(GYM, 'e'), N = faceDe(GYM, 'n'), S = faceDe(GYM, 's'), O = faceDe(GYM, 'o');
