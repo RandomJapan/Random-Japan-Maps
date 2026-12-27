@@ -21,9 +21,12 @@ import { secretTrouve, indiceVu } from './tresors.js';
 import { fabriquerCarpe, nager, onduler } from './carpes.js';
 import { piedPierre, pierresTaillees, rangsPignon, rangsTuiles } from './assemblages.js';
 
+let LAMPES = null; // les lampes du style doux (lampes.js, 2026-12-27) : lanterne() et chochin() les prennent d'elles-mêmes ; les autres (lampadaires, perche, bronze…) se demandent ici
 // Les arbres sculptés dans Blender (le style doux ; arbres.js). Un raté du réseau : ceux de l'atelier.
 export async function preparer() {
+  const lampes = import('./lampes.js').catch(() => null);
   await (await import('./arbres.js')).planter(import('./sculptures/cerisiers.js'), import('./sculptures/pins.js'), import('./sculptures/feuillus.js'), import('./sculptures/cedres.js'));
+  LAMPES = await lampes;
 }
 
 const PI = Math.PI;
@@ -1203,7 +1206,7 @@ export function construire(ctx) {
         gegyo(a, { x: x + sx * (lg / 2 + 0.02), y: yR + 0.62, z, ry: sx * PI / 2 }, 1.0);
         a.boite(0.2, 0.46, 0.36, '#5c6066', { x: x + sx * (lg / 2 + 0.32), y: yR + 1.02, z });
       }
-      a.chochin(x - 1.6, y + 2.9, z + 1.55, 6).chochin(x + 1.6, y + 2.9, z + 1.55, 6);
+      for (const s of [-1, 1]) a.chochin(x + s * 1.6, y + 2.9, z + 1.55, 6, undefined, { haut: y + 3.46 }); // (haut : en doux, sa ficelle monte jusqu'au dessous de l'étage)
       lumieres.push({ x, y: y + 2.9, z: z + 1.9, halo: 0.5, sol: y, r: 3.6 });
       monde.toit(x - 2.3, x + 2.3, z - D / 2, z + D / 2, y + H1 - 0.15, y + H1 + 4.6);
       monde.bloc(x - W / 2, x - 2.5, z - D / 2, z + D / 2, y - 1, y + H1 + 4.3);
@@ -1223,8 +1226,10 @@ export function construire(ctx) {
     }
     // l'impasse : un mur la sépare du reste de la terrasse ; au fond, une lanterne, de vieilles feuilles
     enceinte(a, [[IMPASSE.x1, IMPASSE.z1], [IMPASSE.x1, IMPASSE.z0 + 0.2]], T2.h, {});
-    lanterne(a, IMPASSE.x0 + 0.9, IMPASSE.z0 + 1.0, T2.h);
-    monde.cercle(IMPASSE.x0 + 0.9, IMPASSE.z0 + 1.0, 0.38);
+    // (le style doux, 2026-12-27 : 1,2 m plus à l'est ; son pied couvrait l'assiette d'Okiku, posée au même endroit : elle l'éclaire)
+    const xLI = IMPASSE.x0 + (LAMPES ? 2.1 : 0.9), zLI = IMPASSE.z0 + (LAMPES ? 1.2 : 1.0);
+    lanterne(a, xLI, zLI, T2.h);
+    monde.cercle(xLI, zLI, 0.38);
     // la cour du puits d'Okiku : ses murs de part et d'autre, ouverte au sud, sur le chemin
     enceinte(a, [[COUR.x0, COUR.z1], [COUR.x0, COUR.z0 - 0.58]], T2.h, {});
     // (à l'est, le mur de la porte « ha » ferme la cour ; un bout de mur, serré contre la pierre de la terrasse du dessus,
@@ -2292,7 +2297,8 @@ export function construire(ctx) {
     a.cylindre(0.02, 0.02, 2.4, 5, '#c9a87a', R(1.25, y + 1.2, 0.3)).boite(0.42, 1.5, 0.02, '#c8402c', R(1.48, y + 1.45, 0.3, { trait: false }));
     ecrire({ x: ETAL.x, y, z: ETAL.z, ry: -PI / 2 }, { texte: 'こいのえさ', vertical: true, fond: '#c8402c', encre: '#fbf6ea', x: 1.48, y: 1.45, z: 0.315, l: 0.34, h: 1.3 });
     // (dans le repère de l'étal : posée à (0,7 ; 0,48) du monde, elle flottait au milieu de l'esplanade ; 2026-10-25)
-    const pL = R(0.7, y + 1.85, 0.48);
+    // (le style doux, 2026-12-27 : 15 cm vers le milieu ; la lanterne, plus ronde, touchait le poteau)
+    const pL = R(LAMPES ? 0.55 : 0.7, y + 1.85, LAMPES ? 0.45 : 0.48);
     a.chochin(pL.x, pL.y, pL.z, 6);
     lumieres.push({ x: pL.x, y: pL.y, z: pL.z, halo: 0.45, sol: y, r: 2.4 });
     monde.mur(...[R(-0.95, 0, 0), R(0.95, 0, 0)].flatMap((p) => [p.x, p.z]), 0.42);

@@ -36,10 +36,11 @@ MESURE = """async ([x, z, cap]) => {
 ECRAN = dict(viewport={'width': 390, 'height': 844}, device_scale_factor=2, is_mobile=True, has_touch=True) if opt('--ecran', 'telephone') == 'telephone' else dict(viewport={'width': 1536, 'height': 730}, device_scale_factor=1.25)
 with sync_playwright() as pw:
     nav = pw.chromium.launch(channel='msedge', headless=True, args=['--enable-gpu', '--use-angle=d3d11', '--ignore-gpu-blocklist'])
+    # (2026-12-27 : « avant » se mesurait en qualité Auto, « après » en Élevé ; à Himeji, 111 000 triangles d'écart qui ne venaient pas du changement)
     for nom, lieu, ou in VUES:
         for style in STYLES:
             base = None
-            for version, q in ([] if '--sans-avant' in ARGS else [('avant', '')]) + [('après', q) for q in QUALITES]:
+            for version, q in ([] if '--sans-avant' in ARGS else [('avant', QUALITES[0])]) + [('après', q) for q in QUALITES]:
                 ctx = nav.new_context(**ECRAN); p = ctx.new_page()
                 if version == 'avant':
                     for f, corps in ANCIENS.items():

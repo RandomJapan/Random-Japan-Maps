@@ -34,10 +34,13 @@ import { secretTrouve, indiceVu } from './tresors.js';
 
 // Ses arbres, ses rochers et ses palmiers, sculptés dans Blender (le style doux ; arbres.js, sculptures.js). Un raté du réseau : ceux de l'atelier.
 let SCULPTURES = null;
+let LAMPES = null; // les lampes du style doux (lampes.js, 2026-12-27) : lanterne() et chochin() les prennent d'elles-mêmes ; les autres (lampadaires, perche, bronze…) se demandent ici
 export async function preparer() {
+  const lampes = import('./lampes.js').catch(() => null);
   const arbres = import('./arbres.js').then(({ planter }) => planter(import('./sculptures/feuillus.js')));
   const [{ lireSculpture }, cote] = await Promise.all([import('./sculptures.js'), import('./sculptures/udo.js'), arbres]);
   SCULPTURES = lireSculpture(cote.default);
+  LAMPES = await lampes;
 }
 
 const PI = Math.PI;
@@ -1099,6 +1102,14 @@ export function construire(ctx) {
    * des seigneurs Itō), le toit aux coins relevés, le bouton. blanche : peinte en blanc (les lanternes de la grotte).
    */
   const lanternePierre = (a, x, z, y, s = 1, { ry = 0, blanche = false, lune = null, allumee = true } = {}) => {
+    // (le style doux, 2026-12-27 : d'une seule peau, une fenêtre devant ; la lune y a ses vraies phases)
+    if (LAMPES) {
+      const h = Math.min(2.2, 2.05 * s);
+      LAMPES.lanternePierre(a, x, y, z, h, { ry: ry - PI / 6, ...(blanche ? { c: '#eeebe4', c2: '#ffffff' } : null), lune: lune === null ? null : { faces: [0, 3], phase: lune } });
+      if (allumee) lumieres.push({ x, y: y + LAMPES.FLAMME * h, z, halo: 0.36, sol: y, r: 2.4 });
+      monde.cercle(x, z, 0.32 * s + 0.27);
+      return;
+    }
     const C1 = blanche ? '#eeebe4' : P.pierre, C2 = blanche ? '#dedad0' : P.pierreFonce, R = repere(x, z, ry);
     a.boite(0.62 * s, 0.22 * s, 0.62 * s, C2, R(0, y + 0.11 * s, 0)).boite(0.5 * s, 0.12 * s, 0.5 * s, C1, R(0, y + 0.28 * s, 0))
       .cylindre(0.14 * s, 0.16 * s, 0.75 * s, 8, C1, R(0, y + 0.715 * s, 0)).boite(0.5 * s, 0.13 * s, 0.5 * s, C2, R(0, y + 1.15 * s, 0))
@@ -1250,7 +1261,7 @@ export function construire(ctx) {
       for (let yb = y + 1.05; yb < y + HP - 0.55; yb += 0.18) a.cylindre(0.04, 0.04, 0.045, 6, '#f4f0e6', R(0, yb, pz - 0.05, { trait: false }));
       for (const u of [-1, 1]) {
         const q = R(u * (PX + 0.45), y + HP - 0.6, pz);
-        a.chochin(q.x, q.y, q.z, 5.5);
+        a.chochin(q.x, q.y, q.z, 5.5, undefined, { haut: y + HP + 0.31 });
         lumieres.push({ x: q.x, y: q.y, z: q.z, halo: 0.34, sol: y, r: 2.4, c: '#ff9a6a' });
       }
       // le tronc des offrandes (賽銭箱) au pied de l'escalier : la caisse vermillon, le blason d'or, la grille du dessus
@@ -1330,7 +1341,7 @@ export function construire(ctx) {
       a.boite(0.7, 0.4, 0.4, ROUGE, R(0, y + 0.2, 1.35)).boite(0.74, 0.04, 0.44, P.boisNoir, R(0, y + 0.42, 1.35));
       murRect(R, 1.1, 0.95);
       { const q = R(0, 0, 1.35); murRect(repere(q.x, q.z, PI), 0.37, 0.22); }
-      for (const u of [-1, 1]) { const q = R(u * 0.75, y + 1.95, 0.85); a.chochin(q.x, q.y, q.z, 4); lumieres.push({ x: q.x, y: q.y, z: q.z, halo: 0.28, sol: y, r: 1.8, c: '#ff9a6a' }); }
+      for (const u of [-1, 1]) { const q = R(u * 0.75, y + 1.95, LAMPES ? 0.92 : 0.85); a.chochin(q.x, q.y, q.z, 4, undefined, { haut: y + 2.21 }); lumieres.push({ x: q.x, y: q.y, z: q.z, halo: 0.28, sol: y, r: 1.8, c: '#ff9a6a' }); }
     }
     // le bureau des porte-bonheur de la grotte : une cabane de planches au toit de cuivre, son guichet tourné vers le sud, les
     // porte-bonheur et les plaquettes en lapin sur le comptoir
@@ -2122,9 +2133,9 @@ export function construire(ctx) {
     }
     camphrier(a, RECOIN.x - 2.4, RECOIN.z + 3.6, 9.5);
     camphrier(a, RECOIN.x + 2.8, RECOIN.z + 3.9, 8.5);
-    a.baton([LAMPION.x, Y_ROUTE, LAMPION.z], [LAMPION.x, Y_ROUTE + 2.0, LAMPION.z], 0.02, '#9fb86a', 5);
-    a.chochin(LAMPION.x, Y_ROUTE + 1.75, LAMPION.z, 6.5);
-    lumieres.push({ x: LAMPION.x, y: Y_ROUTE + 1.75, z: LAMPION.z, halo: 0.36, sol: Y_ROUTE, r: 2.4, c: '#ff9a6a' });
+    const F = LAMPES?.perche(a, LAMPION.x, Y_ROUTE, LAMPION.z, [MARCHAND.x - LAMPION.x, MARCHAND.z - LAMPION.z], { bras: 0.45 }); // (le style doux, 2026-12-27 : la perche se courbe ; elle traversait la lanterne)
+    if (!F) a.baton([LAMPION.x, Y_ROUTE, LAMPION.z], [LAMPION.x, Y_ROUTE + 2.0, LAMPION.z], 0.02, '#9fb86a', 5).chochin(LAMPION.x, Y_ROUTE + 1.75, LAMPION.z, 6.5);
+    lumieres.push({ x: F ? F[0] : LAMPION.x, y: F ? F[1] : Y_ROUTE + 1.75, z: F ? F[2] : LAMPION.z, halo: 0.36, sol: Y_ROUTE, r: 2.4, c: '#ff9a6a' });
     monde.cercle(LAMPION.x, LAMPION.z, 0.3);
     poser(a.fin(), 0, 0, { y: 0 });
   }
@@ -2279,8 +2290,10 @@ export function construire(ctx) {
     // les deux grandes lanternes de pierre devant la porte, sur leur haut socle
     for (const sg of [-1, 1]) {
       const x = S.x - D / 2 - 2.4, z = sg * 4.6;
-      a.boite(1.2, 0.8, 1.2, PIERRES[1], { x, y: y + 0.4, z, nuance: 0.06 });
-      lanternePierre(a, x, z, y + 0.8, 1.45);
+      // (le style doux, 2026-12-27 : un socle bas, enfoncé dans le sol ; sur 80 cm, le tout faisait trois mètres)
+      const hs = LAMPES ? 0.36 : 0.8;
+      a.boite(1.2, LAMPES ? 0.6 : 0.8, 1.2, PIERRES[1], { x, y: y + (LAMPES ? 0.06 : 0.4), z, nuance: 0.06 });
+      lanternePierre(a, x, z, y + hs, 1.45);
       murRect(repere(x, z, 0), 0.6, 0.6);
     }
     poser(a.fin(), 0, 0, { y: 0 });

@@ -28,10 +28,13 @@ import { secretTrouve, indiceVu } from './tresors.js';
 
 // Les sculptures faites dans Blender (le style doux ; sculptures.js) : le grand démon rouge. null : le style à l'encre, ou un raté du réseau, garde l'ancien.
 let SCULPTURES = null;
+let LAMPES = null; // les lampes du style doux (lampes.js, 2026-12-27) : lanterne() et chochin() les prennent d'elles-mêmes ; les autres (lampadaires, perche, bronze…) se demandent ici
 export async function preparer() {
+  const lampes = import('./lampes.js').catch(() => null);
   const arbres = import('./arbres.js').then(({ planter }) => planter(import('./sculptures/cerisiers.js'), import('./sculptures/feuillus.js'), import('./sculptures/cedres.js')));
   const [{ lireSculpture, poserSculpture }, oni] = await Promise.all([import('./sculptures.js'), import('./sculptures/oni.js'), arbres]);
   SCULPTURES = { poser: poserSculpture, oni: lireSculpture(oni.default) };
+  LAMPES = await lampes;
 }
 
 const PI = Math.PI;
@@ -1902,10 +1905,11 @@ export function construire(ctx) {
   // le coin de Bunbuku : une clairière dans le bambou, son lampion rouge sur une perche
   {
     const a = atelier(), yl = terrain(LAMPION.x, LAMPION.z);
-    a.baton([LAMPION.x, yl - 0.1, LAMPION.z], [LAMPION.x, yl + 2.1, LAMPION.z], 0.03, '#8fb04a', 6).baton([LAMPION.x, yl + 2.0, LAMPION.z], [LAMPION.x + 0.5, yl + 2.05, LAMPION.z + 0.1], 0.02, '#8fb04a', 5)
+    const F = LAMPES?.perche(a, LAMPION.x, yl, LAMPION.z, [0.48, 0.1]); // (le style doux : la perche qui se courbe, lampes.js, 2026-12-27)
+    if (!F) a.baton([LAMPION.x, yl - 0.1, LAMPION.z], [LAMPION.x, yl + 2.1, LAMPION.z], 0.03, '#8fb04a', 6).baton([LAMPION.x, yl + 2.0, LAMPION.z], [LAMPION.x + 0.5, yl + 2.05, LAMPION.z + 0.1], 0.02, '#8fb04a', 5)
       .chochin(LAMPION.x + 0.48, yl + 1.82, LAMPION.z + 0.1, 6);
     for (let k = 0; k < 14; k++) { const t = (k / 14) * 2 * PI, r = 4.0 + 0.8 * hasard(k, 2), x = MARCHAND.x - 0.6 + Math.cos(t) * r, z = MARCHAND.z + Math.sin(t) * r; if (libreArbre(x, z, 0.5)) bambou(a, x, z, 6 + 3 * hasard(k, 5)); }
-    lumieres.push({ x: LAMPION.x + 0.48, y: yl + 1.82, z: LAMPION.z + 0.1, halo: 0.55, sol: yl, r: 4.2 });
+    lumieres.push({ x: F ? F[0] : LAMPION.x + 0.48, y: F ? F[1] : yl + 1.82, z: F ? F[2] : LAMPION.z + 0.1, halo: 0.55, sol: yl, r: 4.2 });
     monde.cercle(LAMPION.x, LAMPION.z, 0.25);
     poser(a.fin(), 0, 0, { y: 0 });
   }

@@ -12,7 +12,7 @@
 //  Le lieu déclare : talents: [{ id: 'kon' (le compagnon, donc le talent : un seul endroit par compagnon et par lieu), x, z, ry }], et dans
 //  ses infos role.talents: ['kon', …] (pour le carnet, qui ne bâtit pas les lieux).
 // ================================================================
-import { arbresSculptes } from '../modeles3d.js';
+import { arbresSculptes, lampesDouces } from '../modeles3d.js';
 import { lireRole, noterRole } from './role.js';
 
 const PI = Math.PI;
@@ -140,8 +140,9 @@ const BATIR = {
     a.boite(0.3, 0.3, 0.28, '#b98a55', { y: 3.39 }).cone(0.3, 0.18, 4, '#7a4a32', { y: 3.63, ry: PI / 4 })
       .cylindre(0.055, 0.055, 0.02, 8, '#2f2c30', { y: 3.42, z: 0.141, rx: PI / 2, trait: false }).cylindre(0.012, 0.012, 0.1, 5, '#7a4a32', { y: 3.31, z: 0.19, rx: PI / 2, trait: false });
   },
-  lanterne(a) {
-    const G = '#a8a49c', G2 = '#96928a';
+  lanterne(a, THREE, doux) {
+    const G = '#a8a49c', G2 = '#96928a', L = doux && lampesDouces();
+    if (L) { L.lanternePierre(a, 0, 0, 0, 1.15, { mousse: 0.7, eteinte: true, note: 'talent' }); return; } // (le style doux, 2026-12-27 : la même que celles des lieux, en petit, éteinte)
     a.boite(0.42, 0.12, 0.42, G2, { y: 0.06 }).cylindre(0.085, 0.11, 0.42, 6, G, { y: 0.33 }).boite(0.38, 0.07, 0.38, G2, { y: 0.575 })
       .boite(0.27, 0.25, 0.27, G, { y: 0.735 }).boite(0.13, 0.14, 0.28, '#2f2c30', { y: 0.735, trait: false }).boite(0.28, 0.14, 0.13, '#2f2c30', { y: 0.735, trait: false })
       .cone(0.32, 0.2, 4, G2, { y: 0.96, ry: PI / 4 }).boule(0.055, G, { y: 1.09 });

@@ -30,10 +30,13 @@ import { nio } from './sanjubutsu.js';
 
 // Ses arbres et ses statues, sculptés dans Blender (le style doux ; arbres.js, sculptures.js ; outils/balade/blender/tsubosaka.py). Un raté du réseau : ceux de l'atelier.
 let SCULPTURES = null;
+let LAMPES = null; // les lampes du style doux (lampes.js, 2026-12-27) : lanterne() et chochin() les prennent d'elles-mêmes ; les autres (lampadaires, perche, bronze…) se demandent ici
 export async function preparer() {
+  const lampes = import('./lampes.js').catch(() => null);
   const arbres = import('./arbres.js').then(({ planter }) => planter(import('./sculptures/cerisiers.js'), import('./sculptures/feuillus.js'), import('./sculptures/pins.js'), import('./sculptures/cedres.js')));
   const [{ lireSculpture, poserSculpture }, statues, gardiens] = await Promise.all([import('./sculptures.js'), import('./sculptures/tsubosaka.js'), import('./sculptures/sanjubutsu.js'), arbres]);
   SCULPTURES = { ...lireSculpture(gardiens.default), ...lireSculpture(statues.default), poser: poserSculpture };
+  LAMPES = await lampes;
 }
 // (vrai seulement quand construire(ctx) l'a demandé, et que les sculptures sont là : les visiteurs, à l'encre, gardent tout comme avant)
 let DOUX = false;
@@ -162,7 +165,7 @@ const KANNONZO = { x: -35, z: 86.5, h: 20 };
 const GUICHET = { x: -125.6, z: -20.4 };
 const CHOZU = { x: -70.8, z: -21.4 };
 const MARCHAND = { x: -48.5, z: 57.5, cap: 2.25 };
-const LAMPION = { x: -50.2, z: 55.6 };
+const LAMPION = { x: -50.2, z: 55.6 }, LAMPION_DOUX = { x: -49.4, z: 56.5 };   // (le style doux, 2026-12-27 : sorti des racines du pin)
 
 // ---------------------------------------------------------------- Le sol
 const TALUS = 1.3;
@@ -895,7 +898,7 @@ export function construire(ctx) {
   /** Une lanterne de pierre (tōrō) en x, z (s : sa taille ; 6 ≈ 1,7 m), allumée la nuit. */
   const lanterne = (a, x, z, s = 6, y = terrain(x, z)) => {
     a.lanterne(x, z, s, y);
-    lumieres.push({ x, y: y + 1.2 * (s / 6), z, halo: 0.4 * (s / 6), sol: y, r: 2.4 * (s / 6) });
+    lumieres.push({ x, y: y + (LAMPES ? LAMPES.FLAMME * LAMPES.hauteurDe(s) : 1.2 * (s / 6)), z, halo: 0.4 * (s / 6), sol: y, r: 2.4 * (s / 6) });
     monde.cercle(x, z, 0.32 + 0.045 * s);
   };
 
@@ -1773,8 +1776,10 @@ export function construire(ctx) {
     }
     // les lanternes rondes (提灯) sur le chaperon, tous les deux mètres
     for (let x = F.x0 + 1; x < F.x1; x += 2) {
-      a.cylindre(0.015, 0.015, 0.6, 4, '#3a3236', { x, y: y + F.h + 0.92, z: F.z + 0.3, trait: false }).ovale(0.19, '#f2ece0', { x, y: y + F.h + 1.3, z: F.z + 0.3, sy: 0.92 }, 10);
-      lumieres.push({ x, y: y + F.h + 1.3, z: F.z + 0.1, halo: 0.32, sol: y, r: 2.0 });
+      // (le style doux, 2026-12-27 : chacune pend à une petite perche courbe plantée dans le chaperon ; les anciennes, des boules, tenaient sur la pointe d'une tige)
+      const q = LAMPES?.perche(a, x - 0.15, y + F.h + 0.6, F.z + 0.3, [1, 0], { h: 1.3, bras: 0.3, s: 4.6, c: '#f2ece0' });
+      if (!q) a.cylindre(0.015, 0.015, 0.6, 4, '#3a3236', { x, y: y + F.h + 0.92, z: F.z + 0.3, trait: false }).ovale(0.19, '#f2ece0', { x, y: y + F.h + 1.3, z: F.z + 0.3, sy: 0.92 }, 10);
+      lumieres.push({ x, y: q ? q[1] : y + F.h + 1.3, z: F.z + 0.1, halo: 0.32, sol: y, r: 2.0 });
     }
     poser(a.fin(), 0, 0, { y: 0 });
     // (à 30 cm des pilastres, comme ailleurs : à 10 cm, le corps y entrait ; 2026-11-10)
@@ -2644,9 +2649,15 @@ export function construire(ctx) {
   // ---------------------------------------------------------------- Les lanternes de pierre
   {
     const a = atelier();
-    for (let x = -124; x < -66; x += 6) for (const z of [ALLEE.z0 + 0.6, ALLEE.z1 - 0.6]) lanterne(a, x, z, 6, BAS.y);
+    // (le style doux, 2026-12-27 : là où un chemin de dalles entre dans l'allée, les lanternes se rangent à ses bords ; deux étaient
+    // au milieu du passage)
+    const AU_BORD = LAMPES ? { [`-106,${ALLEE.z1 - 0.6}`]: -102.1, [`-100,${ALLEE.z0 + 0.6}`]: -101.15 } : {};
+    for (let x = -124; x < -66; x += 6) for (const z of [ALLEE.z0 + 0.6, ALLEE.z1 - 0.6]) lanterne(a, AU_BORD[`${x},${z}`] ?? x, z, 6, BAS.y);
     for (let z = -58; z < -24; z += 5) lanterne(a, -24, z, 5.5, MILIEU.y);
-    for (let x = 2; x < 26; x += 5.5) for (const z of [-22, 14]) if (Math.hypot(x - SANJU.x, z - SANJU.z) > 6 && Math.hypot(x - MEGANE.x, z - MEGANE.z) > 2.5) lanterne(a, x, z, 6, HAUT.y);
+    // (le style doux, 2026-12-27 : dans la cour haute, une grande lanterne entre deux petites, sur le même rang ; et deux paires de part et
+    // d'autre du chemin qui descend vers le sud. Elles doublaient le petit rang à 80 cm, et deux étaient au milieu des dalles)
+    if (LAMPES) { for (const x of [2.35, 8.95, 18.85, 25.45]) lanterne(a, x, -21.2, 6, HAUT.y); for (const z of [14, 20.4]) for (const s of [-1, 1]) lanterne(a, 14.05 + s * 3.1, z, 6, HAUT.y); }
+    else for (let x = 2; x < 26; x += 5.5) for (const z of [-22, 14]) if (Math.hypot(x - SANJU.x, z - SANJU.z) > 6 && Math.hypot(x - MEGANE.x, z - MEGANE.z) > 2.5) lanterne(a, x, z, 6, HAUT.y);
     for (const [x, z] of [[-44, 42], [-26, 42], [-44, 58], [-26, 58], [-40, 80], [-30, 80]]) lanterne(a, x, z, 6, terrain(x, z));
     poser(a.fin(), 0, 0, { y: 0 });
   }
@@ -2724,10 +2735,11 @@ export function construire(ctx) {
     const a = atelier(), y = NEHAN.y;
     // (leurs troncs arrêtent le marcheur : on y entrait, il n'y avait rien pour lui ; 2026-11-10)
     for (const [dx, dz, s] of [[-1.8, -2.6, 17], [-2.4, 2.2, 15]]) { const sens = dx < -2 ? -1 : 1; a.pinNuages(MARCHAND.x + dx, MARCHAND.z + dz, s, sens, { y }); monde.cercle(MARCHAND.x + dx + 0.2 * sens, MARCHAND.z + dz, 0.026 * s + 0.3); }
-    a.cylindre(0.03, 0.03, 2.4, 5, '#7a6a4a', { x: LAMPION.x, y: y + 1.2, z: LAMPION.z }).chochin(LAMPION.x, y + 2.2, LAMPION.z, 8, '#c8402c');
-    lumieres.push({ x: LAMPION.x, y: y + 2.2, z: LAMPION.z, halo: 0.45, sol: y, r: 2.2 });
+    const F = LAMPES?.perche(a, LAMPION_DOUX.x, y, LAMPION_DOUX.z, [MARCHAND.x - LAMPION_DOUX.x, MARCHAND.z - LAMPION_DOUX.z], { bras: 0.45, s: 6.5, c: '#c8402c' }); // (le style doux, 2026-12-27 : la perche se courbe ; elle traversait la lanterne)
+    if (!F) a.cylindre(0.03, 0.03, 2.4, 5, '#7a6a4a', { x: LAMPION.x, y: y + 1.2, z: LAMPION.z }).chochin(LAMPION.x, y + 2.2, LAMPION.z, 8, '#c8402c');
+    lumieres.push({ x: F ? F[0] : LAMPION.x, y: F ? F[1] : y + 2.2, z: F ? F[2] : LAMPION.z, halo: 0.45, sol: y, r: 2.2 });
     poser(a.fin(), 0, 0, { y: 0 });
-    monde.cercle(LAMPION.x, LAMPION.z, 0.15);
+    { const L = F ? LAMPION_DOUX : LAMPION; monde.cercle(L.x, L.z, 0.15); }
   }
 
   // ================================================================ Le temple habité (2026-11-09, le propriétaire : « refais la mieux et rajoute des choses à faire et des structures car je trouve le lieux vide ») :
@@ -3453,8 +3465,10 @@ export function construire(ctx) {
           const px = A[0] + ((B[0] - A[0]) * j) / n, pz = A[1] + ((B[1] - A[1]) * j) / n;
           a.boite(0.13, 0.66, 0.13, ROUGE_P, { x: px, y: y + 0.33, z: pz, ry, nuance: 0.03 });
           if (k % 2 === 1 && j === Math.floor(n / 2)) {
-            a.cylindre(0.02, 0.02, 0.24, 5, '#3a2a20', { x: px, y: y + 0.76, z: pz }).chochin(px, y + 1.02, pz, 6, '#e8d8b0');
-            lumieres.push({ x: px, y: y + 1.02, z: pz, halo: 0.4, sol: HAUT.y, r: 3.2 });
+            // (le style doux, 2026-12-27 : elle pend au-dessus de l'eau, à une petite perche courbe que porte le poteau ; l'ancienne tenait debout sur la pointe d'une tige)
+            const F = LAMPES?.perche(a, px, y + 0.5, pz, [-s * Math.sin(ry), -s * Math.cos(ry)], { h: 1.35, bras: 0.3, s: 5, c: '#e8d8b0' });
+            if (!F) a.cylindre(0.02, 0.02, 0.24, 5, '#3a2a20', { x: px, y: y + 0.76, z: pz }).chochin(px, y + 1.02, pz, 6, '#e8d8b0');
+            lumieres.push({ x: F ? F[0] : px, y: F ? F[1] : y + 1.02, z: F ? F[2] : pz, halo: 0.4, sol: HAUT.y, r: 3.2 });
           } else a.ovale(0.085, BRONZE, { x: px, y: y + 0.74, z: pz, sy: 1.3 }, 7);
         }
         a.boite(lg + 0.02, 0.08, 0.1, ROUGE_P, { x: mx, y: y + 0.56, z: mz, ry, nuance: 0.03 }).boite(lg + 0.02, 0.06, 0.07, ROUGE_F, { x: mx, y: y + 0.28, z: mz, ry, nuance: 0.03 });

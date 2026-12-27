@@ -22,13 +22,16 @@ import { chevronsPans, fenetreCreuse, piedPierre, soubassement } from './assembl
 
 // Ses arbres, ses poupées, ses pierres, sculptés dans Blender (le style doux ; arbres.js, sculptures.js). Un raté du réseau : ceux de l'atelier.
 let SCULPTURES = null;
+let LAMPES = null; // les lampes du style doux (lampes.js, 2026-12-27) : lanterne() et chochin() les prennent d'elles-mêmes ; les autres (lampadaires, perche, bronze…) se demandent ici
 export async function preparer() {
+  const lampes = import('./lampes.js').catch(() => null);
   const arbres = import('./arbres.js').then((m) => m.planter(import('./sculptures/cerisiers.js'), import('./sculptures/feuillus.js'), import('./sculptures/cedres.js')));
   try {
     const [{ lireSculpture }, formes, pierres] = await Promise.all([import('./sculptures.js'), import('./sculptures/nagoro.js'), import('./sculptures/kinkakuji.js')]);
     SCULPTURES = { ...lireSculpture(pierres.default), ...lireSculpture(formes.default) };
   } catch { SCULPTURES = null; }
   await arbres;
+  LAMPES = await lampes;
 }
 
 const PI = Math.PI;
@@ -894,7 +897,7 @@ export function construire(ctx) {
     a.baton([L0[0], y + 1.9, L0[1] - 0.3], [L1[0], y + 1.9, L1[1] + 0.3], 0.025, '#b8a868', 6); monde.mur(L0[0], L0[1], L1[0], L1[1], 0.36);   // (le linge qui sèche : on en fait le tour)
     for (const [dz, c, h, l] of [[0.45, '#f4f0e6', 0.8, 0.5], [1.2, '#8fb4d8', 0.95, 0.6], [1.95, '#e8a0b4', 0.7, 0.5]]) a.boite(0.03, h, l, c, { x: L0[0], y: y + 1.88 - h / 2, z: L0[1] + dz, deformer: (px, py, pz) => [px + 0.03 * Math.sin(pz * 9), py, pz] });
     lumieres.push({ x: vx0 + 0.6, y: YV + 1.9, z: cz - 1, halo: 0.6, sol: 0.04 + y, r: 4.5, c: '#ffcf8f' });
-    a.chochin(vx0 + 0.3, YV + 1.72, -28.5, 6, '#f4e6c8');
+    a.chochin(vx0 + 0.3, YV + 1.72, -28.5, 6, '#f4e6c8', { haut: YV + 2.6 });
   }
 
   // ================================================================ L'ATELIER かかし工房 (l'ancienne école maternelle) : les planches crème, la véranda aux poteaux blancs, sa grande table
@@ -1638,15 +1641,18 @@ export function construire(ctx) {
   // ================================================================ LES LAMPADAIRES de la route (la vallée est noire, la nuit)
   const lampadaire = (s, e, y = 0) => {
     const q = surLigne(ROUTE, s, e), v = e > 0 ? -1 : 1, B = surLigne(ROUTE, s, e + v * 1.1), a = atelier();
-    a.cylindre(0.05, 0.08, 4.6, 8, FER, { x: q.x, y: y + 2.3, z: q.z }).baton([q.x, y + 4.5, q.z], [B.x, y + 4.7, B.z], 0.035, FER, 6).boite(0.5, 0.09, 0.2, '#e8e6de', { x: B.x, y: y + 4.69, z: B.z, ry: q.cap }).boite(0.4, 0.04, 0.14, '#fff3d0', { x: B.x, y: y + 4.64, z: B.z, ry: q.cap, sorte: 'lampe', trait: false });
+    // (le style doux, 2026-12-27 : la lampe de campagne, son bras courbe et sa cloche d'émail d'un seul tenant)
+    if (LAMPES) LAMPES.lampadaireCampagne(a, q.x, y, q.z, [B.x - q.x, B.z - q.z], { h: 4.2, bras: 1.1 });
+    else a.cylindre(0.05, 0.08, 4.6, 8, FER, { x: q.x, y: y + 2.3, z: q.z }).baton([q.x, y + 4.5, q.z], [B.x, y + 4.7, B.z], 0.035, FER, 6).boite(0.5, 0.09, 0.2, '#e8e6de', { x: B.x, y: y + 4.69, z: B.z, ry: q.cap }).boite(0.4, 0.04, 0.14, '#fff3d0', { x: B.x, y: y + 4.64, z: B.z, ry: q.cap, sorte: 'lampe', trait: false });
     poser(a.fin(), 0, 0, { y: 0 });
-    lumieres.push({ x: B.x, y: y + 4.6, z: B.z, halo: 0.8, sol: 0.03, r: 6.5, c: '#ffe2ae' });
+    lumieres.push({ x: B.x, y: y + (LAMPES ? 3.52 : 4.6), z: B.z, halo: 0.8, sol: 0.03, r: 6.5, c: '#ffe2ae' });
     monde.cercle(q.x, q.z, 0.36);
   };
-  for (const [z, e] of [DX ? [-84.7, 3.05] : [-80.5, 3.05], [-60, -3.05], [-36, -3.05], [-17.4, 3.05], [1.2, -3.05], [12, -3.05], [27, -3.05], [44, 3.05]]) lampadaire(enZ(ROUTE, z), e);
-  for (const x of [-9.5, -21.5]) { const a = atelier(), z = PONT.z + PONT.demi + 0.08; a.cylindre(0.04, 0.05, 2.5, 8, GARDE, { x, y: PONT.y + 1.4, z }).boule(0.17, '#fff3d0', { x, y: PONT.y + 2.75, z, sorte: 'lampe' }, 2); poser(a.fin(), 0, 0, { y: 0 }); lumieres.push({ x, y: PONT.y + 2.7, z: z - 0.2, halo: 0.7, sol: PONT.y + 0.02, r: 3.6, c: '#ffe2ae' }); }
+  // (le style doux, 2026-12-27 : la troisième 3,5 m plus au nord, sa tête était dans les feuilles d'un arbre ; la sixième 20 cm devant le garde-corps, pas dedans)
+  for (const [z, e] of [DX ? [-84.7, 3.05] : [-80.5, 3.05], [-60, -3.05], [LAMPES ? -39.5 : -36, -3.05], [-17.4, 3.05], [1.2, -3.05], [12, LAMPES ? -2.85 : -3.05], [27, -3.05], [44, 3.05]]) lampadaire(enZ(ROUTE, z), e);
+  for (const x of [-9.5, -21.5]) { const a = atelier(), z = PONT.z + PONT.demi + 0.08; if (LAMPES) LAMPES.lampadaireGlobe(a, x, PONT.y + 0.15, z, { h: 2.45, c: GARDE }); else a.cylindre(0.04, 0.05, 2.5, 8, GARDE, { x, y: PONT.y + 1.4, z }).boule(0.17, '#fff3d0', { x, y: PONT.y + 2.75, z, sorte: 'lampe' }, 2); poser(a.fin(), 0, 0, { y: 0 }); lumieres.push({ x, y: PONT.y + 2.7, z: z - 0.2, halo: 0.7, sol: PONT.y + 0.02, r: 3.6, c: '#ffe2ae' }); }
   lumieres.push({ x: PORCHE[1] - 0.9, y: 2.9, z: PE.z, halo: 0.7, sol: YE + 0.02, r: 4.5, c: '#ffd9a0' }, { x: GYM[1] + 0.9, y: 3.0, z: -20.8, halo: 0.7, sol: YE + 0.02, r: 4.5, c: '#ffd9a0' }, { x: 8.0, y: YA + 2.4, z: PORTE_A.z, halo: 0.7, sol: YA + 0.02, r: 4.0, c: '#ffd9a0' });
-  { const a = atelier(); a.boite(0.5, 0.08, 0.5, '#fff3d0', { x: PORCHE[1] - 0.9, y: 3.1, z: PE.z, sorte: 'lampe' }).boite(0.4, 0.08, 1.2, '#fff3d0', { x: GYM[1] + 0.9, y: YE + 2.85, z: -20.8, sorte: 'lampe' }).chochin(8.0, YA + 2.35, PORTE_A.z - 0.9, 7, '#f4e6c8').chochin(8.0, YA + 2.35, PORTE_A.z + 0.9, 7, '#f4e6c8'); poser(a.fin(), 0, 0, { y: 0 }); }
+  { const a = atelier(); a.boite(0.5, 0.08, 0.5, '#fff3d0', { x: PORCHE[1] - 0.9, y: 3.1, z: PE.z, sorte: 'lampe' }).boite(0.4, 0.08, 1.2, '#fff3d0', { x: GYM[1] + 0.9, y: YE + 2.85, z: -20.8, sorte: 'lampe' }).chochin(8.0, YA + 2.35, PORTE_A.z - 0.9, 7, '#f4e6c8', { haut: YA + 2.93 }).chochin(8.0, YA + 2.35, PORTE_A.z + 0.9, 7, '#f4e6c8', { haut: YA + 2.93 }); poser(a.fin(), 0, 0, { y: 0 }); }
 
   // ================================================================ LE DESSIN au tableau de la classe : へのへのもへじ, un trait après l'autre
   const VISAGE = { n: 0, t: 1, traits: [] };

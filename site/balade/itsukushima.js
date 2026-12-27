@@ -17,11 +17,14 @@ import { creerCorbeaux } from './corbeaux.js';
 import { secretTrouve } from './tresors.js';
 import { piedPierre, soubassement } from './assemblages.js';
 
+let LAMPES = null; // les lampes du style doux (lampes.js, 2026-12-27) : lanterne() et chochin() les prennent d'elles-mêmes ; les autres (lampadaires, perche, bronze…) se demandent ici
 // Ce qui est sculpté dans Blender (le style doux ; sculptures.js) : les daims (animaux.js), les arbres (arbres.js). Un raté du réseau : ceux du code.
 export async function preparer() {
+  const lampes = import('./lampes.js').catch(() => null);
   const arbres = import('./arbres.js').then(({ planter }) => planter(import('./sculptures/plage.js'), import('./sculptures/pins.js'), import('./sculptures/feuillus.js')));
   const [{ lireSculpture, poserSculpture }, daim, { donnerDaim }] = await Promise.all([import('./sculptures.js'), import('./sculptures/daim.js'), import('./animaux.js'), arbres]);
   donnerDaim({ poser: poserSculpture, formes: lireSculpture(daim.default) });
+  LAMPES = await lampes;
 }
 
 const PLANCHER = 1.72; // les planchers du sanctuaire (au-dessus de la mer haute)
@@ -367,7 +370,9 @@ export function construire(ctx) {
       const x = selonX ? cx + u : cx, z = selonX ? cz : cz + u;
       // (le bronze, et au milieu la bande des fenêtres de papier : elle s'allume la nuit, sortesNuit)
       const yl = PLANCHER + h - 0.8;
-      a.cylindre(0.02, 0.02, DX ? 0.62 : 0.5, 4, P.noir, { x, y: PLANCHER + h - (DX ? 0.29 : 0.35), z, trait: false }) // (V4 : jusque dans la poutre ; elle s'arrêtait 3 cm dessous)
+      // (le style doux, 2026-12-27 : la lanterne de bronze d'une seule peau, avec sa chaîne)
+      if (LAMPES) LAMPES.lanternePendue(a, x, PLANCHER + h + 0.02, z, 0.3, { ry: PI / 6, k: 1.32, c: P.bronze });
+      else a.cylindre(0.02, 0.02, DX ? 0.62 : 0.5, 4, P.noir, { x, y: PLANCHER + h - (DX ? 0.29 : 0.35), z, trait: false }) // (V4 : jusque dans la poutre ; elle s'arrêtait 3 cm dessous)
         .piece(new THREE.CylinderGeometry(0.2, 0.26, 0.42, 6, 3), P.bronze, { x, y: yl, z, teinte: (x2, y2) => (Math.abs(y2 - yl) < 0.07 ? P.fenetre : P.bronze) })
         .cone(0.36, 0.22, 6, P.bronze, { x, y: PLANCHER + h - 0.48, z });
       lumieres.push({ x, y: PLANCHER + h - 0.85, z, halo: 0.45, sol: PLANCHER, r: 1.6 });
@@ -488,6 +493,7 @@ export function construire(ctx) {
    * croisillons, le papier qui s'allume la nuit), le toit creusé aux coins relevés en crosse, et le joyau.
    */
   function lanterneBronze(a) {
+    if (LAMPES) return LAMPES.lanternePierre(a, 0, 0, 0, 2.45, { ry: PI / 6, c: P.bronze, c2: '#c9bd8c', note: 'bronze' }); // (le style doux, 2026-12-27 : une seule peau, comme les lanternes de pierre)
     const B = P.bronze, S = 6, rot = PI / 6; // (un pan face au torii)
     a.cylindre(0.4, 0.46, 0.12, S, B, { y: 0.06, ry: rot })
       .cylindre(0.3, 0.35, 0.1, S, B, { y: 0.17, ry: rot })
@@ -739,7 +745,7 @@ export function construire(ctx) {
   for (const [x, z] of [[17, 2.6], DX ? [28.4, 2.8] : [25, 3], [33, 3.2], [41, 3], [49, 2.8], [-34, 19], [-20, 19], [-6, 19], [8, 19.5], [22, 16]]) {
     poser(atelier().lanterne(0, 0, 8.2).fin(0, peinture), x, z);
     monde.cercle(x, z, 0.55);
-    lumieres.push({ x, y: terrain(x, z) + 1.64, z, halo: 0.55, sol: terrain(x, z), r: 2.5 });
+    lumieres.push({ x, y: terrain(x, z) + (LAMPES ? 1.37 : 1.64), z, halo: 0.55, sol: terrain(x, z), r: 2.5 });
   }
   // (le style doux : celui de la rue, au bout de la boutique de gâteaux ; à (61, 2), son tronc sortait de la boutique et ses plateaux, du toit ; 2026-12-24)
   // (V4, 2026-12-26 : à (16, 3), près de l'arrivée, un cerisier penché sur la plage ; avantScene)
@@ -878,7 +884,7 @@ export function construire(ctx) {
       // les gâteaux : trois paniers vapeur empilés au bout du comptoir, les lanternes de papier sous l'avant-toit
       for (let i = 0; i < 3; i++) a.cylindre(0.25, 0.25, 0.13, 14, i % 2 ? '#c99a5c' : PAILLE, { x: 1.98, y: 0.975 + i * 0.14, z: -3.0 }).cylindre(0.262, 0.262, 0.025, 14, '#a87a44', { x: 1.98, y: 1.03 + i * 0.14, z: -3.0 });
       a.cone(0.25, 0.09, 14, PAILLE, { x: 1.98, y: 1.36, z: -3.0 });
-      for (const x of [-2.55, 2.55]) a.chochin(x, 2.42, -2.62, 6, P.vermillon);
+      for (const x of [-2.55, 2.55]) a.chochin(x, 2.42, -2.62, 6, P.vermillon, { haut: 2.88 });
     } else if (v === 1) {
       // les spatules à riz : la spatule géante contre le mur (l'île a la sienne, longue de 7,7 m), un râtelier de spatules de bois ; une claire-voie à l'étage
       a.boite(0.2, 1.35, 0.07, P.bois, { x: 2.25, y: 0.68, z: -2.16, rx: 0.05 }).cylindre(0.4, 0.4, 0.075, 20, P.bois, { x: 2.25, y: 1.72, z: -2.1, rx: PI / 2 + 0.05, sz: 1.25 });
@@ -891,7 +897,7 @@ export function construire(ctx) {
       // le riz au congre : la vitrine et ses boîtes laquées, une lanterne haute, le garde-corps de l'étage devant ses panneaux de papier
       a.boite(2.7, 0.72, 0.42, BN, { x: 1.05, y: 0.36, z: -2.2 }).boite(2.78, 0.06, 0.5, P.bois, { x: 1.05, y: 0.75, z: -2.2 });
       for (let i = 0; i < 5; i++) a.boite(0.4, 0.09, 0.28, '#7c2420', { x: 0.05 + i * 0.5, y: 0.83, z: -2.2 }).boite(0.33, 0.03, 0.21, '#f3ead2', { x: 0.05 + i * 0.5, y: 0.875, z: -2.2, trait: false }).boite(0.28, 0.022, 0.13, '#a5623a', { x: 0.05 + i * 0.5, y: 0.899, z: -2.2, trait: false });
-      a.chochin(-2.3, 2.2, -2.42, 7.5, PAPIER);
+      a.chochin(-2.3, 2.2, -2.42, 7.5, PAPIER, { haut: 2.88 });
       a.boite(4.6, 0.78, 0.05, PAPIER, { y: 4.42, z: -1.42 });
       for (let i = 0; i <= 8; i++) a.boite(i % 2 ? 0.045 : 0.09, 0.82, 0.05, BN, { x: -2.3 + i * 0.575, y: 4.42, z: -1.455, trait: false });
       a.boite(5.5, 0.07, 0.1, BN, { y: 4.42, z: -1.74 }).boite(5.5, 0.06, 0.08, BN, { y: 4.14, z: -1.74 });
@@ -1501,13 +1507,16 @@ export function construire(ctx) {
       .boite(0.04, 0.5, 0.2, P.bois3, { x: 0.66, y: -0.18, z: -L / 2 - 2.45, rx: -0.3 });
     // la perche de bambou à la proue, et sa lanterne rouge
     const zp = L / 2 - 0.75, yp = 0.3 + tonture(1 - 0.75 / L, 1);
-    a.baton([0, yp, zp], [0, yp + 1.75, zp + 0.25], 0.025, '#b9a35a', 6)
+    // (le style doux, 2026-12-27 : une seule perche qui se courbe, la lanterne à son bout)
+    const FL = LAMPES?.perche(a, 0, yp, zp, [0, 1], { h: 2.1, bras: 0.55, s: 7 });
+    if (!FL) a.baton([0, yp, zp], [0, yp + 1.75, zp + 0.25], 0.025, '#b9a35a', 6)
       .baton([0, yp + 1.7, zp + 0.24], [0, yp + 1.72, zp + 0.62], 0.018, '#b9a35a', 5)
       .baton([0, yp + 1.71, zp + 0.6], [0, yp + 1.65, zp + 0.6], 0.006, P.noir, 4, { trait: false })
       .chochin(0, yp + 1.42, zp + 0.6, 8);
     poser(a.fin(0, peinture), bx, bz, { y: 0, ry: cap });
     // (sa lumière tombe sur l'eau)
-    lumieres.push({ x: bx + Math.sin(cap) * (zp + 0.6), y: yp + 1.42, z: bz + Math.cos(cap) * (zp + 0.6), halo: 0.5, sol: 0, r: 1.9, c: '#ffa565' });
+    const zF = FL ? FL[2] : zp + 0.6;
+    lumieres.push({ x: bx + Math.sin(cap) * zF, y: FL ? FL[1] : yp + 1.42, z: bz + Math.cos(cap) * zF, halo: 0.5, sol: 0, r: 1.9, c: '#ffa565' });
     // le pieu sur le sable, la corde tendue jusqu'à la poupe
     const sx = bx - Math.sin(cap) * (L / 2 + 0.15), sz = bz - Math.cos(cap) * (L / 2 + 0.15), [px, pz] = BARQUE.pieu;
     const yp0 = terrain(px, pz);

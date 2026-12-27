@@ -39,10 +39,13 @@ import { formesEsprits, creerGrandCerf, PELAGE_CERF } from './esprits.js';
 
 // Ses arbres, sculptés dans Blender (le style doux ; arbres.js), et ses géants, à elle seule (sculptures/yakushima.js : les cèdres millénaires, le banian du port, la mousse).
 let SCULPTURES = null;
+let LAMPES = null; // les lampes du style doux (lampes.js, 2026-12-27) : lanterne() et chochin() les prennent d'elles-mêmes ; les autres (lampadaires, perche, bronze…) se demandent ici
 export async function preparer() {
+  const lampes = import('./lampes.js').catch(() => null);
   const arbres = import('./arbres.js').then(({ planter }) => planter(import('./sculptures/feuillus.js'), import('./sculptures/cedres.js')));
   const [{ lireSculpture }, formes] = await Promise.all([import('./sculptures.js'), import('./sculptures/yakushima.js'), arbres]);
   SCULPTURES = lireSculpture(formes.default);
+  LAMPES = await lampes;
 }
 let DOUX = false; // (vrai quand construire(ctx) est dans le style doux : le relief et les couleurs du sol, plus bas, le demandent)
 
@@ -1605,12 +1608,16 @@ export function construire(ctx) {
     for (const s of [-1, 1]) {
       const xl = 2.05, zl = -49.5 + s * 2.62, yb = y + 0.46;
       rocher(a, xl, y + 0.17, zl, 0.66, 0.42, 0.6, xl + s, { mousse: 0.4, finesse: 1 });
+      // (le style doux, 2026-12-27 : d'une seule peau, le pied pris dans le rocher)
+      if (LAMPES) LAMPES.lanternePierre(a, xl, yb, zl, 1.65, { ry: PI / 6, c: BLANC_P, c2: '#ffffff' });
+      else {
       a.boite(0.56, 0.1, 0.56, BLANC_PF, { x: xl, y: yb + 0.05, z: zl }).cylindre(0.2, 0.25, 0.13, 6, BLANC_P, { x: xl, y: yb + 0.165, z: zl });
       a.cylindre(0.09, 0.115, 0.3, 8, BLANC_P, { x: xl, y: yb + 0.38, z: zl }).cylindre(0.12, 0.12, 0.04, 8, BLANC_PF, { x: xl, y: yb + 0.55, z: zl }).cylindre(0.085, 0.09, 0.3, 8, BLANC_P, { x: xl, y: yb + 0.71, z: zl });
       a.cylindre(0.26, 0.12, 0.12, 6, BLANC_PF, { x: xl, y: yb + 0.92, z: zl });
       a.cylindre(0.15, 0.17, 0.27, 6, BLANC_P, { x: xl, y: yb + 1.115, z: zl }).boite(0.13, 0.12, 0.32, P.fenetre, { x: xl, y: yb + 1.12, z: zl, trait: false }).boite(0.32, 0.12, 0.13, P.fenetre, { x: xl, y: yb + 1.12, z: zl, trait: false });
       a.toitJapon(0.72, 0.72, 0.22, 0.1, { x: xl, y: yb + 1.25, z: zl, tuile: BLANC_P, tuile2: BLANC_PF, bord: BLANC_PF, rangs: 6, releve: 0.07, epaisseur: 0.04, murs: { l: 0.17, p: 0.17, y: -0.01, c: BLANC_P } });
       a.cylindre(0.05, 0.075, 0.05, 8, BLANC_PF, { x: xl, y: yb + 1.49, z: zl }).boule(0.065, BLANC_P, { x: xl, y: yb + 1.56, z: zl, sy: 1.1 }, 1).cone(0.03, 0.06, 6, BLANC_P, { x: xl, y: yb + 1.64, z: zl });
+      }
       lumieres.push({ x: xl, y: yb + 1.12, z: zl, halo: 0.3, sol: y, r: 2.4 });
       monde.cercle(xl, zl, 0.82);
     }
@@ -2527,13 +2534,14 @@ export function construire(ctx) {
   /** Une petite lanterne de pierre moussue, éteinte le jour ; la nuit, son papier s'allume (sa lumière : lumieres). */
   const lanterneMoussue = (x, z, y = solDessine(x, z)) => {
     const a = morceau(x, z), G = GRANITES[1], G2 = GRANITES[3];
-    a.cylindre(0.2, 0.25, 0.14, 8, MOUSSE_F, { x, y: y + 0.05, z })
+    if (LAMPES) LAMPES.lanternePierre(a, x, y, z, 1.05, { ry: PI / 6 * (Math.round(x + z) % 2), mousse: 1.15, c: G }); // (le style doux, 2026-12-27)
+    else a.cylindre(0.2, 0.25, 0.14, 8, MOUSSE_F, { x, y: y + 0.05, z })
       .cylindre(0.075, 0.095, 0.44, 8, G, { x, y: y + 0.32, z })
       .cylindre(0.17, 0.11, 0.07, 6, G2, { x, y: y + 0.57, z })
       .boite(0.2, 0.17, 0.2, P.shoji, { x, y: y + 0.69, z, trait: false })
       .cone(0.25, 0.18, 6, MOUSSE, { x, y: y + 0.87, z })
       .boule(0.04, G, { x, y: y + 0.98, z }, 0);
-    for (const [dx, dz] of [[-0.092, -0.092], [0.092, -0.092], [-0.092, 0.092], [0.092, 0.092]]) a.boite(0.034, 0.18, 0.034, G2, { x: x + dx, y: y + 0.69, z: z + dz, trait: false });
+    if (!LAMPES) for (const [dx, dz] of [[-0.092, -0.092], [0.092, -0.092], [-0.092, 0.092], [0.092, 0.092]]) a.boite(0.034, 0.18, 0.034, G2, { x: x + dx, y: y + 0.69, z: z + dz, trait: false });
     monde.cercle(x, z, 0.25 + 0.27);
     lumieres.push({ x, y: y + 0.69, z, halo: 0.26, sol: y, r: 2.3, c: '#f2d6a4' });
   };

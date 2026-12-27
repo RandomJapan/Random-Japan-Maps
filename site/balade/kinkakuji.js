@@ -24,10 +24,13 @@ import { fabriquerCarpe, nager, onduler } from './carpes.js';
 
 // Ses arbres et ses pierres, sculptés dans Blender (le style doux ; arbres.js, sculptures.js). Un raté du réseau : ceux de l'atelier.
 let SCULPTURES = null;
+let LAMPES = null; // les lampes du style doux (lampes.js, 2026-12-27) : lanterne() et chochin() les prennent d'elles-mêmes ; les autres (lampadaires, perche, bronze…) se demandent ici
 export async function preparer() {
+  const lampes = import('./lampes.js').catch(() => null);
   const arbres = import('./arbres.js').then(({ planter }) => planter(import('./sculptures/feuillus.js'), import('./sculptures/pins.js'), import('./sculptures/cedres.js')));
   const [{ lireSculpture }, pierres] = await Promise.all([import('./sculptures.js'), import('./sculptures/kinkakuji.js'), arbres]);
   SCULPTURES = lireSculpture(pierres.default);
+  LAMPES = await lampes;
 }
 
 const PI = Math.PI;
@@ -2174,7 +2177,7 @@ export function construire(ctx) {
     // les lanternes de papier rouges pendues à la traverse
     for (const lx of [-1.7, 1.7]) {
       a.baton([F.x + lx, y + 2.95, F.z + 3.9], [F.x + lx, y + 2.7, F.z + 3.9], 0.008, P.noir, 3, { trait: false });
-      a.chochin(F.x + lx, y + 2.3, F.z + 3.9, 11, P.vermillon);
+      a.chochin(F.x + lx, y + 2.3, F.z + 3.9, 11, P.vermillon, { haut: y + 2.95 }); // (haut : en doux, sa ficelle monte jusqu'à la traverse)
       lumieres.push({ x: F.x + lx, y: y + 2.3, z: F.z + 3.9, halo: 0.45, sol: y + 0.4, r: 3.2 });
     }
     // les deux lanternes de pierre, de part et d'autre de l'auvent, chacune sur son sol
@@ -2403,11 +2406,12 @@ export function construire(ctx) {
     // le lampion de Bunbuku : un bambou planté à côté de lui, un peu en arrière, une potence vers l'allée, le chōchin rouge (on
     // le trouve de loin)
     const a = atelier(), yl = terrain(LAMPION.x, LAMPION.z), fx = Math.sin(MARCHAND.cap) * 0.3, fz = Math.cos(MARCHAND.cap) * 0.3;
-    a.baton([LAMPION.x, yl - 0.2, LAMPION.z], [LAMPION.x, yl + 2.15, LAMPION.z], 0.03, '#a3a35c', 6)
+    const F = LAMPES?.perche(a, LAMPION.x, yl, LAMPION.z, [fx, fz], { s: 5.5 }); // (le style doux : la perche qui se courbe, lampes.js, 2026-12-27)
+    if (!F) a.baton([LAMPION.x, yl - 0.2, LAMPION.z], [LAMPION.x, yl + 2.15, LAMPION.z], 0.03, '#a3a35c', 6)
       .baton([LAMPION.x, yl + 2.08, LAMPION.z], [LAMPION.x + fx * 1.07, yl + 2.08, LAMPION.z + fz * 1.07], 0.015, '#a3a35c', 5)
       .baton([LAMPION.x + fx, yl + 2.08, LAMPION.z + fz], [LAMPION.x + fx, yl + 1.97, LAMPION.z + fz], 0.004, '#3a3236', 3, { trait: false })
       .chochin(LAMPION.x + fx, yl + 1.82, LAMPION.z + fz, 3);
-    lumieres.push({ x: LAMPION.x + fx, y: yl + 1.82, z: LAMPION.z + fz, halo: 0.55, sol: yl, r: 4.2 });
+    lumieres.push({ x: F ? F[0] : LAMPION.x + fx, y: F ? F[1] : yl + 1.82, z: F ? F[2] : LAMPION.z + fz, halo: 0.55, sol: yl, r: 4.2 });
     monde.cercle(LAMPION.x, LAMPION.z, 0.3);
     monde.cercle(LAMPION.x + fx, LAMPION.z + fz, 0.35);
     poser(a.fin(), 0, 0, { y: 0 });

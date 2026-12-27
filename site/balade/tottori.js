@@ -26,10 +26,13 @@ import { creerPersonnage } from './personnages.js';
 
 // (le style doux, V4 : ses pins et ses chameaux, sculptés dans Blender — arbres.js, sculptures.js, outils/balade/blender/tottori.py. null : le style à l'encre, ou un raté du réseau ; les chameaux d'avant)
 let CHAMEAU = null;
+let LAMPES = null; // les lampes du style doux (lampes.js, 2026-12-27) : lanterne() et chochin() les prennent d'elles-mêmes ; les autres (lampadaires, perche, bronze…) se demandent ici
 export async function preparer() {
+  const lampes = import('./lampes.js').catch(() => null);
   const pins = import('./arbres.js').then(({ planter }) => planter(import('./sculptures/pins.js')));
   const [{ lireSculpture, poserSculpture }, s] = await Promise.all([import('./sculptures.js'), import('./sculptures/tottori.js'), pins]);
   CHAMEAU = { poser: poserSculpture, formes: lireSculpture(s.default) };
+  LAMPES = await lampes;
 }
 
 let DOUX = false; // (le lieu est construit dans le style doux : son sable peint, sa mer moins profonde)
@@ -1446,11 +1449,11 @@ export function construire(ctx) {
   const LAMPION = { x: 0.9, z: 147.8 }; // (derrière lui, à sa gauche : à sa droite, son bambou barrait la vue des feux d'artifice)
   {
     const a = atelier(), y = terrain(LAMPION.x, LAMPION.z);
-    a.baton([LAMPION.x, y - 0.2, LAMPION.z], [LAMPION.x, y + 2.2, LAMPION.z], 0.03, '#a89a5e', 6);
-    a.chochin(LAMPION.x, y + 2.0, LAMPION.z - 0.04, 1.1);
+    const F = LAMPES?.perche(a, LAMPION.x, y, LAMPION.z, [0, -1]); // (le style doux, 2026-12-27 : une vraie lanterne au bout d'une perche qui se courbe)
+    if (!F) a.baton([LAMPION.x, y - 0.2, LAMPION.z], [LAMPION.x, y + 2.2, LAMPION.z], 0.03, '#a89a5e', 6).chochin(LAMPION.x, y + 2.0, LAMPION.z - 0.04, 1.1);
     for (const [dx, dz, h, s] of [[-1.6, 6.2, 6.4, 1], [3.4, 6.0, 5.6, -1]]) (PINS ? pinDoux : pinVent)(a, MARCHAND.x + dx, terrain(MARCHAND.x + dx, MARCHAND.z + dz), MARCHAND.z + dz, h, s, false);
     poser(a.fin(), 0, 0, { y: 0 });
-    lumieres.push({ x: LAMPION.x, y: y + 2.0, z: LAMPION.z - 0.04, halo: 0.42, sol: y, r: 3.4 });
+    lumieres.push({ x: LAMPION.x, y: F ? F[1] : y + 2.0, z: F ? F[2] : LAMPION.z - 0.04, halo: 0.42, sol: y, r: 3.4 });
     monde.cercle(LAMPION.x, LAMPION.z, 0.27);
   }
 
@@ -2970,7 +2973,7 @@ function creerTelesiege(ctx, { monde, poser, ecrire, morceau, murRect, bancs, lu
       murRect(x, z, 0.65, 0.65);
     }
     for (const [x, z] of [[350, 47], [340, 52]]) {
-      a.baton([x, Y, z], [x, Y + 3.2, z], 0.05, ACIER_F, 6).ovale(0.16, '#fff4d0', { x, y: Y + 3.34, z, sorte: 'lumiere', trait: false }, 8);
+      if (LAMPES) LAMPES.lampadaireGlobe(a, x, Y, z, { h: 3.2 }); else a.baton([x, Y, z], [x, Y + 3.2, z], 0.05, ACIER_F, 6).ovale(0.16, '#fff4d0', { x, y: Y + 3.34, z, sorte: 'lumiere', trait: false }, 8);
       lumieres.push({ x, y: Y + 3.34, z, halo: 0.5, sol: Y, r: 6 });
       monde.cercle(x, z, 0.27);
     }

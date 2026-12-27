@@ -30,10 +30,13 @@ const PI = Math.PI;
 // Le style doux (la V4, 2026-12-26 ; le propriétaire : « je ne veux plus voir […] un assemblage de formes géométriques plutôt qu'une vraie structure organique ») : les deux gardiens Nio, les fûts des grands
 // cèdres, les rochers et la mousse sont sculptés dans Blender (outils/balade/blender/sanjubutsu.py), chacun d'une seule peau. Le style des visiteurs n'en charge rien.
 let SCULPTURES = null, DOUX = false; // (DOUX : vrai quand construire(ctx) l'a demandé)
+let LAMPES = null; // les lampes du style doux (lampes.js, 2026-12-27) : lanterne() et chochin() les prennent d'elles-mêmes ; les autres (lampadaires, perche, bronze…) se demandent ici
 export async function preparer() {
+  const lampes = import('./lampes.js').catch(() => null);
   const feuillus = import('./sculptures/feuillus.js'), arbres = import('./arbres.js').then(({ planter }) => planter(feuillus, import('./sculptures/cedres.js')));
   const [{ lireSculpture, poserSculpture }, m, f] = await Promise.all([import('./sculptures.js'), import('./sculptures/sanjubutsu.js'), feuillus, arbres]);
   SCULPTURES = { ...lireSculpture(m.default), kaki: lireSculpture(f.default).cime_penche, poser: poserSculpture };
+  LAMPES = await lampes;
 }
 
 // ---------------------------------------------------------------- Le plan
@@ -431,7 +434,7 @@ export function construire(ctx) {
   /** Une lanterne de pierre (tōrō) en x, z (s : sa taille ; 6 ≈ 1,7 m), allumée la nuit. */
   const lanterne = (a, x, z, s = 6, y = terrain(x, z)) => {
     a.lanterne(x, z, s, y);
-    lumieres.push({ x, y: y + 1.2 * (s / 6), z, halo: 0.4 * (s / 6), sol: y, r: 2.4 * (s / 6) });
+    lumieres.push({ x, y: y + (LAMPES ? LAMPES.FLAMME * LAMPES.hauteurDe(s) : 1.2 * (s / 6)), z, halo: 0.4 * (s / 6), sol: y, r: 2.4 * (s / 6) });
     monde.cercle(x, z, 0.32 + 0.045 * s);
   };
   /** Des murs tout autour d'un rectangle (dans le repère R, ses demi-côtés lx, lz), m au-delà de ce qu'on voit. */
@@ -1569,8 +1572,9 @@ export function construire(ctx) {
     monde.cercle(jx, jz, 0.45);
     // sa lanterne de papier rouge sur un bambou, allumée la nuit
     const ly = terrain(LAMPION.x, LAMPION.z);
-    a.baton([LAMPION.x, ly - 0.2, LAMPION.z], [LAMPION.x, ly + 1.9, LAMPION.z], 0.025, '#b8a46a', 6).chochin(LAMPION.x, ly + 1.62, LAMPION.z, 4);
-    lumieres.push({ x: LAMPION.x, y: ly + 1.62, z: LAMPION.z, halo: 0.35, sol: ly, r: 2.6, c: '#ff9a6a' });
+    const F = LAMPES?.perche(a, LAMPION.x, ly, LAMPION.z, [MARCHAND.x - LAMPION.x, MARCHAND.z - LAMPION.z], { bras: 0.45, s: 5.5 }); // (le style doux, 2026-12-27 : la perche se courbe ; elle traversait la lanterne)
+    if (!F) a.baton([LAMPION.x, ly - 0.2, LAMPION.z], [LAMPION.x, ly + 1.9, LAMPION.z], 0.025, '#b8a46a', 6).chochin(LAMPION.x, ly + 1.62, LAMPION.z, 4);
+    lumieres.push({ x: F ? F[0] : LAMPION.x, y: F ? F[1] : ly + 1.62, z: F ? F[2] : LAMPION.z, halo: 0.35, sol: ly, r: 2.6, c: '#ff9a6a' });
     monde.cercle(LAMPION.x, LAMPION.z, 0.3);
     poser(a.fin(), 0, 0, { y: 0 });
   }
@@ -1579,8 +1583,8 @@ export function construire(ctx) {
   {
     const a = atelier();
     for (const k of [22, 46, 70]) for (const s of [-1, 1]) { const z = zMarche(k) - GIRON / 2; lanterne(a, ESC.x + s * (ESC.demi + 1.05), z, 4.8, terrain(ESC.x + s * (ESC.demi + 1.05), z)); }
-    lanterne(a, -2.4, -22.6, 6);
-    lanterne(a, 2.4, -22.6, 6);
+    // (le style doux, 2026-12-27 : au débouché même de l'escalier ; celle de droite était à l'endroit où l'on lit le panneau)
+    for (const s of [-1, 1]) lanterne(a, s * (LAMPES ? 1.75 : 2.4), LAMPES ? -21.8 : -22.6, 6);
     poser(a.fin(), 0, 0, { y: 0 });
   }
 

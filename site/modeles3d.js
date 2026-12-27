@@ -78,6 +78,7 @@ const SORTE_COULEUR = {
   [C.erable]: 'erable', [C.erableClair]: 'erable', '#b8452a': 'erable',
   '#f2c4d0': 'cerisier', [C.rose]: 'cerisier', '#f7dbe2': 'cerisier', '#eab0c0': 'cerisier',
   '#efc9d3': 'tapis', '#f5dce2': 'tapis', [C.eau]: 'eau', [C.eauClaire]: 'eau', [C.verre]: 'lumiere', '#4a3c2c': 'lumiere',
+  '#fff1c6': 'lampe', // (VERRE_LAMPE : le verre des lampadaires du style doux, site/balade/lampes.js)
 };
 
 /**
@@ -384,6 +385,12 @@ function bouquetDe(THREE, sorte, finesse) {
 let SCULPTES = null;
 export const donnerArbres = (arbres) => { SCULPTES = arbres; };
 export const arbresSculptes = () => SCULPTES;
+/** Les lampes du style doux de la balade (site/balade/lampes.js, 2026-12-27) : une fois données, lanterne() et chochin() dessinent les leurs, dans ce style seulement. */
+let LAMPES = null;
+export const donnerLampes = (lampes) => { LAMPES = lampes; };
+export const lampesDouces = () => LAMPES;
+/** La couleur qui dit « ce triangle éclaire toujours, et plus fort la nuit » (SORTE_COULEUR). */
+export const VERRE_LAMPE = '#fff1c6';
 
 /**
  * Renvoie la fabrique d'« ateliers » : un atelier assemble des formes colorées en un seul objet (une seule forme à
@@ -761,6 +768,7 @@ export function ateliers(THREE, repeindre = null, matieres = null, sortes = null
       },
       /** Une lanterne de pierre (tōrō) posée en x, z (son pied à la hauteur y0). */
       lanterne(x, z, s = 1, y0 = 0) {
+        if (doux && LAMPES) return LAMPES.lanterne(a, x, z, s, y0);
         const p = { x, z };
         return a.cylindre(0.05 * s, 0.055 * s, 0.06 * s, 6, C.pierre2, { ...p, y: y0 - 0.01 * s })
           .cylindre(0.019 * s, 0.022 * s, 0.13 * s, 6, C.pierre2, { ...p, y: y0 + 0.085 * s })
@@ -915,7 +923,8 @@ export function ateliers(THREE, repeindre = null, matieres = null, sortes = null
         return a;
       },
       /** Une lanterne de papier rouge (chōchin), pendue en x, y, z. */
-      chochin(x, y, z, s = 1, c = C.rouge) {
+      chochin(x, y, z, s = 1, c = C.rouge, o = undefined) {
+        if (doux && LAMPES) return LAMPES.chochin(a, x, y, z, s, c, o);
         return a.cylindre(0.022 * s, 0.022 * s, 0.012 * s, 8, C.noir, { x, y: y + 0.03 * s, z })
           .ovale(0.03 * s, c, { x, y, z, sy: 1.25, sorte: 'lumiere' }, 8)
           .cylindre(0.02 * s, 0.02 * s, 0.01 * s, 8, C.noir, { x, y: y - 0.036 * s, z });
@@ -1340,6 +1349,7 @@ export function ateliers(THREE, repeindre = null, matieres = null, sortes = null
         for (const [d, t] of ronds) normales.set(t, d);
         if (ronds.length) geo.userData.ronds = ronds.map(([d, t]) => [d, d + t.length]);
         if (lieux) geo.userData.reunis = { ids: lieux, n: nLieux };
+        if (a.lampes) geo.userData.lampes = a.lampes; // (où sont les lampes de ce modèle : outils/balade/lampes.py)
         geo.boundingBox = new THREE.Box3(new THREE.Vector3(x0, y0, z0), new THREE.Vector3(x1, y1, z1));
         if (parNiveau.some((n, k) => k && n)) {
           const [t, a1, a2, b1, b2] = parNiveau;

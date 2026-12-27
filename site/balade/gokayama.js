@@ -22,9 +22,12 @@ import { MATIERES as M } from './textures.js';
 import { secretTrouve } from './tresors.js';
 import { cadreSaillant, pierresTaillees, riveChaume, soubassement } from './assemblages.js';
 
+let LAMPES = null; // les lampes du style doux (lampes.js, 2026-12-27) : lanterne() et chochin() les prennent d'elles-mêmes ; les autres (lampadaires, perche, bronze…) se demandent ici
 // Ses arbres, sculptés dans Blender (le style doux ; arbres.js). Un raté du réseau : ceux de l'atelier.
 export async function preparer() {
+  const lampes = import('./lampes.js').catch(() => null);
   await (await import('./arbres.js')).planter(import('./sculptures/cerisiers.js'), import('./sculptures/feuillus.js'), import('./sculptures/cedres.js'));
+  LAMPES = await lampes;
 }
 
 const PI = Math.PI;
@@ -767,7 +770,7 @@ export function construire(ctx) {
     const poseM = { x: Mi.x, y: Mi.y, z: Mi.z, ry: 0 };
     ecrire(poseM, { texte: '民', fond: '#2f4a7a', encre: '#f4efe2', x: xp + s * 0.012, y: Mi.socle + 1.8, z: -0.42, ry: s * PI / 2, l: 0.45, h: 0.45 });
     ecrire(poseM, { texte: '宿', fond: '#2f4a7a', encre: '#f4efe2', x: xp + s * 0.012, y: Mi.socle + 1.8, z: 0.42, ry: s * PI / 2, l: 0.45, h: 0.45 });
-    a.chochin(s * (Mi.w2 + 0.55), Mi.socle + 2.2, -1.3, 6)
+    a.chochin(s * (Mi.w2 + 0.55), Mi.socle + 2.2, -1.3, 6, undefined, { haut: Mi.socle + 2.46 })
       .baton([s * (Mi.w2 + 0.05), Mi.socle + 2.45, -1.3], [s * (Mi.w2 + 0.55), Mi.socle + 2.45, -1.3], 0.015, '#3e2f25', 4);
     lumieres.push({ x: Mi.x + s * (Mi.w2 + 0.55), y: Mi.y + Mi.socle + 2.2, z: Mi.z - 1.3, halo: 0.5, sol: Mi.y, r: 3.4 });
     // l'enseigne de bois, debout au bord, à quelques pas de la porte (2026-10-24 : elle était plantée dans l'hôtesse)
@@ -1156,9 +1159,11 @@ export function construire(ctx) {
     });
     // deux lanternes de papier pendues aux poutres
     for (const [lx, lz] of [[-1.0, -1.0], [-1.2, 3.2]]) {
-      a.baton([lx, murH - 0.05, lz], [lx, murH - 0.95, lz], 0.006, '#2a2420', 3, { trait: false })
-        .chochin(lx, murH - 1.15, lz, 7, '#f2e6c8');
-      lumieres.push({ x: X + lx, y: Y + murH - 1.15, z: Z + lz, halo: 0.4, sol: Y + yD, r: 4.2 });
+      // (le style doux, 2026-12-27 : 30 cm plus haut ; un voyageur d'un mètre cinquante y passait la tête)
+      const yL = murH - (LAMPES ? 0.85 : 1.15);
+      a.baton([lx, murH - 0.05, lz], [lx, LAMPES ? yL + 0.2 : murH - 0.95, lz], 0.006, '#2a2420', 3, { trait: false })
+        .chochin(lx, yL, lz, 7, '#f2e6c8');
+      lumieres.push({ x: X + lx, y: Y + yL, z: Z + lz, halo: 0.4, sol: Y + yD, r: 4.2 });
     }
 
     // ce qui arrête : le comptoir, les étagères, le fourneau, la table de la cuisine, la table et ses bancs, la table
@@ -1615,8 +1620,10 @@ export function construire(ctx) {
     for (const s of [-1, 1]) {
       lanterne(a, xT - 4, zT + s * 2.2);
       monde.cercle(xT - 4, zT + s * 2.2, 0.4);
-      lanterne(a, xS + 4.2, zS + s * 2.4, yS);
-      monde.cercle(xS + 4.2, zS + s * 2.4, 0.4);
+      // (le style doux, 2026-12-27 : 45 cm plus loin de la salle ; celle du nord touchait la pierre qui est derrière elle)
+      const xL = xS + (LAMPES ? 4.65 : 4.2);
+      lanterne(a, xL, zS + s * 2.4, yS);
+      monde.cercle(xL, zS + s * 2.4, 0.4);
     }
     // le sanctuaire : un socle de pierre, la salle de bois sur pilotis, la galerie, le toit de tuiles recourbé
     const HL = 4.6, HP = 4.0;
@@ -1919,9 +1926,11 @@ export function construire(ctx) {
     for (let k = 1; k < 3; k++) a.boite(1.0, 0.1, 0.35, P.bois, { x: K.x, y: yK - K.h + (k * K.h) / 3 - 0.05, z: K.z - K.p / 2 - 0.2 * (3 - k) });
     for (const s of [-1, 1]) {
       const x = K.x + s * (K.l / 2 + 0.3), z = K.z + K.p / 2 - 0.2;
-      a.cylindre(0.05, 0.05, 2.8, 6, '#5a4436', { x, y: yK - K.h + 1.4, z })
+      // (le style doux, 2026-12-27 : la perche se courbe vers le dehors de l'estrade ; l'ancienne lanterne était traversée par son poteau)
+      const F = LAMPES?.perche(a, x, yK - K.h, z, [s, 0.35], { h: 3.05, s: 8, c: '#f2e6c8' });
+      if (!F) a.cylindre(0.05, 0.05, 2.8, 6, '#5a4436', { x, y: yK - K.h + 1.4, z })
         .chochin(x, yK - K.h + 2.35, z + 0.15, 9, '#f2e6c8');
-      lumieres.push({ x, y: yK - K.h + 2.35, z: z + 0.15, halo: 0.55, sol: yK - K.h, r: 3.2 });
+      lumieres.push({ x: F ? F[0] : x, y: F ? F[1] : yK - K.h + 2.35, z: F ? F[2] : z + 0.15, halo: 0.55, sol: yK - K.h, r: 3.2 });
       monde.cercle(x, z, 0.2);
     }
     poser(a.fin(0, peinture), 0, 0, { y: 0 });

@@ -26,12 +26,15 @@ import { poigneesRames } from './postures.js';
 import { fabriquerCarpe, nager, onduler } from './carpes.js';
 import { lireSculpture } from './sculptures.js';
 
+let LAMPES = null; // les lampes du style doux (lampes.js, 2026-12-27) : lanterne() et chochin() les prennent d'elles-mêmes ; les autres (lampadaires, perche, bronze…) se demandent ici
 // Ses arbres, sculptés dans Blender (le style doux ; arbres.js). Un raté du réseau : ceux de l'atelier.
 export async function preparer() {
+  const lampes = import('./lampes.js').catch(() => null);
   // (les parois de la gorge, sculptées elles aussi : outils/balade/blender/takachiho.py ; un raté du réseau : les colonnes d'avant)
   const orgues = import('./sculptures/takachiho.js').then((m) => { ORGUES = lireSculpture(m.default); }).catch(() => {});
   await (await import('./arbres.js')).planter(import('./sculptures/cerisiers.js'), import('./sculptures/feuillus.js'), import('./sculptures/pins.js'), import('./sculptures/cedres.js'));
   await orgues;
+  LAMPES = await lampes;
 }
 let ORGUES = null;
 
@@ -1845,7 +1848,8 @@ export function construire(ctx) {
       a.rocher(x, ETANG.eau, z, 0.35 + 0.2 * hasard(k, 7), P.roche);
     }
     a.pinNuages(ILOT.x, ILOT.z, 7.5, 1, { y: 0.2 });
-    a.lanterne(ILOT.x + 0.8, ILOT.z - 0.5, 4.5, 0.15);
+    if (LAMPES) LAMPES.lanterneBasse(a, ILOT.x + 0.8, 0.15, ILOT.z - 0.5, 1.15, { mousse: 0.8 }); // (le style doux, 2026-12-27 : au bord de l'eau, la lanterne basse, 雪見)
+    else a.lanterne(ILOT.x + 0.8, ILOT.z - 0.5, 4.5, 0.15);
     poser(a.fin(0, peinture), 0, 0, { y: 0 });
     lumieres.push({ x: ILOT.x + 0.8, y: 1.05, z: ILOT.z - 0.5, halo: 0.32, sol: ETANG.eau, r: 2.2 });
     // (son nom est sur son panneau : PANNEAUX.etang ; avant le 2026-10-26, une pancarte « おのころ池 » sans poteau ni
@@ -1891,8 +1895,9 @@ export function construire(ctx) {
     for (const k of [-1, 0, 1]) a.boite(0.74, 0.86, 0.02, '#2f4a7a', R(k * 0.76, y + 2.2, 3.08));
     ecrire(R(0, y, 3.1), { texte: 'そうめん', fond: null, encre: '#f4ecd8', x: 0, y: 2.25, z: 0, l: 1.7, h: 0.42 });
     a.boite(2.6, 0.14, 0.6, P.pierre, R(0, y + 0.52, 3.32));
+    // (le style doux, 2026-12-27 : 12 cm plus en avant et un peu plus petites ; plus rondes, elles touchaient les poteaux)
     // (pendues au dessous de l'auvent, 3,53 m là : entre 3,83 m contre l'étage et 3,33 m à son bord)
-    for (const sg of [-1, 1]) { const q = R(sg * 1.27, 0, 3.2); lanternePendue(a, q.x, y + 2.75, q.z, 9, '#d8402e', y + 3.83 - ((3.2 - 2.37) / (3.75 - 2.37)) * 0.5); lumieres.push({ x: q.x, y: y + 2.75, z: q.z, halo: 0.4, sol: y, r: 3.2 }); }
+    for (const sg of [-1, 1]) { const zL = LAMPES ? 3.32 : 3.2, q = R(sg * 1.27, 0, zL); lanternePendue(a, q.x, y + 2.75, q.z, LAMPES ? 8 : 9, '#d8402e', y + 3.83 - ((zL - 2.37) / (3.75 - 2.37)) * 0.5); lumieres.push({ x: q.x, y: y + 2.75, z: q.z, halo: 0.4, sol: y, r: 3.2 }); }
     // l'auvent de tuiles entre les deux étages (un mokoshi tout autour), sa poutre ; l'enseigne posée dessus sur deux pieds.
     // (2026-10-26, « le toit est un peu mal fait, il se superpose avec les autres toitures, on voit un espace entre les
     // toitures » : c'étaient trois planches penchées, devant et sur les côtés, qui se croisaient aux coins, un jour entre
@@ -2069,8 +2074,9 @@ export function construire(ctx) {
     // (pendues au dessous de l'auvent, une planche penchée de 0,28 qui passe par 2,92 m en 2,905 ; un peu devant les poteaux
     // du coin, où elles entraient)
     for (const sg of [-1, 1]) {
-      const q = R(sg * 2.98, 0, 2.48), sous = y + 2.92 + (2.905 - 2.48) * Math.tan(0.28) - 0.026;
-      lanternePendue(a, q.x, y + 2.6, q.z, 8, '#d8402e', sous);
+      // (le style doux, 2026-12-27 : 10 cm plus en avant et un peu plus petites, pour la même raison)
+      const zL = LAMPES ? 2.58 : 2.48, q = R(sg * 2.98, 0, zL), sous = y + 2.92 + (2.905 - zL) * Math.tan(0.28) - 0.026;
+      lanternePendue(a, q.x, y + 2.6, q.z, LAMPES ? 7 : 8, '#d8402e', sous);
       lumieres.push({ x: q.x, y: y + 2.6, z: q.z, halo: 0.35, sol: y, r: 2.6 });
     }
     ecrire(R(0, y, 2.17), { texte: '高千穂 みやげ処', fond: '#3a2a20', encre: '#e8c86a', x: 0, y: 3.42, z: 0, l: 2.4, h: 0.32, cadre: true });
@@ -2130,7 +2136,8 @@ export function construire(ctx) {
     banc(a, -13.4, 34, PI / 2 + 0.1, 1.6);
     banc(a, -13.6, -6, PI / 2, 1.6);
     // les lanternes de pierre de la place
-    for (const [x, z] of [[-12.6, 4.6], [-12.4, 24.4], [-17.5, 40], [-17.6, 58], [-22, -2.4], [-33, 15], [-38.5, 3], [-21.5, 16]]) lanterne(a, x, z);
+    // (le style doux, 2026-12-27 : la première au bord du chemin, elle était dedans)
+    for (const [x, z] of [[LAMPES ? -13.7 : -12.6, 4.6], [-12.4, 24.4], [-17.5, 40], [-17.6, 58], [-22, -2.4], [-33, 15], [-38.5, 3], [-21.5, 16]]) lanterne(a, x, z);
     poser(a.fin(0, peinture), 0, 0, { y: 0 });
   }
   {
@@ -2292,7 +2299,8 @@ export function construire(ctx) {
     banc(a, 12.0 + 3.2, VUE_CASCADE.z + 2.2, -PI / 2, 1.8);
     banc(a, 14.2, -36, -PI / 2 + 0.2, 1.6);
     banc(a, 13.4, 40, -PI / 2, 1.8);
-    for (const [x, z] of [[13.2, 6.4], [12.8, 52], [14.6, -24], [11.8, -52]]) lanterne(a, x, z);
+    // (le style doux, 2026-12-27 : les deux premières dans l'herbe, au bord ; elles étaient au milieu du chemin)
+    for (const [x, z] of [[LAMPES ? 15.4 : 13.2, 6.4], [LAMPES ? 14.6 : 12.8, 52], [14.6, -24], [11.8, -52]]) lanterne(a, x, z);
     poser(a.fin(0, peinture), 0, 0, { y: 0 });
   }
 
@@ -2822,11 +2830,12 @@ export function construire(ctx) {
   // trouve de loin)
   {
     const a = atelier(), yl = terrain(LAMPION.x, LAMPION.z);
-    a.baton([LAMPION.x, yl - 0.2, LAMPION.z], [LAMPION.x, yl + 2.15, LAMPION.z], 0.03, '#a3a35c', 6)
+    const F = LAMPES?.perche(a, LAMPION.x, yl, LAMPION.z, [1, 0], { s: 5.5 }); // (le style doux : la perche qui se courbe, lampes.js, 2026-12-27)
+    if (!F) a.baton([LAMPION.x, yl - 0.2, LAMPION.z], [LAMPION.x, yl + 2.15, LAMPION.z], 0.03, '#a3a35c', 6)
       .baton([LAMPION.x, yl + 2.08, LAMPION.z], [LAMPION.x + 0.32, yl + 2.08, LAMPION.z], 0.015, '#a3a35c', 5)
       .baton([LAMPION.x + 0.3, yl + 2.08, LAMPION.z], [LAMPION.x + 0.3, yl + 1.97, LAMPION.z], 0.004, '#3a3236', 3, { trait: false })
       .chochin(LAMPION.x + 0.3, yl + 1.82, LAMPION.z, 3);
-    lumieres.push({ x: LAMPION.x + 0.3, y: yl + 1.82, z: LAMPION.z, halo: 0.55, sol: yl, r: 4.2 });
+    lumieres.push({ x: F ? F[0] : LAMPION.x + 0.3, y: F ? F[1] : yl + 1.82, z: LAMPION.z, halo: 0.55, sol: yl, r: 4.2 });
     monde.cercle(LAMPION.x, LAMPION.z, 0.3);
     monde.cercle(LAMPION.x + 0.3, LAMPION.z, 0.35);
     poser(a.fin(0, peinture), 0, 0, { y: 0 });
@@ -3093,7 +3102,8 @@ export function construire(ctx) {
       // le petit sanctuaire de pierre, au fond, et deux lanternes
       a.boite(1.0, 0.9, 0.8, P.pierre, { x: SANCTUAIRE_Y[0], y: sol + 0.45, z: SANCTUAIRE_Y[1] }).pignon(1.3, 0.4, 1.1, P.pierreFonce, { x: SANCTUAIRE_Y[0], y: sol + 0.9, z: SANCTUAIRE_Y[1] });
       monde.cercle(SANCTUAIRE_Y[0], SANCTUAIRE_Y[1], 0.8);
-      lanterne(a, X + 2.6, Z - 2.0, sol);
+      // (le style doux, 2026-12-27 : 1,8 m plus à l'est ; elle touchait la vieille dame qui empile les galets)
+      if (LAMPES) lanterne(a, X + 4.4, Z - 2.4); else lanterne(a, X + 2.6, Z - 2.0, sol);
       lanterne(a, X - 3.0, Z - 2.6, sol);
       // (le dedans, pour la caméra : sous la voûte, elle se rapproche)
       monde.toit(X - RX, X + RX, Z - RZ, Z - 0.4, sol + RY - 0.8, sol + RY + 4);

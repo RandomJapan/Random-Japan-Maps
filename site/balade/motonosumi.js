@@ -24,10 +24,13 @@ import { secretTrouve } from './tresors.js';
 // Ses arbres, et le cap lui-même (la roche en lits découpée par la mer, le buisson des falaises), sculptés dans Blender (le style doux ; arbres.js, sculptures.js,
 // outils/balade/blender/motonosumi.py). null : le style à l'encre, ou un raté du réseau ; le lieu garde alors ses rochers et ses buissons d'avant.
 let CAP = null, DOUX = false;
+let LAMPES = null; // les lampes du style doux (lampes.js, 2026-12-27) : lanterne() et chochin() les prennent d'elles-mêmes ; les autres (lampadaires, perche, bronze…) se demandent ici
 export async function preparer() {
+  const lampes = import('./lampes.js').catch(() => null);
   const arbres = import('./arbres.js').then(({ planter }) => planter(import('./sculptures/feuillus.js'), import('./sculptures/pins.js')));
   const [{ lireSculpture, poserSculpture }, cap] = await Promise.all([import('./sculptures.js'), import('./sculptures/motonosumi.js'), arbres]);
   CAP = { poser: poserSculpture, ...lireSculpture(cap.default) };
+  LAMPES = await lampes;
 }
 
 const PI = Math.PI;
@@ -1259,7 +1262,7 @@ export function construire(ctx) {
       ac.boite(1.6, 0.8, 0.03, '#2f4a3a', R(0.9, F + 1.75, -D / 2 + 0.175, { trait: false }));
       { const q = R(0.9, 0, -D / 2 + 0.192); ecrire({ x: q.x, y: F, z: q.z, ry: R(0, 0, 0).ry }, { texte: 'メニュー', x: 0, y: 1.92, z: 0, l: 1.2, h: 0.24, fond: null, encre: '#f4efe2' }); }
       // le lampion rouge à l'entrée
-      { const q = R(-xin + 0.12, 0, D / 2 + 0.3); ac.chochin(q.x, F + 2.3, q.z, 4.5); lumieres.push({ x: q.x, y: F + 2.3, z: q.z, halo: 0.34, sol: y, r: 2.2, c: '#ff9a6a' }); }
+      { const q = R(-xin + 0.12, 0, D / 2 + 0.3); ac.chochin(q.x, F + 2.3, q.z, 4.5, undefined, { haut: F + 2.87 }); lumieres.push({ x: q.x, y: F + 2.3, z: q.z, halo: 0.34, sol: y, r: 2.2, c: '#ff9a6a' }); }
       lumieres.push({ ...R(0, F + 2.2, D / 2 + 0.7), halo: 0, sol: y, r: 3.2, c: '#ffe2b0' });
       // dehors, devant la fenêtre : le banc rouge (縁台, le feutre rouge dessus), l'ombrelle rouge (野点傘) derrière
       {
@@ -1310,9 +1313,9 @@ export function construire(ctx) {
       monde.cercle(x, z, 0.72);
     }
     for (const [x, z, s, sens] of [[-22.4, 25.2, 15, 1], [-21.6, 19.6, 13, -1]]) a.pinNuages(x, z, s, sens, { y: Y_PARVIS });
-    a.baton([LAMPION.x, Y_PARVIS, LAMPION.z], [LAMPION.x, Y_PARVIS + 2.0, LAMPION.z], 0.02, '#9fb86a', 5);
-    a.chochin(LAMPION.x, Y_PARVIS + 1.75, LAMPION.z, 6.5);
-    lumieres.push({ x: LAMPION.x, y: Y_PARVIS + 1.75, z: LAMPION.z, halo: 0.36, sol: Y_PARVIS, r: 2.4, c: '#ff9a6a' });
+    const F = LAMPES?.perche(a, LAMPION.x, Y_PARVIS, LAMPION.z, [MARCHAND.x - LAMPION.x, MARCHAND.z - LAMPION.z], { bras: 0.45 }); // (le style doux, 2026-12-27 : la perche se courbe ; elle traversait la lanterne)
+    if (!F) a.baton([LAMPION.x, Y_PARVIS, LAMPION.z], [LAMPION.x, Y_PARVIS + 2.0, LAMPION.z], 0.02, '#9fb86a', 5).chochin(LAMPION.x, Y_PARVIS + 1.75, LAMPION.z, 6.5);
+    lumieres.push({ x: F ? F[0] : LAMPION.x, y: F ? F[1] : Y_PARVIS + 1.75, z: F ? F[2] : LAMPION.z, halo: 0.36, sol: Y_PARVIS, r: 2.4, c: '#ff9a6a' });
     monde.cercle(LAMPION.x, LAMPION.z, 0.3);
     // des sotetsu (cycas) au bord du parvis, et un grand pin noir couché par le vent au coin nord-est
     for (const [x, z, s] of [[-14.6, 20.0, 1.0], [-11.0, 15.6, 0.85], [-6.0, 20.8, 0.8], [14.6, 28.8, 0.95]]) {

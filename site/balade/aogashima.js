@@ -21,10 +21,13 @@ import { secretTrouve } from './tresors.js';
 // Ses arbres, et ce qui pousse au bord de la route (la lave moussue, la fougère nid d'oiseau, l'ashitaba), sculptés dans Blender (le style doux ; arbres.js, sculptures.js).
 // null : le style à l'encre, ou un raté du réseau ; le lieu se passe alors de ces plantes.
 let SCULPTURES = null;
+let LAMPES = null; // les lampes du style doux (lampes.js, 2026-12-27) : lanterne() et chochin() les prennent d'elles-mêmes ; les autres (lampadaires, perche, bronze…) se demandent ici
 export async function preparer() {
+  const lampes = import('./lampes.js').catch(() => null);
   const arbres = import('./arbres.js').then(({ planter }) => planter(import('./sculptures/feuillus.js')));
   const [{ lireSculpture, poserSculpture }, ile] = await Promise.all([import('./sculptures.js'), import('./sculptures/aogashima.js'), arbres]);
   SCULPTURES = { poser: poserSculpture, ile: lireSculpture(ile.default) };
+  LAMPES = await lampes;
 }
 
 const MER = -40;
@@ -1374,11 +1377,12 @@ export function construire(ctx) {
     }
     // le lampion : un bambou planté, une potence, le chōchin rouge
     const yl = terrain(LAMPION.x, LAMPION.z);
-    a.baton([LAMPION.x, yl - 0.2, LAMPION.z], [LAMPION.x, yl + 2.15, LAMPION.z], 0.03, '#a3a35c', 6)
+    const F = LAMPES?.perche(a, LAMPION.x, yl, LAMPION.z, [-1, 0], { s: 5.5 }); // (le style doux : la perche qui se courbe, lampes.js, 2026-12-27)
+    if (!F) a.baton([LAMPION.x, yl - 0.2, LAMPION.z], [LAMPION.x, yl + 2.15, LAMPION.z], 0.03, '#a3a35c', 6)
       .baton([LAMPION.x, yl + 2.08, LAMPION.z], [LAMPION.x - 0.32, yl + 2.08, LAMPION.z], 0.015, '#a3a35c', 5)
       .baton([LAMPION.x - 0.3, yl + 2.08, LAMPION.z], [LAMPION.x - 0.3, yl + 1.97, LAMPION.z], 0.004, '#3a3236', 3, { trait: false })
       .chochin(LAMPION.x - 0.3, yl + 1.82, LAMPION.z, 3);
-    lumieres.push({ x: LAMPION.x - 0.3, y: yl + 1.82, z: LAMPION.z, halo: 0.55, sol: yl, r: 4.2 });
+    lumieres.push({ x: F ? F[0] : LAMPION.x - 0.3, y: F ? F[1] : yl + 1.82, z: LAMPION.z, halo: 0.55, sol: yl, r: 4.2 });
     monde.cercle(LAMPION.x, LAMPION.z, 0.12);
     poser(a.fin(0, peinture), 0, 0, { y: 0 });
   }

@@ -20,6 +20,7 @@
 // ================================================================
 
 import { CONFIG } from '../config.js';
+import { lampesDouces } from '../modeles3d.js';
 
 /**
  * L'adresse de la boutique (CONFIG.boutique, config.js : le réglage du lien « Mes tableaux » de la carte), dans la langue du joueur quand la
@@ -111,6 +112,9 @@ function enseigne(a, x, z, ry) {
     .boite(0.44, 0.03, 0.05, BOIS, { x: x - s * 0.066, y: 0.655, z: z - c * 0.066, ry });
   // (la perche : plantée derrière l'enseigne ; la potence vers l'avant ; le lampion de papier clair, allumé la nuit)
   const px = x - s * 0.3, pz = z - c * 0.3, lx = px + s * 0.3, lz = pz + c * 0.3;
+  // (le style doux, 2026-12-27 : la perche se courbe d'elle-même, lampes.js)
+  const F = lampesDouces()?.perche(a, px, 0, pz, [s, c], { h: 2.3, bras: 0.36, s: 4, c: '#f6ecd2' });
+  if (F) return { lampion: F, perche: [px, pz] };
   a.baton([px, -0.2, pz], [px, 2.0, pz], 0.026, '#a3a35c', 6)
     .baton([px, 1.94, pz], [lx + s * 0.04, 1.94, lz + c * 0.04], 0.013, '#a3a35c', 5)
     // (pendu à un crochet, une tige jusque dans sa coiffe : à un fil, les lampions semblaient flotter — Beppu, 2026-10-27)

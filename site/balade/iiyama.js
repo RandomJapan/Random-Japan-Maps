@@ -29,12 +29,15 @@ import { lireSculpture, poserSculpture } from './sculptures.js';
 // Ses arbres, sculptés dans Blender (le style doux ; arbres.js). Un raté du réseau : ceux de l'atelier.
 // (la V4, 2026-12-26 : ses sculptures de neige et ses kamakura, outils/balade/blender/iiyama.py ; et les arbres, qu'il charge lui-même de neige)
 let YUKIZO = null, FUTS = null, DOUX = false;
+let LAMPES = null; // les lampes du style doux (lampes.js, 2026-12-27) : lanterne() et chochin() les prennent d'elles-mêmes ; les autres (lampadaires, perche, bronze…) se demandent ici
 export async function preparer() {
+  const lampes = import('./lampes.js').catch(() => null);
   const cerisiers = import('./sculptures/cerisiers.js'), cedres = import('./sculptures/cedres.js');
   const neige = import('./sculptures/iiyama.js').then((m) => { YUKIZO = lireSculpture(m.default); }).catch(() => {});
   await (await import('./arbres.js')).planter(cerisiers, cedres);
   FUTS = { ...lireSculpture((await cerisiers).default), ...lireSculpture((await cedres).default) };
   await neige;
+  LAMPES = await lampes;
 }
 
 const PI = Math.PI;
@@ -884,7 +887,7 @@ export function construire(ctx) {
     a.boite(0.5, 0.42, 0.8, BOIS_F, { x: xs + 2.75, y: y + 0.26, z: zs }).boite(0.56, 0.05, 0.86, BOIS, { x: xs + 2.75, y: y + 0.49, z: zs });
     for (let k = 0; k < 5; k++) a.boite(0.42, 0.03, 0.035, BOIS_N, { x: xs + 2.75, y: y + 0.525, z: zs - 0.28 + k * 0.14, trait: false });
     murRect(xs + 2.75, zs, 0.25, 0.4, 0.22);
-    for (const s of [-1, 1]) { a.lanterne(xs + 3.3, zs + s * 1.7, 5.2, y - 0.1); a.boule(0.3, NEIGE, { x: xs + 3.3, y: y + 1.42, z: zs + s * 1.7, sy: 0.55 }, 1); monde.cercle(xs + 3.3, zs + s * 1.7, 0.5); }
+    for (const s of [-1, 1]) { if (LAMPES) LAMPES.lanternePierre(a, xs + 3.3, y - 0.05, zs + s * 1.7, 1.6, { neige: NEIGE }); else a.lanterne(xs + 3.3, zs + s * 1.7, 5.2, y - 0.1).boule(0.3, NEIGE, { x: xs + 3.3, y: y + 1.42, z: zs + s * 1.7, sy: 0.55 }, 1); monde.cercle(xs + 3.3, zs + s * 1.7, 0.5); }
     // le torii de pierre, sur l'axe ; la borne au nom du sanctuaire
     const xt = 5.6;
     for (const s of [-1, 1]) { a.cylindre(0.15, 0.18, 3.3, 10, PIERRE3, { x: xt, y: y + 1.5, z: zs + s * 1.5, rz: 0 }); monde.cercle(xt, zs + s * 1.5, 0.42); }
@@ -959,9 +962,9 @@ export function construire(ctx) {
   const MARCHAND = { x: 45.6, z: -70.6, cap: -PI / 2 - 0.25 };
   {
     const xl = 47.3, zl = -68.5, y = terrain(xl, zl), a = morceau(xl, zl);
-    a.baton([xl, y - 0.4, zl], [xl, y + 2.3, zl], 0.03, '#a89a5e', 6);
-    a.chochin(xl, y + 2.06, zl - 0.04, 1.1);
-    lumieres.push({ x: xl, y: y + 2.06, z: zl - 0.04, halo: 0.42, sol: terrain(45.6, -70.6), r: 3.4 });
+    const F = LAMPES?.perche(a, xl, y, zl, [-0.6, -1]); // (le style doux, 2026-12-27 : une vraie lanterne au bout d'une perche qui se courbe)
+    if (!F) a.baton([xl, y - 0.4, zl], [xl, y + 2.3, zl], 0.03, '#a89a5e', 6).chochin(xl, y + 2.06, zl - 0.04, 1.1);
+    lumieres.push({ x: F ? F[0] : xl, y: F ? F[1] : y + 2.06, z: F ? F[2] : zl - 0.04, halo: 0.42, sol: terrain(45.6, -70.6), r: 3.4 });
   }
 
   // ---------------------------------------------------------------- Les arbres : les cerisiers nus du parc (c'est le coin des cerisiers d'Iiyama, au printemps), les cèdres sous la neige
@@ -1134,10 +1137,11 @@ export function construire(ctx) {
   }
   {
     const y = YB, a = morceau(MIEN.x, MIEN.z, DOUX ? 40 : 30), xl = MIEN.x + 1.35, zl = MIEN.z + MIEN.R + 0.15;
-    a.baton([xl, y - 0.3, zl], [xl, y + 1.9, zl], 0.028, '#a89a5e', 6).chochin(xl, y + 1.68, zl + 0.05, 0.95);
+    const F = LAMPES?.perche(a, xl, y, zl, [1, 0.3], { h: 2.2, bras: 0.42, s: 5 });
+    if (!F) a.baton([xl, y - 0.3, zl], [xl, y + 1.9, zl], 0.028, '#a89a5e', 6).chochin(xl, y + 1.68, zl + 0.05, 0.95);
     a.boite(0.05, 0.5, 0.26, '#efe6cf', { x: xl - 2.55, y: y + 1.15, z: zl + 0.1 }).baton([xl - 2.55, y - 0.3, zl + 0.1], [xl - 2.55, y + 1.42, zl + 0.1], 0.02, BOIS_F, 5);
     ecrire({ x: xl - 2.52, y, z: zl + 0.1, ry: PI / 2 }, { texte: 'ご予約席', x: 0, y: 1.15, z: 0, l: 0.22, h: 0.44, fond: null, encre: '#b8322a', vertical: true });
-    lumieres.push({ x: xl, y: y + 1.68, z: zl + 0.05, halo: 0.36, sol: y, r: 2.6 });
+    lumieres.push({ x: F ? F[0] : xl, y: F ? F[1] : y + 1.68, z: F ? F[2] : zl + 0.05, halo: 0.36, sol: y, r: 2.6 });
   }
 
   // ---------------------------------------------------------------- Le sanctuaire de neige (かまくら神社) : le torii rouge, la grande hutte où l'on entre, l'autel

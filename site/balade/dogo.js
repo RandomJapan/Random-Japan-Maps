@@ -27,10 +27,13 @@ import { facadeImmeuble, flancImmeuble, flancsLibres } from './assemblages.js';
 // Ses arbres, sculptés dans Blender (le style doux ; arbres.js). Un raté du réseau : ceux de l'atelier.
 // Le 2026-12-26 aussi : les pierres et les coussins de mousse du Pavillon d'or ; le héron blanc et la statue de Shiki, d'un seul tenant (outils/balade/blender/dogo.py).
 let SCULPTURES = null;
+let LAMPES = null; // les lampes du style doux (lampes.js, 2026-12-27) : lanterne() et chochin() les prennent d'elles-mêmes ; les autres (lampadaires, perche, bronze…) se demandent ici
 export async function preparer() {
+  const lampes = import('./lampes.js').catch(() => null);
   const arbres = import('./arbres.js').then(({ planter }) => planter(import('./sculptures/feuillus.js'), import('./sculptures/pins.js'), import('./sculptures/cedres.js')));
   const [{ lireSculpture }, pierres, statues] = await Promise.all([import('./sculptures.js'), import('./sculptures/kinkakuji.js'), import('./sculptures/dogo.js'), arbres]);
   SCULPTURES = { ...lireSculpture(pierres.default), ...lireSculpture(statues.default) };
+  LAMPES = await lampes;
 }
 /** Une statue sculptée, de près et de loin ; teinter(x, y, z, ton) → la couleur d'un point, d'après sa place dans la sculpture. */
 function poserStatue(THREE, a, nom, teinter, q) {
@@ -417,7 +420,8 @@ export function construire(ctx) {
     return g;
   });
   /** Une lanterne de papier pendue à son fil, et sa lumière du soir. */
-  const lampion = (a, x, y, z, s = 6.5, c = '#c8402c', lueur = 3.2) => { a.chochin(x, y, z, s, c).cylindre(0.009, 0.009, 0.42, 4, NOIR, { x, y: y + 0.03 * s + 0.2, z, trait: false }); if (lueur) lumieres.push({ x, y, z, halo: 0.34, sol: 0, r: lueur, c: '#ffc890' }); };
+  // (le style doux, 2026-12-27 : la ficelle s'arrête à la hauteur « haut », le dessous de ce qui la porte ; elle perçait l'auvent de cuivre du bain)
+  const lampion = (a, x, y, z, s = 6.5, c = '#c8402c', lueur = 3.2, haut = y + 0.03 * s + 0.41) => { if (LAMPES) a.chochin(x, y, z, s, c, { haut }); else a.chochin(x, y, z, s, c).cylindre(0.009, 0.009, 0.42, 4, NOIR, { x, y: y + 0.03 * s + 0.2, z, trait: false }); if (lueur) lumieres.push({ x, y, z, halo: 0.34, sol: 0, r: lueur, c: '#ffc890' }); };
 
   /** Un pot de grès émaillé et sa plante (0 : un camélia taillé, 1 : des herbes, 2 : une fougère), au pied d'une façade. */
   function pot(a, x, z, r, genre, arrete = true) {
@@ -612,7 +616,7 @@ for (const [dx, dz, y, l, h, f] of [[-0.6, 0.6, 0.3, 5.4, 1.9, 0.95], [0.9, -0.6
           for (const s of [-1, 1]) a.boite(0.05, h, 0.036, '#5f6f4a', F(u + s * (l / 2 - 0.36), haut - h / 2, e, { trait: false }));
         }
       }
-      lampes.forEach((u, i) => { const p = F(u, E1 - 0.86, 1.28); lampion(a, p.x, p.y, p.z, 8, i % 2 ? '#f0dcae' : '#c8402c', i % 3 === 1 ? 3.4 : 0); });
+      lampes.forEach((u, i) => { const p = F(u, E1 - 0.86, 1.28); lampion(a, p.x, p.y, p.z, 8, i % 2 ? '#f0dcae' : '#c8402c', i % 3 === 1 ? 3.4 : 0, p.y + 0.44); });
     };
     face('n', 14, [[1, 2, 6, 9, 12], [0, 4, 7, 8, 11, 13]], [-12.9, -11.7, -5.5, -4.25, -3.0, 3.0, 4.25, 5.5, 11.7, 12.9]);
     face('o', 5, [[1, 3], [0, 2]], [-3.6, -1.2, 1.2, 3.6]);
@@ -681,7 +685,8 @@ for (const [dx, dz, y, l, h, f] of [[-0.6, 0.6, 0.3, 5.4, 1.9, 0.95], [0.9, -0.6
       for (let i = 0, m = Math.round(rz * 1.5); i < m; i++) { const w = z0 + 0.6 + (i * (z1 - z0 - 1.2)) / (m - 1), y = H(xc, w) - 0.02; if (i % 4 === 1) lames(b, xc, y, w, 0.65, 11); else if (i % 4 === 3) { pierre(b, 'couche', xc, y - 0.02, w, 0.27, { mousse: 0.6 }); frondes(b, xc - 0.05, y, w + 0.4, 0.36, 7); } else karikomi(b, xc, y, w, 0.36 + 0.05 * (i % 3), { c: i % 3 ? CAMELIA : undefined, fleurs: i % 3 ? 8 : 0, cf: i % 8 === 2 ? '#f4f0ea' : i % 2 ? '#f0b8c4' : FLEUR_CAMELIA }); }
     }
     const e = morceau(-22, 4.5);
-    for (const s of [-1, 1]) for (const k of [0, 1]) lampion(e, -23.0, 2.85 - 0.02 * k, 4.5 + s * (1.55 + 0.75 * k), 7.5, k ? '#f0dcae' : '#c8402c', k ? 0 : 3.6);
+    // (le style doux, 2026-12-27 : 60 cm plus à l'est et 25 plus bas, sous la poutre du porche ; elles pendaient à rien, devant lui)
+    for (const s of [-1, 1]) for (const k of [0, 1]) lampion(e, LAMPES ? -22.4 : -23.0, (LAMPES ? 2.6 : 2.85) - 0.02 * k, 4.5 + s * (1.55 + (LAMPES ? 0.62 : 0.75) * k), 7.5, k ? '#f0dcae' : '#c8402c', k ? 0 : 3.6, 3.05);
   }
 
   // ================================================================ LA VILLE AUTOUR : les façades qui ferment les rues
@@ -909,7 +914,7 @@ for (const [dx, dz, y, l, h, f] of [[-0.6, 0.6, 0.3, 5.4, 1.9, 0.95], [0.9, -0.6
         for (let i = 0; i < 5; i++) a.boite(0.09, 0.02, 0.16, '#d9b98a', { x: xc - 0.08, y: 0.81 + (i % 2) * 0.02, z: 3.4 + i * 0.11, trait: false });
       }
       // (deux lanternes de papier au plafond)
-      for (const zz of [3.0, 6.0]) { a.chochin(-17.5, 2.62, zz, 6, '#f4e6c8'); lumieres.push({ x: -17.5, y: 2.6, z: zz, halo: 0.25, sol: 0, r: 3.4, c: '#ffd9a0', jour: true }); }
+      for (const zz of [3.0, 6.0]) { a.chochin(-17.5, 2.62, zz, 6, '#f4e6c8', { haut: 3.02 }); lumieres.push({ x: -17.5, y: 2.6, z: zz, halo: 0.25, sol: 0, r: 3.4, c: '#ffd9a0', jour: true }); }
     }
 
     // ---------------- l'aile du sud (南棟) : deux niveaux, la galerie vitrée à l'étage, deux petits pignons sur le toit ; devant, une bande plantée
@@ -1157,7 +1162,7 @@ for (const [dx, dz, y, l, h, f] of [[-0.6, 0.6, 0.3, 5.4, 1.9, 0.95], [0.9, -0.6
     a.cylindre(0.3, 0.24, 0.42, 10, '#5a5048', { x: x1 - 2.6, y: 0.21, z: zc }).cylindre(0.14, 0.16, 0.16, 8, '#2f2c30', { x: x1 - 2.6, y: 0.5, z: zc });
     monde.cercle(x1 - 2.6, zc, 0.5);
     vapeurs.push({ x: x1 - 2.6, z: zc, y: 0.65, n: 4, haut: 1.0, large: 0.12, taille: 0.3, opacite: 0.45 });
-    a.cylindre(0.012, 0.012, 0.3, 5, NOIR, { x: x1 - 3.4, y: 2.75, z: zc, trait: false }).chochin(x1 - 3.4, 2.22, zc, 6, '#f4e6c8');
+    a.cylindre(0.012, 0.012, 0.3, 5, NOIR, { x: x1 - 3.4, y: 2.75, z: zc, trait: false }).chochin(x1 - 3.4, 2.22, zc, 6, '#f4e6c8', { haut: 2.7 });
     lumieres.push({ x: x1 - 3.4, y: 2.3, z: zc, halo: 0.25, sol: 0, r: 4.4, c: '#ffd9a0', jour: true });
     poser(a.fin(), 0, 0, { y: 0 });
     DANGO.marchande = { x: xf + 0.55, z: zc, cap: PI / 2 };
@@ -1409,9 +1414,10 @@ for (const [dx, dz, y, l, h, f] of [[-0.6, 0.6, 0.3, 5.4, 1.9, 0.95], [0.9, -0.6
     }
     // ---- les réverbères à gaz de la place (leur lanterne à quatre vitres), les bancs, deux grands arbres dans leur rond de pierre
     for (const [xl, zl] of [[-98, 78], [-98, 97], [-84, 88], [-64, 96.5], [-64, 78], [-44, 78], [-44, 96.5]]) {
-      a.cylindre(0.05, 0.08, 3.1, 8, FONTE, { x: xl, y: 1.55, z: zl }).cylindre(0.13, 0.16, 0.3, 8, FONTE, { x: xl, y: 0.15, z: zl }).boite(0.3, 0.42, 0.3, '#fff0c8', { x: xl, y: 3.3, z: zl, trait: false, sorte: 'lampe' });
-      a.cylindre(0.02, 0.26, 0.2, 4, FONTE, { x: xl, y: 3.62, z: zl, ry: PI / 4 }).boite(0.36, 0.04, 0.36, FONTE, { x: xl, y: 3.08, z: zl, trait: false });
-      lumieres.push({ x: xl, y: 3.3, z: zl, halo: 0.4, sol: 0, r: 6.5, c: '#ffd9a0' });
+      if (LAMPES) LAMPES.lampadaireRetro(a, xl, 0, zl); // (le style doux, 2026-12-27 : d'un seul tenant, sa lanterne de verre à six pans)
+      else a.cylindre(0.05, 0.08, 3.1, 8, FONTE, { x: xl, y: 1.55, z: zl }).cylindre(0.13, 0.16, 0.3, 8, FONTE, { x: xl, y: 0.15, z: zl }).boite(0.3, 0.42, 0.3, '#fff0c8', { x: xl, y: 3.3, z: zl, trait: false, sorte: 'lampe' });
+      if (!LAMPES) a.cylindre(0.02, 0.26, 0.2, 4, FONTE, { x: xl, y: 3.62, z: zl, ry: PI / 4 }).boite(0.36, 0.04, 0.36, FONTE, { x: xl, y: 3.08, z: zl, trait: false });
+      lumieres.push({ x: xl, y: LAMPES ? 3.12 : 3.3, z: zl, halo: 0.4, sol: 0, r: 6.5, c: '#ffd9a0' });
       monde.cercle(xl, zl, 0.25);
     }
     for (const [xb, zb, cap] of [[-104, 80, PI / 2], [-78, 78.2, 0], [-46.5, 97.3, PI]]) {
@@ -1774,9 +1780,10 @@ for (const [dx, dz, y, l, h, f] of [[-0.6, 0.6, 0.3, 5.4, 1.9, 0.95], [0.9, -0.6
         monde.mur(xb - 0.9, 55.3, xb + 0.9, 55.3, 0.3);
       }
       for (const [xl, zl] of [[13.9, 46.1], [29, 55.4], [42.4, 46.1]]) {
-        a.cylindre(0.05, 0.08, 3.1, 8, FONTE, { x: xl, y: Y + 1.55, z: zl }).cylindre(0.13, 0.16, 0.3, 8, FONTE, { x: xl, y: Y + 0.15, z: zl }).boite(0.3, 0.42, 0.3, '#fff0c8', { x: xl, y: Y + 3.3, z: zl, trait: false, sorte: 'lampe' });
-        a.cylindre(0.02, 0.26, 0.2, 4, FONTE, { x: xl, y: Y + 3.62, z: zl, ry: PI / 4 }).boite(0.36, 0.04, 0.36, FONTE, { x: xl, y: Y + 3.08, z: zl, trait: false });
-        lumieres.push({ x: xl, y: Y + 3.3, z: zl, halo: 0.4, sol: Y, r: 6.5, c: '#ffd9a0' });
+        if (LAMPES) LAMPES.lampadaireRetro(a, xl, Y, zl);
+        else a.cylindre(0.05, 0.08, 3.1, 8, FONTE, { x: xl, y: Y + 1.55, z: zl }).cylindre(0.13, 0.16, 0.3, 8, FONTE, { x: xl, y: Y + 0.15, z: zl }).boite(0.3, 0.42, 0.3, '#fff0c8', { x: xl, y: Y + 3.3, z: zl, trait: false, sorte: 'lampe' });
+        if (!LAMPES) a.cylindre(0.02, 0.26, 0.2, 4, FONTE, { x: xl, y: Y + 3.62, z: zl, ry: PI / 4 }).boite(0.36, 0.04, 0.36, FONTE, { x: xl, y: Y + 3.08, z: zl, trait: false });
+        lumieres.push({ x: xl, y: Y + (LAMPES ? 3.12 : 3.3), z: zl, halo: 0.4, sol: Y, r: 6.5, c: '#ffd9a0' });
         monde.cercle(xl, zl, 0.25);
       }
     }
@@ -1786,8 +1793,9 @@ for (const [dx, dz, y, l, h, f] of [[-0.6, 0.6, 0.3, 5.4, 1.9, 0.95], [0.9, -0.6
   const MARCHAND = { x: 13.8, z: 53.5, cap: PI / 2 - 0.5 };   // (dos à la barrière : à 14.9, on passait derrière lui, dans sa boîte à tiroirs)
   {
     const xl = 13.7, zl = 55.3, a = morceau(xl, zl);
-    a.baton([xl, YS - 0.3, zl], [xl, YS + 2.3, zl], 0.03, '#a89a5e', 6).chochin(xl, YS + 2.06, zl - 0.04, 1.1);
-    lumieres.push({ x: xl, y: YS + 2.06, z: zl - 0.04, halo: 0.42, sol: YS, r: 3.4 });
+    const F = LAMPES?.perche(a, xl, YS, zl, [0, -1]); // (le style doux, 2026-12-27 : l'ancienne lanterne, six centimètres de large, était traversée par sa perche)
+    if (!F) a.baton([xl, YS - 0.3, zl], [xl, YS + 2.3, zl], 0.03, '#a89a5e', 6).chochin(xl, YS + 2.06, zl - 0.04, 1.1);
+    lumieres.push({ x: xl, y: F ? F[1] : YS + 2.06, z: F ? F[2] : zl - 0.04, halo: 0.42, sol: YS, r: 3.4 });
     monde.cercle(xl, zl, 0.25);
   }
 
@@ -2812,7 +2820,7 @@ function boutique(k, lot, vers, sorte, graine, opt = {}) {
     C(2.36, 0.1, 0.1, BOIS, -lg * 0.2, 2.6, 0.03); C(2.36, 0.1, 0.1, BOIS, -lg * 0.2, 1.3, 0.03);
     for (const [du, c] of [[lg * 0.17, VIFS[graine % 5]], [lg * 0.32, VIFS[(graine + 2) % 5]]]) { C(0.78, 1.1, 0.03, '#f4f1e8', du, 1.9, 0.02, { trait: false }); C(0.66, 0.5, 0.012, c, du, 2.08, 0.04, { trait: false }); }
     // (le style doux : un auvent de tuiles entre les deux niveaux, deux lanternes de papier dessous)
-    if (DOUX) { auvent(k, G, -lg / 2 + 0.12, lg / 2 - 0.12, 3.98, 0.85, 0.32, { tuile: true }); for (const s of [-1, 1]) { const q = G(s * (lg / 2 - 0.75), 3.0, 0.5); a.chochin(q.x, q.y, q.z, 7, '#c8402c'); k.lumieres.push({ x: q.x, y: 3.0, z: q.z, halo: 0.34, sol: 0, r: 3.2, c: '#ffc890' }); } }
+    if (DOUX) { auvent(k, G, -lg / 2 + 0.12, lg / 2 - 0.12, 3.98, 0.85, 0.32, { tuile: true }); for (const s of [-1, 1]) { const q = G(s * (lg / 2 - 0.75), 3.0, 0.5); a.chochin(q.x, q.y, q.z, 7, '#c8402c', { haut: 3.8 }); k.lumieres.push({ x: q.x, y: 3.0, z: q.z, halo: 0.34, sol: 0, r: 3.2, c: '#ffc890' }); } }
     for (const u of [-lg * 0.24, lg * 0.24]) { C(1.9, 1.06, 0.1, style === 2 ? '#8f8a80' : BOIS, u, 5.25, 0.02); C(1.76, 0.92, 0.06, P.shoji, u, 5.25, 0.055, { trait: false }); C(0.04, 0.9, 0.03, P.shojiCadre, u, 5.25, 0.085, { trait: false }); }
   }
 
