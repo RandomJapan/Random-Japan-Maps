@@ -116,14 +116,15 @@ def glisser(page):
     return page.replace('<head>', "<head><script>if (new URLSearchParams(location.search).get('mesure') && new URLSearchParams(location.search).get('mesure') !== 'libre' && new URLSearchParams(location.search).get('mesure') !== 'freins') " + robot + ';\n' + mesure + '</script>', 1)
 MEM, DITS = {}, {}
 def corps(version, chemin):
-    cle = (version, chemin)
-    if cle not in MEM:
-        base = SITES[version].resolve(); f = (base / chemin).resolve()
-        if base not in f.parents or not f.is_file(): return None
+    # (la date du fichier compte : sans elle, l'outil lancé à midi servait encore à 15 h 30 la version de midi ; 2026-12-27)
+    base = SITES[version].resolve(); f = (base / chemin).resolve()
+    if base not in f.parents or not f.is_file(): return None
+    cle = (version, chemin); date = f.stat().st_mtime_ns
+    if cle not in MEM or MEM[cle][3] != date:
         b = f.read_bytes(); texte = f.suffix in ('.js', '.css', '.html', '.json', '.csv', '.svg')
         if chemin == 'balade/index.html': b = glisser(b.decode('utf-8')).encode('utf-8')
-        MEM[cle] = (gzip.compress(b, 6) if texte else b, texte, '"' + hashlib.md5(b).hexdigest() + '"')
-    return MEM[cle]
+        MEM[cle] = (gzip.compress(b, 6) if texte else b, texte, '"' + hashlib.md5(b).hexdigest() + '"', date)
+    return MEM[cle][:3]
 def lire(): return sorted((json.loads(f.read_text(encoding='utf-8')) for f in SORTIE.glob('*.json')), key=lambda q: q['numero']) if SORTIE.is_dir() else []
 def appareil(q):
     u = q['appareil']; return ('iPhone' if 'iPhone' in u else 'iPad' if 'iPad' in u else (re.search(r'Android [\d.]+(; [^);]+)?', u) or [u[:24]])[0])
@@ -168,7 +169,7 @@ class S(BaseHTTPRequestHandler):
             return self.rendre(200, ACCUEIL.replace('LIEUX', ''.join(f'<option>{l}</option>' for l in lieux)).replace('TABLEAU', t).replace('AVEC', json.dumps([v for v in ('avant', 'ici') if v in SITES])).encode('utf-8'), Cache_Control='no-store')
         v, _, reste = c.partition('/'); v = v.split('-')[0]; reste = reste + 'index.html' if reste == '' or reste.endswith('/') else reste; q = corps(v, reste) if v in SITES else None
         if not q: return self.rendre(404)
-        b, gz, tag = q; garder = dict(ETag=tag, Cache_Control='max-age=600', Last_Modified='Tue, 01 Dec 2026 08:00:00 GMT')
+        b, gz, tag = q; garder = dict(ETag=tag, Cache_Control='no-cache' if '-' not in c.partition('/')[0] or c.partition('/')[0].endswith('-essai') else 'max-age=600', Last_Modified='Tue, 01 Dec 2026 08:00:00 GMT')
         if self.headers.get('If-None-Match') == tag: self.send_response(304); [self.send_header(n.replace('_', '-'), x) for n, x in garder.items()]; self.send_header('Content-Length', '0'); return self.end_headers()
         self.rendre(200, b, mimetypes.guess_type(reste)[0] or 'application/octet-stream', **garder, **({'Content_Encoding': 'gzip'} if gz else {}))
     def do_POST(self):
