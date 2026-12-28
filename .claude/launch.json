@@ -55,6 +55,20 @@
       "runtimeArgs": ["-X", "utf8", "outils/balade/serveur.py", "--port", "8142"],
       "port": 8142,
       "autoPort": false
+    },
+    {
+      "name": "balade-v4-temoin",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["-X", "utf8", "../balade-v4-temoin/outils/balade/serveur.py", "--port", "8143"],
+      "port": 8143,
+      "autoPort": false
+    },
+    {
+      "name": "balade-son-memoire",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["-X", "utf8", "../balade-son-memoire/outils/balade/serveur.py", "--port", "8144"],
+      "port": 8144,
+      "autoPort": false
     }
   ]
 }

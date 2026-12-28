@@ -5,7 +5,7 @@ des nouveaux), puis avec les nouveaux ; les mêmes vues de chaque lieu (le dépa
     python -u outils/balade/identique.py dossier [--lieux a,b] [--nuit] [--temoin] [--fichiers site/balade/x.js,site/y.js]
 Ce qui diffère n'est pas forcément le rendu : les mouettes, les passants, le compagnon tirent leur place au hasard. --temoin compare le
 dernier commit à lui-même : les mêmes vues y diffèrent d'autant. Une vue à 0 pixel prouve que rien n'a changé ; les écarts sont dessinés
-dans le dossier. (2026-12-01, le style doux en mode développeur : le style « encre » des visiteurs, inchangé.)"""
+dans le dossier. --port-avant 8143 : la version « avant » est servie sur ce port-là (un site entier, page comprise), au lieu d'être tirée de git. (2026-12-01, le style doux en mode développeur : le style « encre » des visiteurs, inchangé.)"""
 import sys, io, re, subprocess
 from pathlib import Path
 import numpy as np
@@ -20,7 +20,7 @@ def opt(n, d=None):
 def drapeau(n):
     if n in ARGS: ARGS.remove(n); return True
     return False
-NUIT, TEMOIN, PORT = drapeau('--nuit'), drapeau('--temoin'), opt('--port', '8123')
+NUIT, TEMOIN, PORT = drapeau('--nuit'), drapeau('--temoin'), opt('--port', '8123'); PORT_AVANT = opt('--port-avant')
 DEPOT = Path(__file__).resolve().parents[2]
 # (par défaut : tous les .js du site changés depuis le dernier commit)
 import os
@@ -51,9 +51,9 @@ with sync_playwright() as pw:
             ctx = nav.new_context(viewport={'width': 1280, 'height': 720}); ctx.add_init_script(GRAINE); ctx.route('**/three.core.js*', noms_a_part); p = ctx.new_page()
             p.on('pageerror', lambda e: print('ERREUR page :', str(e)[:300]))
             p.on('crash', lambda _, v=version, l=lieu: print(f'PLANTAGE du navigateur : {l}, version « {v} »', flush=True))
-            if version == 'avant' or TEMOIN:
+            if (version == 'avant' or TEMOIN) and not PORT_AVANT:
                 for f, corps in AVANT.items(): ctx.route('**/' + f[len('site/'):] + '*', servir(corps))
-            url = f'http://localhost:{PORT}/balade/?lieu={lieu}&perso=fille&langue=fr&compagnon=kon&demo' + os.environ.get('SUITE', '')  # (SUITE='&style=doux' : la même comparaison dans le style doux)
+            url = f'http://localhost:{PORT_AVANT if version == "avant" and PORT_AVANT else PORT}/balade/?lieu={lieu}&perso=fille&langue=fr&compagnon=kon&demo' + os.environ.get('SUITE', '')  # (SUITE='&style=doux' : la même comparaison dans le style doux)
             p.goto(url); p.evaluate("localStorage.clear(); localStorage.setItem('baladeYakushima', 'oui')"); p.goto(url)
             for essai in range(4):  # (un chargement resté bloqué, deux outils lancés en même temps : on recharge)
                 try: p.wait_for_function('window.__pret === true', timeout=40000); break
