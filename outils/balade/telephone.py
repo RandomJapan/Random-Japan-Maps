@@ -5,6 +5,7 @@ glisse les mesures dans la page au moment de l'envoyer au téléphone. Les résu
   python outils/balade/telephone.py --bilan         le tableau de tout ce qui est revenu
   python outils/balade/telephone.py --csv FICHIER   le même, une ligne par essai, pour un tableur (V4.1 : révision, météo, temps d'ouverture un par un, mémoire, avis)
   [--port 8150] [--ref AUTRE/site]                  la version de comparaison (par défaut la V4, .claude/worktrees/balade-v4-temoin/site, si elle est là)
+  [--site AUTRE/site]                               la version essayée (par défaut celle de ce dossier ; une copie fixe, pendant qu'on y travaille : git worktree add)
   [--ici]                                           ce PC seulement (pour essayer l'outil : le téléphone ne le verrait pas)
 Cinq essais : l'ouverture (première visite puis retour, l'ancienne version puis celle d'ici, tout s'enchaîne), dix minutes de marche automatique (toujours le même chemin, celui de parcours.py),
 ce qui freine (une minute et demie : au même endroit, on ôte tour à tour les ombres, des triangles, des points, l'interface… ; 2026-12-27, un S20 FE à 29,5 images par seconde sans que rien, sur ce PC, ne l'explique),
@@ -20,13 +21,14 @@ ARGS = sys.argv[1:]; opt = lambda n, d=None: ARGS[ARGS.index(n) + 1] if n in ARG
 if '--help' in ARGS or '-h' in ARGS: sys.exit(__doc__)
 ICI = Path(__file__).resolve().parent; RACINE = ICI.parents[1]; SORTIE = ICI / 'essais-telephone'; PORT = int(opt('--port', '8150'))
 AUTRE = Path(opt('--ref')) if opt('--ref') else RACINE.parent / 'balade-v4-temoin' / 'site'
-SITES = {'ici': RACINE / 'site'} | ({'avant': AUTRE} if (AUTRE / 'balade/index.html').is_file() and AUTRE.resolve() != (RACINE / 'site').resolve() else {})
+ICI_SITE = Path(opt('--site')) if opt('--site') else RACINE / 'site'
+SITES = {'ici': ICI_SITE} | ({'avant': AUTRE} if (AUTRE / 'balade/index.html').is_file() and AUTRE.resolve() != ICI_SITE.resolve() else {})
 def git(site, *q): return subprocess.run(['git', '-C', str(site), *q], capture_output=True, text=True).stdout.strip()
 def nom(site):
     """« V4.1 » : d'après la branche (balade-v4.1), sinon le dossier (balade-v4-temoin : « V4 »)."""
     d = git(site, 'branch', '--show-current') or site.resolve().parent.name; m = re.match(r'balade-v([\d.]+)', d); return 'V' + m[1] if m else site.resolve().parent.name
 REVISIONS = {k: git(v, 'rev-parse', '--short', 'HEAD') + ('+' if git(v, 'status', '--porcelain', '--', '.') else '') for k, v in SITES.items()}  # (+ : avec des changements pas encore enregistrés)
-NOMS = {'ici': nom(RACINE / 'site'), 'avant': nom(AUTRE), 'v31': 'V3.1', 'v3': 'V3'}; GENRES = {'ouverture': 'première visite', 'retour': 'retour', 'marche': 'marche seule', 'libre': 'marche libre', 'freins': 'ce qui freine', 'tour': 'tour des lieux'}
+NOMS = {'ici': nom(ICI_SITE), 'avant': nom(AUTRE), 'v31': 'V3.1', 'v3': 'V3'}; GENRES = {'ouverture': 'première visite', 'retour': 'retour', 'marche': 'marche seule', 'libre': 'marche libre', 'freins': 'ce qui freine', 'tour': 'tour des lieux'}
 morceau = lambda fichier, nom: re.search(nom + r' = """(.*?)"""', (ICI / fichier).read_text(encoding='utf-8'), re.S).group(1)
 MESURE = r"""(() => {
   const Q = new URLSearchParams(location.search), genre = Q.get('mesure'); if (!genre) return;
