@@ -2019,7 +2019,8 @@ export function construire(ctx) {
         const r = await jeu.choisir(jeu.tx(jeu.aTampon('saisen') ? 'saisenEncore' : 'saisen'), [jeu.t('oui'), jeu.t('non')]);
         if (r !== 0) return;
         jeu.placer(LANCEUR.x, LANCEUR.z, 0);
-        jeu.cadrer({ de: [LANCEUR.x + 1.45, Y_HAUT + 0.75, LANCEUR.z - 0.7], vers: [TRONC.x, TRONC.y - 0.3, TRONC.z], champ: 58 });
+        // (le style doux, 2026-12-28 : un peu plus haut, la rampe blanche barrait l'image)
+        jeu.cadrer({ de: DX ? [LANCEUR.x + 1.3, Y_HAUT + 1.4, LANCEUR.z - 0.85] : [LANCEUR.x + 1.45, Y_HAUT + 0.75, LANCEUR.z - 0.7], vers: [TRONC.x, TRONC.y - 0.3, TRONC.z], champ: 58 });
         saisen.jouer(true);
         let reste = 3, dedans = false;
         jeu.aide(jeu.tx('saisenAide')(reste));

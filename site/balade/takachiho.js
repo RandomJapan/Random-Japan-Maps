@@ -4318,7 +4318,8 @@ export function construire(ctx) {
         if (jeu.estNuit) { await jeu.dire(jeu.tx('yohaiNuitMiroir')); return; }
         // le mythe rejoué : le miroir à l'arbre sacré, l'éclipse, les coqs, la danse, la porte qui s'écarte, la lumière
         jeu.placer(SAKAKI.x + 0.9, SAKAKI.z + 1.4, vers(SAKAKI.x + 0.9, SAKAKI.z + 1.4, SAKAKI.x, SAKAKI.z));
-        jeu.cadrer({ de: [YOHAI.x + 3.4, 2.6, YOHAI.z + 2.8], vers: [SAKAKI.x, 1.4, SAKAKI.z - 1], champ: 55 });
+        // (le style doux, 2026-12-28 : plus près, le toit d'un panneau et une lanterne bouchaient le coin de l'image)
+        jeu.cadrer({ de: DX ? [YOHAI.x + 2.4, 2.5, YOHAI.z + 2.4] : [YOHAI.x + 3.4, 2.6, YOHAI.z + 2.8], vers: [SAKAKI.x, 1.4, SAKAKI.z - 1], champ: DX ? 58 : 55 });
         await jeu.attendre(500);
         jeu.geste('offrir');
         await jeu.attendre(800);
