@@ -8,7 +8,7 @@ glisse les mesures dans la page au moment de l'envoyer au téléphone. Les résu
   [--site AUTRE/site]                               la version essayée (par défaut celle de ce dossier ; une copie fixe, pendant qu'on y travaille : git worktree add)
   [--ici]                                           ce PC seulement (pour essayer l'outil : le téléphone ne le verrait pas)
 Cinq essais : l'ouverture (première visite puis retour, l'ancienne version puis celle d'ici, tout s'enchaîne), dix minutes de marche automatique (toujours le même chemin, celui de parcours.py),
-ce qui freine (une minute et demie : au même endroit, on ôte tour à tour les ombres, des triangles, des points, l'interface… ; 2026-12-27, un S20 FE à 29,5 images par seconde sans que rien, sur ce PC, ne l'explique),
+ce qui freine (deux minutes et demie : au même endroit, on ôte tour à tour les ombres, des triangles, des points, l'interface… ; 2026-12-27, un S20 FE à 29,5 images par seconde sans que rien, sur ce PC, ne l'explique),
 la marche libre, et le tour des quatre lieux (Tsubosaka, Beppu, Yakushima, Himeji, puis Tsubosaka de nouveau : la mémoire, 2026-12-28).
 Le temps qu'il fait : comme il vient, dix heures par beau temps, ou dix-sept heures sous la pluie. En haut de l'écran : images par seconde, 95e et 99e centiles, part des images de plus de 33,3 ms, pauses de plus de 100 ms, points vraiment dessinés. Une
 tranche de deux secondes sous 29 images par seconde se sent : « lentes », leur part. L'avis (plan V4.1, pour 30 images par seconde) : tenu si 95e ≤ 40 ms, 99e ≤ 50 ms, lentes ≤ 5 %, aucune pause de plus de 100 ms.
@@ -59,24 +59,27 @@ MESURE = r"""(() => {
     const B = balade, R = B.rendu, gl = R.getContext(), e = B.etat, { PALIERS } = await import(new URL('./qualite.js', location.href).href), dormir = (ms) => new Promise((f) => setTimeout(f, ms)), modele = { ...PALIERS[0] };
     for (let i = 0; i < 80 && !document.querySelector('.dialogue').hidden; i++) { touche('keydown', 'Enter'); touche('keyup', 'Enter'); await dormir(150); }
     const H = {}, rendre = R.render, ombres = R.shadowMap.render;
-    R.render = (...a) => { if (!H.dessin) rendre.apply(R, a); }; R.shadowMap.render = (...a) => { if (!H.ombres) ombres.apply(R.shadowMap, a); };
+    // (2026-12-28 : lissage, le nombre d'échantillons par point de l'image, quatre d'ordinaire ; uni : tout d'une couleur, la forme sans la matière ; après : sans les retouches de l'image)
+    let grande = null; const viser = R.setRenderTarget; R.setRenderTarget = function (c, ...q) { if (c && (c.samples > 0 || c === grande)) { grande = c; const n = H.lissage ?? 4; if (c.samples !== n) { c.dispose(); c.samples = n; } } return viser.call(R, c, ...q); };
+    const { MeshBasicMaterial } = await import('https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.module.min.js'), unie = new MeshBasicMaterial({ color: 0x88aa77 });
+    R.render = (...a) => { if (H.dessin || (H.apres && a[0] !== B.scene && R.getRenderTarget())) return; const jeu = a[0] === B.scene; if (jeu && H.uni) B.scene.overrideMaterial = unie; rendre.apply(R, a); if (jeu) B.scene.overrideMaterial = null; }; R.shadowMap.render = (...a) => { if (!H.ombres) ombres.apply(R.shadowMap, a); };
     for (const [nom, k] of [['drawElements', 1], ['drawArrays', 2], ['drawElementsInstanced', 1], ['drawArraysInstanced', 2]]) { const v = gl[nom].bind(gl); gl[nom] = (...a) => { if (H.triangles) return; if (H.moitie && a[k] > 6) a[k] = Math.floor(a[k] / 6) * 3; v(...a); }; }
     const poser = (n, plus = {}) => { Object.assign(PALIERS[0], PALIERS[n], plus); const c = localStorage.getItem('baladeQualite'); B.paliers.choisir('eleve'); if (c == null) localStorage.removeItem('baladeQualite'); else localStorage.setItem('baladeQualite', c); if (!n) Object.assign(PALIERS[0], modele); };
     const autour = [...document.body.children].filter((x) => x !== bande && !x.contains(R.domElement) && !/^(SCRIPT|STYLE)$/.test(x.tagName)), interface_ = (non) => { for (const x of autour) x.style.display = non ? 'none' : ''; };
-    const P = PALIERS.length - 1, ESSAIS = [['tel quel', {}], ['sans rien dessiner', { dessin: 1 }], ['sans les triangles', { triangles: 1 }], ['la moitié des triangles', { moitie: 1 }], ['sans les ombres', { ombres: 1 }], ['la moitié des points', { points: 1 }], ['sans l’interface', { interface: 1 }], ['tel quel, à la fin', {}], ['palier 3', { palier: 3 }], ['palier 1', { palier: 1 }]];
+    const P = PALIERS.length - 1, ESSAIS = [['tel quel', {}], ['sans rien dessiner', { dessin: 1 }], ['sans les triangles', { triangles: 1 }], ['la moitié des triangles', { moitie: 1 }], ['sans les ombres', { ombres: 1 }], ['la moitié des points', { points: 1 }], ['sans l’interface', { interface: 1 }], ['lissage à 2', { lissage: 2 }], ['sans lissage', { lissage: 0 }], ['d’une seule couleur', { uni: 1 }], ['sans les retouches', { apres: 1 }], ['tel quel, à la fin', {}], ['palier 3', { palier: 3 }], ['palier 1', { palier: 1 }], ['palier 1, sans lissage', { palier: 1, lissage: 0 }]];
     pts = (CHEMIN)().pts; const aller = pts.slice(0, Math.ceil(pts.length / 2)), m = B.monde().lieu.monde; J.freins = [];
     glq = gl; extq = gl.getExtension('EXT_disjoint_timer_query_webgl2'); let y = e.y, i0 = 0;
     for (const part of [0.04, 0.5]) {
       const i = Math.min(aller.length - 8, Math.max(2, Math.floor(aller.length * part))), [x, z] = aller[i], [vx, vz] = aller[i + 6]; for (; i0 <= i; i0++) y = m.hauteur(aller[i0][0], aller[i0][1], y + 0.4);
       for (const [nomE, h] of ESSAIS) {
-        poser(h.palier ?? P, h.points ? { pixels: PALIERS[P].pixels * 0.7 } : {}); Object.assign(H, { dessin: 0, triangles: 0, moitie: 0, ombres: 0 }, h); interface_(h.interface);
+        poser(h.palier ?? P, h.points ? { pixels: PALIERS[P].pixels * 0.7 } : {}); Object.assign(H, { dessin: 0, triangles: 0, moitie: 0, ombres: 0, lissage: 4, uni: 0, apres: 0 }, h); interface_(h.interface);
         Object.assign(e, { x, z, y, vx: 0, vz: 0, cap: Math.atan2(vx - x, vz - z) }); B.cam.lacet = e.cap + Math.PI; B.camera.userData.place = false; await dormir(900);
         const n = essai = J.freins.length, L = []; js = 0; let d = performance.now(); const T1 = d + 3200;
         await new Promise((f) => { const u = () => { const t = performance.now(); L.push(t - d); d = t; if (extq) relever(); t < T1 ? requestAnimationFrame(u) : f(); }; requestAnimationFrame(u); });
         L.shift(); if (nomE === 'tel quel') tout.push(...L); J.freins.push({ endroit: part, essai: nomE, ...resumer(L), js: a1(js / L.length), images_: L.length }); bande.textContent = `${n + 1} sur ${ESSAIS.length * 2}\n${nomE} : ${J.freins[n].ips} i/s`;
       }
     }
-    Object.assign(H, { dessin: 0, triangles: 0, moitie: 0, ombres: 0 }); interface_(false); poser(P); await dormir(800); if (extq) relever(); J.freins.forEach((f, n) => { f.carte = cartes[n] ? a1(cartes[n] / f.images_) : null; delete f.images_; });
+    Object.assign(H, { dessin: 0, triangles: 0, moitie: 0, ombres: 0, lissage: 4, uni: 0, apres: 0 }); interface_(false); poser(P); await dormir(800); if (extq) relever(); J.freins.forEach((f, n) => { f.carte = cartes[n] ? a1(cartes[n] / f.images_) : null; delete f.images_; });
     finir();
   };
   const decrire = async () => { try { const g = balade.rendu.getContext(), x = g.getExtension('WEBGL_debug_renderer_info'); J.puce = x ? g.getParameter(x.UNMASKED_RENDERER_WEBGL) : ''; } catch {} try { const b = await navigator.getBattery(); J.batterie = [Math.round(b.level * 100), b.charging]; } catch {}
@@ -150,7 +153,7 @@ ACCUEIL = r"""<!DOCTYPE html><html lang="fr"><meta charset="utf-8"><meta name="v
 <label>Lieu</label><select id="lieu">LIEUX</select><label>Style</label><select id="style"><option value="encre">celui des visiteurs</option><option value="doux">le nouveau, doux (mode développeur)</option></select>
 <label>Qualité</label><select id="qualite"><option value="auto">automatique</option><option value="eco">Économie</option><option value="leger">Léger</option><option value="equilibre">Équilibré</option><option value="eleve">Élevé</option></select>
 <label>Le temps qu’il fait</label><select id="temps"><option value="">comme il vient</option><option value="&heure=10&meteo=clair">10 h, beau temps</option><option value="&heure=17&meteo=pluie">17 h, la pluie</option></select>
-<button data-e="ouverture">1 · Ouverture (3 minutes, tout s’enchaîne)</button><button data-e="marche">2 · Dix minutes de marche automatique</button><button data-e="freins">3 · Chercher ce qui freine (une minute et demie)</button><button data-e="tour">4 · Le tour de quatre lieux (deux minutes, tout s’enchaîne)</button><button class="b" data-e="libre">5 · Marche libre, mesures à l’écran</button><button class="b" data-e="jouer">Jouer, sans mesure</button>
+<button data-e="ouverture">1 · Ouverture (3 minutes, tout s’enchaîne)</button><button data-e="marche">2 · Dix minutes de marche automatique</button><button data-e="freins">3 · Chercher ce qui freine (deux minutes et demie)</button><button data-e="tour">4 · Le tour de quatre lieux (deux minutes, tout s’enchaîne)</button><button class="b" data-e="libre">5 · Marche libre, mesures à l’écran</button><button class="b" data-e="jouer">Jouer, sans mesure</button>
 <h1 style="margin-top:26px">Résultats déjà revenus</h1><div class="t">TABLEAU</div>
 <script>
 const $ = (i) => document.getElementById(i), VERSIONS = AVEC; for (const i of ['lieu', 'style', 'qualite', 'temps']) { const v = localStorage.getItem('essai-' + i); if (v) $(i).value = v; $(i).onchange = () => localStorage.setItem('essai-' + i, $(i).value); }

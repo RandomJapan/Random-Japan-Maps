@@ -2785,7 +2785,7 @@ export function construire(ctx) {
       return MARCHES.some((es) => surLaLigne(es.ligne, cx, cz).d < es.demi + 3) || Math.hypot(cx - GEYSER.x, cz - GEYSER.z - 1) < 4;
     },
     etendue: { x0: -720, x1: 720, z0: -720, z1: 720, pas: 4, fin: { x0: -92, x1: 100, z0: -100, z1: 44, pas: 1 } },
-    eau: { x0: 200, x1: 1400, z0: -1400, z1: 1400, niveau: -30 },
+    eau: { auLoin: true, x0: 200, x1: 1400, z0: -1400, z1: 1400, niveau: -30 },
     vent: { dir: [0.9, 0.3], force: 0.45 }, oiseaux: ['milan'], ambiances: ['insectes'],
     brume: [150, 1500],
     soleil: [0.5, 0.74, 0.46],

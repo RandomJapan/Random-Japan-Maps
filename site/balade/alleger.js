@@ -80,6 +80,36 @@ function piecesDe(I, P, remap, { fermee: dure = 3, ouverte: souple = 8, simple =
   return { piece, bouge, long };
 }
 
+/**
+ * Range des triangles pour la puce : elle garde en mémoire les derniers sommets calculés (une quinzaine), et un sommet partagé par six triangles éloignés dans la liste se calcule
+ * six fois. On tourne autour d'un sommet, puis d'un voisin encore en mémoire. Les mêmes triangles, dans un autre ordre. (Sander, Nehab, Barczak, « Fast Triangle Reordering for
+ * Vertex Locality and Reduced Overdraw », 2007.) I : les triangles ; nb : combien de sommets.
+ */
+export function serrer(I, nb, memoire = 14) {
+  const n = I.length, reste = new Uint32Array(nb), debut = new Uint32Array(nb + 1), quand = new Int32Array(nb), sortie = new Uint32Array(n);
+  for (let i = 0; i < n; i++) reste[I[i]]++;
+  for (let v = 0; v < nb; v++) debut[v + 1] = debut[v] + reste[v];
+  const libre = debut.slice(0, nb), autour = new Uint32Array(n), pris = new Uint8Array(n / 3), pile = new Uint32Array(n);
+  for (let i = 0; i < n; i++) autour[libre[I[i]]++] = (i / 3) | 0;
+  let k = 0, haut = 0, temps = memoire + 1, curseur = 0, f = n ? I[0] : -1;
+  while (f >= 0) {
+    const bas = k;
+    for (let j = debut[f]; j < debut[f + 1]; j++) {
+      const q = autour[j];
+      if (pris[q]) continue;
+      pris[q] = 1;
+      for (let i = q * 3; i < q * 3 + 3; i++) { const v = I[i]; sortie[k++] = v; pile[haut++] = v; reste[v]--; if (temps - quand[v] > memoire) quand[v] = temps++; }
+    }
+    // (le prochain : un voisin qui sera encore en mémoire quand on aura fait le tour de ses triangles, le plus ancien d'abord ; sinon le dernier vu qui en a encore, sinon le premier de la liste)
+    let m = -1;
+    f = -1;
+    for (let i = bas; i < k; i++) { const v = sortie[i]; if (!reste[v]) continue; const age = temps - quand[v], p = age + 2 * reste[v] <= memoire ? age : 0; if (p > m) { m = p; f = v; } }
+    while (f < 0 && haut) { const v = pile[--haut]; if (reste[v]) f = v; }
+    while (f < 0 && curseur < nb) { if (reste[curseur]) f = curseur; else curseur++; }
+  }
+  return sortie;
+}
+
 /** Les versions légères d'un morceau : [[écart, ses triangles (Uint32Array)], …], de la plus fidèle à la plus simple. I : ses triangles ; [de, n] : ceux d'où l'on part. */
 function versions(g, sorte, I, de, n, table) {
   const { ecarts, normale, couleur, matiere, peints, options } = SORTES[sorte], A = g.attributes, P = lecteur(A.position), N = lecteur(A.normal), C = lecteur(A.color), M = lecteur(A.matiere || A.motif), B = lecteur(A.motifN), K = lecteur(A.motifC);
@@ -138,8 +168,10 @@ function versions(g, sorte, I, de, n, table) {
     for (const r of encours) total += r.t.length;
     if (total > garde * GAIN) continue;
     garde = total;
-    const T = new Uint32Array(total); let k = 0;
-    for (const r of encours) for (let i = 0; i < r.t.length; i++) T[k++] = global[r.t[i]];
+    let T = new Uint32Array(total), k = 0;
+    for (const r of encours) { T.set(r.t, k); k += r.t.length; }
+    T = serrer(T, nb);
+    for (let i = 0; i < total; i++) T[i] = global[T[i]];
     sortie.push([e * (SORTES[sorte].vu || 1), T]);
     if (!total) break;
   }

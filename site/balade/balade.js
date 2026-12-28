@@ -453,7 +453,7 @@ async function construire() {
   // (la scène et son groupe ne bougent pas : sinon, leur matrice recalculée à chaque image forçait celles de tous les objets,
   // même du décor immobile)
   scene.matrixAutoUpdate = groupe.matrixAutoUpdate = false;
-  const finale = passeFinale(THREE, style, { zInverse: rendu.capabilities.reversedDepthBuffer, echantillons: params.get('aa') === '0' ? 0 : 4, flou: params.get('flou') !== '0', creux: params.get('creux') === 'voir' ? 'voir' : params.get('creux') !== '0' });
+  const finale = passeFinale(THREE, style, { zInverse: rendu.capabilities.reversedDepthBuffer, echantillons: +(params.get('aa') ?? 4), flou: params.get('flou') !== '0', creux: params.get('creux') === 'voir' ? 'voir' : params.get('creux') !== '0' });
   // Toutes les coquilles sont posées : ce qui suit se dessine sur place. (M se complète après la livraison : la carte du sol, l'herbe, les mouettes)
   R.fermer();
   M = {
@@ -783,6 +783,7 @@ function planEauFin(e, niveau) {
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   g.setIndex(ind);
+  g.userData.cases = [xs.length - 1, zs.length - 1];
   return g;
 }
 
@@ -794,6 +795,42 @@ function sansTerre(g, eleve) {
   let n = 0;
   for (let k = 0; k < I.length; k += 3) if (pres[I[k]] || pres[I[k + 1]] || pres[I[k + 2]]) { J[n++] = I[k]; J[n++] = I[k + 1]; J[n++] = I[k + 2]; }
   g.setIndex(new THREE.BufferAttribute(J.slice(0, n), 1));
+}
+
+/**
+ * (V4.1, le style doux) Une nappe d'eau en moins de triangles : là où la profondeur varie tout droit (un fond plat, une pente régulière), ou passe celle d'où plus rien n'en
+ * dépend (assez), ses cases de 3 m se réunissent en grands éventails, 16, 8 ou 4 cases de côté. Le tour d'un éventail garde tous ses sommets, ceux de ses voisins : pas une
+ * fente. Itsukushima, 113 000 triangles à plat pour une mer dont le fond l'est aussi.
+ */
+function auLarge(g, prof, nx, nz, assez, egales, loin) {
+  const L = nx + 1, J = [];
+  // (la profondeur que donnerait l'éventail, entre son milieu et son bord ; près du bord de l'eau, où l'écume la suit, au demi-centimètre ; au large, à 6 cm : la couleur n'en bouge pas)
+  // (loin : lieu.eau.auLoin, une mer qu'on ne voit qu'à plus de 200 m, la baie de Beppu : au demi-mètre, le bord d'une tache bleue ne s'y déplace que d'un point de l'écran)
+  const droite = (i, j, n) => {
+    const h = n / 2, ci = i + h, cj = j + h, m = prof[cj * L + ci];
+    for (let b = -h; b <= h; b++) for (let a = -h; a <= h; a++) {
+      const r = Math.max(Math.abs(a), Math.abs(b)), vrai = prof[(cj + b) * L + ci + a];
+      if (!r) continue;
+      if (!egales) { if (vrai < assez || m < assez) return false; continue; } // (des cases inégales, planEauFin : seulement passé cette profondeur)
+      const x = (a / r) * h, y = (b / r) * h, x0 = Math.floor(x), y0 = Math.floor(y), k = x - x0 || y - y0;
+      const bord = prof[(cj + y0) * L + ci + x0] * (1 - k) + (k ? prof[(cj + (y > y0 ? y0 + 1 : y0)) * L + ci + (x > x0 ? x0 + 1 : x0)] * k : 0), donne = m + (bord - m) * (r / h);
+      if (Math.abs(Math.min(donne, assez) - Math.min(vrai, assez)) > (vrai < 0.6 ? 0.004 : vrai < (loin ? 1 : 2.5) ? 0.015 : loin ? 0.5 : 0.06)) return false;
+    }
+    return true;
+  };
+  const poser = (i, j, n) => {
+    if (i >= nx || j >= nz) return;
+    if (n === 1) { const a = j * L + i, b = a + L; J.push(a, b, a + 1, b, b + 1, a + 1); return; }
+    if (n > 2 && i + n <= nx && j + n <= nz && droite(i, j, n)) {
+      const m = (j + n / 2) * L + i + n / 2, bas = (j + n) * L + i, haut = j * L + i;
+      for (let q = 0; q < n; q++) J.push(m, haut + q + 1, haut + q, m, haut + q * L, haut + (q + 1) * L, m, bas + q, bas + q + 1, m, haut + n + (q + 1) * L, haut + n + q * L);
+      return;
+    }
+    const d = n / 2;
+    poser(i, j, d); poser(i + d, j, d); poser(i, j + d, d); poser(i + d, j + d, d);
+  };
+  for (let j = 0; j < nz; j += 16) for (let i = 0; i < nx; i += 16) poser(i, j, 16);
+  g.setIndex(J);
 }
 
 /**
@@ -842,7 +879,11 @@ function creerEau(lieu, P, lampes, ciel) {
   for (let i = 0; i < p.count; i++) { const f = niveau - lieu.terrain(p.getX(i), p.getZ(i)); prof[i] = Math.max(0, f); if (eleve && f < -0.3) eleve[i] = 1; }
   g.setAttribute('profondeur', new THREE.BufferAttribute(prof, 1));
   // (le style doux : ni les cases que la terre recouvre, ni celles qui sont hors de l'image ; à Beppu, Gokayama et Yakushima, 114 000 triangles à chaque image ; carreaux.js)
-  if (DOUX) { sansTerre(g, eleve); ranger(g); }
+  if (DOUX) {
+    const [sx, sz] = e.fin ? g.userData.cases : [g.parameters.widthSegments, g.parameters.heightSegments];
+    auLarge(g, prof, sx, sz, Math.max(e.houle ? 4.3 : 3.7, e.fond ?? 1.6), !e.fin, e.auLoin);
+    sansTerre(g, eleve); ranger(g);
+  }
   const mat = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, fog: true,
     // (lieu.eau.clair, profond : les couleurs d'une eau à elle, l'émeraude des gorges de Takachiho ; sensLignes : 1, les lignes
@@ -1864,16 +1905,15 @@ function creerRais(lieu) {
  * légères, en bouffées plus nombreuses et plus grandes, qui se fondent en panache au lieu de faire un chapelet de boules) }].
  */
 function creerVapeurs(lieu) {
-  const pos = [], prm = [], opa = [];
+  const pos = [], prm = [], opa = [], bouffees = [];
   for (const s of lieu.vapeurs || []) {
     const y = s.y ?? lieu.monde.hauteur(s.x, s.z);
     const n = s.n || 12;
-    for (let i = 0; i < n; i++) {
-      pos.push(s.x, y, s.z);
-      prm.push(i / n + 0.37 * Math.sin(i * 12.9898 + s.x * 3.1), s.haut || 3, s.large || 0.6, s.taille || 1);
-      opa.push(s.opacite ?? 1);
-    }
+    for (let i = 0; i < n; i++) bouffees.push([(i * 0.618034) % 1, s.x, y, s.z, i / n + 0.37 * Math.sin(i * 12.9898 + s.x * 3.1), s.haut || 3, s.large || 0.6, s.taille || 1, s.opacite ?? 1]);
   }
+  // (le style doux : rangées de sorte que n'importe quel début de la liste en garde autant à chaque source et à chaque hauteur ; densite, V4.1)
+  if (DOUX) bouffees.sort((a, b) => a[0] - b[0]);
+  for (const [, x, y, z, a, haut, large, taille, o] of bouffees) { pos.push(x, y, z); prm.push(a, haut, large, taille); opa.push(o); }
   if (!pos.length) return null;
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
@@ -1881,12 +1921,12 @@ function creerVapeurs(lieu) {
   g.setAttribute('opa', new THREE.Float32BufferAttribute(opa, 1));
   const mat = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false,
-    uniforms: { temps: { value: 0 }, hauteurEcran: { value: 300 }, couleur: { value: new THREE.Color('#ffffff') }, ombre: { value: new THREE.Color('#cbd5dc') }, nuit: { value: 0 }, souffle: { value: new THREE.Vector2(0.7, 0) } },
+    uniforms: { temps: { value: 0 }, hauteurEcran: { value: 300 }, ...(DOUX ? { corps: { value: 1 } } : {}), couleur: { value: new THREE.Color('#ffffff') }, ombre: { value: new THREE.Color('#cbd5dc') }, nuit: { value: 0 }, souffle: { value: new THREE.Vector2(0.7, 0) } },
     vertexShader: `
       attribute vec4 prm;
       attribute float opa;
       uniform vec2 souffle; // (où le vent la pousse ; le temps vivant la fait tourner avec lui)
-      uniform float temps, hauteurEcran;
+      uniform float temps, hauteurEcran;${DOUX ? '\n      uniform float corps;' : ''}
       varying float vAlpha;
       void main() {
         float age = fract(temps * 0.2 + prm.x);
@@ -1895,7 +1935,9 @@ function creerVapeurs(lieu) {
         vec4 mv = viewMatrix * vec4(p, 1.0);
         gl_Position = projectionMatrix * mv;
         gl_PointSize = min(prm.w * mix(0.3, 1.4, sqrt(age)) * projectionMatrix[1][1] * hauteurEcran * 0.5 / max(-mv.z, 0.1), hauteurEcran * 0.3);
-        vAlpha = smoothstep(0.0, 0.12, age) * (1.0 - smoothstep(0.45, 1.0, age)) * 0.85 * smoothstep(2.0, 4.5, -mv.z) * opa;
+        vAlpha = smoothstep(0.0, 0.12, age) * (1.0 - smoothstep(0.45, 1.0, age)) * 0.85 * smoothstep(2.0, 4.5, -mv.z) * opa${DOUX ? ' * corps' : ''};
+        // (une bouffée qui ne se voit pas : contre l'œil, elle repeignait un tiers de l'écran pour rien ; V4.1)
+        if (vAlpha <= ${DOUX ? '0.004' : '0.0'}) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
       }`,
     fragmentShader: `
       uniform vec3 couleur, ombre;
@@ -1913,6 +1955,8 @@ function creerVapeurs(lieu) {
   });
   const points = new THREE.Points(g, mat);
   points.frustumCulled = false;
+  /** (le style doux) La part des bouffées qu'on dessine (qualite.js) : moins nombreuses, un peu plus épaisses, le panache reste le même. */
+  points.densite = (k) => { g.setDrawRange(0, Math.ceil(opa.length * k)); mat.uniforms.corps.value = k ** -0.7; };
   return points;
 }
 
@@ -4655,6 +4699,7 @@ function appliquerQualite(q) {
   M.ombresAlternees = q.alterne;
   M.touffes.densite(q.herbe);
   M.chutes.densite(q.particules);
+  M.vapeurs?.densite(0.4 + 0.6 * q.particules);
   M.vie?.densite(q.particules);
   M.sansReflet = !q.reflet;
   [DETAIL_DECOR[0], DETAIL_DECOR[1]] = q.detail;
