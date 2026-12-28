@@ -1,34 +1,26 @@
-"""Les pauses du temps vivant (2026-12-23) : en temps réel, processeur ralenti, on demande un changement (la pluie, la bourrasque, le soir, la rencontre) et on relève les images longues qui suivent, avec
-les fonctions qui les occupent.
-  python -X utf8 -u outils/balade/pauses.py nagoro --port 8127 [--cas pluie,eclaircie,vent,soir,rencontre] [--cpu 4]"""
-import json
-from commun import Balade, opt, sync_playwright, ARGS, PORT
-LIEU, CPU = ARGS[0], float(opt('--cpu', '4'))
-CAS = {'rien': ("0", 5), 'neige': ("balade.vie.forcer({ meteo: 'neige', net: false })", 24), 'pluie': ("balade.vie.forcer({ meteo: 'averse', net: false })", 24), 'eclaircie': ("balade.vie.forcer({ meteo: 'clair', net: false })", 8), 'vent': ("balade.vie.forcer({ vent: 1 })", 5), 'soir': ("balade.vie.T.allerA(19.5, 5)", 8), 'rencontre': ("balade.vie.forcer({ heure: 18, apres: 20, rencontre: true })", 8)}
+# -*- coding: utf-8 -*-
+"""D'où viennent les pauses des premières secondes ? La balade s'ouvre comme sur un téléphone (processeur ralenti --cpu fois), le voyageur avance tout droit, et chaque image de plus de
+--seuil ms est expliquée : quel script l'a prise, et combien. (V4.1, 2026-12-28 ; « long-animation-frame » du navigateur)
+    python -X utf8 -u outils/balade/pauses.py lieu [--cpu 4] [--seuil 50] [--duree 12] [--plus "&lots=1"] [--retour] [--port 8123]
+--retour : la visite suivante, le décor relu. Les ouvriers, eux, ne sont pas ralentis : jalons.py pour les durées."""
+import sys
+from playwright.sync_api import sync_playwright
+sys.stdout.reconfigure(encoding='utf-8'); ARGS = sys.argv[1:]; opt = lambda n, d=None: ARGS[ARGS.index(n) + 1] if n in ARGS else d
+if not ARGS: sys.exit(__doc__)
+GUET = """(() => { window.__longues = []; new PerformanceObserver((l) => { for (const e of l.getEntries()) __longues.push({ t: e.startTime, d: e.duration, rendu: e.renderStart ? e.startTime + e.duration - e.renderStart : 0,
+  scripts: e.scripts.map((s) => [s.invoker || s.invokerType, s.sourceFunctionName || '', (s.sourceURL || '').split('/').pop().split('?')[0] + ':' + s.sourceCharPosition, Math.round(s.duration), Math.round(s.forcedStyleAndLayoutDuration)]) }); }).observe({ type: 'long-animation-frame', buffered: true }); })()"""
 with sync_playwright() as pw:
-    b = Balade(pw, lieu=LIEU); p = b.p
-    p.goto(f"http://localhost:{PORT}/balade/?lieu={LIEU}&perso=fille&langue=fr&compagnon=kon&qualite=equilibre&heure=15&meteo=clair&graine=7&rencontre=non")
-    p.wait_for_function('!!window.balade?.vie', timeout=60000); p.wait_for_timeout(2500)
-    cdp = p.context.new_cdp_session(p); p.mouse.click(400, 300); p.keyboard.press('Escape'); p.wait_for_timeout(300)
-    p.evaluate("() => { if (balade.etat.mode !== 'jeu') balade.etat.mode = 'jeu'; window.__t = []; let d = performance.now(); const b = (n) => { __t.push([n, n - d]); d = n; requestAnimationFrame(b); }; requestAnimationFrame(b); }")
-    cdp.send('Emulation.setCPUThrottlingRate', {'rate': CPU}); cdp.send('Profiler.enable'); cdp.send('Profiler.setSamplingInterval', {'interval': 500}); p.wait_for_timeout(1500)
-    for cas in opt('--cas', 'pluie,eclaircie,vent,soir,rencontre').split(','):
-        js, t = CAS[cas]
-        if cas == 'rencontre': p.evaluate("() => { const e = balade.etat; e.x = -10; e.z = 6; e.cap = -1.57; e.y = balade.monde().lieu.monde.hauteur(-10, 6, 1); balade.cam.lacet = 1.57; }"); p.wait_for_timeout(1200)
-        cdp.send('Profiler.start'); p.evaluate("__t.length = 0"); p.evaluate(js); p.wait_for_timeout(int(t * 1000)); P = cdp.send('Profiler.stop')['profile']
-        im = p.evaluate("__t"); lents = sorted((round(d), round(n - im[0][0])) for n, d in im if d > 60)[::-1][:8]
-        print('==', cas, '|', len(im), 'images | plus de 100 ms :', sum(d > 100 for _, d in im), '| les plus longues (durée, à quel moment, ms) :', lents, '| mode', p.evaluate('balade.etat.mode'))
-        # (les fonctions, seulement pendant les images longues : le profil et la page partagent la même horloge, à un décalage près : le début)
-        N = {n['id']: n for n in P['nodes']}; pere = {c: n['id'] for n in P['nodes'] for c in n.get('children', [])}; h, pile = P['startTime'], {}
-        inst = []
-        for s, dt in zip(P['samples'], P['timeDeltas']): h += dt; inst.append(((h - P['startTime']) / 1000, s, dt / 1000))
-        for d, fin in lents[:4]:
-            if d < 80: continue
-            C = {}
-            for t0, s, dt in inst:
-                if fin - d - 60 <= t0 <= fin + 60:
-                    noms, k = [], s
-                    while k in N and len(noms) < 5: f = N[k]['callFrame']; noms.append(f"{f['functionName'] or '·'}:{f['url'].split('/')[-1].split('?')[0]}:{f['lineNumber'] + 1}"); k = pere.get(k)
-                    if not noms[0].startswith('(idle'): C[' < '.join(noms)] = C.get(' < '.join(noms), 0) + dt
-            print('  ', d, 'ms :'); [print(f'      {v:6.1f}', q[:230]) for q, v in sorted(C.items(), key=lambda e: -e[1])[:5]]
-    print('erreurs :', b.erreurs or 'aucune'); b.nav.close()
+    nav = pw.chromium.launch(channel='msedge', headless=True, args=['--enable-gpu', '--use-angle=d3d11', '--ignore-gpu-blocklist'])
+    ctx = nav.new_context(viewport={'width': 390, 'height': 844}, device_scale_factor=2, is_mobile=True, has_touch=True)
+    ctx.add_init_script("localStorage.setItem('modeDev', 'oui'); localStorage.setItem('baladeYakushima', 'oui'); localStorage.setItem('baladeVue', '1')"); ctx.add_init_script(GUET)
+    for tour in range(2 if '--retour' in ARGS else 1):
+        p = ctx.new_page(); p.on('pageerror', lambda e: print('ERREUR page :', e)); c = ctx.new_cdp_session(p); c.send('Emulation.setCPUThrottlingRate', {'rate': float(opt('--cpu', '4'))})
+        p.goto(f"http://localhost:{opt('--port', '8123')}/balade/?lieu={ARGS[0]}&perso=fille&langue=fr&compagnon=kon&garde=oui{opt('--plus', '')}"); p.wait_for_function('window.__pret === true', timeout=120000)
+        t0 = p.evaluate("""() => { performance.mark('pret'); balade.etat.mode = 'jeu'; dispatchEvent(new KeyboardEvent('keydown', { code: 'ArrowUp', key: 'ArrowUp' })); balade.monde().complet?.then(() => { window.__complet = performance.now(); }); return performance.now(); }""")
+        p.wait_for_timeout(int(float(opt('--duree', '12')) * 1000)); L = p.evaluate('__longues'); fin = p.evaluate('window.__complet ?? null')
+        if tour or '--retour' not in ARGS:
+            print(f"{ARGS[0]} : jeu prêt à {t0 / 1000:.1f} s" + (f", complet {(fin - t0) / 1000:.1f} s après" if fin else ''))
+            for q in L:
+                if q['t'] > t0 and q['d'] >= float(opt('--seuil', '50')): print(f"  +{(q['t'] - t0) / 1000:5.2f} s  {q['d']:4.0f} ms :", ' | '.join(f'{a} {b} {f} {d} ms' for a, b, f, d, _ in sorted(q['scripts'], key=lambda s: -s[3])[:4]))
+        p.close()
+    nav.close()

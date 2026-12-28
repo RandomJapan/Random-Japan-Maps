@@ -4,8 +4,8 @@
 //  l'écran, étroit sur un téléphone debout. Ici, chacun devient plusieurs maillages qui se partagent les mêmes sommets, chacun avec ses triangles et sa boule :
 //  three.js ne dessine que ceux qui se voient. Les mêmes triangles aux mêmes places : l'image ne change pas.
 //  L'ouvrier du chantier range les triangles (ranger : une demi-seconde sur un téléphone, s'il fallait le faire sur la page), et la page en fait des maillages (enCarreaux).
+//  (sans three.js en tête : les ouvriers n'en lisent que le cœur ; l'importer ici leur en faisait lire un second, de 1,8 Mo, à chacun)
 // ================================================================
-import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.module.min.js';
 
 /** Au plus combien de triangles par carreau (au niveau de loin) ; un morceau qui en a moins d'une fois et demie reste entier. (3 500 : 10 % de triangles de moins, 40 à 70 appels de plus) */
 const PAR_CARREAU = 7000;
@@ -40,7 +40,7 @@ export function ranger(geo, max = PAR_CARREAU) {
   if (feuilles.length < 2) return;
   const J = new I.constructor(I.length);
   for (let i = 0, k = 0; i < nb; i++, k += 3) { const s = ordre[i] * 3; J[k] = I[s]; J[k + 1] = I[s + 1]; J[k + 2] = I[s + 2]; }
-  geo.setIndex(new THREE.BufferAttribute(J, 1));
+  geo.setIndex(new geo.index.constructor(J, 1));
   geo.userData.carreaux = feuilles.map(([d, f]) => {
     let x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity, r = 0;
     for (let k = d * 3; k < f * 3; k++) { const s = J[k] * 3, x = P[s], y = P[s + 1], z = P[s + 2]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; if (z < z0) z0 = z; if (z > z1) z1 = z; }
@@ -64,7 +64,7 @@ export function tranches(geo, niveau, nb) {
 }
 
 /** Un maillage immobile, remplacé dans son groupe par ses carreaux ; rend ceux-ci, ou [lui-même] s'il est resté entier. */
-export function enCarreaux(m) {
+export function enCarreaux(THREE, m) {
   const geo = m.geometry, { carreaux } = geo.userData, groupe = m.parent;
   if (!carreaux) return [m];
   const I = geo.index.array, morceaux = carreaux.map((c) => {

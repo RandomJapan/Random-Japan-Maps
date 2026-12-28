@@ -3,23 +3,30 @@
 glisse les mesures dans la page au moment de l'envoyer au téléphone. Les résultats reviennent tout seuls sur le PC (outils/balade/essais-telephone/, hors de git).
   python outils/balade/telephone.py                 donne l'adresse à ouvrir sur le téléphone ; Ctrl + C pour arrêter
   python outils/balade/telephone.py --bilan         le tableau de tout ce qui est revenu
-  [--port 8150] [--ref AUTRE/site]                  la version de comparaison (par défaut la V3.1, .claude/worktrees/balade-v3.1/site, si elle est là)
+  python outils/balade/telephone.py --csv FICHIER   le même, une ligne par essai, pour un tableur (V4.1 : révision, météo, temps d'ouverture un par un, mémoire, avis)
+  [--port 8150] [--ref AUTRE/site]                  la version de comparaison (par défaut la V4, .claude/worktrees/balade-v4-temoin/site, si elle est là)
   [--ici]                                           ce PC seulement (pour essayer l'outil : le téléphone ne le verrait pas)
-Quatre essais : l'ouverture (première visite puis retour, l'ancienne version puis celle d'ici, tout s'enchaîne), dix minutes de marche automatique (toujours le même chemin, celui de parcours.py),
+Cinq essais : l'ouverture (première visite puis retour, l'ancienne version puis celle d'ici, tout s'enchaîne), dix minutes de marche automatique (toujours le même chemin, celui de parcours.py),
 ce qui freine (une minute et demie : au même endroit, on ôte tour à tour les ombres, des triangles, des points, l'interface… ; 2026-12-27, un S20 FE à 29,5 images par seconde sans que rien, sur ce PC, ne l'explique),
-la marche libre. En haut de l'écran : images par seconde, 95e et 99e centiles, part des images de plus de 33,3 ms, pauses de plus de 100 ms, points vraiment dessinés.
+la marche libre, et le tour des quatre lieux (Tsubosaka, Beppu, Yakushima, Himeji, puis Tsubosaka de nouveau : la mémoire, 2026-12-28).
+Le temps qu'il fait : comme il vient, dix heures par beau temps, ou dix-sept heures sous la pluie. En haut de l'écran : images par seconde, 95e et 99e centiles, part des images de plus de 33,3 ms, pauses de plus de 100 ms, points vraiment dessinés. Une
+tranche de deux secondes sous 29 images par seconde se sent : « lentes », leur part. L'avis (plan V4.1, pour 30 images par seconde) : tenu si 95e ≤ 40 ms, 99e ≤ 50 ms, lentes ≤ 5 %, aucune pause de plus de 100 ms.
 « Première visite » : des adresses neuves et le décor gardé effacé ; seul three.js (pris sur un autre site) peut rester en mémoire d'une fois sur l'autre."""
-import gzip, hashlib, json, mimetypes, re, socket, sys, threading, time
+import csv, gzip, hashlib, json, mimetypes, re, socket, subprocess, sys, threading, time
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from pathlib import Path
 sys.stdout.reconfigure(encoding='utf-8'); mimetypes.add_type('text/javascript', '.js')
 ARGS = sys.argv[1:]; opt = lambda n, d=None: ARGS[ARGS.index(n) + 1] if n in ARGS else d
 if '--help' in ARGS or '-h' in ARGS: sys.exit(__doc__)
 ICI = Path(__file__).resolve().parent; RACINE = ICI.parents[1]; SORTIE = ICI / 'essais-telephone'; PORT = int(opt('--port', '8150'))
-AUTRE = Path(opt('--ref')) if opt('--ref') else RACINE.parent / 'balade-v3.1' / 'site'
+AUTRE = Path(opt('--ref')) if opt('--ref') else RACINE.parent / 'balade-v4-temoin' / 'site'
 SITES = {'ici': RACINE / 'site'} | ({'avant': AUTRE} if (AUTRE / 'balade/index.html').is_file() and AUTRE.resolve() != (RACINE / 'site').resolve() else {})
-nom = lambda site: (site.resolve().parent.name.split('balade-')[1].upper() if 'balade-' in site.resolve().parent.name else site.resolve().parent.name)  # (le dossier balade-v4 : « V4 »)
-NOMS = {'ici': nom(RACINE / 'site'), 'avant': nom(AUTRE), 'v31': 'V3.1', 'v3': 'V3'}; GENRES = {'ouverture': 'première visite', 'retour': 'retour', 'marche': 'marche seule', 'libre': 'marche libre', 'freins': 'ce qui freine'}
+def git(site, *q): return subprocess.run(['git', '-C', str(site), *q], capture_output=True, text=True).stdout.strip()
+def nom(site):
+    """« V4.1 » : d'après la branche (balade-v4.1), sinon le dossier (balade-v4-temoin : « V4 »)."""
+    d = git(site, 'branch', '--show-current') or site.resolve().parent.name; m = re.match(r'balade-v([\d.]+)', d); return 'V' + m[1] if m else site.resolve().parent.name
+REVISIONS = {k: git(v, 'rev-parse', '--short', 'HEAD') + ('+' if git(v, 'status', '--porcelain', '--', '.') else '') for k, v in SITES.items()}  # (+ : avec des changements pas encore enregistrés)
+NOMS = {'ici': nom(RACINE / 'site'), 'avant': nom(AUTRE), 'v31': 'V3.1', 'v3': 'V3'}; GENRES = {'ouverture': 'première visite', 'retour': 'retour', 'marche': 'marche seule', 'libre': 'marche libre', 'freins': 'ce qui freine', 'tour': 'tour des lieux'}
 morceau = lambda fichier, nom: re.search(nom + r' = """(.*?)"""', (ICI / fichier).read_text(encoding='utf-8'), re.S).group(1)
 MESURE = r"""(() => {
   const Q = new URLSearchParams(location.search), genre = Q.get('mesure'); if (!genre) return;
@@ -28,14 +35,14 @@ MESURE = r"""(() => {
   try { const canal = new BroadcastChannel('balade-3d'); canal.onmessage = () => {}; canal.postMessage('essai'); window.canalEssai = canal; } catch {}
   if (genre === 'ouverture') try { localStorage.removeItem('baladeAuto'); localStorage.removeItem('baladePalier'); } catch {}
   const version = location.pathname.split('/')[1].split('-')[0], minutes = +Q.get('minutes') || 10, numero = Date.now();
-  const J = { numero, version, genre, lieu: Q.get('lieu'), style: Q.get('style'), qualite: Q.get('qualite') || 'auto', ecran: [screen.width, screen.height, devicePixelRatio], coeurs: navigator.hardwareConcurrency, appareil: navigator.userAgent, pret: null, marche: null, tranches: [], cachee: 0, erreurs: [], fini: false, chaleur: null };
+  const J = { numero, version, genre, lieu: Q.get('lieu'), style: Q.get('style'), qualite: Q.get('qualite') || 'auto', ecran: [screen.width, screen.height, devicePixelRatio], coeurs: navigator.hardwareConcurrency, appareil: navigator.userAgent, pret: null, marche: null, tranches: [], cachee: 0, erreurs: [], fini: false, chaleur: null, temps: Q.get('meteo') ? Q.get('heure') + ' h ' + Q.get('meteo') : null, etape: +Q.get('etape') || null, complet: null, octets: null, memoire: null };
   const envoyer = () => { const t = JSON.stringify(J); if (!navigator.sendBeacon?.('/mesures', t)) fetch('/mesures', { method: 'POST', body: t, keepalive: true }).catch(() => {}); };
   addEventListener('error', (e) => J.erreurs.push(String(e.message).slice(0, 200))); addEventListener('unhandledrejection', (e) => J.erreurs.push(String(e.reason).slice(0, 200)));
   document.addEventListener('visibilitychange', () => { if (document.hidden) { J.cachee++; envoyer(); } });
   const bande = document.createElement('div'); bande.style.cssText = 'position:fixed;z-index:99999;left:50%;top:env(safe-area-inset-top,0);transform:translateX(-50%);padding:3px 8px;border-radius:0 0 8px 8px;background:#000b;color:#fff;font:11px/1.35 ui-monospace,Menlo,Consolas,monospace;pointer-events:none;white-space:pre;text-align:center';
   addEventListener('DOMContentLoaded', () => document.body.append(bande));
   const c = (L, q) => L[Math.min(L.length - 1, Math.floor(L.length * q))], a1 = (v) => Math.round(v * 10) / 10;
-  const resumer = (T) => { const L = [...T].sort((a, b) => a - b), s = L.reduce((a, b) => a + b, 0); return { images: L.length, ips: a1((L.length * 1000) / s), mediane: a1(c(L, 0.5)), p95: a1(c(L, 0.95)), p99: a1(c(L, 0.99)), plus33: a1((100 * L.filter((x) => x > 33.4).length) / L.length), plus50: a1((100 * L.filter((x) => x > 50).length) / L.length), pauses: L.filter((x) => x > 100).length, pire: a1(L.at(-1)), points: toile() }; };
+  const resumer = (T) => { const L = [...T].sort((a, b) => a - b), s = L.reduce((a, b) => a + b, 0); let n = 0, d = 0, f = 0, lentes = 0; for (const x of T) { n++; d += x; if (d >= 2000) { f++; if ((n * 1000) / d < 29) lentes++; n = d = 0; } } return { images: L.length, ips: a1((L.length * 1000) / s), mediane: a1(c(L, 0.5)), p95: a1(c(L, 0.95)), p99: a1(c(L, 0.99)), plus33: a1((100 * L.filter((x) => x > 33.4).length) / L.length), plus50: a1((100 * L.filter((x) => x > 50).length) / L.length), pauses50: L.filter((x) => x > 50).length, pauses: L.filter((x) => x > 100).length, lentes: f ? a1((100 * lentes) / f) : null, pire: a1(L.at(-1)), points: toile() }; };
   const toile = () => { const e = window.balade?.rendu.domElement; return e ? e.width + '×' + e.height : ''; };
   const palier = () => { try { return window.balade?.paliers?.palier ?? localStorage.getItem('baladeAuto') ?? localStorage.getItem('baladePalier'); } catch { return null; } };
   const mots = (r) => `${r.ips} i/s   95e ${r.p95}   99e ${r.p99} ms\n>33 ms : ${r.plus33} %   pauses : ${r.pauses}   ${r.points}`;
@@ -70,10 +77,12 @@ MESURE = r"""(() => {
     Object.assign(H, { dessin: 0, triangles: 0, moitie: 0, ombres: 0 }); interface_(false); poser(P); await dormir(800); if (extq) relever(); J.freins.forEach((f, n) => { f.carte = cartes[n] ? a1(cartes[n] / f.images_) : null; delete f.images_; });
     finir();
   };
-  const decrire = async () => { try { const g = balade.rendu.getContext(), x = g.getExtension('WEBGL_debug_renderer_info'); J.puce = x ? g.getParameter(x.UNMASKED_RENDERER_WEBGL) : ''; } catch {} try { const b = await navigator.getBattery(); J.batterie = [Math.round(b.level * 100), b.charging]; } catch {} };
+  const decrire = async () => { try { const g = balade.rendu.getContext(), x = g.getExtension('WEBGL_debug_renderer_info'); J.puce = x ? g.getParameter(x.UNMASKED_RENDERER_WEBGL) : ''; } catch {} try { const b = await navigator.getBattery(); J.batterie = [Math.round(b.level * 100), b.charging]; } catch {}
+    J.octets = Math.round(performance.getEntriesByType('resource').reduce((s, e) => s + (e.transferSize || 0), 0) / 1024); balade.monde().complet?.then(() => { J.complet = Math.round(performance.now()); }); };
+  const memoire = () => { const m = performance.memory; J.memoire = m ? Math.round(m.usedJSHeapSize / 1048576) : null; };
   let avant = 0, debut = 0, T = [], tout = [], derniers = [], T0 = 0, vu = 0;
   const finir = () => {
-    J.fini = true; J.total = resumer(tout); envoyer(); arreter();
+    J.fini = true; J.total = resumer(tout); memoire(); envoyer(); arreter();
     const f = document.createElement('div'); f.style.cssText = 'position:fixed;z-index:99999;inset:0;background:#000d;color:#fff;font:17px/1.5 system-ui;display:grid;place-content:center;text-align:center;gap:12px;padding:20px';
     f.innerHTML = '<b>C’est fini, merci.</b><div style="white-space:pre;font:12px/1.5 ui-monospace,monospace"></div><div>Au dos, le téléphone est…</div>'; f.children[1].textContent = mots(J.total);
     for (const q of ['froid', 'tiède', 'chaud', 'brûlant']) { const b = document.createElement('button'); b.textContent = q; b.style.cssText = 'font:inherit;padding:12px 28px;border:0;border-radius:10px;background:#fff;color:#111'; b.onclick = () => { J.chaleur = q; envoyer(); setTimeout(suivant, 400); }; f.append(b); }
@@ -99,7 +108,7 @@ MESURE = r"""(() => {
     const R = window.__robot;
     if (genre !== 'libre') { if (!R?.marche) { bande.textContent = J.pret ? 'ouvert en ' + (J.pret / 1000).toFixed(1) + ' s' : 'ouverture… ' + (performance.now() / 1000).toFixed(0) + ' s'; return; } J.marche ??= Math.round(R.marche); }
     else if (!J.pret) return;
-    if (genre === 'ouverture' || genre === 'retour') { if (!R.fini) return; J.dix = resumer(R.ecarts.slice(1)); J.dix.palier = palier(); J.fini = true; envoyer(); setTimeout(suivant, 900); return; }
+    if (genre === 'ouverture' || genre === 'retour' || genre === 'tour') { if (!R.fini) return; J.dix = resumer(R.ecarts.slice(1)); J.dix.palier = palier(); memoire(); J.fini = true; envoyer(); setTimeout(suivant, 900); return; }
     if (!T0) { if (genre === 'marche') { if (!R.fini) return; if (!pts) { touche('keyup', 'ArrowUp'); pts = (CHEMIN)().pts; return; } } T0 = debut = avant = t; return; }
     const dt = t - avant; avant = t;
     if (document.hidden || dt > 3000) { debut += dt; T0 += dt; return; } // (l'écran éteint, une autre appli : cette attente ne compte pas)
@@ -131,26 +140,27 @@ def appareil(q):
 def ligne(q):
     s = lambda v: '–' if v is None else f'{v / 1000:.1f} s'; r = q.get('total') or (q['tranches'][-1] if q['tranches'] else q.get('dix')); T = q['tranches']
     etat = 'fini' if q['fini'] else f"interrompu après {len(T)} min"; evolution = f"{T[0]['ips']} → {T[-1]['ips']}" if len(T) > 1 else '–'
-    return [time.strftime('%d/%m %H:%M', time.localtime(q['numero'] / 1000)), appareil(q), q.get('site') or NOMS.get(q['version'], q['version']), q['lieu'], 'visiteurs' if q['style'] == 'encre' else 'doux', q['qualite'], GENRES.get(q['genre'], q['genre']), etat, s(q['pret']), s(q['marche'])] + ([str(r[k]) for k in ('ips', 'p95', 'p99', 'plus33', 'pauses', 'points')] if r else ['–'] * 6) + [evolution, q['chaleur'] or '–', str(len(q['erreurs']))]
-TITRES = ['Quand', 'Appareil', 'Version', 'Lieu', 'Style', 'Qualité', 'Essai', 'État', 'Ouvert', '1er pas', 'Images/s', '95e (ms)', '99e (ms)', '> 33,3 ms (%)', 'Pauses > 100 ms', 'Points dessinés', 'Images/s, 1re → dernière minute', 'Au dos', 'Erreurs']
+    return [time.strftime('%d/%m %H:%M', time.localtime(q['numero'] / 1000)), appareil(q), q.get('site') or NOMS.get(q['version'], q['version']), q['lieu'], 'visiteurs' if q['style'] == 'encre' else 'doux', q['qualite'], GENRES.get(q['genre'], q['genre']) + (f" {q['etape']}" if q.get('etape') else '') + (f", {q['temps']}" if q.get('temps') else ''), etat, s(q['pret']), s(q['marche']), s(q.get('complet'))] + ([str(r[k]) for k in ('ips', 'p95', 'p99', 'plus33')] + [str(r.get('lentes', '–')), str(r['pauses']), r['points']] if r else ['–'] * 7) + [evolution, q['chaleur'] or '–', str(len(q['erreurs']))]
+TITRES = ['Quand', 'Appareil', 'Version', 'Lieu', 'Style', 'Qualité', 'Essai', 'État', 'Ouvert', '1er pas', 'Complet', 'Images/s', '95e (ms)', '99e (ms)', '> 33,3 ms (%)', 'Lentes (%)', 'Pauses > 100 ms', 'Points dessinés', 'Images/s, 1re → dernière minute', 'Au dos', 'Erreurs']
 ACCUEIL = r"""<!DOCTYPE html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Essai de la balade</title>
 <style>body{font:17px/1.45 system-ui;margin:0;padding:18px;color:#1d2a36;background:#f5f1e8}h1{font-size:22px;margin:0 0 4px}label{display:block;margin:12px 0 4px;font-weight:600}select,button{font:inherit;width:100%;padding:13px;border-radius:10px;border:1px solid #b9b2a2;background:#fff}button{margin-top:12px;border:0;background:#1f4e6b;color:#fff;font-weight:600}button.b{background:#fff;color:#1f4e6b;border:1px solid #1f4e6b}small{color:#5c6670}table{border-collapse:collapse;font-size:12px;margin-top:8px}td,th{border:1px solid #cfc8b8;padding:4px 6px;white-space:nowrap}div.t{overflow-x:auto}</style>
 <h1>Essai de la balade 3D</h1><small>Avant de commencer : batterie au-dessus de 50 %, pas en charge, mode économie d’énergie coupé, écran réglé pour ne pas s’éteindre.</small>
 <label>Lieu</label><select id="lieu">LIEUX</select><label>Style</label><select id="style"><option value="encre">celui des visiteurs</option><option value="doux">le nouveau, doux (mode développeur)</option></select>
-<label>Qualité</label><select id="qualite"><option value="auto">automatique</option><option value="eco">Économie</option><option value="eleve">Élevé</option></select>
-<button data-e="ouverture">1 · Ouverture (3 minutes, tout s’enchaîne)</button><button data-e="marche">2 · Dix minutes de marche automatique</button><button data-e="freins">3 · Chercher ce qui freine (une minute et demie)</button><button class="b" data-e="libre">4 · Marche libre, mesures à l’écran</button><button class="b" data-e="jouer">Jouer, sans mesure</button>
+<label>Qualité</label><select id="qualite"><option value="auto">automatique</option><option value="eco">Économie</option><option value="leger">Léger</option><option value="equilibre">Équilibré</option><option value="eleve">Élevé</option></select>
+<label>Le temps qu’il fait</label><select id="temps"><option value="">comme il vient</option><option value="&heure=10&meteo=clair">10 h, beau temps</option><option value="&heure=17&meteo=pluie">17 h, la pluie</option></select>
+<button data-e="ouverture">1 · Ouverture (3 minutes, tout s’enchaîne)</button><button data-e="marche">2 · Dix minutes de marche automatique</button><button data-e="freins">3 · Chercher ce qui freine (une minute et demie)</button><button data-e="tour">4 · Le tour de quatre lieux (deux minutes, tout s’enchaîne)</button><button class="b" data-e="libre">5 · Marche libre, mesures à l’écran</button><button class="b" data-e="jouer">Jouer, sans mesure</button>
 <h1 style="margin-top:26px">Résultats déjà revenus</h1><div class="t">TABLEAU</div>
 <script>
-const $ = (i) => document.getElementById(i), VERSIONS = AVEC; for (const i of ['lieu', 'style', 'qualite']) { const v = localStorage.getItem('essai-' + i); if (v) $(i).value = v; $(i).onchange = () => localStorage.setItem('essai-' + i, $(i).value); }
+const $ = (i) => document.getElementById(i), VERSIONS = AVEC; for (const i of ['lieu', 'style', 'qualite', 'temps']) { const v = localStorage.getItem('essai-' + i); if (v) $(i).value = v; $(i).onchange = () => localStorage.setItem('essai-' + i, $(i).value); }
 localStorage.removeItem('essaiSuite');
-const adresse = (v, n, plus) => `/${v}-${n}/balade/?lieu=${$('lieu').value}&perso=fille&langue=fr&compagnon=kon&style=${$('style').value}` + ($('style').value === 'doux' && $('qualite').value !== 'auto' ? '&qualite=' + $('qualite').value : '') + plus;
+const adresse = (v, n, plus, lieu = $('lieu').value) => `/${v}-${n}/balade/?lieu=${lieu}&perso=fille&langue=fr&compagnon=kon&style=${$('style').value}` + ($('style').value === 'doux' && $('qualite').value !== 'auto' ? '&qualite=' + $('qualite').value : '') + ($('style').value === 'doux' ? $('temps').value : '') + plus;
 for (const b of document.querySelectorAll('button')) b.onclick = async () => {
   const n = Date.now().toString(36), e = b.dataset.e;
   try { localStorage.setItem('modeDev', $('style').value === 'doux' ? 'oui' : 'non'); } catch {}
-  if (e === 'ouverture') await new Promise((r) => { try { const q = indexedDB.deleteDatabase('balade-chantier'); q.onsuccess = q.onerror = q.onblocked = r; setTimeout(r, 1500); } catch { r(); } });
+  if (e === 'ouverture' || e === 'tour') await new Promise((r) => { try { const q = indexedDB.deleteDatabase('balade-chantier'); q.onsuccess = q.onerror = q.onblocked = r; setTimeout(r, 1500); } catch { r(); } });
   // (une fois sur deux, la version d'ici passe la première : la dernière tombait toujours sur un téléphone plus chaud)
   const tour = +(localStorage.getItem('essaiTour') || 0); if (e === 'ouverture') localStorage.setItem('essaiTour', 1 - tour);
-  const S = e === 'ouverture' ? (tour ? [...VERSIONS].reverse() : VERSIONS).flatMap((v) => [adresse(v, n, '&mesure=ouverture'), adresse(v, n, '&mesure=retour')]) : [adresse('ici', 'essai', e === 'jouer' ? '' : '&mesure=' + e)];
+  const S = e === 'ouverture' ? (tour ? [...VERSIONS].reverse() : VERSIONS).flatMap((v) => [adresse(v, n, '&mesure=ouverture'), adresse(v, n, '&mesure=retour')]) : e === 'tour' ? ['tsubosaka', 'beppu', 'yakushima', 'himeji', 'tsubosaka'].map((l, i) => adresse('ici', n, `&mesure=tour&etape=${i + 1}`, l)) : [adresse('ici', 'essai', e === 'jouer' ? '' : '&mesure=' + e)];
   const u = S.shift(); localStorage.setItem('essaiSuite', JSON.stringify(S)); location.href = u;
 };
 </script>"""
@@ -175,11 +185,29 @@ class S(BaseHTTPRequestHandler):
     def do_POST(self):
         n = int(self.headers.get('Content-Length') or 0)
         if self.path != '/mesures' or not 0 < n < 200000: return self.rendre(400)
-        try: q = json.loads(self.rfile.read(n)); q['numero'] = int(q['numero']); q['site'] = NOMS.get(q['version'], q['version']); ligne(q)
+        try: q = json.loads(self.rfile.read(n)); q['numero'] = int(q['numero']); q['site'] = NOMS.get(q['version'], q['version']); q['revision'] = REVISIONS.get(q['version'], ''); ligne(q)
         except Exception: return self.rendre(400)
         SORTIE.mkdir(exist_ok=True); nom = '-'.join(re.sub(r'\W', '', str(q[k])) for k in ('numero', 'site', 'lieu', 'style', 'genre')); (SORTIE / f'{nom[:90]}.json').write_text(json.dumps(q, ensure_ascii=False, indent=1), encoding='utf-8')
         self.rendre(204)
         if DITS.get(q['numero']) != ligne(q): DITS[q['numero']] = ligne(q); print('  '.join(ligne(q)), flush=True)
+def avis(r):
+    """L'avis d'un essai, pour 30 images par seconde régulières (plan V4.1, §3)."""
+    if not r: return ''
+    non = [n for n, k in (('95e', r['p95'] > 40), ('99e', r['p99'] > 50), ('lentes', (r.get('lentes') or 0) > 5), ('pauses', r['pauses'] > 0)) if k]
+    return 'tenu' if not non else 'à corriger : ' + ', '.join(non)
+def tableur(fichier):
+    L = lire(); s = lambda v: '' if v is None else f'{v / 1000:.2f}'.replace('.', ','); n = lambda v: '' if v is None else str(v).replace('.', ',')
+    with open(fichier, 'w', encoding='utf-8-sig', newline='') as f:
+        w = csv.writer(f, delimiter=';')
+        w.writerow(['Quand', 'Version', 'Révision', 'Appareil', 'Puce graphique', 'Écran', 'Batterie (%)', 'En charge', 'Au dos', 'Lieu', 'Style', 'Qualité', 'Temps', 'Essai', 'État du cache', 'Ouvert (s)', 'Premier pas (s)', 'Complet (s)', 'Reçu (Ko)', 'Images/s',
+                    'Images/s par minute', 'Paliers par minute', '95e (ms)', '99e (ms)', '> 33,3 ms (%)', 'Tranches de 2 s < 29 i/s (%)', 'Pauses > 50 ms', 'Pauses > 100 ms', 'Pire (ms)', 'Points dessinés', 'Mémoire du jeu (Mo)', 'Page cachée (fois)', 'Erreurs', 'Fini', 'Avis à 30 i/s', 'Fichier'])
+        for q in L:
+            T = q['tranches']; r = q.get('total') or (T[-1] if T else q.get('dix')) or {}; b = q.get('batterie') or [None, None]; froid = q['genre'] == 'ouverture' or (q['genre'] == 'tour' and (q.get('etape') or 0) < 5)
+            w.writerow([time.strftime('%Y-%m-%d %H:%M', time.localtime(q['numero'] / 1000)), q.get('site') or q['version'], q.get('revision', ''), appareil(q), q.get('puce', ''), '×'.join(map(str, q['ecran'][:2])) + f" à {q['ecran'][2]}", n(b[0]), {True: 'oui', False: 'non'}.get(b[1], ''), q['chaleur'] or '',
+                        q['lieu'], q['style'], q['qualite'], q.get('temps') or '', GENRES.get(q['genre'], q['genre']) + (f" {q['etape']}" if q.get('etape') else ''), 'vide' if froid else 'gardé', s(q['pret']), s(q['marche']), s(q.get('complet')), n(q.get('octets')), n(r.get('ips')), ' '.join(n(x['ips']) for x in T),
+                        ' '.join(str(x.get('palier', '')) for x in T), n(r.get('p95')), n(r.get('p99')), n(r.get('plus33')), n(r.get('lentes')), n(r.get('pauses50')), n(r.get('pauses')), n(r.get('pire')), r.get('points', ''), n(q.get('memoire')), q['cachee'], ' / '.join(q['erreurs']), 'oui' if q['fini'] else 'non',
+                        avis(r), f"{q['numero']}"])
+    print(f'{len(L)} essais écrits dans {fichier}')
 def bilan():
     L = lire()
     print('| ' + ' | '.join(TITRES) + ' |\n|' + '---|' * len(TITRES)); [print('| ' + ' | '.join(ligne(q)) + ' |') for q in L]
@@ -195,6 +223,7 @@ def adresse_locale():
     finally: s.close()
 if __name__ == '__main__':
     if '--bilan' in ARGS: bilan(); sys.exit()
+    if '--csv' in ARGS: tableur(opt('--csv')); sys.exit()
     srv = ThreadingHTTPServer(('127.0.0.1' if '--ici' in ARGS else '0.0.0.0', PORT), S); srv.daemon_threads = True
     print(f"Sur le téléphone, dans le même Wi-Fi que ce PC, ouvrir :\n\n    http://{adresse_locale()}:{PORT}/\n\nVersions servies : {', '.join(NOMS[v] for v in SITES)}. Si Windows le demande, autoriser Python sur les réseaux privés. Ctrl + C pour arrêter.\nLes résultats s'affichent ici dès qu'ils arrivent :", flush=True)
     try: srv.serve_forever()

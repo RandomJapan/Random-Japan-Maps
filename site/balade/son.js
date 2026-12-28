@@ -23,7 +23,8 @@ function audio() {
       else if (actif && geste) ctx.resume();
     });
   }
-  if (ctx.state === 'suspended' && geste && !document.hidden) ctx.resume();
+  // (« suspended », ou « interrupted » sur un iPhone, après un appel)
+  if (ctx.state !== 'running' && ctx.state !== 'closed' && geste && !document.hidden) ctx.resume().catch(() => { /* au prochain geste */ });
   return ctx;
 }
 

@@ -70,8 +70,11 @@ const COMMUN = `
   float chemin(float m) { return ${['sable', 'dalles', 'terre', 'route', 'pierre'].map((m) => `float(m == ${MATIERES[m]}.0)`).join(' + ')}; }
   float hauteurCodee(float y) { return clamp((y - bornes.x) / (bornes.y - bornes.x), 0.0, 1.0); }`;
 
-/** Dessine le fond de la carte d'un cadre, dans une toile 2D de cote pixels de plus grand côté. */
-function peindreFond(THREE, rendu, M, c, cote) {
+/**
+ * Dessine le fond de la carte d'un cadre, dans une toile 2D de cote pixels de plus grand côté. Un générateur : d'un seul coup (lot infini : dUnCoup), ou, le jeu commencé, lot
+ * morceaux du décor à la fois (installerEnJouant) ; il rend alors la main entre deux, avec parfois une promesse à attendre.
+ */
+function* peindreFond(THREE, rendu, M, c, cote, lot = Infinity) {
   const w = Math.round(cote * Math.min(1, c.l / c.h)), h = Math.round(cote * Math.min(1, c.h / c.l)), lieu = M.lieu, S = new THREE.Vector3(...lieu.soleil).normalize();
   // la hauteur des choses, sur 8 bits : du point le plus bas du cadre à 26 m au-dessus du plus haut sol
   let bas = Infinity, haut = -Infinity;
@@ -157,22 +160,38 @@ function peindreFond(THREE, rendu, M, c, cote) {
   M.groupe.traverse((m) => { if (m.isMesh && m.material === M.mats.sol) poser(m, matSol); });
   for (const m of M.decor) if (m.isMesh) poser(m, matDecor);
   for (const m of M.courants) if (m.isMesh && m.geometry.attributes.position) poser(m, matEau);
-  // (le décor à son niveau de loin : la moitié des triangles)
-  const remettre = M.niveaux.deLoin();
   const cam = new THREE.OrthographicCamera(-c.l / 2, c.l / 2, c.h / 2, -c.h / 2, 1, 900);
   cam.position.set((c.x0 + c.x1) / 2, haut + 300, (c.z0 + c.z1) / 2);
   cam.up.set(0, 0, -1);
   cam.lookAt(cam.position.x, 0, cam.position.z);
   cam.updateMatrixWorld();
   const cible = new THREE.WebGLRenderTarget(w, h, { magFilter: THREE.LinearFilter, minFilter: THREE.LinearFilter }), sortie = new THREE.WebGLRenderTarget(w, h, { depthBuffer: false });
-  const fond = new THREE.Color(), avant = { cible: rendu.getRenderTarget(), alpha: rendu.getClearAlpha(), ombres: rendu.shadowMap.autoUpdate };
+  const fond = new THREE.Color();
   rendu.getClearColor(fond);
-  rendu.shadowMap.autoUpdate = false;
-  rendu.setRenderTarget(cible);
-  rendu.setClearColor('#5f9a48', 0);
-  rendu.clear();
-  rendu.render(scene, cam);
-  remettre();
+  const avant = { cible: rendu.getRenderTarget(), alpha: rendu.getClearAlpha(), ombres: rendu.shadowMap.autoUpdate };
+  const dessiner = (vers, quoi, effacer) => {
+    rendu.shadowMap.autoUpdate = false;
+    rendu.setRenderTarget(vers);
+    rendu.setClearColor('#5f9a48', 0);
+    rendu.autoClear = effacer;
+    rendu.render(quoi, cam);
+  }, rendre = () => {
+    rendu.autoClear = true;
+    rendu.setRenderTarget(avant.cible);
+    rendu.setClearColor(fond, avant.alpha);
+    rendu.shadowMap.autoUpdate = avant.ombres;
+  };
+  // (par morceaux : les matières se préparent sans faire attendre l'image)
+  const preparer = (quoi) => { rendu.setRenderTarget(cible); const q = rendu.compileAsync(quoi, cam); rendu.setRenderTarget(avant.cible); return q; };
+  if (lot !== Infinity) yield preparer(scene);
+  for (let de = 0; de === 0 || de < aRendre.length; de += lot) {
+    if (lot !== Infinity) { scene.clear(); scene.add(...aRendre.slice(de, de + lot)); }
+    // (le décor à son niveau de loin : la moitié des triangles)
+    const remettre = M.niveaux.imposer(2);
+    dessiner(cible, scene, de === 0);
+    remettre();
+    if (lot !== Infinity) { rendre(); yield; }
+  }
   // le trait autour de ce qui dépasse, et une ombre portée courte (d'après les hauteurs)
   const pas = c.l / w, dir = new THREE.Vector2(S.x, -S.z).normalize();
   const finition = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
@@ -198,13 +217,12 @@ function peindreFond(THREE, rendu, M, c, cote) {
   finition.frustumCulled = false;
   const plan = new THREE.Scene();
   plan.add(finition);
-  rendu.setRenderTarget(sortie);
-  rendu.render(plan, cam);
+  if (lot !== Infinity) yield preparer(plan);
   const lus = new Uint8Array(w * h * 4);
-  rendu.readRenderTargetPixels(sortie, 0, 0, w, h, lus);
-  rendu.setRenderTarget(avant.cible);
-  rendu.setClearColor(fond, avant.alpha);
-  rendu.shadowMap.autoUpdate = avant.ombres;
+  dessiner(sortie, plan, true);
+  if (lot === Infinity) rendu.readRenderTargetPixels(sortie, 0, 0, w, h, lus);
+  rendre();
+  if (lot !== Infinity) yield rendu.readRenderTargetPixelsAsync(sortie, 0, 0, w, h, lus);
   for (const q of [matSol, matDecor, matEau, finition.material, finition.geometry, cible, sortie]) q.dispose();
   const toile = document.createElement('canvas');
   toile.width = w; toile.height = h;
@@ -213,13 +231,14 @@ function peindreFond(THREE, rendu, M, c, cote) {
   toile.getContext('2d').putImageData(image, 0, 0);
   return toile;
 }
+const dUnCoup = (g) => { let q; do q = g.next(); while (!q.done); return q.value; };
 
 /**
  * La mini-carte et sa grande version. petite, grande : leurs éléments (index.html) ; langue ; reperes() : [{ sorte: 'boutique' | 'peintre' | 'tampon', x, z, nom,
  * tampon, lieuJa }], selon la progression ; restants() : les tampons pas encore trouvés ; peut() : le jeu est-il libre ; auChangement(ouverte) : le jeu attend, ou reprend.
  */
 export function creerMiniCarte(THREE, rendu, { petite, grande, langue, tactile, reperes, restants, peut, auChangement }) {
-  const T = TEXTES[langue] || TEXTES.en;
+  const T = TEXTES[langue] || TEXTES.en, COTE = tactile ? 768 : 1024;
   let M = null, zones = [], cartes = [], n = -1, ouverte = false, vx = NaN, vz = NaN, va = NaN;
   petite.innerHTML = `<canvas></canvas><i class="mc-reperes"></i><i class="mc-fleche">${ICONES.fleche}</i><b class="mc-nord">${ICONES.boussole}</b><b class="mc-grand">${ICONES.grand}</b>`;
   petite.setAttribute('aria-label', T.ouvrir);
@@ -230,7 +249,7 @@ export function creerMiniCarte(THREE, rendu, { petite, grande, langue, tactile, 
 
   const carteDe = (i) => {
     const c = cartes[i];
-    if (!c.fond || c.saison !== M.saison) { c.fond = peindreFond(THREE, rendu, M, c.cadre, tactile ? 768 : 1024); c.saison = M.saison; }
+    if (!c.fond || c.saison !== M.saison) { c.fond = dUnCoup(peindreFond(THREE, rendu, M, c.cadre, COTE)); c.saison = M.saison; }
     return c;
   };
   /** Le morceau où l'on est : celui qui contient le point, ou le plus proche. */
@@ -307,12 +326,28 @@ export function creerMiniCarte(THREE, rendu, { petite, grande, langue, tactile, 
     installer(lieu, titre) {
       fermer();
       M = lieu; n = -1; cartes = []; zones = [];
+      if (M) {
+        zones = morceauxDe(M.lieu);
+        cartes = zones.map((z) => ({ cadre: cadrer(z), fond: null, saison: null }));
+        if (!zones.length) M = null;
+      }
       petite.hidden = !M;
+      if (M) grande.querySelector('.plan-titre').textContent = titre;
+    },
+    /** De même, le jeu commencé : la carte est peinte un peu entre deux images, et n'apparaît qu'une fois prête. ou : { x, z, cap }, le voyageur ; attendre : chantier.js, parMorceaux. */
+    async installerEnJouant(lieu, titre, ou, attendre) {
+      this.installer(lieu, titre);
       if (!M) return;
-      zones = morceauxDe(M.lieu);
-      cartes = zones.map((z) => ({ cadre: cadrer(z), fond: null, saison: null }));
-      if (!zones.length) { petite.hidden = true; M = null; return; }
-      grande.querySelector('.plan-titre').textContent = titre;
+      petite.hidden = true;
+      M = null;
+      await attendre(Infinity);
+      const q = cartes[morceauEn(ou.x, ou.z)], saison = lieu.saison, g = peindreFond(THREE, rendu, lieu, q.cadre, COTE, 14);
+      let s;
+      while (!(s = g.next()).done) { await s.value; await attendre(Infinity); }
+      Object.assign(q, { fond: s.value, saison });
+      petite.hidden = false;
+      M = lieu;
+      this.maj(ou.x, ou.z, ou.cap);
     },
     /** Des repères ont changé (un tampon trouvé). */
     changer() { if (M && n >= 0) rafraichir(); },

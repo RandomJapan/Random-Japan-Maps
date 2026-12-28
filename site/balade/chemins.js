@@ -101,19 +101,22 @@ export const longueur = (P) => P.reduce((s, p, i) => (i ? s + Math.hypot(p[0] - 
  * Des abris trouvés tout seuls, pour un lieu qui n'en a pas de liste : sous le bord d'un toit (couvert(x, z) : couvert à hauteur de tête, d'après l'image des toits vue d'en haut),
  * à ciel ouvert d'un côté (ouvert(x, z)), là où l'on tient debout, loin des portes, des panneaux et de ceux qui restent (eviter : [x, z]). passants : ceux qui se promènent ; rien
  * n'est cherché à plus de portee mètres d'eux. Le chemin, creerRefuges le vérifie.
+ * Un générateur : il rend la main à chaque rangée fouillée et à chaque place essayée (trouverAbris : d'un seul coup).
  */
-export function trouverAbris(monde, passants, { terrain, couvert, ouvert, eviter = [], portee = 42, max = 6 } = {}) {
+export function* chercherAbris(monde, passants, { terrain, couvert, ouvert, eviter = [], portee = 42, max = 6 } = {}) {
   const trouves = [], DIRS = Array.from({ length: 8 }, (_, k) => [Math.sin((k * Math.PI) / 4), Math.cos((k * Math.PI) / 4)]), CROIX = [[0, 0], [0.35, 0], [-0.35, 0], [0, 0.35], [0, -0.35]];
   for (const p of passants) {
     const liste = [], { x: px, z: pz } = p.etat;
     for (let dz = -portee; dz <= portee; dz += 0.9) for (let dx = -portee; dx <= portee; dx += 0.9) {
       const x = px + dx, z = pz + dz, d = Math.hypot(dx, dz);
       if (d < portee && couvert(x, z)) liste.push([d, x, z]);
+      if (dx + 0.9 > portee) yield;
     }
     liste.sort((a, b) => a[0] - b[0]);
     let n = 0;
     for (const [d, x, z] of liste) {
       if (n >= max) break;
+      yield;
       if (trouves.some((q) => (q.x - x) ** 2 + (q.z - z) ** 2 < 2.6) || eviter.some(([a, b]) => (a - x) ** 2 + (b - z) ** 2 < 3.2)) continue;
       // (le dehors, à 1,5 m : de ce côté il regarde tomber la pluie ; pas plus loin sous le toit : ce serait dans une maison)
       const dehors = DIRS.find(([a, b]) => ouvert(x + a * 1.5, z + b * 1.5));
@@ -128,6 +131,7 @@ export function trouverAbris(monde, passants, { terrain, couvert, ouvert, eviter
   }
   return trouves;
 }
+export function trouverAbris(...q) { const g = chercherAbris(...q); let s; do s = g.next(); while (!s.done); return s.value; }
 
 /**
  * Les habitants d'un lieu et la pluie. passants : ceux de balade.js ({ id, etat, … }) ; abris : [{ x, z, cap (vers où il regarde en attendant), qui (ceux à

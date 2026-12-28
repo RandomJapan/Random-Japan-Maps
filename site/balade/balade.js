@@ -28,12 +28,13 @@
 // ================================================================
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.module.min.js';
 import { ateliers } from '../modeles3d.js';
-import { outiller, coquille, creerRegistre, outilsMaillage, fabriqueDe, batir, solDuLieu, lointainsDuLieu, cartesDuDecor, cartesDesSemis, feuillageAutour, lisible } from './chantier.js';
+import { outiller, coquille, creerRegistre, outilsMaillage, fabriqueDe, batir, solDuLieu, lointainsDuLieu, cartesDuDecor, cartesDesSemis, parMorceaux, feuillageAutour, lisible } from './chantier.js';
 import { creerNuages } from './nuages.js';
 import { enCarreaux, ranger } from './carreaux.js';
 import { creerNiveaux } from './niveaux.js';
 import { creerMiniCarte } from './mini-carte.js';
 import { creerQualite, TEXTES as TEXTES_QUALITE } from './qualite.js';
+import { lireReprise, surveillerImage } from './reprise.js';
 import { MATIERES, preparerDetails } from './textures.js';
 import { COUCHANT_GLSL, EAU_VIVANTE_GLSL } from './vivant-glsl.js';
 import { creerStyle, matieresStyle, eclairerParLampes, LAMPES_GLSL, EAU_GLSL, passeFinale, rafale, VENT_GLSL, VITESSE_RAFALE, PENTE_NEIGE, QUART_ABRI, DIRECTIONS_NEIGE, VERDURE } from './styles.js';
@@ -112,6 +113,8 @@ const PHOTO = params.get('photo');
 const DEMO = params.has('demo');
 const ARRIVEE = params.get('arrivee') === 'bateau';
 const LIEU = LIEUX[params.get('lieu')] ? params.get('lieu') : 'itsukushima';
+/** L'image s'est arrêtée en pleine promenade, on vient de rouvrir la page : où le voyageur en était (reprise.js), ou null. */
+const REPRISE = lireReprise(LIEU);
 // Les graphismes « doux » (2026-12-01 ; le propriétaire, avec sept captures : « j'aimerais que les graphismes se rapprochent le plus possible du
 // jeu Pokémon Let's Go Pikachu… tout en gardant de bons FPS et une bonne fluidité ») : plus de trait d'encre, des formes lissées et peintes sans
 // facettes, une lumière plus chaude aux ombres bleutées, l'ombre au creux des choses, un halo doux (styles.js, creerStyle({ doux }) : tout y est dit).
@@ -482,19 +485,22 @@ async function construire() {
   for (const g of [sol.grand, sol.fin]) { const q = new THREE.Mesh(g, mats.sol); q.receiveShadow = true; terre.add(q); terres.push(q); }
   if (style.doux) { terre.matrixAutoUpdate = false; groupe.add(terre); }
   dimensionner();
-  // Le décor arrive des ouvriers, et chaque coquille se remplit : le lieu est complet avant sa première image, rien ne surgit devant le voyageur
+  // Le décor arrive des ouvriers, et chaque coquille se remplit. Tout ce qui se voit de l'arrivée est là avant la première image, rien ne surgit devant le voyageur ; dans le style
+  // doux, le reste suit (completer)
+  let recu = [];
   if (CHANTIER) {
     // (le temps de voir s'ils ont fini : au retour, le décor gardé est déjà là)
     await new Promise((r) => setTimeout(r));
     if (!CHANTIER.arrivee) repeter(finale, creerTouffes({ carres: [1], matrices: new Float32Array(16), couleurs: new Float32Array(3), sols: new Float32Array(3) }, mats, style).groupe);
     CHANTIER.guetter();
-    R.livrer(await CHANTIER.livraison);
+    recu = await CHANTIER.livraison;
+    R.livrer(recu);
     sol.carte = lisible(R.tableaux.carte); sol.touffes = R.tableaux.touffes;
   }
   // (le style doux : le sol et les grands morceaux du décor en carreaux, pour ne dessiner que ceux qui se voient ; carreaux.js. entiers : le décor d'avant ce découpage, pour qui le lit)
   const entiers = [];
-  for (const q of terres) for (const c of enCarreaux(q)) niveaux.fixe(c);
-  for (const [o, m] of poses) {
+  for (const q of terres) for (const c of enCarreaux(THREE, q)) niveaux.fixe(c);
+  const poserMorceau = (o, m) => {
     // (l'enduit du dedans d'une boutique : aucune ombre du dehors n'y tombe ; udo.js, doublure)
     if (o.recoit === false) m.traverse((q) => { q.receiveShadow = false; });
     m.position.set(o.x, o.y, o.z);
@@ -509,7 +515,7 @@ async function construire() {
     entiers.push(style.doux ? { geometry: entier.geometry, matrixWorld: entier.matrixWorld.clone(), updateWorldMatrix() {} } : entier);
     // (le niveau de détail d'un carreau se choisit d'après la boîte du morceau entier : rien ne change à l'écran)
     const boite = detail || traitDecor ? new THREE.Box3().setFromObject(entier) : null;
-    for (const c of enCarreaux(entier)) {
+    for (const c of enCarreaux(THREE, entier)) {
       decor.push(c);
       niveaux.fixe(c, { paliers: c.geometry.userData.paliers, boite });
     }
@@ -520,7 +526,9 @@ async function construire() {
     if (o.dedans || o.avant) { m.updateWorldMatrix(true, true); decorsDedans.push([m, o.dedans, new THREE.Box3().setFromObject(m)]); }
     // (son trait d'encre, et la boîte du morceau : loin de la caméra, on ne dessine plus le trait, voir dessiner)
     if (traitDecor) traitsDecor.push([traitDecor, boite]);
-  }
+  };
+  const enRetard = poses.filter(([, m]) => m.children[0].geometry.userData.vide);
+  for (const [o, m] of poses) if (!m.children[0].geometry.userData.vide) poserMorceau(o, m);
   /** Une carte du chantier (des octets), en texture. */
   const enTexture = (c, format, lisse) => {
     const texture = new THREE.DataTexture(c.d, c.nx, c.nz, format);
@@ -534,22 +542,26 @@ async function construire() {
   mats.carte.carteSol.value = carte.texture;
   mats.carte.zoneSol.value.set(carte.x0, carte.z0, carte.pas, 1);
   mats.carte.tailleSol.value.set(carte.nx, carte.nz);
-  // sous les arbres à feuilles caduques : où tombent les feuilles et les pétales (styles.js, solSaison)
-  const semis = style.doux && CHANTIER ? (await CHANTIER.livraison).map((q) => q.semis) : []; // (chaque ouvrier a fait sa part)
-  const cartes = CHANTIER?.cartes || (semis.length && semis.every(Boolean) ? cartesDesSemis(semis, lieu) : cartesDuDecor(entiers, lieu, style.doux)), canopee = enTexture(cartes.canopee, THREE.RGBAFormat, true);
-  CHANTIER?.garder(cartes);
-  mats.canopee.canopee.value = canopee.texture;
-  mats.canopee.zoneCanopee.value.set(canopee.x0, canopee.z0, canopee.pas, 1);
-  mats.canopee.tailleCanopee.value.set(canopee.nx, canopee.nz);
-  // l'ombre au pied des choses (styles.js, lireOmbreSol)
-  const ombreSol = enTexture(cartes.ombre, THREE.RedFormat, true);
-  mats.ombreSol.ombreSol.value = ombreSol.texture;
-  mats.ombreSol.zoneOmbre.value.set(ombreSol.x0, ombreSol.z0, ombreSol.pas, 1);
-  mats.ombreSol.tailleOmbre.value.set(ombreSol.nx, ombreSol.nz);
+  /** Les cartes du décor (chantier.js) : sous les arbres à feuilles caduques, où tombent les feuilles et les pétales (styles.js, solSaison) ; l'ombre au pied des choses (lireOmbreSol) ; l'écume autour de ce qui sort de l'eau. */
+  const mettreCartes = (cartes) => {
+    const canopee = enTexture(cartes.canopee, THREE.RGBAFormat, true), ombreSol = enTexture(cartes.ombre, THREE.RedFormat, true), avant = [mats.canopee.canopee.value, mats.ombreSol.ombreSol.value];
+    mats.canopee.canopee.value = canopee.texture;
+    mats.canopee.zoneCanopee.value.set(canopee.x0, canopee.z0, canopee.pas, 1);
+    mats.canopee.tailleCanopee.value.set(canopee.nx, canopee.nz);
+    mats.ombreSol.ombreSol.value = ombreSol.texture;
+    mats.ombreSol.zoneOmbre.value.set(ombreSol.x0, ombreSol.z0, ombreSol.pas, 1);
+    mats.ombreSol.tailleOmbre.value.set(ombreSol.nx, ombreSol.nz);
+    M.feuillage = feuillageAutour(cartes.feuillage);
+    if (eau && cartes.contact) { avant.push(eau.material.uniforms.contact.value); poserContact(eau, { ...cartes.contact, texture: enTexture(cartes.contact, THREE.RedFormat, true).texture }); }
+    return avant;
+  };
+  const semis = style.doux ? recu.map((q) => q.semis) : []; // (chaque ouvrier a fait sa part)
+  const cartes = CHANTIER?.cartes || (semis.length && semis.every(Boolean) ? cartesDesSemis(semis, lieu) : cartesDuDecor(entiers, lieu, style.doux));
+  if (!enRetard.length) CHANTIER?.garder(cartes);
+  mettreCartes(cartes);
   const touffes = creerTouffes(sol.touffes, mats, style);
   groupe.add(touffes.groupe);
-  Object.assign(M, { carte, touffes, feuillage: feuillageAutour(cartes.feuillage) });
-  if (eau && cartes.contact) poserContact(eau, { ...cartes.contact, texture: enTexture(cartes.contact, THREE.RedFormat, true).texture });
+  Object.assign(M, { carte, touffes });
   // les mouettes (Itsukushima) : des personnages aussi (pas d'ombre reçue) ; un goéland posé sur la terre monte sur le décor
   // s'il entre dedans (2026-10-29, Motonosumi : une mouette dans un rocher) : le dessus du décor sous lui, entre 40 cm plus
   // bas et 1,2 m plus haut que sa place
@@ -575,22 +587,47 @@ async function construire() {
     groupe.traverse((q) => { if (q.isMesh && (q.material === mats.trait || q.material === mats.traitPerso)) q.layers.set(1); });
     for (const o of [touffes.groupe, ...courants, eau, effets.groupe, rais, vapeurs, chutes.groupe]) if (o) hors(o);
   }
-  if (style.doux && eau) enCarreaux(eau);
+  if (style.doux && eau) enCarreaux(THREE, eau);
   if (miroir) vetir();
   // ce qui est à l'abri sous un toit : ni neige, ni feuilles mortes, ni flocons (styles.js, abrite)
-  carteAbri(decor, lieu, mats.abri);
-  if (VIE) M.vie = VIE.installerVie(M, { THREE, rendu, scene, camera, cam, etat, renard, params, memoire, panDe, nuit: NUIT, ctxPerso, lieu: LIEU, changerSaison: (q) => changerSaison(q, { tout: true, noter: false }) });
+  for (const _ of carteAbri(decor, lieu, mats.abri)) { /* d'un seul coup */ }
+  if (VIE) M.vie = VIE.installerVie(M, { THREE, rendu, scene, camera, cam, etat, renard, params, memoire, panDe, nuit: NUIT, ctxPerso, lieu: LIEU, partiel: !!enRetard.length, changerSaison: (q) => changerSaison(q, { tout: true, noter: false }) });
   // la brume posée au fond de la vallée (Gokayama), de la couleur de la brume (elle suit la nuit)
   if (lieu.brumeVallee) M.finale.vallee(lieu.brumeVallee, scene.fog.color);
   // Les versions légères de tout cela, au loin (niveaux.js) : gardées de la dernière visite, ou calculées par les ouvriers pendant qu'on commence à marcher
   if (style.doux && CHANTIER) {
     for (const p of passants) p.perso.objet.traverse((q) => { if (q.isSkinnedMesh) niveaux.vivant(q); });
     for (const d of daims) d.b.objet.traverse((q) => { if (q.isSkinnedMesh) niveaux.vivant(q); });
-    const livrees = await CHANTIER.livraison, relier = (l) => niveaux.relier(l, R.trouver);
-    CHANTIER.legeres = relier;
-    for (const l of [...livrees.map((q) => q.legeres), ...CHANTIER.enAvance]) if (l) relier(l);
+    // (celles d'un ouvrier après celles d'un autre, un peu entre deux images)
+    const attendre = parMorceaux();
+    let file = Promise.resolve();
+    const relier = (l) => (file = file.then(() => niveaux.relier(l, R.trouver, attendre)));
+    const brancher = () => {
+      for (const l of [...recu.map((q) => q.legeres), ...CHANTIER.enAvance.splice(0)]) if (l) relier(l);
+      CHANTIER.legeres = relier;
+    };
+    if (enRetard.length) M.complet = completer(brancher); else brancher();
+  }
+  /**
+   * La suite du lieu (V4.1, 2026-12-28) : on marche déjà ; ce qu'on ne voyait pas de l'arrivée se pose, un peu entre deux images, puis tout ce qui se lit sur le décor entier est
+   * refait : l'ombre au pied des choses, les toits, les abris de la pluie, la mini-carte. Un ouvrier en panne ici : un autre reprend sa part, on ne dérange pas le voyageur.
+   */
+  async function completer(brancher) {
+    const attendre = parMorceaux();
+    const suite = (await Promise.all(recu.map((q, part) => q.suite?.catch((e) => { console.warn(e); return CHANTIER.remplacer(part); })))).filter(Boolean);
+    const tous = [...semis, ...suite.map((q) => q.semis)], partages = tous.every(Boolean);
+    const neuves = partages ? CHANTIER.finirCartes(tous) : null;
+    R.livrer(suite);
+    for (const [o, m] of enRetard) { await attendre(octetsDe(m.children[0].geometry)); poserMorceau(o, m); }
+    for (const texture of mettreCartes((await neuves) || (partages ? cartesDesSemis(tous, lieu) : cartesDuDecor(entiers, lieu, true)))) texture?.dispose();
+    for (const _ of carteAbri(decor, lieu, mats.abri, niveaux, 10)) await attendre(Infinity);
+    await M.vie?.completer(attendre);
+    brancher();
+    if (!PHOTO) await miniCarte.installerEnJouant(M, nomDe(lieu), etat, attendre);
   }
 }
+/** Ce qu'une géométrie pèse pour la carte graphique, en octets. */
+const octetsDe = (g) => [...new Set([...Object.values(g.attributes).map((a) => (a.data || a).array), g.index?.array])].reduce((s, q) => s + (q?.byteLength || 0), 0);
 
 /**
  * La répétition (2026-12-24) : pendant que les ouvriers finissent, la carte graphique prépare toutes les matières du lieu, sur les coquilles encore vides (brin : une touffe
@@ -938,11 +975,13 @@ function poserContact(eau, { texture, x0, z0, pas, nx, nz }) {
  * l'étage au-dessus, cinq mètres plus haut, perdaient leur neige.)
  */
 const CALQUE_ABRI = 7;
-function carteAbri(decor, lieu, u) {
+// (un générateur : d'un seul coup, ou, le jeu commencé, lot morceaux du décor à la fois, entre deux images ; elle ne remplace l'ancienne qu'une fois finie)
+function* carteAbri(decor, lieu, u, niveaux = null, lot = Infinity) {
   if (!rendu.extensions.has('EXT_color_buffer_float') && !rendu.extensions.has('EXT_color_buffer_half_float')) return;
   const f = lieu.etendue.fin, b = new THREE.Box3();
   // de la plus basse à la plus haute des choses à comparer : le décor, et le sol de l'étendue fine (la gorge)
   let bas = -20, haut = 10;
+  const vus = [];
   for (const m of decor) {
     m.updateWorldMatrix(true, false);
     if (!m.geometry.boundingBox) m.geometry.computeBoundingBox();
@@ -950,7 +989,7 @@ function carteAbri(decor, lieu, u) {
     if (b.max.x < f.x0 || b.min.x > f.x1 || b.max.z < f.z0 || b.min.z > f.z1) continue;
     bas = Math.min(bas, b.min.y);
     haut = Math.max(haut, b.max.y);
-    m.layers.enable(CALQUE_ABRI);
+    vus.push(m);
   }
   bas = Math.max(-80, bas) - 1;
   haut = Math.min(150, haut) + 1;
@@ -981,36 +1020,51 @@ function carteAbri(decor, lieu, u) {
   const cam = new THREE.Camera(), zInverse = rendu.capabilities.reversedDepthBuffer;
   cam._reversedDepth = zInverse;
   cam.layers.set(CALQUE_ABRI);
-  const fond = new THREE.Color(), alpha = rendu.getClearAlpha();
+  const fond = new THREE.Color(), alpha = rendu.getClearAlpha(), ancienne = u.abri.value;
   rendu.getClearColor(fond);
   // (rien sur une droite : une hauteur bien plus basse que tout)
-  rendu.setClearColor(new THREE.Color(-1000, 0, 0), 1);
-  scene.overrideMaterial = mat;
-  u.abriFin.value.set(f.x0, f.z0, f.x1, f.z1);
-  DIRECTIONS_NEIGE.forEach(([dx, dz], k) => {
+  const ouvrir = () => { rendu.setClearColor(new THREE.Color(-1000, 0, 0), 1); }, fermer = () => { rendu.setRenderTarget(null); rendu.setClearColor(fond, alpha); };
+  const cadres = DIRECTIONS_NEIGE.map(([dx, dz]) => {
     const tx = dx * PENTE_NEIGE, tz = dz * PENTE_NEIGE;
     // le rectangle au sol (x − y·tx, z − y·tz) de tout ce qu'on comparera, de bas à haut
     const x0 = f.x0 - Math.max(tx * bas, tx * haut), x1 = f.x1 - Math.min(tx * bas, tx * haut);
     const z0 = f.z0 - Math.max(tz * bas, tz * haut), z1 = f.z1 - Math.min(tz * bas, tz * haut);
-    const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, hx = (x1 - x0) / 2, hz = (z1 - z0) / 2;
-    u.abriRect.value[k].set(cx, cz, hx, hz);
-    // une projection parallèle penchée : x, z le long de la pente → l'image ; le plus haut, le plus près
-    cam.projectionMatrix.set(
-      1 / hx, -tx / hx, 0, -cx / hx,
-      0, -tz / hz, 1 / hz, -cz / hz,
-      // (le plus haut, le plus près : à -1 ; avec la profondeur inversée, à 1, et le plus bas à 0)
-      ...(zInverse ? [0, 1 / (haut - bas), 0, -bas / (haut - bas)] : [0, -2 / (haut - bas), 0, 1 + (2 * bas) / (haut - bas)]),
-      0, 0, 0, 1,
-    );
-    cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
-    const vx = (k % 2) * Q, vy = Math.floor(k / 2) * Q;
-    cible.viewport.set(vx, vy, Q, Q);
-    cible.scissor.set(vx, vy, Q, Q);
-    cible.scissorTest = true;
-    rendu.setRenderTarget(cible);
-    rendu.render(scene, cam);
+    return [tx, tz, (x0 + x1) / 2, (z0 + z1) / 2, (x1 - x0) / 2, (z1 - z0) / 2];
   });
-  scene.overrideMaterial = null;
+  // (par morceaux : une petite scène à part ; parcourir tout le lieu à chaque fois prenait plus de temps que le dessin)
+  const aPart = lot === Infinity ? null : new THREE.Scene();
+  if (aPart) aPart.matrixWorldAutoUpdate = false;
+  for (let de = 0; de < Math.max(1, vus.length); de += lot) {
+    if (aPart) {
+      aPart.clear();
+      for (const m of vus.slice(de, de + lot)) { const q = new THREE.Mesh(m.geometry, mat); q.matrixAutoUpdate = q.frustumCulled = false; q.matrixWorld.copy(m.matrixWorld); q.layers.set(CALQUE_ABRI); aPart.add(q); }
+    } else { for (const m of vus) m.layers.enable(CALQUE_ABRI); scene.overrideMaterial = mat; }
+    // (en jouant, une partie du décor est à son niveau de loin : les toits, eux, se lisent de près)
+    const remettre = aPart && niveaux.imposer(0);
+    ouvrir();
+    rendu.autoClear = de === 0;
+    cadres.forEach(([tx, tz, cx, cz, hx, hz], k) => {
+      // une projection parallèle penchée : x, z le long de la pente → l'image ; le plus haut, le plus près
+      cam.projectionMatrix.set(
+        1 / hx, -tx / hx, 0, -cx / hx,
+        0, -tz / hz, 1 / hz, -cz / hz,
+        // (le plus haut, le plus près : à -1 ; avec la profondeur inversée, à 1, et le plus bas à 0)
+        ...(zInverse ? [0, 1 / (haut - bas), 0, -bas / (haut - bas)] : [0, -2 / (haut - bas), 0, 1 + (2 * bas) / (haut - bas)]),
+        0, 0, 0, 1,
+      );
+      cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
+      const vx = (k % 2) * Q, vy = Math.floor(k / 2) * Q;
+      cible.viewport.set(vx, vy, Q, Q);
+      cible.scissor.set(vx, vy, Q, Q);
+      cible.scissorTest = true;
+      rendu.setRenderTarget(cible);
+      rendu.render(aPart || scene, cam);
+    });
+    rendu.autoClear = true;
+    remettre?.();
+    if (!aPart) { scene.overrideMaterial = null; for (const m of vus) m.layers.disable(CALQUE_ABRI); }
+    if (lot !== Infinity) { fermer(); yield; }
+  }
   // un point de plus de chaque côté, le plus haut des neuf (dans son quart) : une fente de quelques millimètres entre
   // deux morceaux d'un toit (les travées de la galerie d'Itsukushima) laissait passer des traînées de neige
   const fente = new THREE.WebGLRenderTarget(2 * Q, 2 * Q, { type: THREE.HalfFloatType, format: THREE.RedFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false, depthBuffer: false });
@@ -1034,16 +1088,18 @@ function carteAbri(decor, lieu, u) {
       }`,
   }));
   const camQuad = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  if (lot !== Infinity) ouvrir();
   rendu.setRenderTarget(fente);
   rendu.render(quad, camQuad);
-  rendu.setRenderTarget(null);
-  rendu.setClearColor(fond, alpha);
+  fermer();
   mat.dispose();
   quad.geometry.dispose();
   quad.material.dispose();
   cible.dispose();
-  for (const m of decor) m.layers.disable(CALQUE_ABRI);
+  u.abriFin.value.set(f.x0, f.z0, f.x1, f.z1);
+  cadres.forEach(([, , ...rect], k) => u.abriRect.value[k].set(...rect));
   u.abri.value = fente.texture;
+  ancienne?.renderTarget?.dispose();
 }
 
 /**
@@ -3375,7 +3431,7 @@ function changerSaison(s, { tout = false, noter = true } = {}) {
 // ---------------------------------------------------------------- Le jeu
 /** Le joueur au départ du lieu (ou dans la pose d'une capture), son compagnon à côté. */
 function placer() {
-  const L = M.lieu, D = ARRIVEE && L.arrivee ? L.arrivee : L.depart;
+  const L = M.lieu, D = REPRISE || (ARRIVEE && L.arrivee ? L.arrivee : L.depart);
   Object.assign(etat, { x: D.x, z: D.z, cap: D.cap, vitesse: 0, vx: 0, vz: 0 });
   cam.lacet = D.cap + Math.PI;
   const photo = PHOTO && L.photos[PHOTO];
@@ -3383,7 +3439,7 @@ function placer() {
     Object.assign(etat, { x: photo.x, z: photo.z, cap: photo.cap });
     Object.assign(cam, { lacet: photo.lacet, tangage: photo.tangage, distance: photo.distance });
   }
-  etat.y = L.monde.hauteur(etat.x, etat.z);
+  etat.y = L.monde.hauteur(etat.x, etat.z, REPRISE ? REPRISE.y + 0.5 : undefined);
   // le compagnon : à droite et un peu en arrière
   const dx = Math.cos(etat.cap), dz = -Math.sin(etat.cap), fx = Math.sin(etat.cap), fz = Math.cos(etat.cap);
   Object.assign(renard, { x: etat.x - dx * 1.3 - fx * 0.5, z: etat.z - dz * 1.3 - fz * 0.5, cap: etat.cap + 0.6 });
@@ -4484,6 +4540,7 @@ addEventListener('resize', () => {
 
 // ---------------------------------------------------------------- C'est parti
 async function depart() {
+  if (REPRISE && sorte && espece) { etat.mode = 'jeu'; return; }
   const lieu = phraseDe(M.lieu);
   // on arrive en bateau d'un autre lieu (le batelier d'Udo et de Yakushima, jeu.partir) : au quai, avec le même compagnon, sans
   // le choisir de nouveau ; l'adresse oublie ?arrivee (on ne revit pas l'arrivée en rechargeant la page)
@@ -4548,19 +4605,21 @@ document.body.classList.toggle('tactile', tactile);
 $('.chargement p').textContent = t('chargement');
 await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
 // (un ouvrier en panne, ou une livraison qui ne va pas avec ce lieu : on recommence sans eux, une fois pour toutes dans cet onglet)
-await construire().catch((e) => {
+const sansOuvriers = (e) => {
   if (!CHANTIER) throw e;
   console.warn(e);
   try { sessionStorage.setItem('chantierDirect', '1'); } catch { throw e; }
   location.reload();
   return new Promise(() => {});
-});
+};
+await construire().catch(sansOuvriers);
 await DETAILS.pret; // (d'ordinaire arrivées bien avant)
 majInterface();
 ecranEtroit.addEventListener('change', majInterface); // (le téléphone qu'on tourne)
 if (PHOTO === 'perso' || (!sorte && !PHOTO && !DEMO)) cadrerLesDeux(); else placer();
 // (la mini-carte : son fond se dessine maintenant, pendant que le chargement est encore à l'écran)
-if (!PHOTO && M.style.doux) { miniCarte.installer(M, nomDe(M.lieu)); miniCarte.maj(etat.x, etat.z, etat.cap); }
+const poserMiniCarte = () => { if (!PHOTO && M.style.doux) { miniCarte.installer(M, nomDe(M.lieu)); miniCarte.maj(etat.x, etat.z, etat.cap); } };
+if (M.complet) M.complet.catch(sansOuvriers); else poserMiniCarte();
 $('.chargement').hidden = true;
 window.balade = { miniCarte, scene, rendu, camera, monde: () => M, etat, cam, renard, jeu, rappel, ouvrirBoutique, commencerDanse, lancerFeux, ouvrirPhoto, changerSaison, photo, get paliers() { return paliers; }, get vie() { return modeDev() ? M.vie : null; } }; // (pour les essais)
 
@@ -4623,6 +4682,10 @@ function adapter(ecart) {
   rendu.setPixelRatio(Math.max(0.5 * qualite.base, qualite.base * 0.8 ** qualite.niveau));
   dimensionner();
 }
+const image = surveillerImage(toile, {
+  lieu: LIEU, ou: () => (etat.mode === 'jeu' && !siege && !dialogue.ouvert() ? { x: etat.x, z: etat.z, y: etat.y, cap: etat.cap } : null),
+  attente: () => { $('.chargement').hidden = false; }, echec: () => window.echecBalade?.(false),
+});
 let avant = performance.now(), temps = 0, images = 0;
 // ?demo : une partie jouée toute seule, image par image (window.__pas(dt, touches)), pour la filmer
 if (DEMO) {
@@ -4641,16 +4704,17 @@ if (DEMO) {
 } else {
   rendu.setAnimationLoop((now) => {
     // (pendant la traversée en bateau, la carte couvre le paysage : on ne le dessine plus)
-    if (M.enMer) { avant = now; return; }
+    if (M.enMer || image.perdue) { avant = now; return; }
     if (paliers?.attendre(now - avant)) return; // (30 images par seconde régulières : Économie, Léger, ou l'automatique)
     // (jamais négatif : la première image peut porter une date un peu antérieure à la fin du chargement)
-    const dt = Math.min(0.05, Math.max(0, (now - avant) / 1000));
+    // (le style doux : sous 20 images par seconde, le monde garde sa vitesse, on avance en deux pas ; l'autre ralentit avec l'image)
+    const dt = Math.min(DOUX ? 0.1 : 0.05, Math.max(0, (now - avant) / 1000)), pas = dt > 0.05 ? 2 : 1;
     adapter(now - avant);
     avant = now;
-    if (PHOTO) temps = 1.2; else { temps += dt; avancer(dt); surveillerRappel(dt); }
+    if (PHOTO) temps = 1.2; else { temps += dt; for (let k = 0; k < pas; k++) avancer(dt / pas); surveillerRappel(dt); }
     dessiner(PHOTO ? 0 : dt, temps);
     if (++images === 4) window.__pret = true;
-    if (images === 4) CHANTIER?.fini();
+    if (images === 4 && CHANTIER) (M.complet || Promise.resolve()).then(CHANTIER.fini, () => {});
   });
   if (!PHOTO) depart();
 }

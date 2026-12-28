@@ -115,6 +115,8 @@ export function carteFlaques(THREE, f, exposer, o) {
   const lire = (x, z, c) => { const i = Math.floor((x - f.x0) / pas), j = Math.floor((z - f.z0) / pas); return i < 0 || j < 0 || i >= nx || j >= nz ? (c ? 1 : 0) : d[(j * nx + i) * 2 + c] / 255; };
   return {
     texture, zone: [f.x0, f.z0, pas, 1], taille: [nx, nz], liste,
+    /** Ce qui est à ciel ouvert, refait (le lieu s'est complété : vie.js, completer) ; les flaques restent où elles sont. */
+    decouvrir(o) { for (let k = 0; k < o.length; k++) d[k * 2 + 1] = o[k]; texture.needsUpdate = true; },
     /** Ce que la pluie atteint au sol en x, z (0 à l'abri, 1 dehors). */
     ouvert: (x, z) => lire(x, z, 1),
     /** La profondeur de la flaque en x, z, en mètres (0 : pas d'eau ; deux ou trois centimètres au milieu). pleines : 0 à 1. Le même seuil que le sol dessiné (HUMIDE_GLSL). */

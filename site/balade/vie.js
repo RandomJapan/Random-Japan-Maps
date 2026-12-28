@@ -6,7 +6,7 @@
 // ================================================================
 import { creerTemps, phaseDe, TEMPS, permis, lisse, tirage } from './temps-vivant.js';
 import { creerLumiere, carteFlaques, creerPluie } from './vivant.js';
-import { creerRefuges, trouverAbris } from './chemins.js';
+import { creerRefuges, trouverAbris, chercherAbris } from './chemins.js';
 import { LIEUX_VIVANTS } from './vivants.js';
 import { creerFaune } from './faune.js';
 import { creerTirage, creerKappa } from './yokai.js';
@@ -37,14 +37,17 @@ export function installerVie(M, env) {
   // ---------------------------------------------------------------- Le sol : ce que la pluie atteint, les flaques
   const fin = L.etendue.fin;
   /** La carte graphique dit, d'après les toits (ABRI_GLSL), ce que la pluie atteint, à la hauteur où l'on marche. */
+  let exposition = null; // (ce qu'on a demandé, pour le redemander une fois le lieu complet : completer)
   function exposer(H, mx, mz, nx, nz, pas) {
     if (!mats.abri.abri.value) return null;
+    if (env.partiel) exposition = [H, mx, mz, nx, nz, pas];
     // (et ce qui est couvert à hauteur de tête : de vrais toits, sous lesquels on tient debout ; pour les abris trouvés tout seuls)
     if (!D.abris) couvert.grille = { d: rendreAbri(H.map((h) => h + 1.8), mx, mz, nx, nz, pas), nx, nz, pas };
     return rendreAbri(H, mx, mz, nx, nz, pas);
   }
   const couvert = (x, z) => { const g = couvert.grille; if (!g) return L.monde.abri(x, z, L.monde.hauteur(x, z, L.terrain(x, z) + 0.5) + 1) < Infinity; const i = Math.floor((x - fin.x0) / g.pas), j = Math.floor((z - fin.z0) / g.pas); return i >= 0 && j >= 0 && i < g.nx && j < g.nz && g.d[j * g.nx + i] < 60; };
-  function rendreAbri(H, mx, mz, nx, nz, pas) {
+  // (plusTard : sans faire attendre l'image ; renvoie alors une promesse)
+  function rendreAbri(H, mx, mz, nx, nz, pas, plusTard = false) {
     const h = new THREE.DataTexture(H, mx, mz, THREE.RedFormat, THREE.FloatType), cible = new THREE.WebGLRenderTarget(nx, nz, { depthBuffer: false });
     h.needsUpdate = true;
     const mat = new THREE.ShaderMaterial({
@@ -63,13 +66,15 @@ export function installerVie(M, env) {
     const plan = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat), sc = new THREE.Scene(), avant = rendu.getRenderTarget(), px = new Uint8Array(nx * nz * 4), out = new Uint8Array(nx * nz);
     plan.frustumCulled = false;
     sc.add(plan);
-    rendu.setRenderTarget(cible);
-    rendu.render(sc, new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1));
-    rendu.readRenderTargetPixels(cible, 0, 0, nx, nz, px);
-    rendu.setRenderTarget(avant);
-    for (let k = 0; k < out.length; k++) out[k] = px[k * 4];
-    for (const o of [h, cible, mat, plan.geometry]) o.dispose();
-    return out;
+    const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), vers = (f) => { rendu.setRenderTarget(cible); const q = f(); rendu.setRenderTarget(avant); return q; };
+    const lire = () => {
+      for (let k = 0; k < out.length; k++) out[k] = px[k * 4];
+      for (const o of [h, cible, mat, plan.geometry]) o.dispose();
+      return out;
+    };
+    if (plusTard) return vers(() => rendu.compileAsync(sc, cam)).then(() => { vers(() => rendu.render(sc, cam)); return rendu.readRenderTargetPixelsAsync(cible, 0, 0, nx, nz, px); }).then(lire);
+    vers(() => { rendu.render(sc, cam); rendu.readRenderTargetPixels(cible, 0, 0, nx, nz, px); });
+    return lire();
   }
   const c = M.carte, debutFlaques = performance.now();
   const flaques = carteFlaques(THREE, fin, exposer, {
@@ -92,9 +97,12 @@ export function installerVie(M, env) {
   const hasardGens = tirage(graine0 ^ 0x5bd1e995), hasardRencontres = tirage(graine0 ^ 0x2545f491);
   // (sans liste du lieu : ceux qui se promènent, et les bords de toits à découvert près de leur ronde ; les autres restent à leur place, on doit les trouver là)
   const gens = M.passants.filter((p) => (D.gens ? D.gens.includes(p.id) : p.etat.ronde?.length && !p.fixe)), debutAbris = performance.now();
-  const abris = D.abris || trouverAbris(L.monde, gens, { terrain: L.terrain, couvert, ouvert: (x, z) => flaques.ouvert(x, z) > 0.8, eviter: [...(L.interactions || []), ...(L.tampons || []), ...M.passants.filter((p) => !gens.includes(p)).map((p) => p.etat)].filter((q) => Number.isFinite(q.x) && Number.isFinite(q.z)).map((q) => [q.x, q.z]) });
+  const reperes = () => ({ terrain: L.terrain, couvert, ouvert: (x, z) => flaques.ouvert(x, z) > 0.8, eviter: [...(L.interactions || []), ...(L.tampons || []), ...M.passants.filter((p) => !gens.includes(p)).map((p) => p.etat)].filter((q) => Number.isFinite(q.x) && Number.isFinite(q.z)).map((q) => [q.x, q.z]) });
+  // (env.partiel : le reste du lieu arrive encore ; il manque des toits, on cherchera ensuite, completer)
+  let abris = D.abris || (env.partiel ? [] : trouverAbris(L.monde, gens, reperes()));
+  const ouvrirRefuges = () => creerRefuges(L.monde, gens, abris, { hasard: hasardGens, tous: M.passants, presents: () => [[etat.x, etat.z, 0.65]], causeries: params.get('causeries') !== 'non' });
+  let refuges = ouvrirRefuges();
   const dureeAbris = performance.now() - debutAbris;
-  const refuges = creerRefuges(L.monde, gens, abris, { hasard: hasardGens, tous: M.passants, presents: () => [[etat.x, etat.z, 0.65]], causeries: params.get('causeries') !== 'non' });
   // (les bêtes en liberté : les daims d'Itsukushima, les cerfs de Yakushima)
   const autourBete = (d) => [[etat.x, etat.z, 0.9], [renard.x, renard.z, 0.7], ...M.passants.filter((p) => Math.hypot(p.etat.x - d.x, p.etat.z - d.z) < 12).map((p) => [p.etat.x, p.etat.z, 0.8])];
   const faune = M.daims.length ? creerFaune(L.monde, M.daims, { hasard: hasardGens, autres: autourBete }) : null;
@@ -249,7 +257,24 @@ export function installerVie(M, env) {
 
   const H2 = { vent: null, sourire: false, regard: null }, RIEN = [0, 0];
   const vie = {
-    T, E, R, flaques, refuges, faune, abris, couvert, pluie, tirage: TIRAGE, regard, maj, appliquer, dureeFlaques, dureeAbris, capVent,
+    T, E, R, flaques, faune, couvert, pluie, tirage: TIRAGE, regard, maj, appliquer, dureeFlaques, dureeAbris, capVent,
+    get refuges() { return refuges; },
+    get abris() { return abris; },
+    /** Le lieu est complet (balade.js, completer) : ce qui est à ciel ouvert, et les abris des habitants, refaits avec tous ses toits. attendre : entre deux morceaux (chantier.js, parMorceaux). */
+    async completer(attendre) {
+      if (!exposition) return;
+      const [H, ...grille] = exposition, [,, nx, nz, pas] = grille;
+      exposition = null;
+      flaques.decouvrir(await rendreAbri(H, ...grille, true));
+      if (D.abris) return;
+      await attendre(Infinity);
+      couvert.grille = { d: await rendreAbri(H.map((h) => h + 1.8), ...grille, true), nx, nz, pas };
+      const g = chercherAbris(L.monde, gens, reperes());
+      let s;
+      while (!(s = g.next()).done) await attendre();
+      abris = s.value;
+      refuges = ouvrirRefuges();
+    },
     /** La rencontre rare du lieu (ses étapes, pour les essais). */
     get kappa() { return rare; },
     get brise() { return brise; },

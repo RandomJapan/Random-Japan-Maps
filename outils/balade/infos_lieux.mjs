@@ -41,6 +41,8 @@ const OUVRIER = [...readFileSync(path.join(B, 'chantier-ouvrier.js'), 'utf8').ma
 const empreintes = Object.fromEntries(LIEUX.map((id) => {
   const vus = new Set([path.join(B, 'chantier-ouvrier.js')]), h = createHash('sha256').update(trois);
   for (const f of [...OUVRIER, path.join(B, id + '.js')]) appels(f, vus);
+  // (un ouvrier ne lit que le cœur de three.js : un fichier qui demande le moteur entier lui en fait lire un second, 1,8 Mo, à chacun des trois ; trouvé le 28/12/2026)
+  for (const f of vus) if (/from '[^']*three\.module/.test(readFileSync(f, 'utf8'))) { console.error(`${court(f)} : lu par les ouvriers, il ne doit pas importer three.module (chantier-ouvrier.js)`); process.exit(1); }
   for (const f of sculptes(id)) vus.add(f); // (preparer : ce que Blender a sculpté)
   for (const f of [...vus].sort()) h.update(court(f)).update(readFileSync(f, 'utf8').replace(/\r\n/g, '\n'));
   return [id, h.digest('hex').slice(0, 12)];

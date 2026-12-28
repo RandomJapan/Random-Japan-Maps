@@ -53,13 +53,14 @@ with sync_playwright() as pw:
             p.on('crash', lambda _, v=version, l=lieu: print(f'PLANTAGE du navigateur : {l}, version « {v} »', flush=True))
             if (version == 'avant' or TEMOIN) and not PORT_AVANT:
                 for f, corps in AVANT.items(): ctx.route('**/' + f[len('site/'):] + '*', servir(corps))
-            url = f'http://localhost:{PORT_AVANT if version == "avant" and PORT_AVANT else PORT}/balade/?lieu={lieu}&perso=fille&langue=fr&compagnon=kon&demo' + os.environ.get('SUITE', '')  # (SUITE='&style=doux' : la même comparaison dans le style doux)
+            url = f'http://localhost:{PORT_AVANT if version == "avant" and PORT_AVANT else PORT}/balade/?lieu={lieu}&perso=fille&langue=fr&compagnon=kon&demo' + os.environ.get('SUITE', '') + (os.environ.get('SUITE_APRES', '') if version == 'apres' else '')  # (SUITE='&style=doux' : la même comparaison dans le style doux ; SUITE_APRES : pour la seconde version seulement)
             p.goto(url); p.evaluate("localStorage.clear(); localStorage.setItem('baladeYakushima', 'oui')"); p.goto(url)
             for essai in range(4):  # (un chargement resté bloqué, deux outils lancés en même temps : on recharge)
                 try: p.wait_for_function('window.__pret === true', timeout=40000); break
                 except Exception:
                     if essai == 3: raise
                     p.goto(url)
+            p.evaluate('(async () => { const c = balade.monde().complet; if (c) { await c; for (let i = 0; i < 30; i++) await new Promise((r) => requestAnimationFrame(r)); } })()')  # (un lieu livré en deux fois : complet)
             p.add_style_tag(content='body > :not(canvas):not(:has(canvas)) { visibility: hidden !important; }'); p.evaluate('document.fonts.ready.then(() => 0)')  # (le décor seul : un ruban qui passe ne compte pas)
             if NUIT: p.evaluate("balade.jeu.nuit(true); for (let i = 0; i < 240; i++) window.__pas(1 / 60); void 0")
             ims[version] = []

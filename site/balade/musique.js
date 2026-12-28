@@ -1064,7 +1064,10 @@ export function creerMusique(lieu) {
         while (A.vivant && k > A.lu + DEVANT) await attendre(120);
         const b0 = k ? (k - 1) * MORCEAU : 0, notes = k ? q.boucle.filter((e) => e.b >= b0 && e.b < b0 + MORCEAU) : q.intro;
         const fin = notes.reduce((v, e) => Math.max(v, (e.b - b0) * spb + Math.max(1.7, (e.d || 0.25) * spb + 0.75)), 0) + 2.25;
+        // (préparer la réverbération prend du temps : jamais dans la même image que le début du jeu, ni que les premières notes)
+        await attendre(k === depart ? 120 : 0);
         const c = new OfflineAudioContext(2, Math.ceil(fin * sr), sr), P = pupitre(c, c.destination);
+        await attendre(30);
         for (let i = 0; i < notes.length && A.vivant; i++) {
           const e = notes[i];
           G = P;
@@ -1077,7 +1080,15 @@ export function creerMusique(lieu) {
         if (k) {
           A.boucle ??= ctx.createBuffer(2, N, sr);
           const d0 = Math.round(b0 * spb * sr);
-          for (let v = 0; v < 2; v++) { const de = son1.getChannelData(v), vers = A.boucle.getChannelData(v), l = de.length; for (let i = 0, j = d0 % N; i < l; i++) { vers[j] += de[i]; if (++j === N) j = 0; } }
+          // (deux millions d'échantillons : un peu à la fois, l'image n'attend pas)
+          for (let v = 0; v < 2; v++) {
+            const de = son1.getChannelData(v), vers = A.boucle.getChannelData(v), l = de.length;
+            for (let i = 0, j = d0 % N; i < l;) {
+              for (const f = Math.min(l, i + 60000); i < f; i++) { vers[j] += de[i]; if (++j === N) j = 0; }
+              await attendre(12);
+              if (!A.vivant) return;
+            }
+          }
         }
         A.tranches[k] = son1;
       }

@@ -22,7 +22,7 @@ FREIN = float(opt('--ouvriers', opt('--cpu', '4'))); PLUS = opt('--plus', ''); T
 REPERES = [
     ("const DETAILS = preparerDetails(DOUX);", "code : téléchargé, lu"), ("\nasync function construire() {\n", None), ("\nfunction construire() {\n", None),
     ("  // (perso : pour ce que le lieu anime", "matières"), ("  const { lieu, inkami, role } = batir({", "matières"), ("  // le vent du lieu : d'où il pousse", "lieu : murs, scènes, ateliers"),
-    ("    R.livrer(await CHANTIER.livraison);", "habits, matières préparées (repeter)"), ("  // les textes des plaques et des enseignes", "habitants, voyageurs"), ("  // sous les arbres à feuilles caduques : où tombent", "carte du sol"),
+    ("    R.livrer(await CHANTIER.livraison);", "habits, matières préparées (repeter)"), ("    recu = await CHANTIER.livraison;", "habits, matières préparées (repeter)"), ("  // les textes des plaques et des enseignes", "habitants, voyageurs"), ("  // sous les arbres à feuilles caduques : où tombent", "carte du sol"), ("  /** Les cartes du décor (chantier.js) : sous les arbres", "carte du sol"), ("  Object.assign(M, { carte, touffes });", "relief, herbe"),
     ("  // (les reflets du soleil au fond de l'eau", "cartes d'ombre, d'arbres, d'eau"), ("  const ciel = creerCiel(P, lieu.soleil);", "enseignes ; V3 : relief, herbe"), ("  /** Une carte du chantier (des octets), en texture. */", "objets posés"), ("  if (eau && cartes.contact) poserContact", "relief, herbe"), ("  const voyageurs = {", "ciel, eau, lumière"), ("  const daims = lieu.daims.map", "habitants, voyageurs, enseignes, ciel, eau"),
     ("  // ce qui est à l'abri sous un toit : ni neige", "mouettes"), ("  M = {\n", "abris (toits)"), ("await DETAILS.pret;", "tenues, saison, temps vivant"), ("majInterface();\necranEtroit", "textures peintes"),
     ("$('.chargement').hidden = true;", "placement, mini-carte"), ("    if (++images === 4) window.__pret = true;", None),
@@ -36,6 +36,7 @@ def reperer(t):
         if 'CHANTIER' in t: n = V31.get(n, n)
         if n and t.count(a) == 1 and not (a.startswith('  const voyageurs') and 'CHANTIER' in t): t = t.replace(a, f'{vu(n)}\n{a}')
     t = t.replace("    R.livrer(await CHANTIER.livraison);", f"    const recu = await CHANTIER.livraison; {vu('attente des ouvriers')} R.livrer(recu); {vu('coquilles remplies')}")
+    t = t.replace("    R.livrer(recu);\n", f"    {vu('attente des ouvriers')} R.livrer(recu); {vu('coquilles remplies')}\n", 1)
     return t.replace("    if (++images === 4) window.__pret = true;", f"    if (!images) {{ {vu('première image (matières préparées, envoi à la carte graphique)')} }}\n    if (++images === 4) {{ window.__pret = true; {vu('images 2 à 4')} }}")
 def corps(chemin):
     if chemin not in MEM:
@@ -44,10 +45,16 @@ def corps(chemin):
         if b and chemin.endswith('chantier-ouvrier.js') and FREIN > 1:
             # (le frein du navigateur ne touche pas les travailleurs : chacun attend, une fois son travail fait, (N - 1) fois le temps qu'il y a passé ; de même pour relire)
             t = b.decode().replace('\r\n', '\n')
-            rendre = next(r for r in ("  return { ...chantier.emballer(R), pieces: R.pieces, semis: R.semis };", "  return { ...chantier.emballer(R), pieces: R.pieces };", "  return chantier.emballer(R);") if r in t)
+            rendre = next(r for r in ("  return { ...chantier.emballer(R), pieces: R.pieces, semis: R.semis };", "  return { ...chantier.emballer(R), pieces: R.pieces };", "  return chantier.emballer(R);") if r in t or r == "  return chantier.emballer(R);")
             attendre = lambda d: f"for (const fin = performance.now(); performance.now() < fin + (fin - {d}) * {FREIN - 1};);"
-            changes = [(" chantier.outiller({", " const debut = performance.now();\n  chantier.outiller({"), (rendre, rendre.replace("  return", "  const q =") + f" {attendre('debut')}\n  return q;")]
+            deux = "    return { ...chantier.emballer(R), pieces: R.pieces, semis: R.semis, cartes: null, faireCartes: (semis) => chantier.cartesDesSemis(semis, lieu) };"
+            if deux in t:  # (depuis le 28/12/2026 : le lieu en deux fois ; et les cartes du décor complet, par le premier ouvrier)
+                changes = [("  const jouer = (dans) => {\n", "  const jouer = (dans) => {\n    const debut = performance.now();\n"), (deux, deux.replace("return", "const q =") + f" {attendre('debut')}\n    return q;"),
+                           ("cartes = w.faireCartes(tous);", f"const d = performance.now(); cartes = w.faireCartes(tous); {attendre('d')}")]
+            else: changes = [(" chantier.outiller({", " const debut = performance.now();\n  chantier.outiller({"), (rendre, rendre.replace("  return", "  const q =") + f" {attendre('debut')}\n  return q;")]
             if "m.alleger(v.pieces)" in t: changes.append(("m.alleger(v.pieces)", f"(async () => {{ const d = performance.now(), q = await m.alleger(v.pieces); {attendre('d')} return q; }})()"))
+            long = "m.alleger(w ? [...v.pieces, ...w.pieces] : v.pieces)"
+            if long in t: changes.append((long, f"(async () => {{ const d = performance.now(), q = await {long}; {attendre('d')} return q; }})()"))
             for a, z in changes:
                 assert t.count(a) == 1, a
                 t = t.replace(a, z)
@@ -76,6 +83,7 @@ ROBOT = """(() => {
     const b = window.balade, e = b?.etat; if (!e) return;
     n++;
     const boite = document.querySelector('.dialogue'), choix = document.querySelector('.dialogue-choix');
+    if (!J.suivi && e.mode) { J.suivi = true; b.monde().complet?.then(() => { J.complet = performance.now(); }); }
     if (!boite.hidden || !choix.hidden) { J.dialogue ??= performance.now(); if (n % 2) { touche('keydown', 'Enter'); touche('keyup', 'Enter'); } return; }
     if (e.mode !== 'jeu') return;
     if (!tenue) { tenue = true; d = [e.x, e.z]; J.jeu = performance.now(); touche('keydown', 'ArrowUp'); return; }
@@ -102,7 +110,7 @@ with sync_playwright() as pw:
                 return p.evaluate('performance.now()')
             def mesurer(sorte, p, l):
                 pret = ouvrir(p, l); p.wait_for_function('window.__robot.fini', timeout=60000, polling=300)
-                q = p.evaluate("(() => { const r = __robot, e = r.ecarts.slice(1).sort((a, b) => a - b), J = window.__jalons || {}; return { marche: r.marche, dialogue: r.dialogue, decor: J.decor ?? null, complet: J.complet ?? null, pause: e.at(-1), pauses: e.filter((x) => x > 100).length, p95: e[Math.floor(e.length * 0.95)], n: e.length }; })()")
+                q = p.evaluate("(() => { const r = __robot, e = r.ecarts.slice(1).sort((a, b) => a - b), J = window.__jalons || {}; return { marche: r.marche, dialogue: r.dialogue, decor: J.decor ?? null, complet: r.complet ?? J.complet ?? null, pause: e.at(-1), pauses: e.filter((x) => x > 100).length, p95: e[Math.floor(e.length * 0.95)], n: e.length }; })()")
                 q['etapes'] = p.evaluate("(() => { const L = performance.getEntriesByType('mark').filter((m) => m.name[0] === '@'); return L.map((m, i) => [m.name.slice(1), Math.round(m.startTime - (i ? L[i - 1].startTime : 0))]); })()")
                 q['ouvriers'] = p.evaluate('(window.chantier?.temps || []).map((t) => t && t.map((x) => (x - performance.timeOrigin) / 1000).map((x) => x < 0 ? null : +x.toFixed(2)))')
                 q |= {'lieu': l, 'sorte': sorte, 'version': NOM, 'pret': pret, 'decor': q['decor'] or pret}; R[sorte].append(q); TOUT.append(q)
@@ -115,7 +123,7 @@ with sync_playwright() as pw:
             p.close(); ctx.close()
         for sorte, L in R.items():
             f = lambda k: f"{med(q[k] for q in L) / 1000:5.1f} s ({min(q[k] for q in L) / 1000:.1f}–{max(q[k] for q in L) / 1000:.1f})"
-            print(f"{lieu:12} {NOM:10} {sorte:16} marche {f('marche')} | décor {f('decor')} | prêt {f('pret')} | 10 s après : pause la plus longue {med(q['pause'] for q in L):.0f} ms (pire {max(q['pause'] for q in L):.0f}), {sum(q['pauses'] for q in L)} pauses > 100 ms, 95e centile {med(q['p95'] for q in L):.1f} ms", flush=True)
+            print(f"{lieu:12} {NOM:10} {sorte:16} marche {f('marche')} | décor {f('decor')} | prêt {f('pret')} |{' complet ' + f('complet') + ' |' if all(q['complet'] for q in L) else ''} 10 s après : pause la plus longue {med(q['pause'] for q in L):.0f} ms (pire {max(q['pause'] for q in L):.0f}), {sum(q['pauses'] for q in L)} pauses > 100 ms, 95e centile {med(q['p95'] for q in L):.1f} ms", flush=True)
             if '--etapes' in ARGS: etapes(L)
     nav.close()
 if opt('--csv'): Path(opt('--csv')).write_text(json.dumps(TOUT, ensure_ascii=False, indent=0), encoding='utf-8')

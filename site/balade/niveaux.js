@@ -62,8 +62,9 @@ export function creerNiveaux(doux) {
       vivants.push(p);
     },
     /** Les versions légères arrivent d'un ouvrier (alleger.js) ; trouver(numéro) : la géométrie de la page. */
-    relier({ plan, tampon }, trouver) {
+    async relier({ plan, tampon }, trouver, attendre) {
       for (const [cle, court, parts] of plan) {
+        await attendre();
         const geo = trouver(cle);
         if (!geo) continue;
         const cibles = geo.userData.tuiles || [geo];
@@ -95,11 +96,11 @@ export function creerNiveaux(doux) {
         if (k !== p.k) { p.k = k; montrer(p, k >= 0 ? p.legeres[k].v : p.base); }
       }
     },
-    /** Le temps d'une image vue de très haut (mini-carte.js), le décor à son niveau de loin, sans ses versions légères. Renvoie de quoi tout remettre. */
-    deLoin() {
+    /** Le temps d'une image à part (le plan, l'image des toits) : tout le décor au niveau n de l'atelier (0 : de près, 2 : de loin), sans ses versions légères. Renvoie de quoi tout remettre. */
+    imposer(n) {
       const gardes = fixes.map((p) => [p, p.geo.index, p.geo.drawRange.start, p.geo.drawRange.count]);
-      for (const p of fixes) montrer(p, p.paliers ? atelier(p, 2) : p.base);
-      return () => { for (const [p, i, d, n] of gardes) { p.geo.index = i; p.geo.setDrawRange(d, n); } };
+      for (const p of fixes) montrer(p, p.paliers ? atelier(p, n) : p.base);
+      return () => { for (const [p, i, d, l] of gardes) { p.geo.index = i; p.geo.setDrawRange(d, l); } };
     },
   };
 }
