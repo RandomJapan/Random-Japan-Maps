@@ -1,7 +1,7 @@
 // ================================================================
 //  Un ouvrier du chantier (chantier.js) : il fabrique sa part du décor d'un lieu à côté du jeu, ou relit celle qu'il a gardée la dernière fois.
 //  La page lui envoie { faire: { lieu, doux, role, sansPeintre, part, parts, empreinte, garder, ecrire, adresse, memoire } } ; il répond { plan, colis, cartes }
-//  (chantier.js, emballer ; cartes : celles que la page a calculées la dernière fois, une fois le décor complet, et lui a données à garder : { cartes }).
+//  (chantier.js, emballer ; legeres : dans le style doux, un peu après, les versions légères de ce qu'il a dessiné, alleger.js ; cartes : celles que la page a calculées la dernière fois, une fois le décor complet, et lui a données à garder : { cartes }).
 //  Gardé (IndexedDB) par lieu et par empreinte du code (index.html, CODE) : un lieu dont le code change est refait. Au plus GARDES lieux, les derniers visités.
 // ================================================================
 const GARDES = 3, PATIENCE = 1500, LECTURE = 6000;
@@ -33,7 +33,7 @@ async function relire() {
   const [v, cartes] = await auPlus(LECTURE, lu).catch((e) => { garde = null; throw e; });
   // (le code du lieu lit parfois la mémoire du voyageur — un record, un secret déjà trouvé — : il doit y trouver la même chose)
   if (!v || v.empreinte !== ordre.empreinte || !v.lus.every(([k, x]) => (ordre.memoire[k] ?? null) === x)) return null;
-  return { plan: v.plan, colis: detasser(v), cartes: cartes?.empreinte === ordre.empreinte ? cartes.cartes : null };
+  return { plan: v.plan, colis: detasser(v), legeres: v.legeres || null, cartes: cartes?.empreinte === ordre.empreinte ? cartes.cartes : null };
 }
 /** Une visite de plus : les lieux les plus anciens laissent leur place. */
 async function noter() {
@@ -126,7 +126,7 @@ async function fabriquer() {
     ateliers, creerStyle, fondre, P, creerBetes, installerInkami, module, R, params: new URLSearchParams(ordre.adresse), doux: ordre.doux, sansPeintre: ordre.sansPeintre,
     roles: ordre.role ? { sumo: R3[0].installerSumo, concours: R3[1].installerConcours, talents: R3[2].installerTalents } : null,
   });
-  return chantier.emballer(R);
+  return { ...chantier.emballer(R), pieces: R.pieces };
 }
 
 self.onmessage = async ({ data }) => {
@@ -142,8 +142,16 @@ self.onmessage = async ({ data }) => {
   // (les temps, en ms depuis l'ouverture de la page : ouvrier là, code lu, travail fini)
   const temps = [debut, pret, performance.now()].map((q) => Math.round(performance.timeOrigin + q));
   const taille = v.colis.byteLength;
-  self.postMessage({ plan: v.plan, colis: v.colis, cartes: v.cartes || null, relu, temps }, [v.colis]);
+  const legeres = relu ? v.legeres : null;
+  self.postMessage({ plan: v.plan, colis: v.colis, cartes: v.cartes || null, relu, temps, legeres }, [v.colis, ...(legeres ? [legeres.tampon] : [])]);
   // (garder ensuite, d'après les tableaux d'origine, encore ici : la page n'attend pas ; pas de place, navigation privée : la prochaine visite refera)
-  if (garde) ecrit = (async () => { if (!relu && ordre.ecrire && await deLaPlace(taille)) await garder(cle(), { plan: v.plan, lus: [...lus], ...tasser(v.blocs, taille) }); await noter(); })().catch(() => {});
+  ecrit = (async () => {
+    // (d'abord les versions légères, le jeu les attend ; une panne ici : on s'en passe)
+    let L = null;
+    if (!relu && ordre.doux) { L = await import('./alleger.js').then((m) => m.alleger(v.pieces)).catch(() => null); if (L) self.postMessage({ legeres: L }); }
+    if (!garde) return;
+    if (!relu && ordre.ecrire && await deLaPlace(taille)) await garder(cle(), { plan: v.plan, lus: [...lus], legeres: L, ...tasser(v.blocs, taille) });
+    await noter();
+  })().catch(() => {});
   if (ordre.part) { await ecrit; self.close(); }
 };

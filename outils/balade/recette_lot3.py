@@ -45,13 +45,13 @@ with sync_playwright() as pw:
         if t == 'O04':
             # (avancer puis reculer autour du seuil : un seul changement à l'aller, un seul au retour, et rien si l'on piétine sur la ligne)
             nav, p = page(pw, 'lieu=nagoro&demo&graine=7&rencontre=non&qualite=equilibre&heure=12&meteo=clair', tel=False); p.evaluate(COMPTE)
-            r = p.evaluate("""() => { const M = balade.monde(), L = M.paliersDecor, e = balade.etat; let changements = 0, pire = 0; const vus = new Map(L.map((q) => [q, q.palier]));
-              const compter = () => { for (const q of L) if (q.palier !== vus.get(q)) { vus.set(q, q.palier); q.n = (q.n || 0) + 1; changements++; } };
-              const x0 = e.x, z0 = e.z, h0 = M.lieu.monde.hauteur(x0, z0); __pas(1 / 30); compter(); for (const q of L) q.n = 0; changements = 0;
-              for (let k = 0; k < 120; k++) { e.x = x0 + 0.7 * Math.sin(k * 0.9); __pas(1 / 30); compter(); } const pietine = Math.max(...L.map((q) => q.n)), tri = [];
-              for (const q of L) q.n = 0;
+            r = p.evaluate("""() => { const M = balade.monde(), L = M.niveaux.fixes, e = balade.etat; let changements = 0, pire = 0; const vus = new Map(L.map((q) => [q, (q.n * 10 + q.k)]));
+              const compter = () => { for (const q of L) if ((q.n * 10 + q.k) !== vus.get(q)) { vus.set(q, (q.n * 10 + q.k)); q.c = (q.c || 0) + 1; changements++; } };
+              const x0 = e.x, z0 = e.z, h0 = M.lieu.monde.hauteur(x0, z0); __pas(1 / 30); compter(); for (const q of L) q.c = 0; changements = 0;
+              for (let k = 0; k < 120; k++) { e.x = x0 + 0.7 * Math.sin(k * 0.9); __pas(1 / 30); compter(); } const pietine = Math.max(...L.map((q) => q.c || 0)), tri = [];
+              for (const q of L) q.c = 0;
               for (const s of [1, -1]) for (let k = 0; k < 90; k++) { e.x = x0 + (s > 0 ? k : 90 - k) * 0.4; e.y = M.lieu.monde.hauteur(e.x, e.z); const c = __compte(); compter(); if (k === 0 || k === 89) tri.push(c[1]); }
-              return { morceaux: L.length, pietine, allerRetour: Math.max(...L.map((q) => q.n)), triangles: tri, collision: M.lieu.monde.hauteur(x0, z0) === h0 }; }""")
+              return { morceaux: L.length, pietine, allerRetour: Math.max(...L.map((q) => q.c || 0)), triangles: tri, collision: M.lieu.monde.hauteur(x0, z0) === h0 }; }""")
             dire('O04 détail à distance', r['pietine'] <= 1 and r['allerRetour'] <= 4 and r['collision'], r); nav.close()
         if t == 'O06':
             for lieu in ('iiyama', 'nagoro'):

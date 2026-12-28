@@ -35,7 +35,7 @@ if CAUSES: ESSAIS.update({'sans ombre': 'M.soleil.castShadow = false;', 'sans cr
 SERIE = """(P) => { const M = balade.monde(), R = balade.rendu, q = M.mats.coupe, C = R.domElement, pr = R.getPixelRatio(), focale = M.focale, motifs = M.mats.motifs?.value.clone(), l = C.width, h = C.height;
   const T = window.toile2D ||= document.createElement('canvas'); T.width = l; T.height = h; const g = T.getContext('2d', { willReadFrequently: true }); g.imageSmoothingQuality = 'high';
   const vue = ([de, vers, champ]) => { balade.jeu.cadrer({ de, vers, champ }); window.__pas(0);
-    if (window.PALIER) for (const p of M.paliersDecor) p.geo.setDrawRange(...p.paliers[PALIER]);
+    if (window.PALIER) for (const p of M.niveaux.fixes) if (p.paliers) { p.geo.index = p.base[0]; p.geo.setDrawRange(...p.paliers[PALIER]); }
     if (window.SANSCOUPE) { q.oeil.value.set(0, -1e4, 0); q.cible.value.set(0, -1e4, 0); }
     if (window.PALIER || window.SANSCOUPE) M.finale.rendre(R, balade.scene, balade.camera);
     g.drawImage(C, 0, 0, l, h); return g.getImageData(0, 0, l, h).data; };

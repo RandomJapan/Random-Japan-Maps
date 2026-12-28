@@ -158,8 +158,7 @@ function peindreFond(THREE, rendu, M, c, cote) {
   for (const m of M.decor) if (m.isMesh) poser(m, matDecor);
   for (const m of M.courants) if (m.isMesh && m.geometry.attributes.position) poser(m, matEau);
   // (le décor à son niveau de loin : la moitié des triangles)
-  const gardes = M.paliersDecor.map((p) => [p.geo, p.geo.drawRange.start, p.geo.drawRange.count]);
-  for (const p of M.paliersDecor) p.geo.setDrawRange(...p.paliers.loin);
+  const remettre = M.niveaux.deLoin();
   const cam = new THREE.OrthographicCamera(-c.l / 2, c.l / 2, c.h / 2, -c.h / 2, 1, 900);
   cam.position.set((c.x0 + c.x1) / 2, haut + 300, (c.z0 + c.z1) / 2);
   cam.up.set(0, 0, -1);
@@ -173,7 +172,7 @@ function peindreFond(THREE, rendu, M, c, cote) {
   rendu.setClearColor('#5f9a48', 0);
   rendu.clear();
   rendu.render(scene, cam);
-  for (const [g, a, b] of gardes) g.setDrawRange(a, b);
+  remettre();
   // le trait autour de ce qui dépasse, et une ombre portée courte (d'après les hauteurs)
   const pas = c.l / w, dir = new THREE.Vector2(S.x, -S.z).normalize();
   const finition = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({

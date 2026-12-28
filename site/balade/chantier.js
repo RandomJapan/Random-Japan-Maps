@@ -98,9 +98,13 @@ export function creerRegistre({ mode = 'direct', part = 0, parts = 1, poids = nu
         if (q) { remplir(geo, q[0], q[1]); faites.add(geo); } else if (!faites.has(geo)) throw new Error(`chantier : le modèle ${cle} n'est pas livré`);
       }
       for (const f of R.suites) f();
+      // (les versions légères arrivent plus tard, niveaux.js : à quel modèle va quel numéro)
+      const parNumero = new Map(R.pieces);
+      R.trouver = (cle) => parNumero.get(cle);
       R.pieces = []; R.suites = [];
       R.livre = R.ouvert = true;
     },
+    trouver: () => null,
     comptes: {},
     enPose: () => mode === 'pose' && !R.ouvert,
     /** Fait f quand les modèles sont là : tout de suite, ou à la livraison (un ouvrier : jamais). */

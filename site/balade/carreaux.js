@@ -84,5 +84,6 @@ export function enCarreaux(m) {
   });
   groupe.remove(m);
   groupe.add(...morceaux);
+  geo.userData.tuiles = morceaux.map((q) => q.geometry); // (niveaux.js : à qui vont les versions légères de chaque carreau)
   return morceaux;
 }

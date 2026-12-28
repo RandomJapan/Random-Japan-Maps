@@ -31,6 +31,7 @@ import { ateliers } from '../modeles3d.js';
 import { outiller, coquille, creerRegistre, outilsMaillage, fabriqueDe, batir, solDuLieu, lointainsDuLieu, cartesDuDecor, feuillageAutour, lisible } from './chantier.js';
 import { creerNuages } from './nuages.js';
 import { enCarreaux, ranger } from './carreaux.js';
+import { creerNiveaux } from './niveaux.js';
 import { creerMiniCarte } from './mini-carte.js';
 import { creerQualite, TEXTES as TEXTES_QUALITE } from './qualite.js';
 import { MATIERES, preparerDetails } from './textures.js';
@@ -158,6 +159,8 @@ const TRAIT_DECOR = 75;
 // le décor à deux niveaux de détail (atelier.niveau) : fin à moins de tant de mètres de la caméra (le bord de son morceau), léger au-delà
 const MOTIFS = params.get('motifs')?.split(',').map(Number); // (?motifs=lo,hi,octaves,contraste : pour les essais)
 const DETAIL_DECOR = [11, 26]; // (le style doux : selon la qualité de l'image, qualite.js)
+/** Le style doux : l'écart permis aux versions légères, en pixels (niveaux.js) ; selon la qualité. ?ecart=0 : sans elles, pour les essais. */
+const ECART = { v: 1, force: params.has('ecart') ? +params.get('ecart') : null };
 // au-delà, un passant ne porte plus d'ombre (Takachiho, 2026-10-25)
 const OMBRE_PASSANT = 28;
 const $ = (s) => document.querySelector(s);
@@ -281,8 +284,8 @@ async function construire() {
   // (decor : leurs corps, pour savoir ce qui cacherait le voyageur à une caméra posée devant lui : cadrerDeFace ; un
   // décor du dedans, o.dedans : [x0, x1, z0, z1], n'est dessiné que la caméra dans ce rectangle : on ne le voit pas de
   // dehors, le dedans d'un donjon ; [x0, x1, z0, z1, y0, y1] : et entre ces deux hauteurs, un étage)
-  // (paliersDecor : les morceaux à deux niveaux de détail, atelier.niveau : fins de près, légers au loin, voir dessiner)
-  const decor = [], decorsDedans = [], traitsDecor = [], paliersDecor = [];
+  // (niveaux : quelle version de chaque morceau on dessine, fine de près, légère au loin ; niveaux.js)
+  const decor = [], decorsDedans = [], traitsDecor = [], niveaux = creerNiveaux(style.doux);
   R.ouvrir('objets');
   const poses = lieu.objets.map((o) => [o, maillage(o.fin, o.ombre, o.trait !== false)]);
   R.compter('objets', R.n);
@@ -453,7 +456,7 @@ async function construire() {
   M = {
     carte: null, effets, lueurs, betes, mouilleJoueur, mouilleKon, feuillage: null, bruitage: creerBruitage({ oiseaux: lieu.oiseaux || [], ambiances: lieu.ambiances || [], betes: [...(lieu.betes?.chats?.length ? ['miaou', 'ronron'] : []), ...(lieu.betes?.chiens?.length ? ['ouaf'] : [])], extras: lieu.sons || [] }), musique: creerMusique(lieu.id), focale: 800,
     marchand, feux, chutes, barque, miroir, role, sac: new Set(), trace: null, saison: 'ete', flash: { v: 0, c: new THREE.Color() }, hemiBase: { intensite: 0, couleur: new THREE.Color() },
-    style, jour, ctx, unir: style.doux ? ctxPerso.maillageUni : null, mats, lieu, groupe, decor, decorsDedans, traitsDecor, paliersDecor, voyageurs, compagnons, kon: null, cadre: null, passants, daims, mouettes: null, eau, courants, ciel, nuages, soleil, hemi, etoiles, vapeurs, rais, touffes: null, finale, cible: null, sauvage: null, nuit: { v: 0, cible: 0, fin: null } };
+    style, jour, ctx, unir: style.doux ? ctxPerso.maillageUni : null, mats, lieu, groupe, decor, decorsDedans, traitsDecor, niveaux, voyageurs, compagnons, kon: null, cadre: null, passants, daims, mouettes: null, eau, courants, ciel, nuages, soleil, hemi, etoiles, vapeurs, rais, touffes: null, finale, cible: null, sauvage: null, nuit: { v: 0, cible: 0, fin: null } };
   // (lieu.flou : [début, fin] du lointain flou, en mètres ; 2026-10-29, Motonosumi : « le fond est un peu flou », ses falaises
   // à 50–150 m)
   if (lieu.flou) M.finale.reglerFlou(...lieu.flou);
@@ -490,12 +493,7 @@ async function construire() {
   }
   // (le style doux : le sol et les grands morceaux du décor en carreaux, pour ne dessiner que ceux qui se voient ; carreaux.js. entiers : le décor d'avant ce découpage, pour qui le lit)
   const entiers = [];
-  for (const q of terres) enCarreaux(q);
-  const ombreLegere = (c) => {
-    const g = c.geometry, { loin } = g.userData.paliers; let d0 = 0, n0 = 0;
-    c.onBeforeShadow = () => { d0 = g.drawRange.start; n0 = g.drawRange.count; g.setDrawRange(...loin); };
-    c.onAfterShadow = () => { g.setDrawRange(d0, n0); };
-  };
+  for (const q of terres) for (const c of enCarreaux(q)) niveaux.fixe(c);
   for (const [o, m] of poses) {
     // (l'enduit du dedans d'une boutique : aucune ombre du dehors n'y tombe ; udo.js, doublure)
     if (o.recoit === false) m.traverse((q) => { q.receiveShadow = false; });
@@ -513,13 +511,7 @@ async function construire() {
     const boite = detail || traitDecor ? new THREE.Box3().setFromObject(entier) : null;
     for (const c of enCarreaux(entier)) {
       decor.push(c);
-      const geo = c.geometry, { paliers } = geo.userData;
-      if (!paliers) continue;
-      geo.setDrawRange(...paliers.pres);
-      paliersDecor.push({ geo, paliers, boite, palier: 0 });
-      // (dans la carte des ombres, toujours sa version légère : une ombre n'a pas besoin des détails, et l'image des arbres y passait une deuxième fois en entier ;
-      // 2026-12-22, un tiers des triangles d'un téléphone en moins)
-      if (style.doux) ombreLegere(c);
+      niveaux.fixe(c, { paliers: c.geometry.userData.paliers, boite });
     }
     // (et sa boîte : la caméra dedans, au milieu de ce décor, on le dessine en premier, voir dessiner ; o.avant : un objet
     // toujours dessiné, lui aussi en premier la caméra dans sa boîte, les murs d'un étage où l'on entre)
@@ -589,6 +581,14 @@ async function construire() {
   if (VIE) M.vie = VIE.installerVie(M, { THREE, rendu, scene, camera, cam, etat, renard, params, memoire, panDe, nuit: NUIT, ctxPerso, lieu: LIEU, changerSaison: (q) => changerSaison(q, { tout: true, noter: false }) });
   // la brume posée au fond de la vallée (Gokayama), de la couleur de la brume (elle suit la nuit)
   if (lieu.brumeVallee) M.finale.vallee(lieu.brumeVallee, scene.fog.color);
+  // Les versions légères de tout cela, au loin (niveaux.js) : gardées de la dernière visite, ou calculées par les ouvriers pendant qu'on commence à marcher
+  if (style.doux && CHANTIER) {
+    for (const p of passants) p.perso.objet.traverse((q) => { if (q.isSkinnedMesh) niveaux.vivant(q); });
+    for (const d of daims) d.b.objet.traverse((q) => { if (q.isSkinnedMesh) niveaux.vivant(q); });
+    const livrees = await CHANTIER.livraison, relier = (l) => niveaux.relier(l, R.trouver);
+    CHANTIER.legeres = relier;
+    for (const l of [...livrees.map((q) => q.legeres), ...CHANTIER.enAvance]) if (l) relier(l);
+  }
 }
 
 /**
@@ -4363,11 +4363,7 @@ function dessiner(dt, temps) {
     if (ombre !== p.ombre) { p.ombre = ombre; p.perso.objet.traverse((m) => { if (m.isMesh && m.material !== M.mats.traitPerso) m.castShadow = ombre; }); }
   }
   for (const [t, boite] of M.traitsDecor) t.visible = boite.distanceToPoint(camera.position) < TRAIT_DECOR;
-  // (à deux mètres près, pour ne pas changer sans arrêt au bord)
-  for (const p of M.paliersDecor) {
-    const d = p.boite.distanceToPoint(camera.position), n = d < DETAIL_DECOR[0] + (p.palier === 0 ? 2 : 0) ? 0 : d < DETAIL_DECOR[1] + (p.palier < 2 ? 2 : 0) ? 1 : 2;
-    if (n !== p.palier) { p.palier = n; p.geo.setDrawRange(...[p.paliers.pres, p.paliers.moyen, p.paliers.loin][n]); }
-  }
+  M.niveaux.choisir(camera, DETAIL_DECOR, rendu.domElement.height, ECART.v);
   for (const [m, d, boite] of M.decorsDedans) {
     const q = camera.position;
     if (d) { const [x0, x1, z0, z1, y0 = -Infinity, y1 = Infinity] = d; m.visible = q.x > x0 && q.x < x1 && q.z > z0 && q.z < z1 && q.y > y0 && q.y < y1; }
@@ -4602,6 +4598,8 @@ function appliquerQualite(q) {
   M.vie?.densite(q.particules);
   M.sansReflet = !q.reflet;
   [DETAIL_DECOR[0], DETAIL_DECOR[1]] = q.detail;
+  ECART.v = ECART.force ?? q.ecart;
+  M.niveaux.ombres(((2 * q.portee) / taille) * Math.min(1, ECART.v));
   M.mats.aretes.value = q.aretes; // (jusqu'où les arêtes du bois, de la pierre, du métal sont adoucies)
   M.mats.motifs.value.fromArray(MOTIFS || q.motifs); // (les barreaux et les rangs de tuiles au loin)
   M.finale.trait(q.trait);

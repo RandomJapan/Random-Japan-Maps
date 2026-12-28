@@ -16,15 +16,15 @@
 //  chants d'oiseaux, rien de chargé d'avance ; les personnages, les indices et les commandes n'y perdent rien.
 // ================================================================
 
-/** pixels : la finesse (× la base de l'appareil) ; ombres : la portée du soleil (m) et sa carte (× la taille normale), une image sur deux ; herbe, particules : leur part ; detail : jusqu'à combien de mètres (du bord de leur morceau) les arbres sont fins, puis moyens (−3 : jamais) ; aretes : jusqu'à combien de mètres les arêtes sont adoucies ; motifs : les barreaux des façades et les rangs de tuiles au loin, plus fins, plus contrastés et en relief de plus loin dans la belle image (styles.js, MOTIF_GLSL). */
+/** pixels : la finesse (× la base de l'appareil) ; ombres : la portée du soleil (m) et sa carte (× la taille normale), une image sur deux ; herbe, particules : leur part ; detail : jusqu'à combien de mètres (du bord de leur morceau) les arbres sont fins, puis moyens (−3 : jamais) ; ecart : de combien de pixels une version légère peut s'écarter de la vraie forme, au loin (niveaux.js) ; aretes : jusqu'à combien de mètres les arêtes sont adoucies ; motifs : les barreaux des façades et les rangs de tuiles au loin, plus fins, plus contrastés et en relief de plus loin dans la belle image (styles.js, MOTIF_GLSL). */
 export const PALIERS = [
-  { pixels: 1, portee: 42, carte: 1, alterne: false, herbe: 1, particules: 1, detail: [11, 26], aretes: 24, motifs: [4.5, 8, 2, 1], reflet: true, trait: true },
-  { pixels: 1, portee: 42, carte: 1, alterne: false, herbe: 1, particules: 0.55, detail: [6, 20], aretes: 20, motifs: [4.5, 8, 2, 1], reflet: true, trait: true },
-  { pixels: 1, portee: 30, carte: 0.75, alterne: true, herbe: 0.6, particules: 0.55, detail: [3, 14], aretes: 16, motifs: [5, 8.5, 2, 0.9], reflet: true, trait: true },
-  { pixels: 1, portee: 26, carte: 0.5, alterne: true, herbe: 0.45, particules: 0.4, detail: [0.5, 9], aretes: 10, motifs: [5.5, 9, 2, 0.8], reflet: false, trait: false },
-  { pixels: 0.75, portee: 24, carte: 0.5, alterne: true, herbe: 0.35, particules: 0.4, detail: [-3, 6], aretes: 0, motifs: [6, 10, 2, 0.7], reflet: false, trait: false },
-  { pixels: 0.62, portee: 22, carte: 0.5, alterne: true, herbe: 0.25, particules: 0.3, detail: [-3, 2], aretes: 0, motifs: [6, 10, 2, 0.7], reflet: false, trait: false },
-  { pixels: 0.5, portee: 20, carte: 0.5, alterne: true, herbe: 0.2, particules: 0.25, detail: [-3, -3], aretes: 0, motifs: [6, 10, 2, 0.7], reflet: false, trait: false },
+  { pixels: 1, portee: 42, carte: 1, alterne: false, herbe: 1, particules: 1, detail: [11, 26], ecart: 1, aretes: 24, motifs: [4.5, 8, 2, 1], reflet: true, trait: true },
+  { pixels: 1, portee: 42, carte: 1, alterne: false, herbe: 1, particules: 0.55, detail: [6, 20], ecart: 1, aretes: 20, motifs: [4.5, 8, 2, 1], reflet: true, trait: true },
+  { pixels: 1, portee: 30, carte: 0.75, alterne: true, herbe: 0.6, particules: 0.55, detail: [3, 14], ecart: 1.25, aretes: 16, motifs: [5, 8.5, 2, 0.9], reflet: true, trait: true },
+  { pixels: 1, portee: 26, carte: 0.5, alterne: true, herbe: 0.45, particules: 0.4, detail: [0.5, 9], ecart: 1.5, aretes: 10, motifs: [5.5, 9, 2, 0.8], reflet: false, trait: false },
+  { pixels: 0.75, portee: 24, carte: 0.5, alterne: true, herbe: 0.35, particules: 0.4, detail: [-3, 6], ecart: 1.5, aretes: 0, motifs: [6, 10, 2, 0.7], reflet: false, trait: false },
+  { pixels: 0.62, portee: 22, carte: 0.5, alterne: true, herbe: 0.25, particules: 0.3, detail: [-3, 2], ecart: 1.75, aretes: 0, motifs: [6, 10, 2, 0.7], reflet: false, trait: false },
+  { pixels: 0.5, portee: 20, carte: 0.5, alterne: true, herbe: 0.2, particules: 0.25, detail: [-3, -3], ecart: 2, aretes: 0, motifs: [6, 10, 2, 0.7], reflet: false, trait: false },
 ];
 /** La finesse de l'image de l'automatique : jusqu'à 5 crans de 5 points, au palier FIN (les effets lointains déjà allégés, l'image encore entière) ; après, les paliers suivants. */
 const FIN = 3, CRANS = 5, CRAN = 0.05;
