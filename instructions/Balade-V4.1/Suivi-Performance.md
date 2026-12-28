@@ -178,6 +178,12 @@ Les trois versions sont sur le PC, chacune dans son dossier (`.claude/worktrees/
 python -X utf8 -u "D:/Business/Claude Code/Maps Japon/.claude/worktrees/balade-v4/outils/balade/telephone.py" --port 8151
 ```
 
+**Essayer le lot son et mémoire seul** (la version en ligne avec ses deux corrections, style des visiteurs), à une autre adresse :
+
+```powershell
+python -X utf8 -u "D:/Business/Claude Code/Maps Japon/.claude/worktrees/balade-v4/outils/balade/telephone.py" --port 8152 --site "D:/Business/Claude Code/Maps Japon/.claude/worktrees/balade-son-memoire/site"
+```
+
 **Tous les essais dans un tableau**, une ligne par essai, sans moyenne entre téléphones :
 
 ```powershell
@@ -191,13 +197,14 @@ python -X utf8 "D:/Business/Claude Code/Maps Japon/.claude/worktrees/balade-v4/o
 
 ## 9 · Ce qui reste à essayer sur de vrais appareils
 
-Adresse sur le même Wi-Fi que le PC : `http://192.168.1.98:8151/`. Batterie au-dessus de 50 %, pas en charge, téléphone froid. La page fait choisir la version, le lieu, le style (« le nouveau, doux ») et l'essai ; le résultat revient seul.
+Adresse sur le même Wi-Fi que le PC : `http://192.168.1.98:8151/`. Batterie au-dessus de 50 %, pas en charge, téléphone froid. La page fait choisir la version, le lieu, le style (**bien choisir « le nouveau, doux »** : la page propose d'abord celui des visiteurs) et l'essai ; le résultat revient seul.
 
 | Priorité | Appareil | Essai | Ce que ça décide |
 |---|---|---|---|
 | 1 | S20 FE | Tsubosaka, V4.1, « dix minutes de marche », qualité automatique ; puis Beppu | est-ce que 30 images/s tiennent ? |
 | 2 | S20 FE | Tsubosaka, V4.1, « chercher ce qui freine » | faut-il alléger encore, et quoi (triangles, lissage des bords) ? |
 | 3 | S21 | Tsubosaka, « ouverture », V4 puis V4.1 ; puis « le tour de quatre lieux » | les 12 secondes, le son et la mémoire |
+| 3 bis | S21 | lot son et mémoire : `http://192.168.1.98:8152/`, style « celui des visiteurs », « le tour de quatre lieux », en écoutant | le son ne se coupe plus ? c'est le feu vert de ce lot |
 | 4 | S25, ThinkBook | dix minutes à Beppu, la nuit et sous la pluie | rien n'a été perdu sur les bons appareils |
 | 5 | iPhone, s'il y en a un | Tsubosaka, rotation, verrouillage puis reprise | jamais essayé à ce jour |
 
