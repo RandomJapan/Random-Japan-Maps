@@ -2189,7 +2189,13 @@ function aspectSol(P, x, z, h, doux = false) {
   // (le style doux : la paroi n'a qu'un sous-bois, de deux tons voisins ; ses taches et ses bandes faisaient de grands festons)
   const sousLaForet = () => [bruitDoux(x + 9, z - 4, 6) > 0.5 ? '#36743b' : '#3b7a3e', M.sousBois];
   if (marches < 5 && doux) { if ((r > r1 - 0.5 || h > 0.9) && r < r2 - 0.3) return sousLaForet(); } else if (marches < 5) return bruit > 0.5 ? [P.jungle, M.sousBois] : [P.herbeFonce, M.herbe];
-  if (surLaLigne(ROUTE, x, z).d < 2.1) return [P.route, M.route];
+  // (le style doux, V4.1 : une petite route de l'île, plus une bande grise : deux passages de roues, un milieu plus clair, des reprises de goudron, un bord que la terre mange par endroits)
+  const versRoute = surLaLigne(ROUTE, x, z).d;
+  if (doux && versRoute < 1.8 + 0.4 * bruitDoux(x + 17, z - 9, 1.3)) {
+    const reprise = bruitDoux(x - 5, z + 8, 5) > 0.66, roues = versRoute > 0.55 && versRoute < 1.45;
+    return [reprise ? (roues ? '#a09a90' : '#a9a499') : roues ? '#b0a99c' : versRoute < 0.55 && bruitDoux(x, z + 30, 2) > 0.55 ? '#bfc0a6' : '#c2bcb0', M.route];
+  }
+  if (!doux && versRoute < 2.1) return [P.route, M.route];
   for (const c of CHEMINS) if (surLaLigne(c, x, z).d < 1.1) return [P.chemin, M.terre];
   // (le style doux : le bord de la route n'est plus coupé net ; un peu de terre, de largeur inégale)
   if (doux) {

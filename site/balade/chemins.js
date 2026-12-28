@@ -149,20 +149,22 @@ export function creerRefuges(monde, passants, abris, { hasard = Math.random, por
     g.etat = vers;
     g.p.etat.trajet = { points: points.slice(1), i: 0, vitesse, bloque: 0 };
   };
+  // (quelqu'un d'autre se tient déjà là : à Beppu, un promeneur attendait trois fois devant un abri où le moine s'était arrêté, puis repartait sous l'averse ; 2026-12-28)
+  const pris = (g, a) => tous.some((p) => p !== g.p && p !== a.avec && !p.dedans && Math.hypot(p.etat.x - a.x, p.etat.z - a.z) < 0.8);
   const choisirAbri = (g, d0 = portee) => {
     const q = g.p.etat;
     let mieux = null;
     for (const a of abris) {
-      if (occupe.has(a) || g.refus.has(a) || (a.qui && !a.qui.includes(g.p.id))) continue;
+      if (occupe.has(a) || g.refus.has(a) || (a.qui && !a.qui.includes(g.p.id)) || pris(g, a)) continue;
       const d = Math.hypot(a.x - q.x, a.z - q.z) * (a.qui ? 0.5 : 1);
       if (d < d0) { d0 = d; mieux = a; }
     }
     return mieux;
   };
   // (une causerie : celui qui se promène rejoint quelqu'un qui reste là, à moins de 15 m, et se met devant lui, de côté : on peut toujours parler à l'autre ; ils bavardent une
-  // dizaine de secondes, chacun son tour, puis il reprend sa promenade)
+  // dizaine de secondes, chacun son tour, puis il reprend sa promenade ; une seule personne à la fois : deux promeneurs partis bavarder avec la même se bloquaient l'un l'autre)
   const choisirCauserie = (g) => {
-    const q = g.p.etat, l = tous.filter((p) => p !== g.p && !p.fixe && !p.dedans && !p.quand && p.assis == null && !p.etat.ronde?.length && !p.etat.avec && !p.etat.trajet && Math.hypot(p.etat.x - q.x, p.etat.z - q.z) < 15);
+    const q = g.p.etat, l = tous.filter((p) => p !== g.p && !p.fixe && !p.dedans && !p.quand && p.assis == null && !p.etat.ronde?.length && !p.etat.avec && !p.etat.trajet && !gens.some((o) => o !== g && o.abri?.avec === p) && Math.hypot(p.etat.x - q.x, p.etat.z - q.z) < 15);
     while (l.length) {
       const [p] = l.splice(Math.floor(hasard() * l.length), 1), e = p.etat;
       for (const s of hasard() < 0.5 ? [1, -1] : [-1, 1]) {
@@ -184,7 +186,7 @@ export function creerRefuges(monde, passants, abris, { hasard = Math.random, por
     const P = g.recherche.avancer();
     if (P === null) return;
     cherche = null; g.recherche = null;
-    if (P.length) { q.trajet = { points: P.slice(1), i: 0, vitesse: T.vitesse, bloque: 0 }; if (g.etat === 'va') g.aller = [g.aller[0], ...P]; g.detours = 0; } else if (++g.detours > 2 && g.etat === 'va') {
+    if (P.length) { q.trajet = { points: P.slice(1), i: 0, vitesse: T.vitesse, bloque: 0 }; if (g.etat === 'va') g.aller = [g.aller[0], ...P]; g.detours = 0; } else if (g.etat === 'va' && (++g.detours > 2 || pris(g, g.abri))) {
       partir(g, [[q.x, q.z], ...g.aller.slice(0, T.i + 1).reverse()], 'revient', q.vitesse);
       g.detours = 0;
     } else T.bloque = 0; // (il attend encore un peu, puis réessaie)

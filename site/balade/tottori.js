@@ -363,7 +363,7 @@ function preparerLavis() {
   if (!H) preparerSol();
   const { nx, nz } = G, n = Math.hypot(SOLEIL_DOUX[0], SOLEIL_DOUX[2]), sx = SOLEIL_DOUX[0] / n, sz = SOLEIL_DOUX[2] / n, T = new Uint16Array(nx * nz);
   // trois reliefs : de près (l'arête reste nette), à l'échelle d'un versant (les petites bosses ne font pas de tache), à l'échelle d'une dune (ce qui dépasse de tout ce qui l'entoure)
-  const pres = adoucir(H, nx, nz, 1), versant = adoucir(H, nx, nz, 5), dune = adoucir(H, nx, nz, 12);
+  const pres = adoucir(H, nx, nz, 1), versant = adoucir(H, nx, nz, 5), dune = adoucir(H, nx, nz, 12), masse = adoucir(H, nx, nz, 26);
   for (let j = 0, k = 0; j < nz; j++) {
     for (let i = 0; i < nx; i++, k++) {
       const h = H[k], x = G.x0 + i, z = G.z0 + j;
@@ -374,6 +374,10 @@ function preparerLavis() {
       const large = bruitDoux(x + 200, z - 60, 75), creux = pres[k] - versant[k];
       let l = 0.62 * lisse(-0.13, 0.03, s + 0.05 * (large - 0.5)) + 0.16 * lisse(0.06, 0.3, s);
       l += 0.3 * haut * lisse(0.25, 0.8, creux);
+      // (V4.1 : dans une grande pente toute droite, la lumière était la même partout, et la dune paraissait plate de près : son pied plus sombre, son haut plus clair, et de
+      // larges plis qui descendent, comme le sable qui coule ; peint ici une fois pour toutes, l'image n'en coûte pas plus)
+      const px = (versant[k + d] - versant[k - g]) / (g + d), pz = (versant[k + f] - versant[k - e]) * nx / (e + f), raide = lisse(0.2, 0.42, Math.hypot(px, pz));
+      if (raide > 0) l += raide * (0.34 * (lisse(-9, 7, versant[k] - masse[k]) - 0.55) + 0.3 * (bruitDoux(x + 0.5 * h + 30, z * 0.3 + 9, 15) - 0.5) + 0.12 * (bruitDoux(x + 0.3 * h - 80, z * 0.4, 5) - 0.5));
       if (x > 34 && x < 200 && z > -50 && z < 44) { const q = distPoly(TRACES, x, z, true); if (q < 3) l -= 0.09 * lisse(3, 0.8, q); }
       const ton = 0.08 + 0.78 * lisse(16, 47, h) + 0.4 * (large - 0.5);
       T[k] = Math.round(Math.max(0, Math.min(1, ton)) * (LAVIS.nt - 1)) * LAVIS.no + Math.round(Math.max(0, Math.min(1, l)) * (LAVIS.no - 1));

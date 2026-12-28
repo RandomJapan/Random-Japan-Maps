@@ -2056,7 +2056,7 @@ export function construire(ctx) {
       // la cloche (le tampon) : trois coups, en la laissant chanter entre deux ; la nuit, un seul coup… (le secret)
       id: 'kane', x: CLOCHE.x + 2.3, z: CLOCHE.z, rayon: 1.8, haut: 1.8, verbe: 'sonner', vers: [CLOCHE.x, CLOCHE.z],
       async action(jeu) {
-        const placer = () => { jeu.placer(CLOCHE.x + 2.3, CLOCHE.z, -PI / 2); jeu.cadrer({ de: [CLOCHE.x + 3.2, CLOCHE.y + 2.0, CLOCHE.z + 3.4], vers: [CLOCHE.x + 0.6, CLOCHE.y + 2.0, CLOCHE.z], champ: 56 }); };
+        const placer = () => { jeu.placer(CLOCHE.x + 2.3, CLOCHE.z, -PI / 2); jeu.cadrer(DOUX ? { de: [CLOCHE.x + 4.9, CLOCHE.y + 2.3, CLOCHE.z + 2.6], vers: [CLOCHE.x + 0.8, CLOCHE.y + 1.9, CLOCHE.z - 0.2], champ: 56 } : { de: [CLOCHE.x + 3.2, CLOCHE.y + 2.0, CLOCHE.z + 3.4], vers: [CLOCHE.x + 0.6, CLOCHE.y + 2.0, CLOCHE.z], champ: 56 }); }; // (V4.1 : l'œil n'est plus derrière le pilier sud-est, qui cachait la cloche)
         if (jeu.estNuit && !jeu.secretTrouve('oni')) {
           const r = await jeu.choisir(jeu.tx('kaneNuit'), [jeu.t('oui'), jeu.t('non')]);
           if (r !== 0) return;

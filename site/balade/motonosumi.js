@@ -1030,6 +1030,18 @@ export function construire(ctx) {
     for (let k = 0; k < 7; k++) a.boite(0.1, 0.01, 4.6, '#f4f2ea', { x: -9.6 + k * 2.6, y: y + 0.012, z: 43.4, trait: false });
     for (let k = 0; k < 5; k++) a.boite(0.1, 0.01, 4.6, '#f4f2ea', { x: 4.0 + k * 2.6, y: y + 0.012, z: 33.4, trait: false });
     a.boite(10.5, 0.01, 0.1, '#f4f2ea', { x: 9.2, y: y + 0.012, z: 31.0, trait: false });
+    // (V4.1, le style doux : ce vaste goudron n'avait pas d'échelle. Un passage pour piétons vers l'allée du sanctuaire, des flèches et la ligne d'arrêt de la route (on roule à
+    // gauche), les butées de béton au fond des places, la bordure du massif : ce qu'on trouve sur un parking japonais)
+    if (DOUX) {
+      const peint = (l, p, x, z, ry = 0) => a.boite(l, 0.01, p, '#f4f2ea', { x, y: y + 0.012, z, ry, trait: false });
+      for (let k = -3; k <= 3; k++) peint(0.45, 2.4, k * 0.9, 34.1);
+      for (const [x, z, s] of [[20.5, 36.9, 1], [25.5, 39.9, -1]]) { peint(1.5, 0.15, x, z); for (const u of [-1, 1]) peint(0.75, 0.15, x + s * 0.55, z + u * 0.22, u * s * 0.62); }
+      peint(0.3, 3.4, 30.1, 36.3);
+      const butees = (x, z) => { for (const u of [-1, 1]) a.boite(0.55, 0.12, 0.15, BETON, { x: x + u * 0.55, y: y + 0.055, z, nuance: 0.05 }); monde.mur(x - 0.8, z, x + 0.8, z, 0.08); };
+      for (let k = 0; k < 6; k++) butees(-8.3 + k * 2.6, 45.55);
+      for (let k = 0; k < 4; k++) butees(5.3 + k * 2.6, 31.45);
+      a.boite(MASSIF[1] - MASSIF[0], 0.16, 0.16, BETON, { x: (MASSIF[0] + MASSIF[1]) / 2, y: y + 0.05, z: MASSIF[3] + 0.02, nuance: 0.05 });
+    }
     // le mur de soutènement au sud (béton, l'herbe du talus dessus)
     a.boite(PARKING.x1 - PARKING.x0 + 0.6, 2.4, 0.4, BETON, { x: (PARKING.x0 + PARKING.x1) / 2, y: y + 0.6, z: PARKING.z1 + 0.4, nuance: 0.06 });
     monde.mur(PARKING.x0 - 0.3, PARKING.z1 + 0.3, PARKING.x1 + 0.3, PARKING.z1 + 0.3, 0.3);
@@ -2733,7 +2745,12 @@ function aspectSol(P, x, z, h) {
   if (aLaPlace(RECOIN, x, z) < 0.15) return [bruit > 0.5 ? '#9c8a6c' : '#8f7d60', M.terre];
   // le parking et la route : le goudron
   if (DOUX && x > MASSIF[0] && x < MASSIF[1] && z > MASSIF[2] && z < MASSIF[3]) return ['#74a84e', M.herbe];
-  if (DOUX && dansRect(PARKING, x, z, 0.05)) return [bruit > 0.5 ? '#bdb5a8' : '#b2aa9e', M.route]; // (un goudron clair, passé au soleil : l'ombre des arbres s'y lit)
+  // (un goudron clair, passé au soleil : l'ombre des arbres s'y lit ; V4.1 : plus sombre là où l'on roule, une reprise plus récente devant le car)
+  if (DOUX && dansRect(PARKING, x, z, 0.05)) {
+    if (x > 12.5 && x < 18.5 && z > 35.9 && z < 38.1) return ['#9c958c', M.route];
+    const roule = Math.min(Math.abs(z - 36.9), Math.abs(z - 39.9)) < 0.95 + 0.35 * bruitDoux(x, z + 40, 2.2);
+    return [roule ? (bruit > 0.5 ? '#aea69a' : '#a59d92') : bruit > 0.5 ? '#c1b9ac' : '#b5ada1', M.route];
+  }
   if (dansRect(PARKING, x, z, 0.05) || (z > ROUTE.z0 - 0.3 && z < ROUTE.z1 + 0.3 && x > PARKING.x1 && x < 140)) return [bruit > 0.5 ? '#6e6c69' : '#666461', M.route];
   // le plateau de roche et ses buttes : des couches roses, beiges et mauves
   if (DOUX && z < -24 && (dansPoly(ROC_PTS, x, z) || h < Y_ROC + 1.2 || BUTTES.some((b) => dansButte(b, x, z) < 1.05))) {
