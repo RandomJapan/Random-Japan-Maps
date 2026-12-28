@@ -293,7 +293,17 @@ export function jouerLieu({ ateliers, creerStyle, fondre, P: { creerPersonnage, 
   R.compter('lieu', R.n);
   R.ouvrir('objets');
   // (la boule qui entoure chaque morceau du décor : la page la calculait à la première image)
-  for (const o of lieu.objets) { const g = ctx.maillage(o.fin, o.ombre, o.trait !== false).children[0].geometry; if (!g.userData.vide) { g.computeBoundingBox(); g.computeBoundingSphere(); } }
+  // (doux : et ce que chacun sème dans les cartes du décor, cartesDesSemis ; sa place, comme la page la pose)
+  const semis = doux ? creerSemis(lieu, true) : null;
+  lieu.objets.forEach((o, i) => {
+    const m = ctx.maillage(o.fin, o.ombre, o.trait !== false), entier = m.children[0], g = entier.geometry;
+    if (g.userData.vide) return;
+    g.computeBoundingBox(); g.computeBoundingSphere();
+    if (!semis) return;
+    m.position.set(o.x, o.y, o.z); m.rotation.y = o.ry; entier.updateWorldMatrix(true, false);
+    semis.semer(g, entier.matrixWorld, i); semis.feuillage.compter(o);
+  });
+  R.semis = semis?.brut();
   R.compter('objets', R.n);
   // (les habitants, les voyageurs, les compagnons : chacun a ses numéros ; un ouvrier saute ceux des autres)
   const chacun = (serie, liste, faire) => liste.forEach((q, i) => { if (!R.aMoi(serie, i)) return; R.ouvrir(`${serie} ${i}`); peser(`${serie} ${i}`); faire(q, i); });
@@ -489,9 +499,9 @@ export const lisible = (c) => ({ ...c, lire: (i, j) => { const k = (j * c.nx + i
 function densiteFeuillage(lieu, doux) {
   const e = lieu.etendue.fin, pas = 4, nx = Math.ceil((e.x1 - e.x0) / pas) + 1, nz = Math.ceil((e.z1 - e.z0) / pas) + 1;
   const n = new Float32Array(nx * nz), d = new Float32Array(nx * nz);
-  for (const o of lieu.objets) {
+  const compter = (o) => {
     const g = o.fin.geometrie, p = g.attributes.position.array, sa = g.attributes.saison, idx = g.index?.array, nb = idx ? idx.length : p.length / 3;
-    if (!sa) continue;
+    if (!sa) return;
     const c = Math.cos(o.ry), si = Math.sin(o.ry);
     // (le style doux : ses arbres ont trois niveaux de détail, et des bouquets de petites boules ; on n'en compte que le plus léger, pesé pour que la forêt s'entende comme avant)
     const poids = doux ? 0.5 : 1;
@@ -503,21 +513,24 @@ function densiteFeuillage(lieu, doux) {
       const i = Math.floor((o.x + p[k] * c + p[k + 2] * si - e.x0) / pas), j = Math.floor((o.z - p[k] * si + p[k + 2] * c - e.z0) / pas);
       if (i >= 0 && j >= 0 && i < nx && j < nz) n[j * nx + i] += poids;
     }
-  }
-  const R = 4;
-  for (let j = 0; j < nz; j++) {
-    for (let i = 0; i < nx; i++) {
-      let s = 0;
-      for (let dj = -R; dj <= R; dj++) {
-        for (let di = -R; di <= R; di++) {
-          const a = i + di, b = j + dj;
-          if (a >= 0 && b >= 0 && a < nx && b < nz) s += n[b * nx + a] / (1 + ((di * di + dj * dj) * pas * pas) / 36);
+  };
+  const finir = () => {
+    const R = 4;
+    for (let j = 0; j < nz; j++) {
+      for (let i = 0; i < nx; i++) {
+        let s = 0;
+        for (let dj = -R; dj <= R; dj++) {
+          for (let di = -R; di <= R; di++) {
+            const a = i + di, b = j + dj;
+            if (a >= 0 && b >= 0 && a < nx && b < nz) s += n[b * nx + a] / (1 + ((di * di + dj * dj) * pas * pas) / 36);
+          }
         }
+        d[j * nx + i] = 1 - Math.exp(-s / 900);
       }
-      d[j * nx + i] = 1 - Math.exp(-s / 900);
     }
-  }
-  return { d, nx, nz, x0: e.x0, z0: e.z0, pas };
+    return { d, nx, nz, x0: e.x0, z0: e.z0, pas };
+  };
+  return { n, compter, finir };
 }
 /** De quoi lire cette carte : la densité des feuillages autour d'un point (x, z). */
 export function feuillageAutour({ d, nx, nz, x0, z0, pas }) {
@@ -542,15 +555,36 @@ export function feuillageAutour({ d, nx, nz, x0, z0, pas }) {
  * (Les trois premières en un seul passage, chaque sommet placé une seule fois ; les mêmes nombres que quand chacune relisait tout le décor, 2026-12-24 : trois fois plus vite.)
  */
 export function cartesDuDecor(decor, lieu, doux = false) {
+  const S = creerSemis(lieu, doux);
+  decor.forEach((m, i) => { m.updateWorldMatrix(true, false); S.semer(m.geometry, m.matrixWorld, i); });
+  for (const o of lieu.objets) S.feuillage.compter(o);
+  return S.finir();
+}
+/** Les mêmes, quand chaque ouvrier a semé sa part du décor (le style doux ; V4.1, 2026-12-28 : la page y passait plus d'une seconde, une fois tout livré). semis : ce que rend brut(). */
+export function cartesDesSemis(semis, lieu) {
+  const S = creerSemis(lieu, true);
+  for (const q of semis) S.ajouter(q);
+  return S.finir();
+}
+/**
+ * Ces cartes, en deux temps : ce que chaque morceau du décor y sème (semer(geometry, matrixWorld, rang), feuillage.compter(objet)), qui s'additionne ; puis les flous (finir).
+ * brut() : la semence, à envoyer ; ajouter(brut) : celle d'un autre. rang : la place du morceau dans le lieu.
+ */
+function creerSemis(lieu, doux) {
   const f = lieu.etendue.fin, boite = new THREE.Box3();
   // -- la canopée
   const CP = 1, cnx = Math.round((f.x1 - f.x0) / CP) + 1, cnz = Math.round((f.z1 - f.z0) / CP) + 1, cn = cnx * cnz;
   let dens = new Float32Array(cn), rose = new Float32Array(cn), teinte = new Float32Array(cn);
   // -- l'ombre au pied des choses ; la hauteur du sol, au mètre (lue au plus proche)
   const OP = 0.5, onx = Math.round((f.x1 - f.x0) / OP) + 1, onz = Math.round((f.z1 - f.z0) / OP) + 1, occ = new Float32Array(onx * onz);
-  const hx = Math.ceil((f.x1 - f.x0) / 1) + 1, hz = Math.ceil((f.z1 - f.z0) / 1) + 1, H = new Float32Array(hx * hz);
-  for (let j = 0; j < hz; j++) for (let i = 0; i < hx; i++) H[j * hx + i] = lieu.terrain(f.x0 + i, f.z0 + j);
-  const sol = (x, z) => H[Math.min(hz - 1, Math.max(0, Math.round(z - f.z0))) * hx + Math.min(hx - 1, Math.max(0, Math.round(x - f.x0)))];
+  // (calculée la première fois qu'on la lit)
+  const hx = Math.ceil((f.x1 - f.x0) / 1) + 1, hz = Math.ceil((f.z1 - f.z0) / 1) + 1, H = new Float32Array(hx * hz).fill(NaN);
+  const sol = (x, z) => {
+    const i = Math.min(hx - 1, Math.max(0, Math.round(x - f.x0))), j = Math.min(hz - 1, Math.max(0, Math.round(z - f.z0))), k = j * hx + i;
+    if (H[k] !== H[k]) H[k] = lieu.terrain(f.x0 + i, f.z0 + j);
+    return H[k];
+  };
+  if (!doux) for (let j = 0; j < hz; j++) for (let i = 0; i < hx; i++) H[j * hx + i] = lieu.terrain(f.x0 + i, f.z0 + j);
   let graine = 1;
   const tirer = () => { graine = (graine * 16807) % 2147483647; return graine / 2147483647; };
   // -- le bord de l'eau
@@ -568,12 +602,13 @@ export function cartesDuDecor(decor, lieu, doux = false) {
   const coupe = (px, py, pz, qx, qy, qz) => { const t = (niveau - py) / (qy - py); return [px + (qx - px) * t, pz + (qz - pz) * t]; };
 
   let monde = new Float64Array(3 * 4096);
-  for (const m of decor) {
-    m.updateWorldMatrix(true, false);
-    const geo = m.geometry, p = geo.attributes.position.array, sa = geo.attributes.saison, idx = geo.index?.array, e = m.matrixWorld.elements;
+  const feuillage = densiteFeuillage(lieu, doux);
+  const semer = (geo, place, rang) => {
+    if (doux) graine = ((rang + 1) * 811276297) % 2147483647; // (le même tirage pour ce morceau, qui que ce soit qui le sème)
+    const p = geo.attributes.position.array, sa = geo.attributes.saison, idx = geo.index?.array, e = place.elements;
     const deNiveau = tranches(geo, 'pres', idx ? idx.length : p.length / 3);
     if (!geo.boundingBox) geo.computeBoundingBox();
-    boite.copy(geo.boundingBox).applyMatrix4(m.matrixWorld);
+    boite.copy(geo.boundingBox).applyMatrix4(place);
     if (sa) {
       // (la sorte et la graine de chaque sommet ; en demi-flottants pour le style doux)
       const S = sa.array, pas = sa.itemSize, lire = sa.isFloat16BufferAttribute ? THREE.DataUtils.fromHalfFloat : (v) => v;
@@ -592,7 +627,7 @@ export function cartesDuDecor(decor, lieu, doux = false) {
         teinte[q] += k === 2 ? 1 : k === 3 ? 0.5 : g < 0.33 ? 0 : g < 0.66 ? 0.5 : 1;
       }
     }
-    if (boite.max.x < f.x0 || boite.min.x > f.x1 || boite.max.z < f.z0 || boite.min.z > f.z1) continue;
+    if (boite.max.x < f.x0 || boite.min.x > f.x1 || boite.max.z < f.z0 || boite.min.z > f.z1) return;
     // chaque sommet à sa place dans le lieu, une fois
     const n = p.length;
     if (monde.length < n) monde = new Float64Array(Math.ceil(n * 1.3));
@@ -635,54 +670,63 @@ export function cartesDuDecor(decor, lieu, doux = false) {
         occ[j * onx + i] += (aire / nbp) * (1 - Math.max(0, hy) / 2.2);
       }
     }
-  }
-  // (la canopée : deux flous en croix de rayon 2, les feuilles se répandent autour du houppier)
-  for (let fois = 0; fois < 2; fois++) { dens = flouEnCroix(dens, cnx, cnz); rose = flouEnCroix(rose, cnx, cnz); teinte = flouEnCroix(teinte, cnx, cnz); }
-  const dc = new Uint8Array(cn * 4);
-  for (let c = 0; c < cn; c++) {
-    const q = dens[c];
-    dc[c * 4] = Math.round(Math.min(1, Math.max(0, (q - 0.4) / 6)) * 255);
-    dc[c * 4 + 1] = q > 1e-3 ? Math.round((rose[c] / q) * 255) : 0;
-    dc[c * 4 + 2] = q > 1e-3 ? Math.round((teinte[c] / q) * 255) : 0;
-    dc[c * 4 + 3] = 255;
-  }
-  // (l'ombre : trois passes en croix de rayon 2, un mètre : à peu près une cloche d'un mètre et demi)
-  let a = occ;
-  for (let fois = 0; fois < 3; fois++) a = flouEnCroix(a, onx, onz);
-  const ds = new Uint8Array(onx * onz);
-  // (au pied d'un mur de 2 m, après le flou : environ 0,14 ; un cinquième plus sombre)
-  for (let k = 0; k < ds.length; k++) ds[k] = Math.round((1 - 0.5 * (1 - Math.exp(-a[k] * 7))) * 255);
-  // (l'eau : la distance, deux passes de chanfrein, 1 et √2)
-  let contact = null;
-  if (marques) {
-    const d2 = Math.SQRT2, nx = enx, nz = enz;
-    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
-      const k = j * nx + i;
-      let v = dist[k];
-      if (i > 0) v = Math.min(v, dist[k - 1] + 1);
-      if (j > 0) {
-        v = Math.min(v, dist[k - nx] + 1);
-        if (i > 0) v = Math.min(v, dist[k - nx - 1] + d2);
-        if (i < nx - 1) v = Math.min(v, dist[k - nx + 1] + d2);
-      }
-      dist[k] = v;
+  };
+  const brut = () => { const eaux = []; if (marques) dist.forEach((v, k) => { if (!v) eaux.push(k); }); return { dens, rose, teinte, occ, eaux: Int32Array.from(eaux), feuilles: feuillage.n }; };
+  const ajouter = (q) => {
+    for (const [ici, la] of [[dens, q.dens], [rose, q.rose], [teinte, q.teinte], [occ, q.occ], [feuillage.n, q.feuilles]]) for (let k = 0; k < la.length; k++) ici[k] += la[k];
+    for (const k of q.eaux) dist[k] = 0;
+    marques += q.eaux.length;
+  };
+  const finir = () => {
+    // (la canopée : deux flous en croix de rayon 2, les feuilles se répandent autour du houppier)
+    for (let fois = 0; fois < 2; fois++) { dens = flouEnCroix(dens, cnx, cnz); rose = flouEnCroix(rose, cnx, cnz); teinte = flouEnCroix(teinte, cnx, cnz); }
+    const dc = new Uint8Array(cn * 4);
+    for (let c = 0; c < cn; c++) {
+      const q = dens[c];
+      dc[c * 4] = Math.round(Math.min(1, Math.max(0, (q - 0.4) / 6)) * 255);
+      dc[c * 4 + 1] = q > 1e-3 ? Math.round((rose[c] / q) * 255) : 0;
+      dc[c * 4 + 2] = q > 1e-3 ? Math.round((teinte[c] / q) * 255) : 0;
+      dc[c * 4 + 3] = 255;
     }
-    for (let j = nz - 1; j >= 0; j--) for (let i = nx - 1; i >= 0; i--) {
-      const k = j * nx + i;
-      let v = dist[k];
-      if (i < nx - 1) v = Math.min(v, dist[k + 1] + 1);
-      if (j < nz - 1) {
-        v = Math.min(v, dist[k + nx] + 1);
-        if (i < nx - 1) v = Math.min(v, dist[k + nx + 1] + d2);
-        if (i > 0) v = Math.min(v, dist[k + nx - 1] + d2);
+    // (l'ombre : trois passes en croix de rayon 2, un mètre : à peu près une cloche d'un mètre et demi)
+    let a = occ;
+    for (let fois = 0; fois < 3; fois++) a = flouEnCroix(a, onx, onz);
+    const ds = new Uint8Array(onx * onz);
+    // (au pied d'un mur de 2 m, après le flou : environ 0,14 ; un cinquième plus sombre)
+    for (let k = 0; k < ds.length; k++) ds[k] = Math.round((1 - 0.5 * (1 - Math.exp(-a[k] * 7))) * 255);
+    // (l'eau : la distance, deux passes de chanfrein, 1 et √2)
+    let contact = null;
+    if (marques) {
+      const d2 = Math.SQRT2, nx = enx, nz = enz;
+      for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+        const k = j * nx + i;
+        let v = dist[k];
+        if (i > 0) v = Math.min(v, dist[k - 1] + 1);
+        if (j > 0) {
+          v = Math.min(v, dist[k - nx] + 1);
+          if (i > 0) v = Math.min(v, dist[k - nx - 1] + d2);
+          if (i < nx - 1) v = Math.min(v, dist[k - nx + 1] + d2);
+        }
+        dist[k] = v;
       }
-      dist[k] = v;
+      for (let j = nz - 1; j >= 0; j--) for (let i = nx - 1; i >= 0; i--) {
+        const k = j * nx + i;
+        let v = dist[k];
+        if (i < nx - 1) v = Math.min(v, dist[k + 1] + 1);
+        if (j < nz - 1) {
+          v = Math.min(v, dist[k + nx] + 1);
+          if (i < nx - 1) v = Math.min(v, dist[k + nx + 1] + d2);
+          if (i > 0) v = Math.min(v, dist[k + nx - 1] + d2);
+        }
+        dist[k] = v;
+      }
+      const d = new Uint8Array(nx * nz);
+      for (let k = 0; k < d.length; k++) d[k] = Math.round(Math.min(1, (dist[k] * EP) / 2) * 255);
+      contact = { d, nx, nz, x0: f.x0, z0: f.z0, pas: EP };
     }
-    const d = new Uint8Array(nx * nz);
-    for (let k = 0; k < d.length; k++) d[k] = Math.round(Math.min(1, (dist[k] * EP) / 2) * 255);
-    contact = { d, nx, nz, x0: f.x0, z0: f.z0, pas: EP };
-  }
-  return { canopee: { d: dc, nx: cnx, nz: cnz, x0: f.x0, z0: f.z0, pas: CP }, ombre: { d: ds, nx: onx, nz: onz, x0: f.x0, z0: f.z0, pas: OP }, contact, feuillage: densiteFeuillage(lieu, doux) };
+    return { canopee: { d: dc, nx: cnx, nz: cnz, x0: f.x0, z0: f.z0, pas: CP }, ombre: { d: ds, nx: onx, nz: onz, x0: f.x0, z0: f.z0, pas: OP }, contact, feuillage: feuillage.finir() };
+  };
+  return { semer, feuillage, brut, ajouter, finir };
 }
 
 /** Un flou en croix de rayon 2 (dans un sens, puis dans l'autre) ; rien au-delà du bord. */

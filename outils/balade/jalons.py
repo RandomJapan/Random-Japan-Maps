@@ -44,7 +44,7 @@ def corps(chemin):
         if b and chemin.endswith('chantier-ouvrier.js') and FREIN > 1:
             # (le frein du navigateur ne touche pas les travailleurs : chacun attend, une fois son travail fait, (N - 1) fois le temps qu'il y a passé ; de même pour relire)
             t = b.decode().replace('\r\n', '\n')
-            rendre = "  return { ...chantier.emballer(R), pieces: R.pieces };" if "pieces: R.pieces }" in t else "  return chantier.emballer(R);"
+            rendre = next(r for r in ("  return { ...chantier.emballer(R), pieces: R.pieces, semis: R.semis };", "  return { ...chantier.emballer(R), pieces: R.pieces };", "  return chantier.emballer(R);") if r in t)
             attendre = lambda d: f"for (const fin = performance.now(); performance.now() < fin + (fin - {d}) * {FREIN - 1};);"
             changes = [(" chantier.outiller({", " const debut = performance.now();\n  chantier.outiller({"), (rendre, rendre.replace("  return", "  const q =") + f" {attendre('debut')}\n  return q;")]
             if "m.alleger(v.pieces)" in t: changes.append(("m.alleger(v.pieces)", f"(async () => {{ const d = performance.now(), q = await m.alleger(v.pieces); {attendre('d')} return q; }})()"))

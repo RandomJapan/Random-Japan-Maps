@@ -28,7 +28,7 @@
 // ================================================================
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.module.min.js';
 import { ateliers } from '../modeles3d.js';
-import { outiller, coquille, creerRegistre, outilsMaillage, fabriqueDe, batir, solDuLieu, lointainsDuLieu, cartesDuDecor, feuillageAutour, lisible } from './chantier.js';
+import { outiller, coquille, creerRegistre, outilsMaillage, fabriqueDe, batir, solDuLieu, lointainsDuLieu, cartesDuDecor, cartesDesSemis, feuillageAutour, lisible } from './chantier.js';
 import { creerNuages } from './nuages.js';
 import { enCarreaux, ranger } from './carreaux.js';
 import { creerNiveaux } from './niveaux.js';
@@ -535,7 +535,8 @@ async function construire() {
   mats.carte.zoneSol.value.set(carte.x0, carte.z0, carte.pas, 1);
   mats.carte.tailleSol.value.set(carte.nx, carte.nz);
   // sous les arbres à feuilles caduques : où tombent les feuilles et les pétales (styles.js, solSaison)
-  const cartes = CHANTIER?.cartes || cartesDuDecor(entiers, lieu, style.doux), canopee = enTexture(cartes.canopee, THREE.RGBAFormat, true);
+  const semis = style.doux && CHANTIER ? (await CHANTIER.livraison).map((q) => q.semis) : []; // (chaque ouvrier a fait sa part)
+  const cartes = CHANTIER?.cartes || (semis.length && semis.every(Boolean) ? cartesDesSemis(semis, lieu) : cartesDuDecor(entiers, lieu, style.doux)), canopee = enTexture(cartes.canopee, THREE.RGBAFormat, true);
   CHANTIER?.garder(cartes);
   mats.canopee.canopee.value = canopee.texture;
   mats.canopee.zoneCanopee.value.set(canopee.x0, canopee.z0, canopee.pas, 1);
@@ -2338,7 +2339,7 @@ function ouvrirMenu() {
     ${aAchete('calendrier') && !M.lieu.saison ? `<div class="menu-ligne"><span>${T.menuSaison}</span><div>${SAISONS.map((k) => `<button type="button" data-menusaison="${k}" class="${k === M.saison ? 'actif' : ''}">${T.saisons[k]}</button>`).join('')}</div></div>` : ''}
     ${choix('menuVoyageur', [['garcon', t('garcon')], ['fille', t('fille')]], sorte)}
     ${choix('menuCompagnon', compagnonsDispo().map((e) => [e, tcDe(e, 'nom')]), espece)}
-    ${paliers ? `<div class="menu-ligne"><span>${(TEXTES_QUALITE[langue] || TEXTES_QUALITE.en).titre}</span><div>${['auto', 'eco', 'equilibre', 'eleve'].map((k) => `<button type="button" data-menuqualite="${k}" class="${k === paliers.choix ? 'actif' : ''}">${(TEXTES_QUALITE[langue] || TEXTES_QUALITE.en)[k]}</button>`).join('')}</div></div>` : ''}
+    ${paliers ? `<div class="menu-ligne"><span>${(TEXTES_QUALITE[langue] || TEXTES_QUALITE.en).titre}</span><div>${['auto', 'leger', 'eco', 'equilibre', 'eleve'].map((k) => `<button type="button" data-menuqualite="${k}" class="${k === paliers.choix ? 'actif' : ''}">${(TEXTES_QUALITE[langue] || TEXTES_QUALITE.en)[k]}</button>`).join('')}</div></div>` : ''}
     ${DOUX && modeDev() ? `<div class="menu-ligne"><span>${{ en: 'Camera (test)', fr: 'Caméra (essai)', ja: 'カメラ' }[langue] || 'Camera (test)'}</span><div>${[['avant', { en: 'Before', fr: 'Avant', ja: 'まえ' }], ['nouveau', { en: 'New', fr: 'Nouvelle', ja: 'あたらしい' }]].map(([k, n]) => `<button type="button" data-menucadre="${k}" class="${(k === 'nouveau') === !!cadrePortrait ? 'actif' : ''}">${n[langue] || n.en}</button>`).join('')}</div></div>` : ''}
     ${choix('menuSon', [['oui', t('sonOui')], ['non', t('sonNon')]], son.actif() ? 'oui' : 'non')}
     ${choix('menuMusique', [['oui', t('sonOui')], ['non', t('sonNon')]], M.musique.actif() ? 'oui' : 'non')}
@@ -4582,7 +4583,7 @@ function reglerBiais(o) {
   o.bias = (rendu.capabilities.reversedDepthBuffer ? 1 : -1) * 0.02 / (o.camera.far - o.camera.near);
   o.normalBias = point * Math.min(1, 0.4 + 6.5 * point);
 }
-/** Le style doux : la qualité par paliers (qualite.js), au menu ou automatique. ?qualite=auto|eco|equilibre|eleve : pour les essais. */
+/** Le style doux : la qualité par paliers (qualite.js), au menu ou automatique. ?qualite=auto|leger|eco|equilibre|eleve, ?cadence=30|60 : pour les essais. */
 function appliquerQualite(q) {
   rendu.setPixelRatio(qualite.base * q.pixels);
   const o = M.soleil.shadow, taille = Math.round((tactile ? 1024 : 2048) * q.carte / 64) * 64;
@@ -4605,7 +4606,7 @@ function appliquerQualite(q) {
   M.finale.trait(q.trait);
   dimensionner();
 }
-const paliers = M.style.doux ? creerQualite({ memoire, tactile, appliquer: appliquerQualite, force: params.get('qualite') }) : null;
+const paliers = M.style.doux ? creerQualite({ memoire, tactile, appliquer: appliquerQualite, force: params.get('qualite'), cadence: Number(params.get('cadence')) || null }) : null;
 if (paliers) {
   paliers.commencer();
   document.addEventListener('visibilitychange', () => { if (!document.hidden) paliers.reprendre(); });
@@ -4641,7 +4642,7 @@ if (DEMO) {
   rendu.setAnimationLoop((now) => {
     // (pendant la traversée en bateau, la carte couvre le paysage : on ne le dessine plus)
     if (M.enMer) { avant = now; return; }
-    if (paliers?.attendre(now - avant)) return; // (Économie : 30 images par seconde)
+    if (paliers?.attendre(now - avant)) return; // (30 images par seconde régulières : Économie, Léger, ou l'automatique)
     // (jamais négatif : la première image peut porter une date un peu antérieure à la fin du chargement)
     const dt = Math.min(0.05, Math.max(0, (now - avant) / 1000));
     adapter(now - avant);

@@ -119,7 +119,7 @@ with sync_playwright() as pw:
                     if s >= 2000: lentes += c / (s / 1000) < 29; s = c = 0
                 L = dict(lieu=lieu, version=REF or 'ici', essai=ESSAI, qualite=qualite, passe=n + 1, images=N, ips=round(1000 / statistics.median(t), 1), p95=round(tri[int(N * .95)], 1), pire=round(tri[-1], 1), sous29=lentes, pauses=sum(x > 100 for x in t),
                          processeur=round(1000 * (m1['TaskDuration'] - m0['TaskDuration']) / len(r['t']), 2), script=round(1000 * (m1['ScriptDuration'] - m0['ScriptDuration']) / len(r['t']), 2), pret=round(pret, 1), octets=round(octets / 1e6, 2),
-                         memoire=[round(m0['JSHeapUsedSize'] / 1e6), round(m1['JSHeapUsedSize'] / 1e6)], finesse=[round(min(r['ratio']), 2), round(max(r['ratio']), 2)], palier=p.evaluate("localStorage.getItem('baladePalier')"), metres=round(r['dist']), notes=r['notes'], temoin=[round(w0, 1), round(w1, 1)])
+                         memoire=[round(m0['JSHeapUsedSize'] / 1e6), round(m1['JSHeapUsedSize'] / 1e6)], finesse=[round(min(r['ratio']), 2), round(max(r['ratio']), 2)], palier=p.evaluate("localStorage.getItem('baladeAuto')"), metres=round(r['dist']), notes=r['notes'], temoin=[round(w0, 1), round(w1, 1)])
                 sortie.append(L); print(json.dumps(L, ensure_ascii=False), flush=True)
                 ctx.close()
     nav.close()

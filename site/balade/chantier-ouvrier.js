@@ -126,7 +126,7 @@ async function fabriquer() {
     ateliers, creerStyle, fondre, P, creerBetes, installerInkami, module, R, params: new URLSearchParams(ordre.adresse), doux: ordre.doux, sansPeintre: ordre.sansPeintre,
     roles: ordre.role ? { sumo: R3[0].installerSumo, concours: R3[1].installerConcours, talents: R3[2].installerTalents } : null,
   });
-  return { ...chantier.emballer(R), pieces: R.pieces };
+  return { ...chantier.emballer(R), pieces: R.pieces, semis: R.semis };
 }
 
 self.onmessage = async ({ data }) => {
@@ -143,7 +143,8 @@ self.onmessage = async ({ data }) => {
   const temps = [debut, pret, performance.now()].map((q) => Math.round(performance.timeOrigin + q));
   const taille = v.colis.byteLength;
   const legeres = relu ? v.legeres : null;
-  self.postMessage({ plan: v.plan, colis: v.colis, cartes: v.cartes || null, relu, temps, legeres }, [v.colis, ...(legeres ? [legeres.tampon] : [])]);
+  const semis = v.semis || null; // (sa part des cartes du décor : chantier.js, cartesDesSemis)
+  self.postMessage({ plan: v.plan, colis: v.colis, cartes: v.cartes || null, relu, temps, legeres, semis }, [v.colis, ...(legeres ? [legeres.tampon] : []), ...(semis ? Object.values(semis).map((q) => q.buffer) : [])]);
   // (garder ensuite, d'après les tableaux d'origine, encore ici : la page n'attend pas ; pas de place, navigation privée : la prochaine visite refera)
   ecrit = (async () => {
     // (d'abord les versions légères, le jeu les attend ; une panne ici : on s'en passe)

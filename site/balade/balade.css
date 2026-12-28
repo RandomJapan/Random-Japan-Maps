@@ -338,6 +338,8 @@ body.en-tenue .joystick, body.en-tenue .bouton-a, body.en-tenue .aide, body.en-t
 .menu-ligne > span { font-size: 14px; color: var(--encre-2); }
 .menu-ligne > div { display: flex; gap: 6px; flex-wrap: wrap; }
 .menu-ligne button { flex: 1; background: var(--papier); border: 2px solid var(--encre); border-radius: 7px; padding: 6px 8px; font-size: 15px; }
+/* (cinq qualités : trois puis deux, dans les trois langues) */
+.menu-ligne button[data-menuqualite] { flex-basis: 29%; white-space: nowrap; }
 .menu-ligne button.actif { background: var(--encre); color: var(--papier); }
 
 .cadre-video { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 14px 16px 16px; max-height: calc(100dvh - 24px); box-sizing: border-box; }

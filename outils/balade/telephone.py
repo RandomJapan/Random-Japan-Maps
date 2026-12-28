@@ -26,7 +26,7 @@ MESURE = r"""(() => {
   try { if (Q.get('style') === 'doux') localStorage.setItem('modeDev', 'oui'); else localStorage.removeItem('modeDev'); localStorage.setItem('baladeYakushima', 'oui'); } catch {}
   // (la page d'avant, gardée vivante par le navigateur, prend de la mémoire et freine la suivante : elle est jetée, pour les deux versions ; à une première visite, la qualité automatique repart de zéro)
   try { const canal = new BroadcastChannel('balade-3d'); canal.onmessage = () => {}; canal.postMessage('essai'); window.canalEssai = canal; } catch {}
-  if (genre === 'ouverture') try { localStorage.removeItem('baladePalier'); } catch {}
+  if (genre === 'ouverture') try { localStorage.removeItem('baladeAuto'); localStorage.removeItem('baladePalier'); } catch {}
   const version = location.pathname.split('/')[1].split('-')[0], minutes = +Q.get('minutes') || 10, numero = Date.now();
   const J = { numero, version, genre, lieu: Q.get('lieu'), style: Q.get('style'), qualite: Q.get('qualite') || 'auto', ecran: [screen.width, screen.height, devicePixelRatio], coeurs: navigator.hardwareConcurrency, appareil: navigator.userAgent, pret: null, marche: null, tranches: [], cachee: 0, erreurs: [], fini: false, chaleur: null };
   const envoyer = () => { const t = JSON.stringify(J); if (!navigator.sendBeacon?.('/mesures', t)) fetch('/mesures', { method: 'POST', body: t, keepalive: true }).catch(() => {}); };
@@ -37,7 +37,7 @@ MESURE = r"""(() => {
   const c = (L, q) => L[Math.min(L.length - 1, Math.floor(L.length * q))], a1 = (v) => Math.round(v * 10) / 10;
   const resumer = (T) => { const L = [...T].sort((a, b) => a - b), s = L.reduce((a, b) => a + b, 0); return { images: L.length, ips: a1((L.length * 1000) / s), mediane: a1(c(L, 0.5)), p95: a1(c(L, 0.95)), p99: a1(c(L, 0.99)), plus33: a1((100 * L.filter((x) => x > 33.4).length) / L.length), plus50: a1((100 * L.filter((x) => x > 50).length) / L.length), pauses: L.filter((x) => x > 100).length, pire: a1(L.at(-1)), points: toile() }; };
   const toile = () => { const e = window.balade?.rendu.domElement; return e ? e.width + '×' + e.height : ''; };
-  const palier = () => { try { return window.balade?.paliers?.palier ?? localStorage.getItem('baladePalier'); } catch { return null; } };
+  const palier = () => { try { return window.balade?.paliers?.palier ?? localStorage.getItem('baladeAuto') ?? localStorage.getItem('baladePalier'); } catch { return null; } };
   const mots = (r) => `${r.ips} i/s   95e ${r.p95}   99e ${r.p99} ms\n>33 ms : ${r.plus33} %   pauses : ${r.pauses}   ${r.points}`;
   const suivant = () => { let S = []; try { S = JSON.parse(localStorage.getItem('essaiSuite') || '[]'); } catch {} const u = S.shift(); localStorage.setItem('essaiSuite', JSON.stringify(S)); location.href = u || '/'; };
   // ce qui freine : au même endroit, à la même qualité, on ôte une chose à la fois ; ce qui rend la vitesse est ce qui coûte. js : le temps du jeu par image ; carte : celui de la carte graphique, si le téléphone le dit

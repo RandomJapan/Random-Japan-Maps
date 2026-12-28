@@ -18,8 +18,15 @@ export function creerNiveaux(doux) {
   let texel = 0.08, livraisons = 0;
   const montrer = (p, v) => { const { geo } = p; if (geo.index !== v[0]) geo.index = v[0]; geo.setDrawRange(v[1], v[2]); };
   const atelier = (p, n) => [p.base[0], ...[p.paliers.pres, p.paliers.moyen, p.paliers.loin][n]];
-  /** Dans la carte des ombres, toujours une version légère : la plus simple dont l'écart tient dans un point de la carte (à défaut, celle de loin de l'atelier). */
-  const choisirOmbre = (p) => { let o = p.paliers ? atelier(p, 2) : p.base; for (const v of p.legeres || []) if (v.ecart <= texel) o = v.v; p.ombre = o; };
+  /**
+   * Dans la carte des ombres, toujours une version légère : la plus simple dont l'écart tient dans un point et demi de la carte, trois pour une forêt (la seule dont la
+   * première version s'écarte de plus de 10 cm, alleger.js, SORTES : l'ombre d'une cime est déjà floue) ; à défaut, celle de loin de l'atelier.
+   */
+  const choisirOmbre = (p) => {
+    let o = p.paliers ? atelier(p, 2) : p.base;
+    if (p.legeres) { const permis = texel * (p.legeres[0].ecart > 0.1 ? 3 : 1.5); for (const v of p.legeres) if (v.ecart <= permis) o = v.v; }
+    p.ombre = o;
+  };
   const ombrer = (m, p) => {
     if (!doux) return;
     choisirOmbre(p);

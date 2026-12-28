@@ -315,10 +315,17 @@ export const LAMPES_GLSL = `
 /**
  * Une matière (MeshToonMaterial) éclairée par les lampes : sa couleur, éclairée par elles, s'ajoute à ce qu'elle
  * émet. s : le shader (onBeforeCompile) ; lampes : les uniformes communs (matieresStyle) ; force : moins pour les
- * personnages (un chapeau clair sous une lanterne devenait blanc).
+ * personnages (un chapeau clair sous une lanterne devenait blanc). deja : ce que la matière sait déjà de ce point, { p : sa place dans
+ * le monde, n : sa normale } (GLSL) ; chaque valeur portée d'un sommet à l'image coûte à un petit téléphone, on ne les porte pas deux fois.
  */
-export function eclairerParLampes(s, lampes, force = 1) {
+export function eclairerParLampes(s, lampes, force = 1, deja = null) {
   Object.assign(s.uniforms, lampes);
+  if (deja) {
+    s.fragmentShader = s.fragmentShader
+      .replace('#include <common>', `#include <common>${LAMPES_GLSL}`)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * lumiereLampes(${deja.p}, normalize(${deja.n})) * ${force.toFixed(2)};`);
+    return;
+  }
   s.vertexShader = s.vertexShader
     .replace('#include <common>', '#include <common>\nvarying vec3 vLampeP;\nvarying vec3 vLampeN;')
     .replace('#include <project_vertex>', `#include <project_vertex>
@@ -732,7 +739,6 @@ const FEUILLES_GLSL = `
   // là où la touffe fuit le regard, des creux ronds la découpent ; juste avant, un liseré plus sombre la détache de la suivante. Aucun triangle de plus.
   uniform vec3 versSoleil;
   uniform float fleurDouce; // (lieu.fleurDouce, 0 à 1 : à l'ombre, un cerisier rose pâle ; Gokayama, le grand arbre de l'arrivée, vu à contre-jour, virait au saumon)
-  varying vec3 vTouffe;
   float partVue = 1.0, ombreVue = 1.0;
   vec3 feuilles(vec3 base, float couche, vec3 nf) {
     float s = floor(vSaison.x + 0.5);
@@ -741,7 +747,7 @@ const FEUILLES_GLSL = `
     vec3 c;
     if (feuillage && dot(vLisse, vLisse) > 0.01) {
       ombreVue = 0.3;
-      vec3 n = normalize(vLisse), nt = normalize(vTouffe);
+      vec3 n = normalize(vLisse), nt = normalize(vCoupeN);
       vec3 w = pow(abs(nt), vec3(6.0));
       w /= w.x + w.y + w.z;
       float fl = enFleur(), sapin = abs(s - 4.0) < 0.5 ? 1.0 : 0.0;
@@ -1262,13 +1268,12 @@ export function matieresStyle(THREE, style, { anisotropie = 4, vivant = false, d
     Object.assign(s.uniforms, uniformesCoupe(0.6, 0), communs, vent, abri, { lueur, saisons, versSoleil, fleurDouce, aretes, focale, motifs });
     if (vivant) Object.assign(s.uniforms, { humide: humide.humide, allume });
     s.vertexShader = s.vertexShader
-      .replace('#include <common>', `#include <common>\nattribute float matiere;\nattribute vec3 saison;\nattribute vec3 contour;\nuniform vec3 saisons;\nuniform vec3 versSoleil;\nvarying float vMatiere;\nvarying float vLueur;\nvarying vec3 vCoupe;\nvarying vec3 vCoupeN;\nvarying vec3 vLisse;\nvarying vec3 vSaison;\nvarying vec2 vPan;${doux ? '\nattribute float areteA;\nattribute float areteB;\nvarying vec2 vArete;\nvarying vec3 vRepos;\nvarying vec3 vTouffe;' : ''}${serres ? MOTIF_ATTRIBUTS : ''}${VENT_GLSL}${CHUTE_GLSL}`)
+      .replace('#include <common>', `#include <common>\nattribute float matiere;\nattribute vec3 saison;\nattribute vec3 contour;\nuniform vec3 saisons;\nuniform vec3 versSoleil;\nvarying float vMatiere;\nvarying float vLueur;\nvarying vec3 vCoupe;\nvarying vec3 vCoupeN;\nvarying vec3 vLisse;\nvarying vec3 vSaison;\nvarying vec2 vPan;${doux ? '\nattribute float areteA;\nattribute float areteB;\nvarying vec2 vArete;\nvarying vec3 vRepos;' : ''}${serres ? MOTIF_ATTRIBUTS : ''}${VENT_GLSL}${CHUTE_GLSL}`)
       // (les tuiles et le chaume : leur normale arrive telle qu'est leur face (balade.js, lisser ne la lisse pas) ; vCoupeN la
       // garde, et la lumière la lisse ici, comme lisser le fait pour le reste : même règle, même rendu. Les autres arrivent déjà
       // lissées : vCoupeN, comme avant. vPan : la direction de son pan pour peindre leurs rangs (modeles3d.js, pansDeRangs)
       .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
         vCoupeN = normalize(mat3(modelMatrix) * objectNormal);
-        ${doux ? 'vTouffe = vCoupeN;' : ''}
         vPan = vec2(0.0);
         if (abs(matiere - ${MATIERES.tuiles}.0) < 0.5 || abs(matiere - ${MATIERES.chaume}.0) < 0.5) {
           // (la sorte 0 et le chaume, les seules à qui l'atelier donne un pan : voir pansDeRangs ; une autre sorte y a sa graine)
@@ -1285,7 +1290,7 @@ export function matieresStyle(THREE, style, { anisotropie = 4, vivant = false, d
       // (doux : vRepos, la place du sommet dans le monde sans le vent ; les feuilles peintes y tiennent, elles ne glissent pas sur l'arbre qui bouge)
       .replace('#include <begin_vertex>', `#include <begin_vertex>${doux ? '\nvRepos = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvArete = vec2(areteA, areteB);' : ''}${serres ? MOTIF_GLSL : ''}\ntransformed += souffleObjet(transformed, saison);\nif (tombee(saison)) transformed = vec3(0.0);`)
       .replace('#include <project_vertex>', `#include <project_vertex>\nvLisse = mat3(modelMatrix) * contour;\nvSaison = saison;${doux ? '\nif (auFil) vSaison.z = 0.0;' : ''}\nvMatiere = matiere;\nvLueur = abs(saison.x - 8.0) < 0.5 ? 1.0 : abs(saison.x - 9.0) < 0.5 ? 2.0 : abs(saison.x - 10.0) < 0.5 ? 3.0 : abs(saison.x - 14.0) < 0.5 ? 4.0 : 0.0;\nvCoupe = (modelMatrix * vec4(transformed, 1.0)).xyz;`);
-    eclairerParLampes(s, lampes);
+    eclairerParLampes(s, lampes, 1, doux ? { p: 'vCoupe', n: 'inverseTransformDirection(vNormal, viewMatrix)' } : null);
     const li = vivant ? 'lueurIci' : 'lueur';
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>${doux ? '\n#define STYLE_DOUX' : ''}\nvarying float vMatiere;\nvarying float vLueur;\nvarying vec3 vLisse;\nvarying vec3 vSaison;\nvarying vec2 vPan;\nuniform float lueur;${COUPE_GLSL}${PEINDRE_GLSL}${SAISONS_GLSL}${ABRI_GLSL}${doux ? `\nvarying vec3 vRepos;\n${FEUILLES_GLSL}${ARETES_GLSL}${BRUIT_GLSL}${MOUSSE_GLSL(THREE)}` : ''}${serres ? BARREAUX_GLSL : ''}${vivant ? GROUPES_GLSL + DECOR_MOUILLE_GLSL : ''}`)
@@ -1400,7 +1405,7 @@ export function matieresStyle(THREE, style, { anisotropie = 4, vivant = false, d
   sol.onBeforeCompile = (s) => {
     ombreAttachee(s, true);
     Object.assign(s.uniforms, communs, carte, { saisons });
-    eclairerParLampes(s, lampes);
+    eclairerParLampes(s, lampes, 1, doux ? { p: 'vMonde', n: 'vMondeN' } : null);
     Object.assign(s.uniforms, canopee, ombreSol, abri, { eauSol, dunes });
     if (vivant) Object.assign(s.uniforms, humide);
     s.vertexShader = s.vertexShader
