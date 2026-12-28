@@ -101,10 +101,12 @@ export const longueur = (P) => P.reduce((s, p, i) => (i ? s + Math.hypot(p[0] - 
  * Des abris trouvés tout seuls, pour un lieu qui n'en a pas de liste : sous le bord d'un toit (couvert(x, z) : couvert à hauteur de tête, d'après l'image des toits vue d'en haut),
  * à ciel ouvert d'un côté (ouvert(x, z)), là où l'on tient debout, loin des portes, des panneaux et de ceux qui restent (eviter : [x, z]). passants : ceux qui se promènent ; rien
  * n'est cherché à plus de portee mètres d'eux. Le chemin, creerRefuges le vérifie.
+ * Un avant-toit trop étroit pour s'y tenir à l'aise est gardé aussi, etroit: true : à Beppu, ceux de la rue étaient tous refusés, et il ne restait que ceux d'une cour où personne
+ * n'arrive ; les trois promeneurs restaient sous l'averse (2026-12-28). On n'y va que faute de mieux (creerRefuges).
  * Un générateur : il rend la main à chaque rangée fouillée et à chaque place essayée (trouverAbris : d'un seul coup).
  */
 export function* chercherAbris(monde, passants, { terrain, couvert, ouvert, eviter = [], portee = 42, max = 6 } = {}) {
-  const trouves = [], DIRS = Array.from({ length: 8 }, (_, k) => [Math.sin((k * Math.PI) / 4), Math.cos((k * Math.PI) / 4)]), CROIX = [[0, 0], [0.35, 0], [-0.35, 0], [0, 0.35], [0, -0.35]];
+  const trouves = [], DIRS = Array.from({ length: 8 }, (_, k) => [Math.sin((k * Math.PI) / 4), Math.cos((k * Math.PI) / 4)]), CROIX = [[0, 0], [0.35, 0], [-0.35, 0], [0, 0.35], [0, -0.35]], SERRE = CROIX.map(([a, b]) => [a * 0.6, b * 0.6]);
   for (const p of passants) {
     const liste = [], { x: px, z: pz } = p.etat;
     for (let dz = -portee; dz <= portee; dz += 0.9) for (let dx = -portee; dx <= portee; dx += 0.9) {
@@ -113,20 +115,22 @@ export function* chercherAbris(monde, passants, { terrain, couvert, ouvert, evit
       if (dx + 0.9 > portee) yield;
     }
     liste.sort((a, b) => a[0] - b[0]);
-    let n = 0;
+    let n = 0, serres = 0;
     for (const [d, x, z] of liste) {
       if (n >= max) break;
       yield;
-      if (trouves.some((q) => (q.x - x) ** 2 + (q.z - z) ** 2 < 2.6) || eviter.some(([a, b]) => (a - x) ** 2 + (b - z) ** 2 < 3.2)) continue;
+      if (trouves.some((q) => !q.etroit && (q.x - x) ** 2 + (q.z - z) ** 2 < 2.6) || eviter.some(([a, b]) => (a - x) ** 2 + (b - z) ** 2 < 3.2)) continue;
       // (le dehors, à 1,5 m : de ce côté il regarde tomber la pluie ; pas plus loin sous le toit : ce serait dans une maison)
       const dehors = DIRS.find(([a, b]) => ouvert(x + a * 1.5, z + b * 1.5));
-      if (!dehors || !CROIX.every(([a, b]) => couvert(x + a, z + b))) continue;
+      if (!dehors || !SERRE.every(([a, b]) => couvert(x + a, z + b))) continue;
       const sol = terrain(x, z), y = monde.hauteur(x, z, sol + 0.6);
-      if (Math.abs(y - sol) > 0.8 || !CROIX.every(([a, b]) => monde.libre(x + a, z + b, y))) continue;
+      if (Math.abs(y - sol) > 0.8 || !monde.libre(x, z, y)) continue;
+      const etroit = !CROIX.every(([a, b]) => couvert(x + a, z + b) && monde.libre(x + a, z + b, y));
+      if (etroit && (serres >= max || trouves.some((q) => (q.x - x) ** 2 + (q.z - z) ** 2 < 2.6))) continue;
       const ex = x + dehors[0] * 1.5, ez = z + dehors[1] * 1.5;
       if (!monde.libre(ex, ez, monde.hauteur(ex, ez, y + 0.3))) continue;
-      trouves.push({ x, z, cap: Math.atan2(dehors[0], dehors[1]) });
-      n++;
+      trouves.push({ x, z, cap: Math.atan2(dehors[0], dehors[1]), ...(etroit && { etroit }) });
+      if (etroit) serres++; else n++;
     }
   }
   return trouves;
@@ -151,16 +155,18 @@ export function creerRefuges(monde, passants, abris, { hasard = Math.random, por
   };
   // (quelqu'un d'autre se tient déjà là : à Beppu, un promeneur attendait trois fois devant un abri où le moine s'était arrêté, puis repartait sous l'averse ; 2026-12-28)
   const pris = (g, a) => tous.some((p) => p !== g.p && p !== a.avec && !p.dedans && Math.hypot(p.etat.x - a.x, p.etat.z - a.z) < 0.8);
-  const choisirAbri = (g, d0 = portee) => {
+  const choisirAbri = (g, d0 = portee, etroit = false) => {
     const q = g.p.etat;
     let mieux = null;
     for (const a of abris) {
-      if (occupe.has(a) || g.refus.has(a) || (a.qui && !a.qui.includes(g.p.id)) || pris(g, a)) continue;
+      if (!!a.etroit !== etroit || occupe.has(a) || g.refus.has(a) || (a.qui && !a.qui.includes(g.p.id)) || pris(g, a)) continue;
       const d = Math.hypot(a.x - q.x, a.z - q.z) * (a.qui ? 0.5 : 1);
       if (d < d0) { d0 = d; mieux = a; }
     }
     return mieux;
   };
+  // (aucun chemin n'y mène : ses voisins, à moins de rayon mètres, sont dans la même cour ; les essayer un par un usait les trois essais)
+  const refuser = (g, a, rayon) => { for (const b of abris) if (b === a || Math.hypot(b.x - a.x, b.z - a.z) < rayon) g.refus.add(b); };
   // (une causerie : celui qui se promène rejoint quelqu'un qui reste là, à moins de 15 m, et se met devant lui, de côté : on peut toujours parler à l'autre ; ils bavardent une
   // dizaine de secondes, chacun son tour, puis il reprend sa promenade ; une seule personne à la fois : deux promeneurs partis bavarder avec la même se bloquaient l'un l'autre)
   const choisirCauserie = (g) => {
@@ -217,7 +223,8 @@ export function creerRefuges(monde, passants, abris, { hasard = Math.random, por
           }
           if (g.etat === 'dehors') continue;
           if (q.parle || (g.delai -= dt) > 0 || cherche) continue;
-          const a = g.essais < 3 ? choisirAbri(g) : null;
+          // (les vrais toits d'abord ; un avant-toit étroit, faute de mieux)
+          const a = g.essais < 4 ? choisirAbri(g) || choisirAbri(g, portee, true) : null;
           if (!a) { g.etat = 'dehors'; continue; } // (aucun toit à sa portée : il reste à sa place, on peut toujours lui parler)
           g.abri = a;
           occupe.add(a);
@@ -230,9 +237,10 @@ export function creerRefuges(monde, passants, abris, { hasard = Math.random, por
           if (P === null) continue;
           cherche = null;
           g.recherche = null;
-          if (!P.length || (g.abri.avec ? pleut : !pleut && !g.repos)) { occupe.delete(g.abri); g.refus.add(g.abri); g.abri = null; g.repos = 0; g.essais++; g.delai = 0.2; g.etat = 'libre'; continue; }
+          if (!P.length || (g.abri.avec ? pleut : !pleut && !g.repos)) { occupe.delete(g.abri); refuser(g, g.abri, P.length ? 0 : 6); g.abri = null; g.repos = 0; g.essais++; g.delai = 0.2; g.etat = 'libre'; continue; }
           // (on lui a parlé pendant ce temps, ou sa ronde l'a porté plus loin : il part de là où il est)
-          g.aller = [[q.x, q.z], ...P.slice(1)];
+          // (si un mur l'en sépare maintenant, il repasse d'abord par où il était : un enfant de Gokayama coupait l'angle d'une maison ; 2026-12-28)
+          g.aller = [[q.x, q.z], ...(droit(monde, [q.x, q.z], P[1] || P[0], q.y) ? P.slice(1) : P)];
           partir(g, g.aller, 'va', g.abri.avec || (g.repos && !pleut) ? q.vitesse : Math.max(1.5, q.vitesse * 1.5));
         } else if (g.etat === 'va') {
           if (!T || T.fini) { q.trajet = null; g.etat = 'la'; g.delai = g.repos || 3 + 7 * hasard(); q.capVoulu = g.abri.cap ?? null; if (g.abri.avec) { q.avec = g.abri.avec.etat; q.avec.avec = q; g.delai = g.abri.duree; } } else if (g.abri.avec && pleut) { partir(g, [[q.x, q.z], ...g.aller.slice(0, T.i + 1).reverse()], 'revient', 1.6 * q.vitesse); } else if (T.bloque > 2.5) detour(g, [g.abri.x, g.abri.z]);
