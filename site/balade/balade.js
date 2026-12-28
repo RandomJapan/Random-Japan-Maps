@@ -3566,6 +3566,26 @@ function auPlusPresDe(points, x, z) {
 }
 
 /**
+ * Un talus, une falaise derrière le voyageur (le style doux, 2026-12-28, Tsubosaka au pied des bouddhas de pierre) : la caméra montait dessus et ne le voyait plus du tout.
+ * Le long du regard, à partir du voyageur : s'il suffit de monter un peu pour le voir par-dessus le bord, elle monte ; sinon elle reste devant la paroi, comme devant un mur ;
+ * tout contre une paroi basse, elle monte quand même plutôt que de se coller à lui. Rend { distance, pente } (pente : de combien elle monte par mètre de recul).
+ */
+const RELIEF = { distance: 0, pente: 0 };
+function surLeRelief(vise, dir, distance) {
+  const { monde } = M.lieu;
+  let pente = dir.y, devant = distance;
+  for (let d = 0.8; d < distance; d += 0.4) {
+    const p = (monde.hauteur(vise.x + dir.x * d, vise.z + dir.z * d, etat.y + 1) + 0.25 - vise.y) / d;
+    if (p > 0.55 && devant === distance) devant = d - 0.4;
+    if (p > pente) pente = p;
+  }
+  const monter = pente <= 0.55 || (devant < 2 && pente <= 0.8);
+  RELIEF.distance = monter ? distance : Math.max(1.2, devant);
+  RELIEF.pente = monter ? pente : dir.y;
+  return RELIEF;
+}
+
+/**
  * La nouvelle hauteur de qui (le voyageur, le compagnon : x, y, z) qui va à vx, vz (sa vitesse, vitesse) : ses pieds suivent le sol, une marche d'un coup
  * en montant, vite en descendant. Dans un escalier (monde.js, marches), en marchant, la ligne qui passe par le milieu des marches, suivie sans retard
  * (prise un peu plus loin devant : là où il sera quand ses pieds l'auront rejointe) ; à l'arrêt, la marche sous ses pieds. Une marche d'un coup,
@@ -4420,12 +4440,15 @@ function dessiner(dt, temps) {
   const dir = new THREE.Vector3(Math.sin(cam.lacet) * cp, Math.sin(vue.tangage), Math.cos(cam.lacet) * cp);
   let libre = Math.max(1.2, monde.visee(vise, dir, distance));
   // (dans la barque : la caméra reste au-dessus de l'eau libre de la gorge, elle n'entre pas dans les parois de basalte)
+  const talus = DOUX && abri === Infinity && !lieu.dunes && !M.barque?.actif ? surLeRelief(vise, dir, libre) : null;
+  if (talus) libre = talus.distance;
   if (M.barque?.actif && lieu.barque.camera) while (libre > 1.6 && !lieu.barque.camera(vise.x + dir.x * libre, vise.z + dir.z * libre)) libre -= 0.35;
   // elle se rapproche d'un coup (sans traverser le mur), et recule doucement
   vue.distance = saut || libre < vue.distance ? libre : vue.distance + (libre - vue.distance) * (1 - Math.exp(-dt * 2.5));
   const voulu = vise.clone().addScaledVector(dir, vue.distance);
   const plancher = Math.max(monde.hauteur(voulu.x, voulu.z, etat.y + 1), lieu.eau ? lieu.eau.niveau || 0 : -Infinity);
   voulu.y = Math.max(voulu.y, plancher + 0.45);
+  if (talus) voulu.y = Math.max(voulu.y, vise.y + talus.pente * vue.distance);
   // (lieu.dunes : passer une crête vers le bas, le sable cachait le voyageur à la caméra restée de l'autre côté : elle monte juste assez pour le voir ; 2026-11-02, Tottori)
   if (lieu.dunes) {
     for (const t of [0.25, 0.5, 0.75]) {

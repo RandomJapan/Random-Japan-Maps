@@ -30,13 +30,14 @@ const PI = Math.PI;
 // Le style doux (la V4, 2026-12-26 ; le propriétaire : « je ne veux plus voir […] un assemblage de formes géométriques plutôt qu'une vraie structure organique ») : les deux gardiens Nio, les fûts des grands
 // cèdres, les rochers et la mousse sont sculptés dans Blender (outils/balade/blender/sanjubutsu.py), chacun d'une seule peau. Le style des visiteurs n'en charge rien.
 let SCULPTURES = null, DOUX = false; // (DOUX : vrai quand construire(ctx) l'a demandé)
+let RELIEF = null; // les rangs de tuiles en relief (assemblages.js), dans le style doux seulement
 let LAMPES = null; // les lampes du style doux (lampes.js, 2026-12-27) : lanterne() et chochin() les prennent d'elles-mêmes ; les autres (lampadaires, perche, bronze…) se demandent ici
 export async function preparer() {
-  const lampes = import('./lampes.js').catch(() => null);
+  const lampes = import('./lampes.js').catch(() => null), relief = import('./assemblages.js');
   const feuillus = import('./sculptures/feuillus.js'), arbres = import('./arbres.js').then(({ planter }) => planter(feuillus, import('./sculptures/cedres.js')));
   const [{ lireSculpture, poserSculpture }, m, f] = await Promise.all([import('./sculptures.js'), import('./sculptures/sanjubutsu.js'), feuillus, arbres]);
   SCULPTURES = { ...lireSculpture(m.default), kaki: lireSculpture(f.default).cime_penche, poser: poserSculpture };
-  LAMPES = await lampes;
+  [LAMPES, RELIEF] = await Promise.all([lampes, relief]);
 }
 
 // ---------------------------------------------------------------- Le plan
@@ -787,7 +788,9 @@ export function construire(ctx) {
     }
     for (const v of [-1, 1]) a.boite(S.c + 0.5, 0.2, 0.18, '#4f3d2f', R(0, y0 + 3.4, v * d)).boite(0.17, 0.2, S.c + 0.5, '#4f3d2f', R(v * d, y0 + 3.43, 0)).boite(S.c + 0.3, 0.12, 0.12, '#4f3d2f', R(0, y0 + 2.6, v * d));
     a.boite(0.2, 0.24, S.c + 0.2, '#4f3d2f', R(0, y0 + 3.62, 0));
-    a.toitJapon(S.c + 1.9, S.c + 1.9, 1.15, 0.22, { ...R(0, y0 + 3.75, 0), tuile: '#6f7478', tuile2: '#7d8287', bord: '#4f5458', rangs: 10, murs: { l: d + 0.07, p: d + 0.07, y: -0.22, c: '#4f3d2f' } });
+    // (un seul gris dans le style doux, 2026-12-28 : deux gris en alternance se resserraient vers le haut, un éventail ; de vrais rangs de tuiles, droits)
+    a.toitJapon(S.c + 1.9, S.c + 1.9, 1.15, 0.22, { ...R(0, y0 + 3.75, 0), tuile: '#6f7478', tuile2: DX ? '#6f7478' : '#7d8287', bord: '#4f5458', rangs: 10, murs: { l: d + 0.07, p: d + 0.07, y: -0.22, c: '#4f3d2f' } });
+    if (DX) RELIEF.rangsTuiles(THREE, a, { largeur: S.c + 1.9, profondeur: S.c + 1.9, h: 1.15, ratio: 0.22 }, { ...R(0, y0 + 3.75, 0), c: '#7d8287', bout: '#8b9094' });
     // la cloche de bronze, pendue : son anneau (竜頭), son corps aux bandes et aux tétons (乳), la fleur de lotus où frappe le
     // tronc (撞座)
     const BR = '#4f5a48', BRF = '#3f4a3a';
@@ -1440,7 +1443,8 @@ export function construire(ctx) {
       if (i < 6) for (let k = 0; k < 2; k++) a.boite(MAISON.lz / 12 - 0.08, 1.75, 0.04, P.shoji, R(u + (MAISON.lz / 12) * (k + 0.5), yP + 0.95, lz - 1.17));
     }
     a.boite(MAISON.lz + 0.1, 0.14, 0.13, BOIS, R(0, yP + 1.95, lz - 1.15)).boite(MAISON.lz + 0.1, 0.12, 0.11, BOIS, R(0, sousAuvent(lz - 0.05) - 0.05, lz - 0.05));
-    a.toitJapon(2 * TOIT.L, 2 * TOIT.P, TOIT.h, TOIT.r, { ...R(0, yToit, zM), tuile: '#5f6468', tuile2: '#6b7075', bord: '#43474a', rangs: 14, chevrons: { l: lx, p: lz } });
+    a.toitJapon(2 * TOIT.L, 2 * TOIT.P, TOIT.h, TOIT.r, { ...R(0, yToit, zM), tuile: '#5f6468', tuile2: DX ? '#5f6468' : '#6b7075', bord: '#43474a', rangs: 14, chevrons: { l: lx, p: lz } });
+    if (DX) RELIEF.rangsTuiles(THREE, a, { largeur: 2 * TOIT.L, profondeur: 2 * TOIT.P, h: TOIT.h, ratio: TOIT.r }, { ...R(0, yToit, zM), c: '#6b7075', bout: '#7b8085', pas: 0.36 });
     murRect(R, lx + 0.15, lz + 0.15, 0.27);
     // la véranda : la grand-mère y tresse des sandales de paille ; des bottes de paille, un panier, des sandales finies
     bancs.push({ de: [Mx + lz - 0.15, Mz - 3.4], a: [Mx + lz - 0.15, Mz - 0.4], y: yP, cap: PI / 2 });
