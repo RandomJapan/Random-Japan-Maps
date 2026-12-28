@@ -2628,15 +2628,18 @@ function creerTelesiege(ctx, { monde, poser, ecrire, morceau, murRect, bancs, lu
     }
     for (const [z, y] of [[G.z0 - 0.5, HN - 0.22], [G.z1 + 0.7, HS - 0.17]]) a.boite(G.x1 - G.x0 + 1.3, 0.14, 0.12, BOIS_CL, { x: xm, y: F + y + 0.04, z });
     // la tôle ondulée : des bandes verticales, là où il n'y a pas de vitre (sur le dehors : le pignon, le long côté sud, celui du nord)
+    // (style doux, V4.1 : dans leur propre modèle, sans ombre portée. Hautes de 3 cm, leur ombre était plus fine qu'un point de la carte des ombres : elle clignotait de loin)
+    const tole = ctx.perso?.doux ? atelier() : a;
     for (let z = G.z0 + 0.2; z < G.z1; z += 0.46) {
       if (z > 61.5 && z < 66.5) continue;
       const h = toitY(z) - 0.08, port = z > 73.9 && z < 78.1, y0 = port ? 2.72 : 0.02;
-      a.boite(0.035, h - y0, 0.14, TOLE_L2, { x: G.x0 - 0.018, y: F + (h + y0) / 2, z, trait: false });
+      tole.boite(0.035, h - y0, 0.14, TOLE_L2, { x: G.x0 - 0.018, y: F + (h + y0) / 2, z, trait: false });
     }
     for (let x = G.x0 + 0.2; x < G.x1; x += 0.46) {
-      a.boite(0.14, HS - 0.08, 0.035, TOLE_L2, { x, y: F + (HS - 0.08) / 2, z: G.z1 + 0.018, trait: false });
-      a.boite(0.14, HN - 0.08, 0.035, TOLE_L2, { x, y: F + (HN - 0.08) / 2, z: G.z0 - 0.018, trait: false });
+      tole.boite(0.14, HS - 0.08, 0.035, TOLE_L2, { x, y: F + (HS - 0.08) / 2, z: G.z1 + 0.018, trait: false });
+      tole.boite(0.14, HN - 0.08, 0.035, TOLE_L2, { x, y: F + (HN - 0.08) / 2, z: G.z0 - 0.018, trait: false });
     }
+    if (tole !== a) poser(tole.fin(), 0, 0, { y: 0, trait: false, ombre: false });
     // (V3, le style doux : son pied de béton hors du sable, la bavette de zinc au-dessus, les gouttières et leurs descentes, les pannes sous le toit)
     if (ctx.perso?.doux) {
       const Z0 = [[G.z0 - 0.02, 61.5], [66.5, 73.9], [78.1, G.z1 + 0.02]];

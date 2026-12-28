@@ -61,6 +61,8 @@ def une(c):
         for essai, js in ESSAIS.items():
             p.goto(f'http://localhost:{port}/balade/?lieu={LIEU}&perso=fille&langue=fr&compagnon=kon&demo&style={STYLE}&qualite={q}&heure=15&meteo=clair&graine=7{"" if VIVANT else "&vent=0&rencontre=non&gele=oui"}{EN_PLUS.get(nom, "")}' + ('&creux=0' if essai == 'sans creux' else ''))
             p.wait_for_function('window.__pret === true', timeout=90000)
+            # (V4.1, --en-plus V4.1:chantier=oui : le décor des ouvriers, ses versions légères comprises, qui arrivent quelques secondes après l'ouverture)
+            if 'chantier=oui' in EN_PLUS.get(nom, ''): p.wait_for_timeout(5000); p.evaluate('async () => { await balade.monde().complet; }')
             p.evaluate('() => { const M = balade.monde(); balade.jeu.cacherVoyageur(true); ' + js + ' }')
             for v in VUES:
                 n, spec = v.split('=')
