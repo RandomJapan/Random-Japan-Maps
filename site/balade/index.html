@@ -188,6 +188,15 @@
     // (reparer : le site vient d'être mis à jour et le navigateur garde encore, dix minutes, une partie des anciens fichiers : ils ne s'accordent plus. On les
     // redemande tous, une seule fois, et on recommence.)
     let repare = false;
+    /** Dans { en, fr, ja }, ce qui est dans la langue du visiteur (avant que textes.js soit là). */
+    function selonLaLangue(T) {
+      let langue = new URLSearchParams(location.search).get('langue');
+      try { if (!T[langue]) langue = localStorage.getItem('langue'); } catch { /* navigation privée */ }
+      if (!T[langue]) langue = String(navigator.language || 'en').slice(0, 2).toLowerCase();
+      return T[langue] || T.en;
+    }
+    // (le mot de l'attente, tout de suite : il venait avec le code du jeu, et l'étiquette restait vide cinq secondes sur un téléphone ; V4.1, en essai)
+    try { if (localStorage.getItem('modeDev') === 'oui') document.querySelector('.chargement p').textContent = selonLaLangue({ en: 'Loading…', fr: 'Chargement…', ja: 'よみこみちゅう…' }); } catch { /* navigation privée */ }
     function echecBalade(reseau, reparer = reseau) {
       const ch = document.querySelector('.chargement');
       if (repare || ch.hidden || ch.classList.contains('echec')) return;
@@ -204,10 +213,7 @@
         fr: ['Ton appareil ne peut pas afficher la balade en 3D.', 'La balade en 3D n’a pas pu se charger. Vérifie ta connexion et réessaie.', 'Retour à la carte'],
         ja: ['この端末では3Dおさんぽを表示できません。', '3Dおさんぽを読みこめませんでした。接続をたしかめて、もう一度ためしてください。', '地図にもどる'],
       };
-      let langue = new URLSearchParams(location.search).get('langue');
-      try { if (!TEXTES[langue]) langue = localStorage.getItem('langue'); } catch { /* navigation privée */ }
-      if (!TEXTES[langue]) langue = String(navigator.language || 'en').slice(0, 2).toLowerCase();
-      const [appareil, connexion, retour] = TEXTES[langue] || TEXTES.en;
+      const [appareil, connexion, retour] = selonLaLangue(TEXTES);
       ch.classList.add('echec');
       ch.querySelector('p').textContent = reseau ? connexion : appareil;
       const lien = document.createElement('a');
