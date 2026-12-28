@@ -1,0 +1,209 @@
+# Balade 3D · V4.1 · Suivi des performances
+
+Plan suivi : « Plan-Claude-Balade-V4.1.md » (le propriétaire, 28/12/2026). Tout est local : branches `balade-v4.1` et `balade-son-memoire`, rien de poussé, rien de fusionné, rien en ligne.
+Style concerné : « doux », en mode développeur. Les visiteurs (style « encre ») gardent exactement la même image.
+
+## 1 · Réponses courtes
+
+État au 28/12/2026. **Aucun téléphone n'a encore essayé la V4.1.** Tout ce qui suit vient du banc (ce PC) ; les téléphones trancheront.
+
+- **Est-ce plus fluide ?** Le travail demandé à l'appareil a nettement baissé : à la qualité légère, 20 à 37 % de triangles en moins selon le lieu, et de 4 à 17 % de processeur en moins par image. Le S20 FE tenait 29,5 images/s à Tsubosaka en V4, freiné justement par les triangles : il devrait passer au-dessus de 30. *C'est une hypothèse* : seul l'essai de dix minutes le dira.
+- **Est-ce que ça s'ouvre plus vite ?** Oui dans quatre lieux sur cinq mesurés, sur un téléphone simulé :
+
+| Lieu | première visite, V4 | V4.1 | écart | lieu complet, V4.1 | retour, V4 → V4.1 |
+|---|---|---|---|---|---|
+| Tsubosaka | 12,1 s | **10,0 s** | −17 % | 12,2 s | 2,5 → 2,4 s |
+| Beppu | 9,9 s | **7,9 s** | −20 % | 10,7 s | 3,5 → 3,4 s |
+| Himeji | 7,8 s | **7,3 s** | −5 % | 8,5 s | 2,4 → 2,4 s |
+| Itsukushima | 6,2 s | **5,6 s** | −10 % | tout arrive ensemble | 1,8 → 1,7 s |
+| Gokayama | 10,3 s | **10,1 s** | −1 % | tout arrive ensemble | 3,0 → 3,0 s |
+
+  Gokayama ne gagne rien : tout y est visible dès le départ, le livrer en deux fois ferait apparaître des maisons sous les yeux. La cible du plan (12 s sur le S21 à Tsubosaka, contre 16) demande −25 % : le banc donne −17 %. Elle est **approchée, pas démontrée** : à mesurer sur le S21.
+- **Est-ce stable ?** Au banc, oui : aucune pause de plus de 100 ms à l'ouverture, aucune fuite de mémoire sur 25 allers-retours, toutes les pannes provoquées sont rattrapées, l'image perdue revient. La mémoire de la page est un peu plus haute qu'en V4 (413 à 417 Mo contre 401 à 403).
+- **Quelle est la qualité minimale ?** Un nouveau mode « Léger » (palier 6). Il n'enlève aucun personnage, repère ou obstacle : 0,02 à 1,6 % des points de l'image changent par rapport au même palier sans les versions légères. Le mode Élevé garde la richesse de la V4 (≤ 0,4 %).
+
+## 2 · Ce qui est mesuré, ce qui est supposé
+
+- **Banc** : ce PC (i5-14600KF, Radeon RX 7900 GRE), Edge sans écran, processeur freiné 4 fois et ouvriers freinés autant. Il dit la vérité sur le processeur, les triangles, l'ouverture, les images ; il ne dit presque rien de la carte graphique d'un téléphone.
+- **Téléphones** : seuls les résultats envoyés par le propriétaire comptent (`outils/balade/essais-telephone/`, hors de git). Au 28/12, **aucun essai physique de la V4.1** : tout ce qui suit est donc « non testé » sur appareil, sauf mention.
+- Le S20 FE, relu (27/12, V4, Tsubosaka, 328 × 620, Adreno 650) : tel quel 25,7 images/s ; sans rien dessiner 59,5 ; sans les triangles 60,2 ; la moitié des triangles 33,8 au départ et 52 au milieu ; la moitié des points 23,5 et 34,7. **Fait** : son processeur suffit (12,6 ms par image), baisser la finesse ne lui rapporte rien au départ, enlever des triangles lui rapporte beaucoup.
+
+## 3 · Les lots, dans l'ordre
+
+Chaque ligne : révision · problème · ce qui a été fait · effet mesuré · image · décision.
+
+| Révision | Problème | Changement | Effet mesuré (banc) | Image | Décision |
+|---|---|---|---|---|---|
+| `9010e3c` | mesurer d'abord | outils : familles de triangles, son et mémoire, deux versions servies côte à côte | – | – | gardé |
+| `6af2ff9` | le S20 FE est freiné par le nombre de triangles | versions légères du décor, du sol et des personnages, faites par les ouvriers après l'ouverture (meshoptimizer 1.3.0, MIT), choisies à chaque image selon l'écart à l'écran | triangles par image, qualité légère : Beppu 807 → 512 k, Gokayama 631 → 433, Tsubosaka 542 → 376, Yakushima 711 → 517 | qualité légère : 0,02 à 1,6 % des points changent ; qualité haute : ≤ 0,4 % | gardé |
+| `326755f` | l'adaptation montait et descendait sans fin | un seul module (`qualite.js`), 7 paliers, 30 images régulières plutôt que 40 irrégulières, un mode Léger ; les cartes du décor faites par les ouvriers | essais simulés (`qualite.mjs`) : stable, pointe isolée ignorée, ralentissement suivi, récupération lente | – | gardé |
+| `0e5acad` | l'ouverture de Tsubosaka : 14,6 s en V3.1, 16,0 s en V4 (S21) | le lieu livré en deux fois : ce qui entoure le départ, puis le reste ; reprise si l'appareil perd l'image ; le monde garde sa vitesse même à 11 images/s | voir le tableau des ouvertures, section 1 (les premiers chiffres, 15,3 → 11,5 s, avaient été pris pendant qu'un jeu tournait sur le PC : retirés) | identique une fois complet (9 lieux) | gardé |
+| `35e3863` | essayer sur les téléphones sans gêner le travail | `telephone.py --site` : une copie fixe | – | – | gardé |
+| `2b9b22c` | trop de sommets recalculés ; mer et vapeur payées pour rien | triangles rangés pour la mémoire de la puce ; mer en grands éventails ; vapeur invisible écartée | sommets −12 à −21 % ; eau d'Itsukushima 113 → 24 k triangles, image entière 196 → 156 k ; vapeur : au pire endroit 0,124 → 0,121 ms (presque rien) | la même (différences : oiseaux, animaux) | gardé |
+| `c994f7b` | défauts relevés par le plan, lieu par lieu | Beppu : un promeneur attendait sous la pluie devant un abri déjà occupé ; il en choisit maintenant un libre ; Trente Bouddhas : la cloche ne touche plus son poteau ; Motonosumi : les places du parking à la taille des voitures ; Aogashima : la route grise n'est plus d'un seul gris ; Tottori : la grande dune a des creux et des crêtes | promeneurs : `chemins.py` sans problème | ces cinq endroits seulement | gardé, à juger par le propriétaire |
+| `1ec77f1` | la gare de Tottori clignotait de loin | les lattes de la tôle (3,5 cm) ne font plus d'ombre : elle était plus fine qu'un point de la carte des ombres | vue lente de la gare : 5691 clignotements en V4, 2455 maintenant (V3.1 : 256). Ce qui reste est l'ombre des feuillages sur le mur, pas un défaut | la tôle est la même | gardé |
+| `81f7ba6` | l'image se figeait quand une matière servait pour la première fois ; une version légère abîmée arrêtait les suivantes | les matières d'un lieu compilées toutes ensemble pendant que le décor arrive (`compileAsync`, attendu au plus six secondes) ; chaque version légère est indépendante | Himeji : pauses de plus de 100 ms 2 → 0 ; durée d'ouverture presque inchangée (Beppu −0,1 s, Itsukushima −0,5 s) | la même | gardé |
+| `a1db846` | le ménage de la mémoire tombait toutes les quatre images à Tsubosaka | obstacles et places des habitants lus sans créer d'objets jetables | jetés par image : Tsubosaka 609 → 152 Ko, Beppu 668 → 254, Gokayama 445 → 215 ; ménages pour 1200 images à Tsubosaka : 272 → 103 ; processeur par image (freiné 4 fois) : 5,5 → 4,6 ms, 7,3 → 6,2, 4,8 → 4,7, Himeji 4,2 → 4,0 | la même ; mêmes réponses dans 17 lieux (`obstacles_pareils.py`) | gardé |
+| `583b3e7` | au pied d'un talus, la caméra montait dessus et on ne voyait plus que de l'herbe | si le terrain est derrière le voyageur, la caméra se rapproche ou suit la pente (`surLeRelief`) ; Trente Bouddhas : de vrais rangs de tuiles au lieu de rayures en éventail sur deux toits | 45 000 vues : 136 où le sol cachait le voyageur → 0 ; pas d'à-coup ajouté ; ≤ 0,07 ms par image ; toits : +0,2 % de triangles | 0 à 3 % des vues recadrées | gardé, à juger par le propriétaire |
+| `31cf1b5` | deux petites scènes filmées derrière un objet | Motonosumi, lancer de pièce : la rampe n'est plus devant ; Takachiho, le miroir : le toit du panneau non plus | – | ces deux scènes | gardé, à juger |
+| `e20aa3c` | sous l'averse, les trois promeneurs de Beppu restaient dehors : leurs quatre seuls abris étaient dans une cour où l'on n'arrive pas | un avant-toit étroit est accepté faute de mieux ; un toit inaccessible écarte ses voisins ; un passant ne coupe plus l'angle d'un mur en partant | Beppu 0/3 → 3/3 au sec, Isaniwa 1/2 → 2/2 ; aucun coût à l'ouverture | habitants sous la pluie seulement | gardé |
+| `005f0d6` | l'étiquette de chargement restait vide environ cinq secondes sur un téléphone simulé | la page écrit « Chargement… » tout de suite, dans la langue du visiteur | – | l'écran d'attente, en mode développeur | gardé |
+
+**Où en est chaque lot** (au sens du plan) : tous les lots ci-dessus sont **non testés** sur appareil. Au banc, aucun n'est « à corriger ».
+
+### Essais abandonnés, et pourquoi
+
+- **Animer moins souvent les habitants lointains** : leur animation ne coûte que 0,4 ms sur 12 au processeur. Pas d'effet visible à en attendre.
+- **Retirer la découpe (« discard ») du décor** pour aider les puces des téléphones : les trois quarts du décor mêlent feuillages et murs dans le même morceau ; il faudrait doubler les appels de dessin. Remis à une mesure sur téléphone.
+- **Enlever le lissage des bords** (4 échantillons par point) : 10 à 18 % de temps de carte graphique sur ce PC, mais des bords en escalier. Ajouté à l'essai « Chercher ce qui freine » pour que le S20 FE tranche.
+- **Effacer les pétales au loin** pour calmer Gokayama et Motonosumi : aucun gain net, les brins d'herbe derrière clignotent autant.
+- **Réduire le code** (esbuild, sur une copie) : le téléchargement passe de 991 à 691 Ko à Tsubosaka, mais l'ouverture de Beppu seulement de 8,1 à 8,0 s, et le retour n'y gagne rien. Il faudrait une étape de fabrication que le projet n'a pas : non retenu.
+- **Quatre ouvriers au lieu de trois** : Gokayama 10,3 → 9,4 s (−9 %), Tsubosaka 9,9 → 9,4 s (−4 %). Prometteur, mais un quatrième ouvrier prend un cœur et de la mémoire sur un téléphone modeste : reste à trois, `?ouvriers=4` pour l'essayer.
+- **La mer de Beppu** : allégée, mais elle n'est presque jamais à l'écran ; aucun gain dans la rue.
+
+## 4 · Contrôles passés
+
+- Visiteurs : `identique.py`, 42 vues des 14 lieux publics, 0 point différent de la V4 (refait à la dernière révision, `005f0d6`).
+- `chantier_pareil.py` : décor des ouvriers = décor de la page, 17/17 lieux (doux), 4/4 (encre).
+- `chantier_essais.py` (doux) : pannes d'ouvriers 17/17, lectures 34/34, gestes 9/9 au millimètre près, six changements de destination rapides, arrivées 4/4 sans un pas hors des barrières.
+- `deux_fois.py` : abris, flaques, ciel, plan identiques en une ou deux livraisons (9 lieux).
+- `image_perdue.py` : l'image perdue une fois, la balade reprend au même endroit ; deux fois, un message propose la carte.
+- Mémoire de la page après ménage : 401–403 Mo en V4, 413–417 Mo en V4.1 ; 25 allers-retours montent et redescendent, pas de fuite.
+- `son_memoire.py reprises` : trois lieux demandés coup sur coup, un autre lieu, retour en arrière du navigateur, page figée six secondes, téléphone couché puis debout. Le bon lieu à chaque fois, un seul son en marche, quatre boucles, aucune erreur (6/6 en doux, 6/6 sur la branche son et mémoire).
+- `qualite.mjs` : 26 cas simulés, dont le limiteur sur des écrans à 60, 75, 90, 120 et 144 Hz (Économie : 30 images/s à 60, 90 et 120 Hz ; 38 à 75 Hz ; 36 à 144 Hz).
+- Port de Yakushima, quatre points de vue, quatre qualités : à l'arrivée et en revenant d'Udo, **0 point différent**, le même nombre de modèles et de triangles. Rien ne disparaît.
+- Une planche de douze images en marchant, format téléphone debout : 17 lieux de jour, six lieux de nuit (Beppu, Tsubosaka, Gokayama, Dōgo, Isaniwa, Itsukushima). Aucune erreur, aucun défaut vu.
+- Parcours complet (`tous.py`) des neuf derniers lieux : aucune erreur, rien qui manque, les 25 tableaux trouvés. Recette du monde vivant (`recette_lot3.py`) : O01 à O04, O06 à O08 sans défaut.
+- Solidité : `toits.py`, 0 toit flottant dans 17 lieux. `caches.py` : Yakushima, Udo, Himeji, Dōgo, Iiyama sans rien qui manque ; Tsubosaka, 2 vues sur 360 où un détail minuscule manque au bord (0,3 % de l'image), invisible à l'œil. `coplanaires.py` : les toits rouges de Motonosumi ont deux surfaces l'une sur l'autre, comme en V4 ; rien ne se voit de près ni de loin, laissé tel quel.
+- « Les pieds » (`pieds_dedans.py`), qui échouait à Tottori : il compte l'eau de l'oasis et de la mer, où l'on marche exprès jusqu'aux genoux (39 000 cases sur 43 000), les herbes, et les voitures ou les murets que l'on touche de près. Même total qu'en V4 dans les quatre autres lieux, à quelques brins d'herbe près. Les objets solides signalés (le car et les voitures de Motonosumi, la stèle de Tottori, le pavillon des Trente Bouddhas) arrêtent bien le voyageur : vérifié avec les règles du jeu et en marchant dessus ; l'outil compte aussi l'intérieur vide de leurs barrières.
+- La pluie (`chemins.py`), huit lieux, plusieurs tirages : personne dans un mur, personne bloqué. À Takachiho, le randonneur reste dehors : il n'y a vraiment aucun toit à sa portée.
+- **Alertes restées sans explication certaine** : `lectures` a dit une fois « des calculs faits trop tôt », pendant qu'un jeu et trois autres contrôles tournaient ; quatre passages propres ensuite. À Beppu, `deux_fois.py` trouve une fois sur deux 1 ou 2 valeurs différentes sur 420 938 dans la carte des endroits à ciel ouvert : arrondi de la carte graphique, supposé.
+- À Beppu, au premier tournant de la rue, la caméra se rapproche du voyageur pendant environ une seconde : l'angle d'une maison est derrière lui. Pareil en V3.1 et V4 ; laissé tel quel, la caméra ayant été approuvée.
+- La vapeur de Beppu, très blanche la nuit : la même qu'en V4. Ce n'est pas une régression ; c'est un choix laissé au propriétaire.
+
+### Le scintillement, lieu par lieu
+
+`gresille.py` : la même trajectoire, à résolution fixe, dans les deux sens, lentement puis à la vitesse du jeu, trois points de vue par lieu, à 15 h. Le tableau complet (408 lignes, avec la place et la direction de la caméra) est dans `scintillement-17-lieux.csv`. Ci-dessous, qualité élevée, vitesse du jeu : la part de l'image qui grésille, **V3.1 / V4 / V4.1**, en %. ▲ : nettement plus qu'en V3.1 ; ▼ : nettement moins.
+
+| Lieu | au départ | au tiers du chemin | aux deux tiers |
+|---|---|---|---|
+| Itsukushima | 1,2 / 1,6 / 1,7 ▲ | 4,9 / 5,8 / 5,8 ▲ | 1,1 / 1,0 / 1,0 |
+| Aogashima | 4,1 / 2,4 / 2,4 ▼ | 9,6 / 3,6 / 3,6 ▼ | 1,6 / 0,9 / 0,9 ▼ |
+| Gokayama | 3,7 / 3,9 / 3,9 ▲ | 5,8 / 5,6 / 5,7 | 1,3 / 0,9 / 1,0 ▼ |
+| Himeji | 1,4 / 1,5 / 1,6 | 1,6 / 1,0 / 1,0 ▼ | 0,5 / 0,5 / 0,5 |
+| Takachiho | 1,9 / 1,7 / 1,8 | 1,6 / 1,2 / 1,3 ▼ | 0,9 / 0,5 / 0,5 ▼ |
+| Kinkaku-ji | 3,2 / 2,1 / 2,1 ▼ | 1,1 / 0,8 / 0,8 | 0,9 / 0,6 / 0,6 ▼ |
+| Beppu | 1,5 / 1,2 / 1,2 ▼ | 1,7 / 1,5 / 1,6 | 2,5 / 1,5 / 1,5 ▼ |
+| Motonosumi | 2,3 / 3,0 / 3,0 ▲ | 2,0 / 2,6 / 2,6 ▲ | 7,7 / 8,2 / 8,2 ▲ |
+| Trente Bouddhas | 2,2 / 1,4 / 1,5 ▼ | 0,6 / 0,3 / 0,3 ▼ | 0,1 / 0,3 / 0,3 |
+| Udo | 1,8 / 2,0 / 2,0 | 1,1 / 1,1 / 1,1 | 1,5 / 1,5 / 1,5 |
+| Yakushima | 1,9 / 1,3 / 1,4 ▼ | 1,2 / 0,6 / 0,7 ▼ | 1,0 / 1,0 / 1,0 |
+| Tottori | 0,3 / 0,8 / 0,9 ▲ | 0,6 / 0,9 / 0,9 ▲ | 0,5 / 0,8 / 0,8 ▲ |
+| Tsubosaka | 5,1 / 6,3 / 6,3 ▲ | 5,0 / 2,8 / 2,8 ▼ | 1,6 / 1,2 / 1,2 ▼ |
+| Iiyama | 2,1 / 1,8 / 1,8 ▼ | 1,0 / 0,7 / 0,7 | 1,0 / 0,7 / 1,0 |
+| Dōgo | 1,7 / 2,5 / 2,5 ▲ | 1,0 / 1,0 / 1,1 | 1,2 / 1,0 / 1,0 |
+| Isaniwa | 1,0 / 1,7 / 1,7 ▲ | 0,6 / 1,0 / 1,0 ▲ | 1,7 / 1,5 / 1,6 |
+| Nagoro | 2,4 / 3,7 / 3,8 ▲ | 6,8 / 2,4 / 2,4 ▼ | 1,9 / 1,0 / 1,0 ▼ |
+
+- **La liste des onze lieux** du bilan V4 se retrouve au point de départ (dix sur onze ; Yakushima est maintenant meilleur que la V3.1). Plus loin dans la balade, la V4 et la V4.1 scintillent le plus souvent moins que la V3.1.
+- **Une seule vraie faute de dessin** trouvée : la tôle de la gare de Tottori, corrigée. Une ombre plus fine qu'un point de la carte des ombres clignote toujours : règle à suivre pour la suite.
+- **Ailleurs, la cause est la richesse ajoutée en V4** : fleurs, herbes et feuillages, dont les bords sont plus fins qu'un point de l'écran. Aux qualités basses ils s'effacent plus tôt. Motonosumi au départ en est le cas le plus net (2,3 → 3,0 %) : garder ces fleurs ou les alléger est un choix artistique laissé au propriétaire.
+- Aucun flou général n'a été ajouté.
+
+## 5 · Lot séparé : son et mémoire (branche `balade-son-memoire`)
+
+Part de la version vraiment publiée (`d0f5803`, l'assiette de Himeji comprise). Deux fichiers changés, +159 / −45 lignes.
+
+- `fec9d81` la musique est calculée d'avance : charge du fil audio 6,9 % en moyenne et 13,6 % au pire → 0,6 % et 1,5 %.
+- `d6da9c0` un seul lieu gardé en mémoire : sur le circuit des cinq lieux, 713 → 2224 Mo en ligne, 833 → 1140 Mo corrigé ; carte graphique 725 → 2360 Mo contre 650 à 745 Mo.
+- Image des visiteurs : 42 vues sur 42 identiques à la version en ligne.
+- Contrôles : trois lieux demandés coup sur coup, retour du navigateur, page figée, rotation : 6/6.
+- Lot : **non testé** sur appareil ; il manque un circuit de cinq lieux sur le S21, là où le son se coupait.
+
+### Deux avis de mise en ligne (la décision reste au propriétaire)
+
+1. **Son et mémoire : oui, après un essai de cinq minutes sur le S21.** Petit, séparé, sans effet sur l'image, facile à défaire, et il corrige un défaut que les visiteurs ont aujourd'hui.
+2. **Graphismes et technique (V3, V3.1, V4, V4.1 ensemble) : pas encore.** Il manque les dix minutes sur le S20 FE à Tsubosaka et à Beppu, l'ouverture sur le S21, et le jugement du propriétaire sur les treize derniers lieux.
+
+## 6 · Qui fait quoi dans le code
+
+| Rôle | Où | Règle |
+|---|---|---|
+| Décider de la qualité | `qualite.js`, un seul escalier de 7 paliers | personne d'autre ne change la finesse, les ombres ou les distances ; un palier n'enlève jamais un personnage, un repère ou un obstacle |
+| Appliquer la qualité | `balade.js`, `appliquerQualite` | |
+| Choisir la version fine ou légère d'un morceau | `niveaux.js` | ne change que la liste des triangles ; les obstacles, les secrets et les personnages lisent toujours les vraies formes |
+| Fabriquer les versions légères | `alleger.js`, dans les ouvriers, après l'ouverture | meshoptimizer 1.3.0 ne se charge que là |
+| Ouvrir un lieu | `chantier.js` (la page) et `chantier-ouvrier.js` (les ouvriers) | une livraison qui n'est pas du lieu demandé est jetée ; un ouvrier en panne est remplacé |
+| Ce qui peut attendre | `chantier-depart.js`, fabriqué par `depart_chantier.py` | à refaire quand un lieu change ; les barrières sont toujours là dès la première image |
+| Garder un lieu sur l'appareil | `chantier-ouvrier.js` (IndexedDB) | par lieu et par empreinte du code ; trois lieux au plus, les derniers visités ; jamais si la place manque |
+| Reprendre après une image perdue | `reprise.js` | une fois : on reprend sur place ; deux fois en deux minutes : on propose la carte |
+| La caméra et le terrain | `balade.js`, `surLeRelief` | seulement quand rien d'autre (toit, grotte, dune, barque) ne commande la caméra |
+| Le chemin et l'abri des habitants | `chemins.js` | les vrais toits d'abord, un avant-toit étroit faute de mieux |
+| Outils de mesure | `outils/balade/` | jamais chargés par un visiteur |
+
+Règle ajoutée : **aucun tableau ni objet jetable dans ce qui tourne à chaque image** ; `jetables.py` les compte.
+
+## 7 · Les dépôts GitHub consultés
+
+Relevé le 28/12/2026. Un seul est utilisé dans le jeu ; aucun autre n'apporte ici un gain mesuré.
+
+| Dépôt | Version, licence | Ce qu'on en retient |
+|---|---|---|
+| 3DTilesRendererJS | 0.5.5, Apache-2.0 | lu : sa file de priorités et son ménage par nombre et par octets. Nos lieux tiennent en trois ouvriers et trois lieux gardés : la même idée est déjà faite en quelques lignes (`POIDS`, `DEPART`, `GARDES`). Pas ajouté |
+| webgl-memory | MIT | compte la mémoire demandée à la carte graphique. Nos mesures suivent déjà la mémoire de la page et celle du processus graphique du navigateur (`son_memoire.py`). Pas ajouté |
+| Spector.js | 0.9.33, MIT | dissection d'une image. Remplacé par nos compteurs (`cout_image.py`, `familles.py`) qui donnent un coût par famille d'objets. Pas ajouté |
+| three.js | r188 parue, r186 dans le jeu ; MIT | la compilation groupée (`compileAsync`) vient de là. Pas de changement de version pendant ce lot : il faudrait recontrôler tous les dessins |
+| esbuild | 0.28.2, MIT | essayé sur une copie du site : 30 % de téléchargement en moins, aucun gain net à l'ouverture (section 3). Pas ajouté |
+| size-limit | 14.3.0, MIT | inutile sans étape de fabrication ; un simple relevé des poids suffit |
+| sharp | 0.35.6, Apache-2.0 | sans objet : l'ouverture ne charge aucune image, sauf l'icône du site |
+| fonttools | 4.69.1, MIT | la police vient de Google Fonts, déjà découpée par morceaux |
+| flatbush | 4.10.0, ISC | les obstacles pesaient 7 à 10 % du processeur par image ; en lisant la grille actuelle sans objets jetables, ce coût est déjà divisé par deux (Tsubosaka 0,45 → 0,21 ms, freiné 4 fois). Pas ajouté |
+| eslint-plugin-compat | 7.0.2, MIT | pas d'étape de fabrication où le brancher ; à la place, repli testé (sans ouvriers, sans WebGL 2, sans réserve) |
+| meshoptimizer | 1.3.0, MIT | **utilisé** : les versions légères du décor (`meshopt_simplifier.js`, dans les ouvriers seulement) |
+| glTF-Transform | MIT | la balade n'a aucun fichier glTF : le décor est fabriqué par le code. Sans objet |
+
+## 8 · Alterner les versions, revenir en arrière
+
+Les trois versions sont sur le PC, chacune dans son dossier (`.claude/worktrees/`) :
+
+| Version | Dossier | Branche ou révision |
+|---|---|---|
+| Témoin : la V4 | `balade-v4-temoin` | `4dbc1f4` (branche `balade-v4`) |
+| Candidate : la V4.1 | `balade-v4` | branche `balade-v4.1` |
+| Son et mémoire seuls, sur la version en ligne | `balade-son-memoire` | branche `balade-son-memoire`, partie de `d0f5803` |
+
+**Essayer sur un téléphone** (même Wi-Fi que le PC). Une seule commande sert la V4.1 et son témoin, la V4 : la page du téléphone fait choisir la version, le lieu et l'essai. La commande affiche l'adresse à ouvrir ; Ctrl+C l'arrête ; chaque résultat arrive tout seul dans `outils/balade/essais-telephone/`.
+
+```powershell
+python -X utf8 -u "D:/Business/Claude Code/Maps Japon/.claude/worktrees/balade-v4/outils/balade/telephone.py" --port 8151
+```
+
+**Tous les essais dans un tableau**, une ligne par essai, sans moyenne entre téléphones :
+
+```powershell
+python -X utf8 "D:/Business/Claude Code/Maps Japon/.claude/worktrees/balade-v4/outils/balade/telephone.py" --csv "D:/Business/Claude Code/Maps Japon/.claude/worktrees/balade-v4/outils/balade/essais-telephone/tableau.csv"
+```
+
+**Revenir en arrière.** Rien n'est en ligne : aujourd'hui, il n'y a rien à défaire. Après une mise en ligne :
+
+- Lot son et mémoire : deux enregistrements indépendants. `git revert d6da9c0` rend la mémoire d'avant, `git revert fec9d81` la musique d'avant, puis un envoi sur `main`. Aucune sauvegarde de joueur n'est touchée : ni l'un ni l'autre n'écrit dans la mémoire du navigateur.
+- V4.1, lot par lot, du plus récent au plus ancien : `git revert <révision du tableau de la section 3>`. Les versions légères, l'ouverture en deux fois et le nouveau réglage automatique sont aussi coupables à l'essai, sans rien défaire : `?lots=1` (ouverture d'un seul coup), `?qualite=eleve` (réglage fixe), `?chantier=direct` (sans ouvriers).
+
+## 9 · Ce qui reste à essayer sur de vrais appareils
+
+Adresse sur le même Wi-Fi que le PC : `http://192.168.1.98:8151/`. Batterie au-dessus de 50 %, pas en charge, téléphone froid. La page fait choisir la version, le lieu, le style (« le nouveau, doux ») et l'essai ; le résultat revient seul.
+
+| Priorité | Appareil | Essai | Ce que ça décide |
+|---|---|---|---|
+| 1 | S20 FE | Tsubosaka, V4.1, « dix minutes de marche », qualité automatique ; puis Beppu | est-ce que 30 images/s tiennent ? |
+| 2 | S20 FE | Tsubosaka, V4.1, « chercher ce qui freine » | faut-il alléger encore, et quoi (triangles, lissage des bords) ? |
+| 3 | S21 | Tsubosaka, « ouverture », V4 puis V4.1 ; puis « le tour de quatre lieux » | les 12 secondes, le son et la mémoire |
+| 4 | S25, ThinkBook | dix minutes à Beppu, la nuit et sous la pluie | rien n'a été perdu sur les bons appareils |
+| 5 | iPhone, s'il y en a un | Tsubosaka, rotation, verrouillage puis reprise | jamais essayé à ce jour |
+
+`ouvertures-banc.csv` et `scintillement-17-lieux.csv`, à côté de ce fichier, donnent une ligne par passage. Le tableau des téléphones se fabrique avec la deuxième commande de la section 8.
+
+## 10 · Journal
+
+- 28/12/2026 · Où on en est : la V4.1 est finie et contrôlée sur le PC, en local (`005f0d6`), le lot son et mémoire aussi, à part. Rien n'est en ligne.
+- Prochaine étape : les essais 1 à 3 de la section 9, puis le choix du propriétaire sur les deux mises en ligne.
