@@ -1909,6 +1909,12 @@ export function passeFinale(THREE, style, { echantillons = 4, flou = true, zInve
       vallee.valleeForce.value = valleeBase = force;
       vallee.valleeDebut.value = debut;
     },
+    /** Les matières d'une scène, compilées toutes ensemble pour la cible de l'image : une promesse, sans rien dessiner ni bloquer la page. */
+    preparer(rendu, scene, cam) {
+      const avant = rendu.getRenderTarget();
+      rendu.setRenderTarget(image);
+      try { return rendu.compileAsync(scene, cam); } finally { rendu.setRenderTarget(avant); }
+    },
     rendre(rendu, scene, cam) {
       pres.value = cam.near;
       loin.value = cam.far;

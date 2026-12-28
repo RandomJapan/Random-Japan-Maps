@@ -491,7 +491,7 @@ async function construire() {
   if (CHANTIER) {
     // (le temps de voir s'ils ont fini : au retour, le décor gardé est déjà là)
     await new Promise((r) => setTimeout(r));
-    if (!CHANTIER.arrivee) repeter(finale, creerTouffes({ carres: [1], matrices: new Float32Array(16), couleurs: new Float32Array(3), sols: new Float32Array(3) }, mats, style).groupe);
+    M.matieres = repeter(finale, creerTouffes({ carres: [1], matrices: new Float32Array(16), couleurs: new Float32Array(3), sols: new Float32Array(3) }, mats, style).groupe);
     CHANTIER.guetter();
     recu = await CHANTIER.livraison;
     R.livrer(recu);
@@ -601,7 +601,7 @@ async function construire() {
     // (celles d'un ouvrier après celles d'un autre, un peu entre deux images)
     const attendre = parMorceaux();
     let file = Promise.resolve();
-    const relier = (l) => (file = file.then(() => niveaux.relier(l, R.trouver, attendre)));
+    const relier = (l) => (file = file.then(() => niveaux.relier(l, R.trouver, attendre)).catch((e) => console.warn('versions légères', e))); // (une livraison abîmée : on dessine la forme fine, et les autres suivent)
     const brancher = () => {
       for (const l of [...recu.map((q) => q.legeres), ...CHANTIER.enAvance.splice(0)]) if (l) relier(l);
       CHANTIER.legeres = relier;
@@ -631,8 +631,9 @@ const octetsDe = (g) => [...new Set([...Object.values(g.attributes).map((a) => (
 
 /**
  * La répétition (2026-12-24) : pendant que les ouvriers finissent, la carte graphique prépare toutes les matières du lieu, sur les coquilles encore vides (brin : une touffe
- * d'herbe pour l'essai). La première image
- * l'attendait ensuite (une seconde et demie sur un téléphone). Rien ne se voit : l'écran de chargement est devant.
+ * d'herbe pour l'essai). Rien ne se voit : l'écran de chargement est devant.
+ * (V4.1, 2026-12-28 : toutes compilées ensemble, sans attendre chacune à son tour, et la page continue pendant ce temps ; la première image attend la promesse rendue ici.
+ * Un navigateur qui ne sait pas le faire dessine une image pour rien, comme avant.)
  */
 function repeter(finale, brin) {
   const cible = rendu.getRenderTarget();
@@ -640,8 +641,11 @@ function repeter(finale, brin) {
   for (const q of brin.children) q.frustumCulled = false;
   try {
     scene.updateMatrixWorld(true);
+    // (six secondes au plus : une matière jetée entre-temps laisserait la promesse sans réponse)
+    if (rendu.extensions.has('KHR_parallel_shader_compile')) return Promise.race([finale.preparer(rendu, scene, camera), new Promise((r) => setTimeout(r, 6000))]).catch((e) => console.warn('répétition', e)); // (la première image compilera ce qui manque)
     finale.rendre(rendu, scene, camera);
   } catch (e) { console.warn('répétition', e); } finally { rendu.setRenderTarget(cible); scene.remove(brin); }
+  return null;
 }
 
 /**
@@ -4664,6 +4668,7 @@ if (PHOTO === 'perso' || (!sorte && !PHOTO && !DEMO)) cadrerLesDeux(); else plac
 // (la mini-carte : son fond se dessine maintenant, pendant que le chargement est encore à l'écran)
 const poserMiniCarte = () => { if (!PHOTO && M.style.doux) { miniCarte.installer(M, nomDe(M.lieu)); miniCarte.maj(etat.x, etat.z, etat.cap); } };
 if (M.complet) M.complet.catch(sansOuvriers); else poserMiniCarte();
+await M.matieres;
 $('.chargement').hidden = true;
 window.balade = { miniCarte, scene, rendu, camera, monde: () => M, etat, cam, renard, jeu, rappel, ouvrirBoutique, commencerDanse, lancerFeux, ouvrirPhoto, changerSaison, photo, get paliers() { return paliers; }, get vie() { return modeDev() ? M.vie : null; } }; // (pour les essais)
 
