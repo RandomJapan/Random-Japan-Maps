@@ -3804,12 +3804,16 @@ function avancer(dt) {
   }
 
   // les passants font leur ronde
-  const joueur = { x: etat.x, z: etat.z };
-  for (const p of M.passants) {
-    const autresP = M.passants.filter((q) => q !== p).map((q) => [q.etat.x, q.etat.z, 0.6]);
+  // (chacun évite tous les autres, là où ils sont déjà rendus : une seule liste de places, tenue à jour, plutôt qu'une neuve pour chacun à chaque image ; 2026-12-28)
+  const joueur = { x: etat.x, z: etat.z }, places = M.placesPassants ||= [], autresP = M.autresPassants ||= [];
+  M.passants.forEach((q, i) => { const c = places[i] ||= [0, 0, 0.6]; c[0] = q.etat.x; c[1] = q.etat.z; });
+  M.passants.forEach((p, i) => {
+    autresP.length = 0;
+    for (let k = 0; k < M.passants.length; k++) if (k !== i) autresP.push(places[k]);
     if (memeEtage(p)) autresP.push([etat.x, etat.z, 0.6]);
     avancerPassant(p.etat, dt, monde, joueur, autresP);
-  }
+    places[i][0] = p.etat.x; places[i][1] = p.etat.z;
+  });
   herbesHautes(dt);
 }
 

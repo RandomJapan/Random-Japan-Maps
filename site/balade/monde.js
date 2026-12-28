@@ -191,15 +191,21 @@ export function creerMonde({ terrain, cadre, profond = -0.6, pente = null }) {
 
   /** Le point x, z le plus proche sur le segment, et la distance. */
   function versMur(m, x, z) {
-    const [x0, z0, x1, z1] = m;
-    const dx = x1 - x0, dz = z1 - z0, l = dx * dx + dz * dz || 1;
+    const x0 = m[0], z0 = m[1], dx = m[2] - x0, dz = m[3] - z0, l = dx * dx + dz * dz || 1;
     const f = Math.min(1, Math.max(0, ((x - x0) * dx + (z - z0) * dz) / l));
     return Math.hypot(x - (x0 + f * dx), z - (z0 + f * dz));
   }
 
+  /** Le point x, z est-il à moins de r du mur m ? (versMur(m, x, z) < r, sans la racine quand le mur est loin : presque toujours) */
+  function presDuMur(m, x, z, r) {
+    const x0 = m[0], z0 = m[1], dx = m[2] - x0, dz = m[3] - z0, l = dx * dx + dz * dz || 1;
+    const f = Math.min(1, Math.max(0, ((x - x0) * dx + (z - z0) * dz) / l)), ex = x - (x0 + f * dx), ez = z - (z0 + f * dz);
+    return !(ex * ex + ez * ez > r * r * 1.0001) && Math.hypot(ex, ez) < r;
+  }
+
   /** Le pas de (x0, z0) à (x1, z1) passe-t-il de part en part la ligne du mur m (strictement d'un côté à l'autre) ? */
   function traverse(m, x0, z0, x1, z1) {
-    const [ax, az, bx, bz] = m, ux = bx - ax, uz = bz - az, vx = x1 - x0, vz = z1 - z0;
+    const ax = m[0], az = m[1], bx = m[2], bz = m[3], ux = bx - ax, uz = bz - az, vx = x1 - x0, vz = z1 - z0;
     const c0 = ux * (z0 - az) - uz * (x0 - ax), c1 = ux * (z1 - az) - uz * (x1 - ax);
     if (c0 * c1 >= 0) return false;
     const d0 = vx * (az - z0) - vz * (ax - x0), d1 = vx * (bz - z0) - vz * (bx - x0);
@@ -213,18 +219,24 @@ export function creerMonde({ terrain, cadre, profond = -0.6, pente = null }) {
    * mince ne se traverse pas d'un pas plus long que son épaisseur (en courant, 11 cm par image à 60 images par
    * seconde, 33 cm à 20 : on passait au travers des murs de 10 cm d'un tronc d'offrandes ou du socle d'une statue, et
    * l'on restait enfermé dedans ; 2026-10-30, les Trente Bouddhas), ni un petit cercle.
+   * (Chaque marcheur la demande à chaque image, pour des centaines de cercles et de murs : on lit leurs nombres un par un, sans rien créer. Écrite « const [cx, cz, r] of cercles »,
+   * elle jetait la moitié de ce que le navigateur devait ramasser ; 2026-12-28, outils/balade/jetables.py)
    */
   function libre(x, z, y, autres = [], depuis = null) {
     if (typeof cadre === 'function' ? !cadre(x, z) : x < cadre[0] || x > cadre[1] || z < cadre[2] || z > cadre[3]) return false;
-    for (const [cx, cz, r, bas = -Infinity, haut = Infinity] of cercles) {
-      if (y >= bas && y <= haut && (x - cx) ** 2 + (z - cz) ** 2 < r * r) return false;
+    // (à cette hauteur ? sans hauteurs : à toutes)
+    const auNiveau = (bas, haut) => (bas === undefined || y >= bas) && (haut === undefined || y <= haut);
+    for (let k = 0; k < cercles.length; k++) {
+      const c = cercles[k], cx = c[0], cz = c[1], r = c[2];
+      if (!auNiveau(c[3], c[4])) continue;
+      if ((x - cx) ** 2 + (z - cz) ** 2 < r * r) return false;
       // (un cercle plus petit qu'un pas : le pas qui passe dedans, venu de dehors)
-      if (depuis && r < 0.2 && y >= bas && y <= haut && (depuis[0] - cx) ** 2 + (depuis[1] - cz) ** 2 >= r * r && versMur([depuis[0], depuis[1], x, z], cx, cz) < r) return false;
+      if (depuis && r < 0.2 && (depuis[0] - cx) ** 2 + (depuis[1] - cz) ** 2 >= r * r && versMur([depuis[0], depuis[1], x, z], cx, cz) < r) return false;
     }
-    for (const [cx, cz, r] of autres) if ((x - cx) ** 2 + (z - cz) ** 2 < r * r) return false;
-    for (const m of murs) {
-      const [, , , , r, bas = -Infinity, haut = Infinity] = m;
-      if (y >= bas && y <= haut && (versMur(m, x, z) < r || (depuis && traverse(m, depuis[0], depuis[1], x, z)))) return false;
+    for (let k = 0; k < autres.length; k++) { const c = autres[k]; if ((x - c[0]) ** 2 + (z - c[1]) ** 2 < c[2] * c[2]) return false; }
+    for (let k = 0; k < murs.length; k++) {
+      const m = murs[k];
+      if (auNiveau(m[5], m[6]) && (presDuMur(m, x, z, m[4]) || (depuis && traverse(m, depuis[0], depuis[1], x, z)))) return false;
     }
     const { h, surface } = poserPied(x, z, y);
     for (const s of surfaces) {
@@ -286,16 +298,17 @@ export function creerMonde({ terrain, cadre, profond = -0.6, pente = null }) {
   }
 
   /** Où le rayon o + t·d entre dans le bloc grossi de m (Infinity : il ne le touche pas, ou part de dedans). */
-  function entree(o, d, [x0, x1, z0, z1, bas, haut], m) {
+  function entree(o, d, bloc, m) {
     let t0 = 0, t1 = Infinity;
-    for (const [p, v, a, b] of [[o.x, d.x, x0 - m, x1 + m], [o.y, d.y, bas - m, haut + m], [o.z, d.z, z0 - m, z1 + m]]) {
+    // (x, puis y, puis z ; bloc : [x0, x1, z0, z1, bas, haut])
+    for (let k = 0; k < 3; k++) {
+      const p = k === 0 ? o.x : k === 1 ? o.y : o.z, v = k === 0 ? d.x : k === 1 ? d.y : d.z, i = k === 0 ? 0 : k === 1 ? 4 : 2, a = bloc[i] - m, b = bloc[i + 1] + m;
       if (p < a || p > b) {
         if (Math.abs(v) < 1e-9) return Infinity;
       } else if (Math.abs(v) < 1e-9) continue;
-      let ta = (a - p) / v, tb = (b - p) / v;
-      if (ta > tb) [ta, tb] = [tb, ta];
-      t0 = Math.max(t0, ta);
-      t1 = Math.min(t1, tb);
+      const ta = (a - p) / v, tb = (b - p) / v;
+      t0 = Math.max(t0, Math.min(ta, tb));
+      t1 = Math.min(t1, Math.max(ta, tb));
     }
     return t0 > 0 && t0 <= t1 ? t0 : Infinity;
   }
