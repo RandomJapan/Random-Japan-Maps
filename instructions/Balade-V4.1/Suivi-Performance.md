@@ -146,7 +146,16 @@ Part de la version vraiment publiée (`d0f5803`, l'assiette de Himeji comprise).
 - Contrôles : trois lieux demandés coup sur coup, retour du navigateur, page figée, rotation : 6/6.
 - Lot : tour de quatre lieux fait sur le S21 le 29/12 (style doux), sans erreur, sans plantage et **sans coupure de son** (le propriétaire, à l'oreille) : **validé sur le S21, en style doux**. Non testé : le style des visiteurs, une longue partie, les autres téléphones.
 
-### Deux avis de mise en ligne (la décision reste au propriétaire)
+### Décision du propriétaire (29/12/2026) : une seule mise en ligne
+
+« On mettra tout en ligne en même temps » : la correction du son et de la mémoire ne part pas seule, elle attend les graphismes. Ce n'est pas encore l'accord pour mettre en ligne.
+
+- **Rien à assembler.** La V4.1 contient déjà les deux corrections du lot : la mémoire à l'identique (`canalBalade`, dans `index.html`), la musique dans une version plus aboutie (elle laisse souffler l'image pendant qu'elle se fabrique). Elle contient aussi l'assiette de Himeji.
+- **La version en ligne s'y ajoute sans conflit** (essai à blanc avec `origin/main` le 29/12) : seulement des vignettes et des données de la carte, rien dans `site/balade/`.
+- La branche `balade-son-memoire` ne sert plus que de secours : à fusionner dans la V4.1, elle entrerait en conflit dans `musique.js`, pour rien. **Ne pas la fusionner.**
+- **À trancher avant la mise en ligne :** ce que « tout » contient. Quatre réglages gardent encore des choses en mode développeur, tous dans `balade.js` : `GRAPHISMES_EN_ESSAI` (style doux), `VIVANT_EN_ESSAI` (heure, météo, rencontres ; ne marche qu'avec le style doux), `ROLE_EN_ESSAI` (sumo et concours du compagnon), `EN_ESSAI` (Dōgo, Isaniwa, Nagoro).
+
+### Les deux avis donnés avant cette décision
 
 1. **Son et mémoire : oui.** Le son a tenu sur le S21 pendant le tour de quatre lieux du 29/12, le jeu étant pourtant très chargé. Le même tour dans le style des visiteurs serait une précaution, pas une condition. Petit, séparé, sans effet sur l'image, facile à défaire, et il corrige un défaut que les visiteurs ont aujourd'hui.
 2. **Graphismes et technique (V3, V3.1, V4, V4.1 ensemble) : non, pas encore.** Le S21 a trouvé de vrais défauts à l'ouverture ; leur correction n'est vérifiée que sur le PC. Il manque l'ouverture refaite sur le S21, les dix minutes sur le S20 FE à Tsubosaka et à Beppu, et le jugement du propriétaire sur les treize derniers lieux.
@@ -205,7 +214,7 @@ Les trois versions sont sur le PC, chacune dans son dossier (`.claude/worktrees/
 python -X utf8 -u "D:/Business/Claude Code/Maps Japon/.claude/worktrees/balade-v4/outils/balade/telephone.py" --port 8151
 ```
 
-**Essayer le lot son et mémoire seul** (la version en ligne avec ses deux corrections, style des visiteurs), à une autre adresse :
+**Essayer le lot son et mémoire seul** (plus nécessaire depuis la décision du 29/12 : tout part ensemble, et la V4.1 contient déjà ces corrections), à une autre adresse :
 
 ```powershell
 python -X utf8 -u "D:/Business/Claude Code/Maps Japon/.claude/worktrees/balade-v4/outils/balade/telephone.py" --port 8152 --site "D:/Business/Claude Code/Maps Japon/.claude/worktrees/balade-son-memoire/site"
@@ -231,7 +240,7 @@ Adresse sur le même Wi-Fi que le PC : `http://192.168.1.98:8151/`. Batterie au-
 | 1 | S21 | Tsubosaka, « ouverture » (la V4, puis la V4.1 d'un coup, puis en deux fois) ; puis « dix minutes de marche » | les saccades ont-elles disparu ? une ou deux livraisons ? la qualité remonte-t-elle ? |
 | 1 bis | S20 FE | Tsubosaka, V4.1, « dix minutes de marche », qualité automatique ; puis Beppu | est-ce que 30 images/s tiennent ? |
 | 2 | S20 FE | Tsubosaka, V4.1, « chercher ce qui freine » | faut-il alléger encore, et quoi (triangles, lissage des bords) ? |
-| 3 | S21 | lot son et mémoire : `http://192.168.1.98:8152/`, style « celui des visiteurs », « le tour de quatre lieux », en écoutant | précaution : le son a déjà tenu en style doux (29/12) |
+| 3 | S21 ou S20 FE | V4.1, « le tour de quatre lieux », en écoutant | le son et la mémoire tiennent-ils dans la version qui partira en ligne ? (le tour du 29/12 était sur le lot séparé) |
 | 4 | S25, ThinkBook | dix minutes à Beppu, la nuit et sous la pluie | rien n'a été perdu sur les bons appareils |
 | 5 | iPhone, s'il y en a un | Tsubosaka, rotation, verrouillage puis reprise | jamais essayé à ce jour |
 
@@ -243,3 +252,5 @@ Adresse sur le même Wi-Fi que le PC : `http://192.168.1.98:8151/`. Batterie au-
 - Prochaine étape : les essais 1 à 3 de la section 9, puis le choix du propriétaire sur les deux mises en ligne.
 - 29/12/2026 · Où on en est : premier essai sur téléphone (S21). La marche est très bonne ; l'ouverture saccadait et le retour était lent. Cause trouvée, corrigée et contrôlée sur le PC, en local. Rien n'est en ligne.
 - Prochaine étape : refaire l'ouverture et les dix minutes à Tsubosaka sur le S21, puis le S20 FE. Le son a tenu pendant le tour (réponse du propriétaire, le même jour) : le lot son et mémoire attend son accord pour la mise en ligne.
+- 29/12/2026 · Où on en est : le propriétaire décide que tout partira en ligne en même temps. Vérifié : la V4.1 contient déjà la correction du son et de la mémoire, et la version en ligne s'y ajoute sans conflit. Rien n'est en ligne.
+- Prochaine étape : les essais 1 à 3 de la section 9, tous sur `http://192.168.1.98:8151/`, puis son choix sur ce que « tout » contient, puis son accord.
