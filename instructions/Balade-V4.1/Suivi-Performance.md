@@ -45,7 +45,7 @@ Galaxy S21, style doux, qualité automatique, Tsubosaka. V4.1 à la révision `0
 
 **La cause, une seule pour les quatre défauts** : le lieu livré, les trois ouvriers continuaient ensemble à pleine vitesse (second lot, versions légères, puis sauvegarde). Ils prenaient les cœurs rapides ; le jeu saccadait ; la qualité automatique croyait le téléphone lent et enlevait tout, sans jamais y revenir ; et le décor, sauvegardé en dernier, n'était pas prêt pour le retour.
 
-Le tour de quatre lieux sur le lot son et mémoire (8152) s'est déroulé sans erreur ni plantage, mais en style doux, pas dans celui des visiteurs. Les chiffres ne disent pas si le son s'est coupé : seule l'oreille du propriétaire peut le dire.
+Le tour de quatre lieux sur le lot son et mémoire (8152) s'est déroulé sans erreur ni plantage, mais en style doux, pas dans celui des visiteurs. **Le propriétaire confirme (29/12) : le son ne s'est pas coupé**, alors même que le jeu tombait à 14, 24 et 15 images/s à Tsubosaka, Beppu et Yakushima, là où il se coupait avant. Le code du son ne dépend pas du style.
 
 ## 3 · Les lots, dans l'ordre
 
@@ -144,11 +144,11 @@ Part de la version vraiment publiée (`d0f5803`, l'assiette de Himeji comprise).
 - `d6da9c0` un seul lieu gardé en mémoire : sur le circuit des cinq lieux, 713 → 2224 Mo en ligne, 833 → 1140 Mo corrigé ; carte graphique 725 → 2360 Mo contre 650 à 745 Mo.
 - Image des visiteurs : 42 vues sur 42 identiques à la version en ligne.
 - Contrôles : trois lieux demandés coup sur coup, retour du navigateur, page figée, rotation : 6/6.
-- Lot : tour de quatre lieux fait sur le S21 le 29/12 (style doux), sans erreur ni plantage ; **le son reste à juger à l'oreille**, et le style des visiteurs à essayer.
+- Lot : tour de quatre lieux fait sur le S21 le 29/12 (style doux), sans erreur, sans plantage et **sans coupure de son** (le propriétaire, à l'oreille) : **validé sur le S21, en style doux**. Non testé : le style des visiteurs, une longue partie, les autres téléphones.
 
 ### Deux avis de mise en ligne (la décision reste au propriétaire)
 
-1. **Son et mémoire : oui, si le son ne s'est pas coupé.** Le tour de quatre lieux du 29/12 s'est fait sans erreur ; il manque la réponse du propriétaire sur le son, et le même tour dans le style des visiteurs. Petit, séparé, sans effet sur l'image, facile à défaire, et il corrige un défaut que les visiteurs ont aujourd'hui.
+1. **Son et mémoire : oui.** Le son a tenu sur le S21 pendant le tour de quatre lieux du 29/12, le jeu étant pourtant très chargé. Le même tour dans le style des visiteurs serait une précaution, pas une condition. Petit, séparé, sans effet sur l'image, facile à défaire, et il corrige un défaut que les visiteurs ont aujourd'hui.
 2. **Graphismes et technique (V3, V3.1, V4, V4.1 ensemble) : non, pas encore.** Le S21 a trouvé de vrais défauts à l'ouverture ; leur correction n'est vérifiée que sur le PC. Il manque l'ouverture refaite sur le S21, les dix minutes sur le S20 FE à Tsubosaka et à Beppu, et le jugement du propriétaire sur les treize derniers lieux.
 
 ## 6 · Qui fait quoi dans le code
@@ -231,7 +231,7 @@ Adresse sur le même Wi-Fi que le PC : `http://192.168.1.98:8151/`. Batterie au-
 | 1 | S21 | Tsubosaka, « ouverture » (la V4, puis la V4.1 d'un coup, puis en deux fois) ; puis « dix minutes de marche » | les saccades ont-elles disparu ? une ou deux livraisons ? la qualité remonte-t-elle ? |
 | 1 bis | S20 FE | Tsubosaka, V4.1, « dix minutes de marche », qualité automatique ; puis Beppu | est-ce que 30 images/s tiennent ? |
 | 2 | S20 FE | Tsubosaka, V4.1, « chercher ce qui freine » | faut-il alléger encore, et quoi (triangles, lissage des bords) ? |
-| 3 | S21 | lot son et mémoire : `http://192.168.1.98:8152/`, style « celui des visiteurs », « le tour de quatre lieux », en écoutant | le son ne se coupe plus ? c'est le feu vert de ce lot |
+| 3 | S21 | lot son et mémoire : `http://192.168.1.98:8152/`, style « celui des visiteurs », « le tour de quatre lieux », en écoutant | précaution : le son a déjà tenu en style doux (29/12) |
 | 4 | S25, ThinkBook | dix minutes à Beppu, la nuit et sous la pluie | rien n'a été perdu sur les bons appareils |
 | 5 | iPhone, s'il y en a un | Tsubosaka, rotation, verrouillage puis reprise | jamais essayé à ce jour |
 
@@ -242,4 +242,4 @@ Adresse sur le même Wi-Fi que le PC : `http://192.168.1.98:8151/`. Batterie au-
 - 28/12/2026 · Où on en est : la V4.1 est finie et contrôlée sur le PC, en local (`005f0d6`), le lot son et mémoire aussi, à part. Rien n'est en ligne.
 - Prochaine étape : les essais 1 à 3 de la section 9, puis le choix du propriétaire sur les deux mises en ligne.
 - 29/12/2026 · Où on en est : premier essai sur téléphone (S21). La marche est très bonne ; l'ouverture saccadait et le retour était lent. Cause trouvée, corrigée et contrôlée sur le PC, en local. Rien n'est en ligne.
-- Prochaine étape : refaire l'ouverture et les dix minutes à Tsubosaka sur le S21, puis le S20 FE ; savoir si le son s'est coupé pendant le tour.
+- Prochaine étape : refaire l'ouverture et les dix minutes à Tsubosaka sur le S21, puis le S20 FE. Le son a tenu pendant le tour (réponse du propriétaire, le même jour) : le lot son et mémoire attend son accord pour la mise en ligne.
