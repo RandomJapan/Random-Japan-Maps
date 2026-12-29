@@ -4791,7 +4791,10 @@ if (DEMO) {
     if (PHOTO) temps = 1.2; else { temps += dt; for (let k = 0; k < pas; k++) avancer(dt / pas); surveillerRappel(dt); }
     dessiner(PHOTO ? 0 : dt, temps);
     if (++images === 4) window.__pret = true;
-    if (images === 4 && CHANTIER) (M.complet || Promise.resolve()).then(CHANTIER.fini, () => {});
+    if (images === 4 && CHANTIER) {
+      (M.complet || Promise.resolve()).then(CHANTIER.fini, () => {});
+      paliers?.occuper(true); CHANTIER.tranquille.then(() => paliers?.occuper(false));
+    }
   });
   if (!PHOTO) depart();
 }

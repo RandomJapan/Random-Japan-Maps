@@ -55,6 +55,8 @@ def corps(chemin):
             if "m.alleger(v.pieces)" in t: changes.append(("m.alleger(v.pieces)", f"(async () => {{ const d = performance.now(), q = await m.alleger(v.pieces); {attendre('d')} return q; }})()"))
             long = "m.alleger(w ? [...v.pieces, ...w.pieces] : v.pieces)"
             if long in t: changes.append((long, f"(async () => {{ const d = performance.now(), q = await {long}; {attendre('d')} return q; }})()"))
+            tour = "await alleger(relu ? await depaqueter(brut) : w ? [...v.pieces, ...w.pieces] : v.pieces)"  # (depuis le 29/12/2026 : chacun son tour)
+            if tour in t: changes.append((tour, f"await (async () => {{ const d = performance.now(), q = {tour}; {attendre('d')} return q; }})()"))
             for a, z in changes:
                 assert t.count(a) == 1, a
                 t = t.replace(a, z)

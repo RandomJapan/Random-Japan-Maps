@@ -6,18 +6,20 @@ let graine = 7; const alea = () => (graine = (graine * 16807) % 2147483647) / 21
 /**
  * fixe : ms par image quoi qu'on dessine ; pixels : ms à pleine finesse ; effets : ms des effets au palier 0 ; formes : ms des triangles au palier 0 ; hz : l'écran ;
  * chaud(t) : le ralentissement à la seconde t ; pause(t) : des ms en plus à la seconde t ; souple : le téléphone prépare une image d'avance (la cadence moyenne dit le vrai
- * travail ; sinon, chaque image attend l'écran, et un gain peut ne pas se voir) ; memoire : celle d'une visite d'avant ; absence : [de, à], l'écran éteint.
+ * travail ; sinon, chaque image attend l'écran, et un gain peut ne pas se voir) ; memoire : celle d'une visite d'avant ; absence : [de, à], l'écran éteint ;
+ * travaux : les ouvriers du chantier travaillent jusqu'à cette seconde, et l'image coûte trois fois plus cher (un Galaxy S21, le 29/12/2026).
  */
-function jouer(nom, { fixe, pixels, effets, formes = 0, hz = 60, chaud = () => 1, pause = () => 0, bride = 0, choix = 'auto', duree = 240, tactile = true, souple = false, memoire = {}, absence = null }, juger) {
+function jouer(nom, { fixe, pixels, effets, formes = 0, hz = 60, chaud = () => 1, pause = () => 0, bride = 0, choix = 'auto', duree = 240, tactile = true, souple = false, memoire = {}, absence = null, travaux = 0 }, juger) {
   T = 0; const M = memoire, Q = [], vu = []; let ap = null, change = 0;
   const q = creerQualite({ memoire: { lire: (k) => M[k] ?? null, ecrire: (k, v) => { M[k] = v; } }, tactile, force: choix, appliquer: (p, n) => { ap = p; change++; vu.push([Math.round(T / 1000), n, +p.pixels.toFixed(2)]); } });
-  q.commencer(); const pas = 1000 / hz; let avant = 0, images = [], travail = 0, absent = false;
+  q.commencer(); if (travaux) q.occuper(true); let libre = !travaux; const pas = 1000 / hz; let avant = 0, images = [], travail = 0, absent = false;
   while (T < duree * 1000) {
+    if (!libre && T > travaux * 1000) { libre = true; q.occuper(false); }
     const e = T - avant;
     if (q.attendre(e)) { T += pas; continue; } // (comme la page : l'image sautée ne coûte rien)
     if (absence && !absent && T / 1000 > absence[0]) { absent = true; T = travail = absence[1] * 1000; q.reprendre(); avant = T; continue; } // (comme la page, au retour)
     avant = T; q.mesurer(e); images.push([T, e]);
-    const n = q.palier, cout = pause(T / 1000) + (fixe + pixels * ap.pixels ** 2 + effets * [1, 0.85, 0.55, 0.3, 0.27, 0.24, 0.2][n] + formes * [1, 0.9, 0.8, 0.7, 0.6, 0.52, 0.45][n]) * chaud(T / 1000) * (0.92 + alea() * 0.16) * (alea() < 0.01 ? 1.5 : 1);
+    const n = q.palier, cout = pause(T / 1000) + (fixe + pixels * ap.pixels ** 2 + effets * [1, 0.85, 0.55, 0.3, 0.27, 0.24, 0.2][n] + formes * [1, 0.9, 0.8, 0.7, 0.6, 0.52, 0.45][n]) * chaud(T / 1000) * (libre ? 1 : 3) * (0.92 + alea() * 0.16) * (alea() < 0.01 ? 1.5 : 1);
     // (l'image attend l'écran ; souple : une image d'avance)
     if (souple) { travail = Math.max(travail, T) + cout; T = Math.max(T + Math.max(bride, pas), Math.ceil((travail - pas) / pas - 0.02) * pas); } else T += Math.max(bride, Math.ceil(cout / pas - 0.02) * pas);
   }
@@ -43,6 +45,10 @@ const L = [
   jouer('une pause de 120 ms toutes les 10 s', { fixe: 4, pixels: 5, effets: 3, pause: (t) => (t % 10 < 0.02 ? 120 : 0) }, (r) => r.changements === 0),
   jouer('l’écran éteint deux minutes, au milieu', { fixe: 4, pixels: 5, effets: 3, absence: [40, 160] }, (r) => r.changements === 0 && r.ips > 58),
   jouer('économie d’énergie : bridé à 30', { fixe: 4, pixels: 5, effets: 3, bride: 33.33 }, (r) => r.ips > 29 && r.palier <= 1 && r.finesse === 1),
+  jouer('un bon téléphone, encombré vingt secondes à l’ouverture', { fixe: 5, pixels: 6, effets: 4, travaux: 20 }, (r) => r.palier <= 3 && r.finesse === 1 && r.ips > 55 && r.derniers === 0),
+  jouer('très encombré, une seule tranche suffit à tout descendre', { fixe: 9, pixels: 6, effets: 6, travaux: 12, souple: true }, (r) => r.palier <= 3 && r.ips > 50),
+  jouer('comme le S20 FE, encombré quarante secondes', { fixe: 9, pixels: 3, effets: 6, formes: 38, souple: true, travaux: 40 }, (r) => r.ips >= 29 && r.derniers <= 1),
+  jouer('à l’aise allégé, pas au palier 3 : remis une fois, pas deux', { fixe: 1, pixels: 1, effets: 10, formes: 20, travaux: 15 }, (r) => r.ips > 50 && r.derniers === 0 && r.palier === 6),
   jouer('juste à la limite (va-et-vient ?)', { fixe: 11, pixels: 22, effets: 6 }, (r) => r.ips >= 29 && r.derniers <= 2),
   jouer('Économie sur un bon téléphone (60 Hz)', { fixe: 3, pixels: 4, effets: 2, choix: 'eco' }, (r) => r.ips > 29 && r.ips < 31),
   jouer('Économie, écran à 120 Hz', { fixe: 3, pixels: 4, effets: 2, hz: 120, choix: 'eco' }, (r) => r.ips > 29 && r.ips < 31),

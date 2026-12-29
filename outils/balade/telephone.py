@@ -35,9 +35,10 @@ MESURE = r"""(() => {
   try { if (Q.get('style') === 'doux') localStorage.setItem('modeDev', 'oui'); else localStorage.removeItem('modeDev'); localStorage.setItem('baladeYakushima', 'oui'); } catch {}
   // (la page d'avant, gardée vivante par le navigateur, prend de la mémoire et freine la suivante : elle est jetée, pour les deux versions ; à une première visite, la qualité automatique repart de zéro)
   try { const canal = new BroadcastChannel('balade-3d'); canal.onmessage = () => {}; canal.postMessage('essai'); window.canalEssai = canal; } catch {}
-  if (genre === 'ouverture') try { localStorage.removeItem('baladeAuto'); localStorage.removeItem('baladePalier'); } catch {}
+  // (et le décor gardé : la version d'avant, dans la même suite, a pu le laisser là)
+  if (genre === 'ouverture') try { localStorage.removeItem('baladeAuto'); localStorage.removeItem('baladePalier'); indexedDB.deleteDatabase('balade-chantier'); } catch {}
   const version = location.pathname.split('/')[1].split('-')[0], minutes = +Q.get('minutes') || 10, numero = Date.now();
-  const J = { numero, version, genre, lieu: Q.get('lieu'), style: Q.get('style'), qualite: Q.get('qualite') || 'auto', ecran: [screen.width, screen.height, devicePixelRatio], coeurs: navigator.hardwareConcurrency, appareil: navigator.userAgent, pret: null, marche: null, tranches: [], cachee: 0, erreurs: [], fini: false, chaleur: null, temps: Q.get('meteo') ? Q.get('heure') + ' h ' + Q.get('meteo') : null, etape: +Q.get('etape') || null, complet: null, octets: null, memoire: null };
+  const J = { numero, version, genre, lieu: Q.get('lieu'), style: Q.get('style'), qualite: Q.get('qualite') || 'auto', ecran: [screen.width, screen.height, devicePixelRatio], coeurs: navigator.hardwareConcurrency, appareil: navigator.userAgent, pret: null, marche: null, tranches: [], cachee: 0, erreurs: [], fini: false, chaleur: null, temps: Q.get('meteo') ? Q.get('heure') + ' h ' + Q.get('meteo') : null, etape: +Q.get('etape') || null, complet: null, octets: null, memoire: null, lots: Q.get('lots') };
   const envoyer = () => { const t = JSON.stringify(J); if (!navigator.sendBeacon?.('/mesures', t)) fetch('/mesures', { method: 'POST', body: t, keepalive: true }).catch(() => {}); };
   addEventListener('error', (e) => J.erreurs.push(String(e.message).slice(0, 200))); addEventListener('unhandledrejection', (e) => J.erreurs.push(String(e.reason).slice(0, 200)));
   document.addEventListener('visibilitychange', () => { if (document.hidden) { J.cachee++; envoyer(); } });
@@ -113,14 +114,14 @@ MESURE = r"""(() => {
     const R = window.__robot;
     if (genre !== 'libre') { if (!R?.marche) { bande.textContent = J.pret ? 'ouvert en ' + (J.pret / 1000).toFixed(1) + ' s' : 'ouverture… ' + (performance.now() / 1000).toFixed(0) + ' s'; return; } J.marche ??= Math.round(R.marche); }
     else if (!J.pret) return;
-    if (genre === 'ouverture' || genre === 'retour' || genre === 'tour') { if (!R.fini) return; J.dix = resumer(R.ecarts.slice(1)); J.dix.palier = palier(); memoire(); J.fini = true; envoyer(); setTimeout(suivant, 900); return; }
+    if (genre === 'ouverture' || genre === 'retour' || genre === 'tour') { if (!R.fini) return; J.dix = resumer(R.ecarts.slice(1)); J.dix.palier = palier(); J.qualite_ = (balade.paliers?.journal || []).slice(0, 12); memoire(); J.fini = true; envoyer(); setTimeout(suivant, 900); return; }
     if (!T0) { if (genre === 'marche') { if (!R.fini) return; if (!pts) { touche('keyup', 'ArrowUp'); pts = (CHEMIN)().pts; return; } } T0 = debut = avant = t; return; }
     const dt = t - avant; avant = t;
     if (document.hidden || dt > 3000) { debut += dt; T0 += dt; return; } // (l'écran éteint, une autre appli : cette attente ne compte pas)
     T.push(dt); tout.push(dt); derniers.push(dt); if (derniers.length > 120) derniers.shift();
     const s = (t - T0) / 1000; if (genre === 'marche') guider(dt / 1000, s);
     if (tout.length % 30 === 0) bande.textContent = mots(resumer(derniers)) + `\n${Math.floor(s / 60)} min ${String(Math.floor(s % 60)).padStart(2, '0')} sur ${minutes}`;
-    if (t - debut >= 60000) { J.tranches.push({ ...resumer(T), palier: palier() }); T = []; debut = t; envoyer(); if (J.tranches.length >= minutes) finir(); }
+    if (t - debut >= 60000) { J.tranches.push({ ...resumer(T), palier: palier() }); J.qualite_ = (balade.paliers?.journal || []).slice(0, 40); T = []; debut = t; envoyer(); if (J.tranches.length >= minutes) finir(); }
   };
   requestAnimationFrame(image);
 })();"""
@@ -145,27 +146,30 @@ def appareil(q):
 def ligne(q):
     s = lambda v: '–' if v is None else f'{v / 1000:.1f} s'; r = q.get('total') or (q['tranches'][-1] if q['tranches'] else q.get('dix')); T = q['tranches']
     etat = 'fini' if q['fini'] else f"interrompu après {len(T)} min"; evolution = f"{T[0]['ips']} → {T[-1]['ips']}" if len(T) > 1 else '–'
-    return [time.strftime('%d/%m %H:%M', time.localtime(q['numero'] / 1000)), appareil(q), q.get('site') or NOMS.get(q['version'], q['version']), q['lieu'], 'visiteurs' if q['style'] == 'encre' else 'doux', q['qualite'], GENRES.get(q['genre'], q['genre']) + (f" {q['etape']}" if q.get('etape') else '') + (f", {q['temps']}" if q.get('temps') else ''), etat, s(q['pret']), s(q['marche']), s(q.get('complet'))] + ([str(r[k]) for k in ('ips', 'p95', 'p99', 'plus33')] + [str(r.get('lentes', '–')), str(r['pauses']), r['points']] if r else ['–'] * 7) + [evolution, q['chaleur'] or '–', str(len(q['erreurs']))]
+    return [time.strftime('%d/%m %H:%M', time.localtime(q['numero'] / 1000)), appareil(q), (q.get('site') or NOMS.get(q['version'], q['version'])) + (' en deux fois' if q.get('lots') == '2' else ''), q['lieu'], 'visiteurs' if q['style'] == 'encre' else 'doux', q['qualite'], GENRES.get(q['genre'], q['genre']) + (f" {q['etape']}" if q.get('etape') else '') + (f", {q['temps']}" if q.get('temps') else ''), etat, s(q['pret']), s(q['marche']), s(q.get('complet'))] + ([str(r[k]) for k in ('ips', 'p95', 'p99', 'plus33')] + [str(r.get('lentes', '–')), str(r['pauses']), r['points']] if r else ['–'] * 7) + [evolution, q['chaleur'] or '–', str(len(q['erreurs']))]
 TITRES = ['Quand', 'Appareil', 'Version', 'Lieu', 'Style', 'Qualité', 'Essai', 'État', 'Ouvert', '1er pas', 'Complet', 'Images/s', '95e (ms)', '99e (ms)', '> 33,3 ms (%)', 'Lentes (%)', 'Pauses > 100 ms', 'Points dessinés', 'Images/s, 1re → dernière minute', 'Au dos', 'Erreurs']
 ACCUEIL = r"""<!DOCTYPE html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Essai de la balade</title>
 <style>body{font:17px/1.45 system-ui;margin:0;padding:18px;color:#1d2a36;background:#f5f1e8}h1{font-size:22px;margin:0 0 4px}label{display:block;margin:12px 0 4px;font-weight:600}select,button{font:inherit;width:100%;padding:13px;border-radius:10px;border:1px solid #b9b2a2;background:#fff}button{margin-top:12px;border:0;background:#1f4e6b;color:#fff;font-weight:600}button.b{background:#fff;color:#1f4e6b;border:1px solid #1f4e6b}small{color:#5c6670}table{border-collapse:collapse;font-size:12px;margin-top:8px}td,th{border:1px solid #cfc8b8;padding:4px 6px;white-space:nowrap}div.t{overflow-x:auto}</style>
 <h1>Essai de la balade 3D</h1><small>Avant de commencer : batterie au-dessus de 50 %, pas en charge, mode économie d’énergie coupé, écran réglé pour ne pas s’éteindre.</small>
 <label>Lieu</label><select id="lieu">LIEUX</select><label>Style</label><select id="style"><option value="encre">celui des visiteurs</option><option value="doux">le nouveau, doux (mode développeur)</option></select>
 <label>Qualité</label><select id="qualite"><option value="auto">automatique</option><option value="eco">Économie</option><option value="leger">Léger</option><option value="equilibre">Équilibré</option><option value="eleve">Élevé</option></select>
-<label>Le temps qu’il fait</label><select id="temps"><option value="">comme il vient</option><option value="&heure=10&meteo=clair">10 h, beau temps</option><option value="&heure=17&meteo=pluie">17 h, la pluie</option></select>
-<button data-e="ouverture">1 · Ouverture (3 minutes, tout s’enchaîne)</button><button data-e="marche">2 · Dix minutes de marche automatique</button><button data-e="freins">3 · Chercher ce qui freine (deux minutes et demie)</button><button data-e="tour">4 · Le tour de quatre lieux (deux minutes, tout s’enchaîne)</button><button class="b" data-e="libre">5 · Marche libre, mesures à l’écran</button><button class="b" data-e="jouer">Jouer, sans mesure</button>
+<label>Le temps qu’il fait</label><select id="temps"><option value="">comme il vient</option><option value="&heure=10&meteo=clair">10 h, beau temps</option><option value="&heure=17&meteo=averse">17 h, la pluie</option></select>
+<button data-e="ouverture">1 · Ouverture (3 à 4 minutes, tout s’enchaîne)</button><button data-e="marche">2 · Dix minutes de marche automatique</button><button data-e="freins">3 · Chercher ce qui freine (deux minutes et demie)</button><button data-e="tour">4 · Le tour de quatre lieux (deux minutes, tout s’enchaîne)</button><button class="b" data-e="libre">5 · Marche libre, mesures à l’écran</button><button class="b" data-e="jouer">Jouer, sans mesure</button>
 <h1 style="margin-top:26px">Résultats déjà revenus</h1><div class="t">TABLEAU</div>
 <script>
-const $ = (i) => document.getElementById(i), VERSIONS = AVEC; for (const i of ['lieu', 'style', 'qualite', 'temps']) { const v = localStorage.getItem('essai-' + i); if (v) $(i).value = v; $(i).onchange = () => localStorage.setItem('essai-' + i, $(i).value); }
+// (le style proposé : le nouveau pour cette version ; pour le lot son et mémoire, qui n'a pas chantier-depart.js, toujours celui des visiteurs)
+// (FACONS : les versions de l'essai d'ouverture ; celle d'ici, aussi avec le décor en deux fois, dans le style doux)
+const $ = (i) => document.getElementById(i), VERSIONS = AVEC; for (const i of ['lieu', 'style', 'qualite', 'temps']) { const v = i === 'style' ? (DEUX ? localStorage.getItem('essai-style') || 'doux' : 'encre') : localStorage.getItem('essai-' + i); if (v) $(i).value = v; $(i).onchange = () => localStorage.setItem('essai-' + i, $(i).value); }
 localStorage.removeItem('essaiSuite');
 const adresse = (v, n, plus, lieu = $('lieu').value) => `/${v}-${n}/balade/?lieu=${lieu}&perso=fille&langue=fr&compagnon=kon&style=${$('style').value}` + ($('style').value === 'doux' && $('qualite').value !== 'auto' ? '&qualite=' + $('qualite').value : '') + ($('style').value === 'doux' ? $('temps').value : '') + plus;
 for (const b of document.querySelectorAll('button')) b.onclick = async () => {
+  const FACONS = VERSIONS.flatMap((v) => (v === 'ici' && DEUX && $('style').value === 'doux' ? [[v, ''], [v, '&lots=2']] : [[v, '']]));
   const n = Date.now().toString(36), e = b.dataset.e;
   try { localStorage.setItem('modeDev', $('style').value === 'doux' ? 'oui' : 'non'); } catch {}
   if (e === 'ouverture' || e === 'tour') await new Promise((r) => { try { const q = indexedDB.deleteDatabase('balade-chantier'); q.onsuccess = q.onerror = q.onblocked = r; setTimeout(r, 1500); } catch { r(); } });
   // (une fois sur deux, la version d'ici passe la première : la dernière tombait toujours sur un téléphone plus chaud)
   const tour = +(localStorage.getItem('essaiTour') || 0); if (e === 'ouverture') localStorage.setItem('essaiTour', 1 - tour);
-  const S = e === 'ouverture' ? (tour ? [...VERSIONS].reverse() : VERSIONS).flatMap((v) => [adresse(v, n, '&mesure=ouverture'), adresse(v, n, '&mesure=retour')]) : e === 'tour' ? ['tsubosaka', 'beppu', 'yakushima', 'himeji', 'tsubosaka'].map((l, i) => adresse('ici', n, `&mesure=tour&etape=${i + 1}`, l)) : [adresse('ici', 'essai', e === 'jouer' ? '' : '&mesure=' + e)];
+  const S = e === 'ouverture' ? (tour ? [...FACONS].reverse() : FACONS).flatMap(([v, plus]) => [adresse(v, n + plus.slice(-1), '&mesure=ouverture' + plus), adresse(v, n + plus.slice(-1), '&mesure=retour' + plus)]) : e === 'tour' ? ['tsubosaka', 'beppu', 'yakushima', 'himeji', 'tsubosaka'].map((l, i) => adresse('ici', n, `&mesure=tour&etape=${i + 1}`, l)) : [adresse('ici', 'essai', e === 'jouer' ? '' : '&mesure=' + e)];
   const u = S.shift(); localStorage.setItem('essaiSuite', JSON.stringify(S)); location.href = u;
 };
 </script>"""
@@ -181,7 +185,7 @@ class S(BaseHTTPRequestHandler):
         if not c:
             lieux = re.findall(r'^  (\w+): \{', (SITES['ici'] / 'balade/lieux-infos.js').read_text(encoding='utf-8'), re.M); premiers = ['beppu', 'tsubosaka', 'gokayama', 'itsukushima']; lieux = premiers + [l for l in lieux if l not in premiers]
             t = '<table><tr>' + ''.join(f'<th>{x}</th>' for x in TITRES) + '</tr>' + ''.join('<tr>' + ''.join('<td>' + x.replace('&', '&amp;').replace('<', '&lt;') + '</td>' for x in ligne(q)) + '</tr>' for q in lire()[::-1]) + '</table>'
-            return self.rendre(200, ACCUEIL.replace('LIEUX', ''.join(f'<option>{l}</option>' for l in lieux)).replace('TABLEAU', t).replace('AVEC', json.dumps([v for v in ('avant', 'ici') if v in SITES])).encode('utf-8'), Cache_Control='no-store')
+            return self.rendre(200, ACCUEIL.replace('LIEUX', ''.join(f'<option>{l}</option>' for l in lieux)).replace('TABLEAU', t).replace('DEUX', json.dumps((SITES['ici'] / 'balade/chantier-depart.js').is_file())).replace('AVEC', json.dumps([v for v in ('avant', 'ici') if v in SITES])).encode('utf-8'), Cache_Control='no-store')
         v, _, reste = c.partition('/'); v = v.split('-')[0]; reste = reste + 'index.html' if reste == '' or reste.endswith('/') else reste; q = corps(v, reste) if v in SITES else None
         if not q: return self.rendre(404)
         b, gz, tag = q; garder = dict(ETag=tag, Cache_Control='no-cache' if '-' not in c.partition('/')[0] or c.partition('/')[0].endswith('-essai') else 'max-age=600', Last_Modified='Tue, 01 Dec 2026 08:00:00 GMT')

@@ -15,6 +15,9 @@
 //    annulé si la cadence retombe (et l'on n'y revient plus avant une minute, puis deux…) ;
 //  - la cadence : un appareil qui, tout allégé, tourne entre 30 et 42 images par seconde saute sans cesse d'une image tous les deux temps d'écran à une tous les trois, et
 //    cela se voit. Il passe à 30 toutes rondes ; après une minute d'aisance, on réessaie sans la bride.
+//  Tant que les ouvriers travaillent encore (les dizaines de secondes qui suivent la première ouverture d'un lieu), le téléphone paraît plus lent qu'il n'est. Ce qu'on a
+//  enlevé pendant ce temps au-delà de FIN est remis une fois, quand ils ont fini et que l'appareil a tenu 16 s à l'aise ; si cela ne tient pas, on l'enlève pour de bon
+//  (un Galaxy S21 passait toute sa visite au dernier palier, à 60 images par seconde, pour dix secondes d'encombrement ; 2026-12-29).
 //  La visite suivante repart de là où l'on s'est arrêté ; un peu plus haut si l'appareil avait de la marge, ou s'il a eu le temps de refroidir.
 //  journal : chaque changement et sa cause (pour les essais).
 //
@@ -71,6 +74,8 @@ export function creerQualite({ memoire, appliquer, tactile, force = null, cadenc
   let rendu = 0, envol = 0, reessai = 0, attente = 60000, dernier = -1e9;
   // tenue : la page tenue à 30 par l'économie d'énergie du téléphone ; doute : on l'a cru, un palier de moins le dira
   let tenue = false, doute = false;
+  // travaux : les ouvriers travaillent encore ; prete : on est descendu pendant ce temps ; remontee : ce qu'on a remis, à l'épreuve, { n, crans : d'où l'on vient, jusqu }
+  let travaux = false, prete = false, remontee = null;
   const journal = [], heure = () => performance.now();
 
   const vider = () => { ecarts = []; duree = 0; aise = 0; suspect = false; };
@@ -100,7 +105,8 @@ export function creerQualite({ memoire, appliquer, tactile, force = null, cadenc
     vaine = 0;
     oubli = 90000;
     rendu = 0;
-    tenue = doute = false;
+    tenue = doute = prete = false;
+    remontee = null;
     brider(!!suite?.pose);
     crans = 0;
     if (choix !== 'auto') poser(PROFILS[choix]);
@@ -118,6 +124,7 @@ export function creerQualite({ memoire, appliquer, tactile, force = null, cadenc
     else if (n < BAS) poser(Math.min(n < FIN ? FIN : BAS, n + (vite ? 2 : 1)));
     else if (crans < CRANS && heure() > vaine) { epreuve ??= { moyenne, crans }; poser(BAS, Math.min(CRANS, crans + (vite ? 3 : 1))); }
     else return false;
+    prete ||= travaux;
     return true;
   };
   /** La finesse enlevée a-t-elle servi ? Sinon, elle revient, et l'on n'y touche plus pendant un moment. Vrai : l'image vient de changer. */
@@ -148,6 +155,8 @@ export function creerQualite({ memoire, appliquer, tactile, force = null, cadenc
     /** À 30 images par seconde (jamais moins, quel que soit l'écran : 36 à 75, 144 ou 180 Hz). ecart : depuis l'image d'avant (ms). Vrai : on attend la suivante. */
     attendre(ecart) { return ecart < 26 && this.pose; },
     get econome() { return POSES.includes(choix); },
+    /** Les ouvriers du chantier travaillent (vrai), ou ont tous fini (faux). */
+    occuper(oui) { travaux = oui; },
     /** Au chargement : pose le palier de départ. */
     commencer: partir,
     choisir(c) {
@@ -181,6 +190,11 @@ export function creerQualite({ memoire, appliquer, tactile, force = null, cadenc
       const aisee = pose ? moyenne < 34.2 && lent < 37 : mediane < 18 && lent < 21; // (presque toutes les images à l'heure, celle de l'écran ou la nôtre)
       const bonne = fin ? huit <= (pose ? 37 : 35) && moyenne < (pose ? 34.8 : 34.2) : mediane < 24 && lent < 40;
       if (mediane < 30) tenue = false;
+      if (remontee) {
+        // (plus exigeant qu'au dernier palier : 42 images par seconde, comme pour les effets)
+        if (!(mediane < 24 && lent < 40)) { const { n: k, crans: c } = remontee; remontee = null; poser(k, c); noter('remis après les travaux : trop cher'); } else if (t > remontee.jusqu) remontee = null;
+        return;
+      }
       if (eprouver(moyenne)) return;
       if (envol) {
         // (sans la bride, le temps d'un essai)
@@ -194,6 +208,11 @@ export function creerQualite({ memoire, appliquer, tactile, force = null, cadenc
       if (rendu && t > rendu) { rendu = 0; tient(); }
       aise = aisee ? aise + passe : 0;
       if (aise >= AISE && !marge) { marge = true; garder(); }
+      if (prete && !travaux && marge && !pose && n > FIN) {
+        prete = false; remontee = { n, crans, jusqu: t + 9000 }; rendu = 0;
+        poser(FIN, 0); noter('les travaux finis : ce qu’ils avaient coûté revient');
+        return;
+      }
       // (entre 30 et LIBRE, tout allégé : deux tranches de suite, et 30 toutes rondes)
       if (fin && !pose && !tenue && !tenir && moyenne > 1000 / LIBRE) {
         if (suspect && cadence !== 60) { brider(true); noter('30 régulières : la cadence hésitait'); } else suspect = true;

@@ -5,28 +5,47 @@ Style concerné : « doux », en mode développeur. Les visiteurs (style « encr
 
 ## 1 · Réponses courtes
 
-État au 28/12/2026. **Aucun téléphone n'a encore essayé la V4.1.** Tout ce qui suit vient du banc (ce PC) ; les téléphones trancheront.
+État au 29/12/2026, après le premier essai sur un vrai téléphone (S21, Tsubosaka, section 2 bis) et la correction qu'il a demandée. **La version corrigée n'est pas encore repassée sur un téléphone.**
 
-- **Est-ce plus fluide ?** Le travail demandé à l'appareil a nettement baissé : à la qualité légère, 20 à 37 % de triangles en moins selon le lieu, et de 4 à 17 % de processeur en moins par image. Le S20 FE tenait 29,5 images/s à Tsubosaka en V4, freiné justement par les triangles : il devrait passer au-dessus de 30. *C'est une hypothèse* : seul l'essai de dix minutes le dira.
-- **Est-ce que ça s'ouvre plus vite ?** Oui dans quatre lieux sur cinq mesurés, sur un téléphone simulé :
+- **Est-ce plus fluide ?** En marche, oui : dix minutes à 58,8 images/s sur le S21 (V4 : 53), trois fois moins de pauses. À nuancer : le réglage automatique était resté au plus léger. Au banc, la qualité légère demande 20 à 37 % de triangles en moins et chaque image 4 à 17 % de processeur en moins. Pour le S20 FE (29,5 images/s à Tsubosaka en V4), dépasser 30 reste *une hypothèse*.
+- **Est-ce que ça s'ouvre plus vite ?** **Pas encore, si l'on veut aussi que ce soit régulier.** Un lieu livré d'un coup s'ouvre dans le même temps qu'en V4 ; livré en deux fois, il s'ouvre plus tôt, mais c'est cette façon qui faisait saccader le S21. Elle a été adoucie ; elle reste à l'essai (`?lots=2`), et le S21 choisira. Téléphone simulé, premier pas, deux passages :
 
-| Lieu | première visite, V4 | V4.1 | écart | lieu complet, V4.1 | retour, V4 → V4.1 |
+| Lieu | V4 | V4.1, d'un coup (par défaut) | V4.1, en deux fois (à l'essai) | puis lieu complet | retour, partout |
 |---|---|---|---|---|---|
-| Tsubosaka | 12,1 s | **10,0 s** | −17 % | 12,2 s | 2,5 → 2,4 s |
-| Beppu | 9,9 s | **7,9 s** | −20 % | 10,7 s | 3,5 → 3,4 s |
-| Himeji | 7,8 s | **7,3 s** | −5 % | 8,5 s | 2,4 → 2,4 s |
-| Itsukushima | 6,2 s | **5,6 s** | −10 % | tout arrive ensemble | 1,8 → 1,7 s |
-| Gokayama | 10,3 s | **10,1 s** | −1 % | tout arrive ensemble | 3,0 → 3,0 s |
+| Tsubosaka | 13,0 et 15,1 s | 12,8 et 13,2 s | 10,9 et 11,0 s | 15,8 s | 2,5 à 2,6 s |
+| Beppu | 10,6 et 10,8 s | 9,9 et 10,3 s | 8,5 et 8,8 s | 14,1 s | 3,5 s |
+| Himeji | 8,5 et 8,6 s | 8,4 et 8,6 s | 7,6 et 7,7 s | 10,4 s | 2,3 à 2,4 s |
 
-  Gokayama ne gagne rien : tout y est visible dès le départ, le livrer en deux fois ferait apparaître des maisons sous les yeux. La cible du plan (12 s sur le S21 à Tsubosaka, contre 16) demande −25 % : le banc donne −17 %. Elle est **approchée, pas démontrée** : à mesurer sur le S21.
-- **Est-ce stable ?** Au banc, oui : aucune pause de plus de 100 ms à l'ouverture, aucune fuite de mémoire sur 25 allers-retours, toutes les pannes provoquées sont rattrapées, l'image perdue revient. La mémoire de la page est un peu plus haute qu'en V4 (413 à 417 Mo contre 401 à 403).
+  Avec deux cœurs lents seulement, à Tsubosaka : 14,0 s en V4, 14,3 s d'un coup, 12,6 s en deux fois (une pause de 108 ms, lieu complet à 20,0 s). La cible du plan (12 s sur le S21, contre 16) **n'est pas atteinte** par la façon retenue.
+- **Est-ce stable ?** Au banc, oui : aucune fuite de mémoire sur 25 allers-retours, toutes les pannes provoquées sont rattrapées, l'image perdue revient. La mémoire de la page est un peu plus haute qu'en V4 (413 à 417 Mo contre 401 à 403). Sur le S21, aucune erreur ni plantage.
 - **Quelle est la qualité minimale ?** Un nouveau mode « Léger » (palier 6). Il n'enlève aucun personnage, repère ou obstacle : 0,02 à 1,6 % des points de l'image changent par rapport au même palier sans les versions légères. Le mode Élevé garde la richesse de la V4 (≤ 0,4 %).
 
 ## 2 · Ce qui est mesuré, ce qui est supposé
 
 - **Banc** : ce PC (i5-14600KF, Radeon RX 7900 GRE), Edge sans écran, processeur freiné 4 fois et ouvriers freinés autant. Il dit la vérité sur le processeur, les triangles, l'ouverture, les images ; il ne dit presque rien de la carte graphique d'un téléphone.
-- **Téléphones** : seuls les résultats envoyés par le propriétaire comptent (`outils/balade/essais-telephone/`, hors de git). Au 28/12, **aucun essai physique de la V4.1** : tout ce qui suit est donc « non testé » sur appareil, sauf mention.
+- **Téléphones** : seuls les résultats envoyés par le propriétaire comptent (`outils/balade/essais-telephone/`, hors de git). Au 29/12, la V4.1 n'a été essayée que sur le S21, à Tsubosaka (section 2 bis).
+- **Une limite du banc, découverte grâce au S21** : le frein du navigateur endort chaque fil sans jamais les faire se disputer le processeur. Il ne pouvait pas montrer que nos ouvriers prenaient au jeu les cœurs du téléphone. On mesure maintenant aussi avec deux cœurs lents seulement (`coeurs.py`) : on y retrouve les durées du S21, mais pas ses saccades.
 - Le S20 FE, relu (27/12, V4, Tsubosaka, 328 × 620, Adreno 650) : tel quel 25,7 images/s ; sans rien dessiner 59,5 ; sans les triangles 60,2 ; la moitié des triangles 33,8 au départ et 52 au milieu ; la moitié des points 23,5 et 34,7. **Fait** : son processeur suffit (12,6 ms par image), baisser la finesse ne lui rapporte rien au départ, enlever des triangles lui rapporte beaucoup.
+
+## 2 bis · Ce que le S21 a dit (29/12/2026)
+
+Galaxy S21, style doux, qualité automatique, Tsubosaka. V4.1 à la révision `005f0d6`, c'est-à-dire **avant** la correction de la section 3 (dernière ligne).
+
+| Essai | V4 | V4.1 (`005f0d6`) | Avis |
+|---|---|---|---|
+| Dix minutes de marche, images/s | 53 (27/12) | **58,8** | mieux |
+| Images de plus de 33 ms | 4,4 % | **0,7 %** | mieux |
+| Pauses de plus de 100 ms en dix minutes | 37 | **13** | mieux |
+| De la première à la dernière minute | – | 59,8 → 59,1 | tient en chauffant (dos tiède) |
+| Qualité choisie toute seule | palier 3 | **palier 6**, le plus léger | **à corriger** : la comparaison ci-dessus est donc un peu faussée |
+| Première visite, premier pas | 17,2 s | **13,5 s** | mieux |
+| Les dix secondes suivantes | 52,2 images/s, 0 pause | **18,5 images/s, 19 pauses** | **à corriger** |
+| Lieu complet | 17,2 s | 23,4 s | **à corriger** |
+| Retour, parti après une dizaine de secondes | 3,6 s | **12,1 s** | **à corriger** |
+
+**La cause, une seule pour les quatre défauts** : le lieu livré, les trois ouvriers continuaient ensemble à pleine vitesse (second lot, versions légères, puis sauvegarde). Ils prenaient les cœurs rapides ; le jeu saccadait ; la qualité automatique croyait le téléphone lent et enlevait tout, sans jamais y revenir ; et le décor, sauvegardé en dernier, n'était pas prêt pour le retour.
+
+Le tour de quatre lieux sur le lot son et mémoire (8152) s'est déroulé sans erreur ni plantage, mais en style doux, pas dans celui des visiteurs. Les chiffres ne disent pas si le son s'est coupé : seule l'oreille du propriétaire peut le dire.
 
 ## 3 · Les lots, dans l'ordre
 
@@ -48,8 +67,14 @@ Chaque ligne : révision · problème · ce qui a été fait · effet mesuré ·
 | `31cf1b5` | deux petites scènes filmées derrière un objet | Motonosumi, lancer de pièce : la rampe n'est plus devant ; Takachiho, le miroir : le toit du panneau non plus | – | ces deux scènes | gardé, à juger |
 | `e20aa3c` | sous l'averse, les trois promeneurs de Beppu restaient dehors : leurs quatre seuls abris étaient dans une cour où l'on n'arrive pas | un avant-toit étroit est accepté faute de mieux ; un toit inaccessible écarte ses voisins ; un passant ne coupe plus l'angle d'un mur en partant | Beppu 0/3 → 3/3 au sec, Isaniwa 1/2 → 2/2 ; aucun coût à l'ouverture | habitants sous la pluie seulement | gardé |
 | `005f0d6` | l'étiquette de chargement restait vide environ cinq secondes sur un téléphone simulé | la page écrit « Chargement… » tout de suite, dans la langue du visiteur | – | l'écran d'attente, en mode développeur | gardé |
+| 29/12 (l'enregistrement qui contient cette ligne) | le S21 : dix secondes saccadées après l'ouverture, retour lent, qualité bloquée au plus léger | un ouvrier à la fois après l'ouverture ; le décor sauvegardé d'abord, les versions légères ensuite, à part, reprises à la visite suivante ; livraison d'un coup par défaut ; la qualité enlevée pendant les travaux revient une fois, quand ils sont finis | deux cœurs lents : retour après 3, 6 ou 10 s de visite, 1,3 à 2,6 s (avant : 8 à 11 s à Tsubosaka) ; aucune pause ; quatre téléphones encombrés simulés | identique (17/17 lieux, 42/42 vues des visiteurs) | gardé, à confirmer sur le S21 |
 
-**Où en est chaque lot** (au sens du plan) : tous les lots ci-dessus sont **non testés** sur appareil. Au banc, aucun n'est « à corriger ».
+**Où en est chaque lot** (au sens du plan) :
+
+- Marche, triangles, processeur (`6af2ff9`, `2b9b22c`, `a1db846`) : bon résultat sur le S21 à Tsubosaka, mais au réglage le plus léger ; **à revalider** avec la qualité corrigée. Non testé ailleurs.
+- Ouverture en deux fois (`0e5acad`) : **à corriger** d'après le S21 ; adoucie, retirée du réglage par défaut.
+- Réglage automatique (`326755f`) : **à corriger** d'après le S21 ; corrigé, à confirmer.
+- Tous les autres : **non testés** sur appareil.
 
 ### Essais abandonnés, et pourquoi
 
@@ -67,10 +92,11 @@ Chaque ligne : révision · problème · ce qui a été fait · effet mesuré ·
 - `chantier_pareil.py` : décor des ouvriers = décor de la page, 17/17 lieux (doux), 4/4 (encre).
 - `chantier_essais.py` (doux) : pannes d'ouvriers 17/17, lectures 34/34, gestes 9/9 au millimètre près, six changements de destination rapides, arrivées 4/4 sans un pas hors des barrières.
 - `deux_fois.py` : abris, flaques, ciel, plan identiques en une ou deux livraisons (9 lieux).
+- Refaits le 29/12 après la correction : décor identique 17/17, pannes 17/17, gestes 6/6, arrivées 4/4, image perdue, 42 vues des visiteurs sans un point différent.
 - `image_perdue.py` : l'image perdue une fois, la balade reprend au même endroit ; deux fois, un message propose la carte.
 - Mémoire de la page après ménage : 401–403 Mo en V4, 413–417 Mo en V4.1 ; 25 allers-retours montent et redescendent, pas de fuite.
 - `son_memoire.py reprises` : trois lieux demandés coup sur coup, un autre lieu, retour en arrière du navigateur, page figée six secondes, téléphone couché puis debout. Le bon lieu à chaque fois, un seul son en marche, quatre boucles, aucune erreur (6/6 en doux, 6/6 sur la branche son et mémoire).
-- `qualite.mjs` : 26 cas simulés, dont le limiteur sur des écrans à 60, 75, 90, 120 et 144 Hz (Économie : 30 images/s à 60, 90 et 120 Hz ; 38 à 75 Hz ; 36 à 144 Hz).
+- `qualite.mjs` : 30 cas simulés, dont quatre téléphones encombrés à l'ouverture et le limiteur sur des écrans à 60, 75, 90, 120 et 144 Hz (Économie : 30 images/s à 60, 90 et 120 Hz ; 38 à 75 Hz ; 36 à 144 Hz).
 - Port de Yakushima, quatre points de vue, quatre qualités : à l'arrivée et en revenant d'Udo, **0 point différent**, le même nombre de modèles et de triangles. Rien ne disparaît.
 - Une planche de douze images en marchant, format téléphone debout : 17 lieux de jour, six lieux de nuit (Beppu, Tsubosaka, Gokayama, Dōgo, Isaniwa, Itsukushima). Aucune erreur, aucun défaut vu.
 - Parcours complet (`tous.py`) des neuf derniers lieux : aucune erreur, rien qui manque, les 25 tableaux trouvés. Recette du monde vivant (`recette_lot3.py`) : O01 à O04, O06 à O08 sans défaut.
@@ -118,12 +144,12 @@ Part de la version vraiment publiée (`d0f5803`, l'assiette de Himeji comprise).
 - `d6da9c0` un seul lieu gardé en mémoire : sur le circuit des cinq lieux, 713 → 2224 Mo en ligne, 833 → 1140 Mo corrigé ; carte graphique 725 → 2360 Mo contre 650 à 745 Mo.
 - Image des visiteurs : 42 vues sur 42 identiques à la version en ligne.
 - Contrôles : trois lieux demandés coup sur coup, retour du navigateur, page figée, rotation : 6/6.
-- Lot : **non testé** sur appareil ; il manque un circuit de cinq lieux sur le S21, là où le son se coupait.
+- Lot : tour de quatre lieux fait sur le S21 le 29/12 (style doux), sans erreur ni plantage ; **le son reste à juger à l'oreille**, et le style des visiteurs à essayer.
 
 ### Deux avis de mise en ligne (la décision reste au propriétaire)
 
-1. **Son et mémoire : oui, après un essai de cinq minutes sur le S21.** Petit, séparé, sans effet sur l'image, facile à défaire, et il corrige un défaut que les visiteurs ont aujourd'hui.
-2. **Graphismes et technique (V3, V3.1, V4, V4.1 ensemble) : pas encore.** Il manque les dix minutes sur le S20 FE à Tsubosaka et à Beppu, l'ouverture sur le S21, et le jugement du propriétaire sur les treize derniers lieux.
+1. **Son et mémoire : oui, si le son ne s'est pas coupé.** Le tour de quatre lieux du 29/12 s'est fait sans erreur ; il manque la réponse du propriétaire sur le son, et le même tour dans le style des visiteurs. Petit, séparé, sans effet sur l'image, facile à défaire, et il corrige un défaut que les visiteurs ont aujourd'hui.
+2. **Graphismes et technique (V3, V3.1, V4, V4.1 ensemble) : non, pas encore.** Le S21 a trouvé de vrais défauts à l'ouverture ; leur correction n'est vérifiée que sur le PC. Il manque l'ouverture refaite sur le S21, les dix minutes sur le S20 FE à Tsubosaka et à Beppu, et le jugement du propriétaire sur les treize derniers lieux.
 
 ## 6 · Qui fait quoi dans le code
 
@@ -134,7 +160,8 @@ Part de la version vraiment publiée (`d0f5803`, l'assiette de Himeji comprise).
 | Choisir la version fine ou légère d'un morceau | `niveaux.js` | ne change que la liste des triangles ; les obstacles, les secrets et les personnages lisent toujours les vraies formes |
 | Fabriquer les versions légères | `alleger.js`, dans les ouvriers, après l'ouverture | meshoptimizer 1.3.0 ne se charge que là |
 | Ouvrir un lieu | `chantier.js` (la page) et `chantier-ouvrier.js` (les ouvriers) | une livraison qui n'est pas du lieu demandé est jetée ; un ouvrier en panne est remplacé |
-| Ce qui peut attendre | `chantier-depart.js`, fabriqué par `depart_chantier.py` | à refaire quand un lieu change ; les barrières sont toujours là dès la première image |
+| Après l'ouverture | `index.html` (`tours`) donne les tours, `chantier-ouvrier.js` (`aSonTour`) travaille | un seul ouvrier à la fois ; sauvegarder avant d'alléger |
+| Ce qui peut attendre (à l'essai, `?lots=2`) | `chantier-depart.js`, fabriqué par `depart_chantier.py` | à retirer si le S21 préfère la livraison d'un coup ; sinon, à refaire quand un lieu change ; les barrières sont toujours là dès la première image |
 | Garder un lieu sur l'appareil | `chantier-ouvrier.js` (IndexedDB) | par lieu et par empreinte du code ; trois lieux au plus, les derniers visités ; jamais si la place manque |
 | Reprendre après une image perdue | `reprise.js` | une fois : on reprend sur place ; deux fois en deux minutes : on propose la carte |
 | La caméra et le terrain | `balade.js`, `surLeRelief` | seulement quand rien d'autre (toit, grotte, dune, barque) ne commande la caméra |
@@ -193,18 +220,18 @@ python -X utf8 "D:/Business/Claude Code/Maps Japon/.claude/worktrees/balade-v4/o
 **Revenir en arrière.** Rien n'est en ligne : aujourd'hui, il n'y a rien à défaire. Après une mise en ligne :
 
 - Lot son et mémoire : deux enregistrements indépendants. `git revert d6da9c0` rend la mémoire d'avant, `git revert fec9d81` la musique d'avant, puis un envoi sur `main`. Aucune sauvegarde de joueur n'est touchée : ni l'un ni l'autre n'écrit dans la mémoire du navigateur.
-- V4.1, lot par lot, du plus récent au plus ancien : `git revert <révision du tableau de la section 3>`. Les versions légères, l'ouverture en deux fois et le nouveau réglage automatique sont aussi coupables à l'essai, sans rien défaire : `?lots=1` (ouverture d'un seul coup), `?qualite=eleve` (réglage fixe), `?chantier=direct` (sans ouvriers).
+- V4.1, lot par lot, du plus récent au plus ancien : `git revert <révision du tableau de la section 3>`. Les versions légères et le nouveau réglage automatique sont aussi coupables à l'essai, sans rien défaire : `?qualite=eleve` (réglage fixe), `?chantier=direct` (sans ouvriers).
 
 ## 9 · Ce qui reste à essayer sur de vrais appareils
 
-Adresse sur le même Wi-Fi que le PC : `http://192.168.1.98:8151/`. Batterie au-dessus de 50 %, pas en charge, téléphone froid. La page fait choisir la version, le lieu, le style (**bien choisir « le nouveau, doux »** : la page propose d'abord celui des visiteurs) et l'essai ; le résultat revient seul.
+Adresse sur le même Wi-Fi que le PC : `http://192.168.1.98:8151/`. Batterie au-dessus de 50 %, pas en charge, téléphone froid. La page fait choisir la version, le lieu, le style (déjà réglé sur « le nouveau, doux ») et l'essai ; le résultat revient seul.
 
 | Priorité | Appareil | Essai | Ce que ça décide |
 |---|---|---|---|
-| 1 | S20 FE | Tsubosaka, V4.1, « dix minutes de marche », qualité automatique ; puis Beppu | est-ce que 30 images/s tiennent ? |
+| 1 | S21 | Tsubosaka, « ouverture » (la V4, puis la V4.1 d'un coup, puis en deux fois) ; puis « dix minutes de marche » | les saccades ont-elles disparu ? une ou deux livraisons ? la qualité remonte-t-elle ? |
+| 1 bis | S20 FE | Tsubosaka, V4.1, « dix minutes de marche », qualité automatique ; puis Beppu | est-ce que 30 images/s tiennent ? |
 | 2 | S20 FE | Tsubosaka, V4.1, « chercher ce qui freine » | faut-il alléger encore, et quoi (triangles, lissage des bords) ? |
-| 3 | S21 | Tsubosaka, « ouverture », V4 puis V4.1 ; puis « le tour de quatre lieux » | les 12 secondes, le son et la mémoire |
-| 3 bis | S21 | lot son et mémoire : `http://192.168.1.98:8152/`, style « celui des visiteurs », « le tour de quatre lieux », en écoutant | le son ne se coupe plus ? c'est le feu vert de ce lot |
+| 3 | S21 | lot son et mémoire : `http://192.168.1.98:8152/`, style « celui des visiteurs », « le tour de quatre lieux », en écoutant | le son ne se coupe plus ? c'est le feu vert de ce lot |
 | 4 | S25, ThinkBook | dix minutes à Beppu, la nuit et sous la pluie | rien n'a été perdu sur les bons appareils |
 | 5 | iPhone, s'il y en a un | Tsubosaka, rotation, verrouillage puis reprise | jamais essayé à ce jour |
 
@@ -214,3 +241,5 @@ Adresse sur le même Wi-Fi que le PC : `http://192.168.1.98:8151/`. Batterie au-
 
 - 28/12/2026 · Où on en est : la V4.1 est finie et contrôlée sur le PC, en local (`005f0d6`), le lot son et mémoire aussi, à part. Rien n'est en ligne.
 - Prochaine étape : les essais 1 à 3 de la section 9, puis le choix du propriétaire sur les deux mises en ligne.
+- 29/12/2026 · Où on en est : premier essai sur téléphone (S21). La marche est très bonne ; l'ouverture saccadait et le retour était lent. Cause trouvée, corrigée et contrôlée sur le PC, en local. Rien n'est en ligne.
+- Prochaine étape : refaire l'ouverture et les dix minutes à Tsubosaka sur le S21, puis le S20 FE ; savoir si le son s'est coupé pendant le tour.

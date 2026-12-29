@@ -153,6 +153,8 @@ function remplir(geo, p, colis) {
   geo.boundingBox = p.boite && new THREE.Box3(new THREE.Vector3(...p.boite.slice(0, 3)), new THREE.Vector3(...p.boite.slice(3)));
   geo.boundingSphere = p.boule && new THREE.Sphere(new THREE.Vector3(...p.boule.slice(0, 3)), p.boule[3]);
 }
+/** Les modèles d'un colis, hors de la page : [[son numéro, sa géométrie], …] (chantier-ouvrier.js, depaqueter). */
+export const modelesDe = (plan, colis) => plan.pieces.filter((p) => p.n).map((p) => { const geo = new THREE.BufferGeometry(); remplir(geo, p, colis); return [p.cle, geo]; });
 const vue = ([sorte, depart, n], colis) => new SORTES[sorte](colis, depart, n);
 const deballer = (t, colis) => Object.fromEntries(Object.entries(t).map(([k, v]) => [k, v && v.vue ? vue(v.vue, colis) : v]));
 

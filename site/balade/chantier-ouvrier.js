@@ -1,12 +1,13 @@
 // ================================================================
 //  Un ouvrier du chantier (chantier.js) : il fabrique sa part du décor d'un lieu à côté du jeu, ou relit celle qu'il a gardée la dernière fois.
+//  Le lieu livré, il reste à garder le décor, puis à faire ses versions légères : chacun son tour (aSonTour), le jeu a besoin des autres cœurs du téléphone.
 //  La page lui envoie { faire: { lieu, doux, role, sansPeintre, part, parts, empreinte, garder, ecrire, adresse, memoire } } ; il répond { plan, colis, cartes }
 //  (chantier.js, emballer ; legeres : dans le style doux, un peu après, les versions légères de ce qu'il a dessiné, alleger.js ; cartes : celles que la page a calculées la dernière fois, une fois le décor complet, et lui a données à garder : { cartes }).
-//  En deux fois (faire.enDeux ; chantier.js) : il répond d'abord { plan, colis, semis, enDeux }, puis { suite: { plan, colis, semis } }. Le premier ouvrier attend alors { semis },
+//  En deux fois (faire.enDeux ; chantier.js ; à l'essai, ?lots=2) : il répond d'abord { plan, colis, semis, enDeux }, puis { suite: { plan, colis, semis } }. Le premier ouvrier attend alors { semis },
 //  ceux de tous, et rend { cartes }, celles du décor complet : la page n'a pas à s'arrêter pour les faire.
 //  Gardé (IndexedDB) par lieu et par empreinte du code (index.html, CODE) : un lieu dont le code change est refait. Au plus GARDES lieux, les derniers visités.
 // ================================================================
-const GARDES = 3, PATIENCE = 1500, LECTURE = 6000, ATTENTE = 30000;
+const GARDES = 3, PATIENCE = 3000, LECTURE = 6000, ATTENTE = 30000;
 const debut = performance.now();
 let MEMOIRE = {}, lus = new Map(), garde = null, base = '', ordre = null, ecrit = null, pret = 0;
 // ce que le code d'un lieu demande à la page : la mémoire du voyageur (celle du moment ; rien ne s'y écrit d'ici), et une toile où dessiner, dans le vide
@@ -20,6 +21,15 @@ const fini = (q) => new Promise((bon, non) => { q.onsuccess = () => bon(q.result
 // (une écriture n'est sûre qu'une fois toute sa transaction finie : cet ouvrier se ferme juste après)
 const ecrite = (t) => new Promise((bon, non) => { t.oncomplete = bon; t.onabort = t.onerror = () => non(t.error); });
 const auPlus = (ms, q) => Promise.race([q, new Promise((bon, non) => setTimeout(non, ms))]);
+/**
+ * Le travail d'après l'ouverture, un ouvrier à la fois : 'finir' (son second lot, faire.enDeux), puis 'garder', puis, quand tous ont gardé, 'alleger' ; la page donne les tours (index.html, tours). À trois, ils prenaient au jeu tous les cœurs rapides d'un téléphone : un Galaxy S21
+ * à 18 images par seconde pendant les dix premières secondes (2026-12-29). (Pas navigator.locks : absent d'une page sans https, celle des essais sur les téléphones.)
+ */
+let aToi = null;
+async function aSonTour(quoi, f) {
+  await new Promise((bon) => { aToi = bon; self.postMessage({ attend: quoi }); });
+  try { return await f(); } finally { self.postMessage({ rendu: quoi }); }
+}
 function ouvrirGarde() {
   const q = indexedDB.open('balade-chantier', 1);
   q.onupgradeneeded = () => { q.result.createObjectStore('parts'); q.result.createObjectStore('visites'); };
@@ -35,9 +45,10 @@ async function relire() {
   const [v, cartes] = await auPlus(LECTURE, lu).catch((e) => { garde = null; throw e; });
   // (le code du lieu lit parfois la mémoire du voyageur — un record, un secret déjà trouvé — : il doit y trouver la même chose)
   if (!v || v.empreinte !== ordre.empreinte || !v.lus.every(([k, x]) => (ordre.memoire[k] ?? null) === x)) return null;
+  const L = ordre.doux ? await auPlus(LECTURE, fini(garde.transaction('parts').objectStore('parts').get(`${cle()}|L`))).catch(() => null) : null;
   const autre = v.enDeux ? await auPlus(LECTURE, fini(garde.transaction('parts').objectStore('parts').get(`${cle()}|2`))) : null;
   if (v.enDeux && autre?.empreinte !== ordre.empreinte) return null;
-  return { plan: v.plan, colis: detasser(v), autre: autre && { plan: autre.plan, colis: detasser(autre) }, legeres: v.legeres || null, cartes: cartes?.empreinte === ordre.empreinte ? cartes.cartes : null };
+  return { plan: v.plan, colis: detasser(v), autre: autre && { plan: autre.plan, colis: detasser(autre) }, legeres: L?.empreinte === ordre.empreinte ? { plan: L.plan, tampon: L.tampon } : null, brut: [v, autre], cartes: cartes?.empreinte === ordre.empreinte ? cartes.cartes : null };
 }
 /** Une visite de plus : les lieux les plus anciens laissent leur place. */
 async function noter() {
@@ -140,9 +151,17 @@ async function fabriquer() {
   return tard.size ? { ...jouer((tache) => !tard.has(tache)), second: () => jouer((tache) => tard.has(tache)) } : jouer();
 }
 
+/** Les modèles d'un décor relu, pour en faire les versions légères : la dernière visite s'est arrêtée avant. */
+async function depaqueter(lots) {
+  const [COEUR, chantier] = await Promise.all([import('https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.core.min.js'), import('./chantier.js')]);
+  chantier.outiller({ ...COEUR, UniformsLib: rien, UniformsUtils: rien, ShaderChunk: rien, ShaderLib: rien });
+  return lots.filter(Boolean).flatMap((q) => chantier.modelesDe(q.plan, detasser(q)));
+}
+
 let recevoirSemis = null;
 const semisDeTous = new Promise((bon) => { recevoirSemis = bon; }), tampons = (semis) => (semis ? Object.values(semis).map((q) => q.buffer) : []);
 self.onmessage = async ({ data }) => {
+  if (data.tour) { aToi(); return; }
   // (le décor est complet : les cartes à garder, ou rien ; puis cet ouvrier a fini)
   if ('cartes' in data) { if (garde && ordre.ecrire && data.cartes) await garder(`${base}|cartes`, { cartes: data.cartes }).catch(() => {}); await ecrit; self.close(); return; }
   if (data.semis) { recevoirSemis(data.semis); return; }
@@ -156,7 +175,7 @@ self.onmessage = async ({ data }) => {
   // (les temps, en ms depuis l'ouverture de la page : ouvrier là, code lu, travail fini)
   const temps = [debut, pret, performance.now()].map((q) => Math.round(performance.timeOrigin + q));
   const taille = v.colis.byteLength;
-  const legeres = relu ? v.legeres : null;
+  const legeres = relu ? v.legeres : null, brut = v.brut;
   // (semis : sa part des cartes du décor, chantier.js, cartesDesSemis)
   const semis = v.semis || null, autre = v.autre || null, enDeux = !!v.second;
   self.postMessage({ plan: v.plan, colis: v.colis, autre, cartes: v.cartes, relu, temps, legeres, semis, enDeux }, [v.colis, ...(autre ? [autre.colis] : []), ...(legeres ? [legeres.tampon] : []), ...tampons(semis)]);
@@ -164,23 +183,29 @@ self.onmessage = async ({ data }) => {
   ecrit = (async () => {
     let w = null, octets = taille, cartes = null;
     if (enDeux) {
-      try { w = v.second(); } catch (e) { self.postMessage({ panne: String(e?.stack || e) }); return; }
+      try { w = await aSonTour('finir', v.second); } catch (e) { self.postMessage({ panne: String(e?.stack || e) }); return; }
       octets += w.colis.byteLength;
       self.postMessage({ suite: { plan: w.plan, colis: w.colis, semis: w.semis } }, [w.colis, ...tampons(w.semis)]);
       const tous = ordre.part ? null : await auPlus(ATTENTE, semisDeTous).catch(() => null);
       if (tous) { cartes = w.faireCartes(tous); self.postMessage({ cartes }); }
     }
-    // (d'abord les versions légères, le jeu les attend ; une panne ici : on s'en passe)
-    let L = null;
-    if (!relu && ordre.doux) { L = await import('./alleger.js').then((m) => m.alleger(w ? [...v.pieces, ...w.pieces] : v.pieces)).catch(() => null); if (L) self.postMessage({ legeres: L }); }
-    if (!garde) return;
-    if (!relu && ordre.ecrire && await deLaPlace(octets)) {
+    // (d'abord le décor : qui s'en va au bout de dix secondes le retrouve tout prêt à son retour)
+    let ecrire = garde && relu;
+    await aSonTour('garder', async () => {
+      if (!garde || relu || !ordre.ecrire || !(await deLaPlace(octets))) return;
       // (le second lot d'abord : le premier dit qu'il est là)
       if (w) await garder(`${cle()}|2`, { plan: w.plan, ...tasser(w.blocs, octets - taille) });
       if (cartes) await garder(`${base}|cartes`, { cartes });
-      await garder(cle(), { plan: v.plan, lus: [...lus], legeres: L, enDeux, ...tasser(v.blocs, taille) });
-    }
-    await noter();
-  })().catch(() => {});
+      await garder(cle(), { plan: v.plan, lus: [...lus], enDeux, ...tasser(v.blocs, taille) });
+      ecrire = true;
+    }).catch(() => {});
+    if (garde) await noter().catch(() => {});
+    // (puis les versions légères ; une panne ici : on s'en passe)
+    if (ordre.doux && !legeres) await aSonTour('alleger', async () => {
+      const { alleger } = await import('./alleger.js'), L = await alleger(relu ? await depaqueter(brut) : w ? [...v.pieces, ...w.pieces] : v.pieces);
+      self.postMessage({ legeres: L });
+      if (ecrire) await garder(`${cle()}|L`, L);
+    });
+  })().catch(() => {}).then(() => self.postMessage({ repos: true }));
   if (ordre.part || enDeux) { await ecrit; self.close(); }
 };
