@@ -60,7 +60,6 @@ with sync_playwright() as pw:
                 except Exception:
                     if essai == 3: raise
                     p.goto(url)
-            p.evaluate('(async () => { const c = balade.monde().complet; if (c) { await c; for (let i = 0; i < 30; i++) await new Promise((r) => requestAnimationFrame(r)); } })()')  # (un lieu livré en deux fois : complet)
             p.add_style_tag(content='body > :not(canvas):not(:has(canvas)) { visibility: hidden !important; }'); p.evaluate('document.fonts.ready.then(() => 0)')  # (le décor seul : un ruban qui passe ne compte pas)
             if NUIT: p.evaluate("balade.jeu.nuit(true); for (let i = 0; i < 240; i++) window.__pas(1 / 60); void 0")
             ims[version] = []

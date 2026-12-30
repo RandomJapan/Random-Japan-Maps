@@ -13,7 +13,7 @@ JS="""(n)=>{ const e=balade.etat, W=window.__R; for(let k=0;k<n;k++){ if(W.i>=W.
 with sync_playwright() as pw:
     nav=pw.chromium.launch(channel='msedge',headless=True,args=['--enable-gpu','--use-angle=d3d11','--ignore-gpu-blocklist']); I=[]
     c=nav.new_context(viewport={'width':390,'height':700},device_scale_factor=1); c.add_init_script("localStorage.setItem('modeDev','oui');localStorage.setItem('baladeYakushima','oui')"); p=c.new_page(); p.on('pageerror',lambda e:print('ERREUR',e))
-    p.goto(f'http://localhost:{PORT}/balade/?lieu={lieu}&perso=fille&langue=fr&compagnon=kon&style=doux&demo&chantier=oui&graine=7&qualite={Q}{PLUS}'); p.wait_for_function('window.__pret === true',timeout=90000); p.wait_for_timeout(2500); p.evaluate("async()=>{await balade.monde().complet}")
+    p.goto(f'http://localhost:{PORT}/balade/?lieu={lieu}&perso=fille&langue=fr&compagnon=kon&style=doux&demo&chantier=oui&graine=7&qualite={Q}{PLUS}'); p.wait_for_function('window.__pret === true',timeout=90000); p.wait_for_timeout(2500)
     p.evaluate("""(P)=>{ const e=balade.etat; Object.assign(e,{x:P[0][0],z:P[0][1],y:balade.monde().lieu.monde.hauteur(P[0][0],P[0][1])}); const v=Math.atan2(P[1][0]-P[0][0],P[1][1]-P[0][1]); e.cap=v; balade.cam.lacet=v+Math.PI; balade.camera.userData.place=false; window.__R={p:P,i:1}; for(let i=0;i<30;i++) window.__pas(1/60); }""",P)
     while len(I)<120:
         r=p.evaluate(JS,PAS)

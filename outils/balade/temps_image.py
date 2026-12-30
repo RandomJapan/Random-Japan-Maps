@@ -17,7 +17,7 @@ with sync_playwright() as pw:
     for _ in range(40):
         if p.evaluate("balade.etat.mode") == 'jeu': break
         p.keyboard.press('Enter'); p.wait_for_timeout(250)
-    p.evaluate('async () => { await balade.monde().complet; }'); p.wait_for_timeout(3000); c = ctx.new_cdp_session(p); c.send('Emulation.setCPUThrottlingRate', {'rate': float(opt('--cpu', '4'))})
+    p.wait_for_timeout(3000); c = ctx.new_cdp_session(p); c.send('Emulation.setCPUThrottlingRate', {'rate': float(opt('--cpu', '4'))})
     p.keyboard.down('KeyW'); p.wait_for_timeout(1000); c.send('Profiler.enable'); c.send('Profiler.setSamplingInterval', {'interval': 200}); p.evaluate(COMPTER); c.send('Profiler.start'); p.wait_for_timeout(DUREE * 1000); pr = c.send('Profiler.stop')['profile']; C = p.evaluate('window.__c'); p.keyboard.up('KeyW')
     print(f"{LIEU} : {C['images']} images en {DUREE:.0f} s, {C['appels'] / C['images']:.0f} appels de dessin et {C['triangles'] / C['images'] / 1000:.0f} milliers de triangles par image, palier {p.evaluate('balade.paliers?.palier')}"); nav.close()
 Q = {n['id']: n for n in pr['nodes']}; dt = pr['timeDeltas']; propre = collections.Counter(); sys.setrecursionlimit(10000)

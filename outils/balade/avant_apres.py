@@ -16,7 +16,7 @@ with sync_playwright() as pw:
     for p in P: p.wait_for_function('window.__pret === true',timeout=90000)
     for p in P:
         p.wait_for_timeout(5000)
-        p.evaluate("async()=>{ await balade.monde().complet; const s=document.createElement('style'); s.textContent='body>*:not(canvas):not(.scene){opacity:0!important}'; }")
+        p.evaluate("async()=>{ const s=document.createElement('style'); s.textContent='body>*:not(canvas):not(.scene){opacity:0!important}'; }")
     for v in V:
         x,z,cap,*r=[float(q) for q in v.split(',')]
         for p in P:

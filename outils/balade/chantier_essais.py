@@ -9,7 +9,7 @@ arrivees : partir pour de vrai d'un lieu à l'autre (le bateau d'Udo à Yakushim
   image une course dans quatre directions ne traverse aucune barrière.
 lectures : ce qui se calcule d'après le décor (l'étole du yamabushi couchée sur les habits, le bruit des feuilles) est le même qu'avec le décor fait sur place ; et personne, dans le code du jeu, ne lit une
   coquille avant sa livraison (elle est vide : le calcul se ferait sur rien, sans une erreur ; trouvé à la relecture, 2026-12-24). À relancer pour un nouveau lieu (--lieux).
-allers : dix allers-retours (--fois) entre deux lieux (--entre a,b ; --plus '&lots=1' : un paramètre de plus) : la mémoire du navigateur et ce qu'il garde sur le disque ; --ref PORT : une autre version, pour comparer."""
+allers : dix allers-retours (--fois) entre deux lieux (--entre a,b ; --plus '&qualite=leger' : un paramètre de plus) : la mémoire du navigateur et ce qu'il garde sur le disque ; --ref PORT : une autre version, pour comparer."""
 import subprocess, sys, time
 from concurrent.futures import ThreadPoolExecutor
 from playwright.sync_api import sync_playwright
@@ -34,10 +34,9 @@ PANNES = {
     'onglet fermé en plein chantier par le téléphone': "if (!sessionStorage.getItem('vu')) { sessionStorage.setItem('vu', '1'); sessionStorage.setItem('chantierEnCours', '1'); }",
     'appli passée une minute derrière une autre': "(() => { const T = setTimeout, D = Date.now; let plus = 0, fait = false; window.setTimeout = (f, ms, ...q) => (ms === 20000 && !fait ? (fait = true, T(() => { plus = 60000; f(); }, 50)) : T(f, ms, ...q)); Date.now = () => D() + plus; })();",
     'livraison qui ne va pas avec le lieu': emballage(filtre="(data.plan && (typeof data.plan.compte === 'string' ? data.plan.compte += '!' : data.plan.pieces.pop()), true)"),
-    # (le lieu en deux fois, V4.1 : le second lot, le jeu déjà commencé)
-    'en deux fois, rien de spécial': '&lots=2', 'second lot : un ouvrier en panne': emballage(filtre="!data.suite || self.__p++ || ((data.panne = 'panne'), delete data.suite, true)").replace('(() => { const V', '(() => { self.__p = 0; const V'),
-    'second lot : un ouvrier muet': emballage(filtre="!data.suite || window.__m++").replace('(() => { const V', '(() => { window.__m = 0; const T = setTimeout; window.setTimeout = (f, ms, ...q) => T(f, ms === 20000 ? 5000 : ms, ...q); const V'),
-    'second lot : les cartes ne viennent pas': emballage(filtre='data.plan || !data.cartes'),
+    # (V4.1 : une fois le lieu livré, le travail qui reste, versions légères et sauvegarde)
+    'versions légères : une panne': emballage("const D = performance.now.bind(performance); let livre = false; const P = self.postMessage.bind(self); self.postMessage = (d, ...r) => { if (d.plan) livre = true; P(d, ...r); }; performance.now = () => { if (livre) throw new Error('panne'); return D(); };"),
+    'versions légères : la page ne donne pas les tours': emballage(filtre='!data.attend'),
 }
 COMBIEN = "(() => { const M = balade.monde(); let s = 0; for (const m of M.decor) s += m.geometry.attributes.position.count; return [M.decor.length, M.passants.length, s]; })()"
 def panne(nom):
@@ -46,12 +45,10 @@ def panne(nom):
         p.on('pageerror', lambda e: err.append(str(e)[:120])); p.on('console', lambda m: err.append(m.text[:110].replace('\n', ' ')) if m.type in ('error', 'warning') and 'GPU stall' not in m.text else None)
         p.add_init_script(MEMOIRE); script = PANNES[nom]
         if script: p.add_init_script(script)
-        doux = STYLE == 'doux' and ('second lot' in nom or 'deux fois' in nom)
-        if (script or '').startswith('&'): p = nav.new_page(viewport={'width': 390, 'height': 700}); p.on('pageerror', lambda e: err.append(str(e)[:120])); p.add_init_script(MEMOIRE)
-        t = time.time(); p.goto(adresse(LIEU, '&chantier=direct' if script is None else '&garde=oui' + ('&lots=2' if doux else '')))
+        t = time.time(); p.goto(adresse(LIEU, '&chantier=direct' if script is None else '&garde=oui'))
         try: p.wait_for_function('window.__pret === true', timeout=45000)
         except Exception as e: nav.close(); return nom, None, time.time() - t, err + ['NE S\'OUVRE PAS']
-        t = time.time() - t; p.evaluate("(async () => { await balade.monde().complet?.catch((e) => console.warn(e)); })()"); r = p.evaluate(COMBIEN) + [p.evaluate("[!!window.chantier, sessionStorage.getItem('chantierDirect')]")]; nav.close(); return nom, r, t, err
+        t = time.time() - t; p.wait_for_timeout(1500); r = p.evaluate(COMBIEN) + [p.evaluate("[!!window.chantier, sessionStorage.getItem('chantierDirect')]")]; nav.close(); return nom, r, t, err
 def pannes():
     with ThreadPoolExecutor(5) as ex: L = list(ex.map(panne, PANNES))
     ref = L[1][1][:3]; bon = True
@@ -68,7 +65,7 @@ def trajet(a):
         p.goto(adresse(lieu, '&demo&graine=7&compagnon=kon' + plus)); p.wait_for_function('window.__pret === true', timeout=60000); T = p.evaluate(TRAJET); nav.close(); return T, err
 def gestes():
     L = opt('--lieux', 'tsubosaka,beppu,gokayama,nagoro,itsukushima,takachiho').split(',')
-    with ThreadPoolExecutor(6) as ex: R = list(ex.map(trajet, [(l, q) for l in L for q in ('&chantier=direct', '&chantier=oui&lots=' + opt('--lots', '1'))]))
+    with ThreadPoolExecutor(6) as ex: R = list(ex.map(trajet, [(l, q) for l in L for q in ('&chantier=direct', '&chantier=oui')]))
     for i, l in enumerate(L):
         (a, ea), (b, eb) = R[2 * i], R[2 * i + 1]; d = sum(x != y for x, y in zip(a, b)); print(f"{'ok ' if not d and not eb else 'NON'} {l:12} {len(a)} points du trajet, {d} différents ; {len(set(a))} positions {ea + eb}")
     with sync_playwright() as pw:
@@ -125,8 +122,8 @@ SONDE = """window.__lu = {}; window.__sonde = (pile) => { const L = pile.split('
 def sonder():
     from pathlib import Path
     t = (Path(__file__).resolve().parents[2] / 'site/balade/chantier.js').read_text(encoding='utf-8')
-    for a, z in (("  g.userData.vide = true;\n", """  if (self.__sonde) { const v = { attributes: g.attributes, index: g.index }; for (const k of ['attributes', 'index']) Object.defineProperty(g, k, { configurable: true, enumerable: true, get() { if (!self.__livre || (self.__livre === 1 && g.userData.vide)) self.__sonde(new Error().stack); return v[k]; }, set(q) { v[k] = q; } }); }\n"""),
-                 ("    livrer(livraisons) {\n", "      self.__livre = livraisons.some((q) => q.suite) ? 1 : 2; // (en deux fois, --lots 2 : jusqu'à la seconde, les coquilles encore vides)\n")):
+    for a, z in (("  g.userData.vide = true;\n", """  if (self.__sonde) { const v = { attributes: g.attributes, index: g.index }; for (const k of ['attributes', 'index']) Object.defineProperty(g, k, { configurable: true, enumerable: true, get() { if (!self.__livre) self.__sonde(new Error().stack); return v[k]; }, set(q) { v[k] = q; } }); }\n"""),
+                 ("    livrer(livraisons) {\n", "      self.__livre = true;\n")):
         assert t.count(a) == 1, a
         t = t.replace(a, a + z)
     return t
@@ -139,10 +136,10 @@ def lecture(a):
         nav = pw.chromium.launch(**OPTIONS); x = nav.new_context(viewport={'width': 640, 'height': 400}); err = []
         if mode == 'oui': x.route('**/balade/chantier.js*', lambda r, _: r.fulfill(body=sonder(), content_type='application/javascript')); x.add_init_script(SONDE)
         x.add_init_script(PARE + ("localStorage.setItem('baladeYakushima', 'oui'); localStorage.setItem('modeDev', 'oui');")); p = x.new_page(); p.on('pageerror', lambda e: err.append(str(e)[:160]))
-        p.goto(adresse(lieu, f"&demo&graine=7&chantier={mode}&lots={opt('--lots', '1')}").replace(f'style={STYLE}', f'style={style}')); p.wait_for_function('window.__pret === true', timeout=90000); p.evaluate('async () => { await balade.monde().complet; }')
+        p.goto(adresse(lieu, f"&demo&graine=7&chantier={mode}").replace(f'style={STYLE}', f'style={style}')); p.wait_for_function('window.__pret === true', timeout=90000)
         r = p.evaluate(CALCULS); r['lu'] = p.evaluate('window.__lu || {}'); r['avec'] = p.evaluate('!!window.chantier'); nav.close(); return r, err
 def lectures():
-    J = [(l, s) for l in opt('--lieux', TOUTES).split(',') for s in (('doux',) if opt('--lots') == '2' else ('doux', 'encre'))]; bon = True
+    J = [(l, s) for l in opt('--lieux', TOUTES).split(',') for s in ('doux', 'encre')]; bon = True
     with ThreadPoolExecutor(6) as ex: R = list(ex.map(lecture, [(l, s, m) for l, s in J for m in ('direct', 'oui')]))
     for i, (l, s) in enumerate(J):
         (a, ea), (b, eb) = R[2 * i], R[2 * i + 1]; tot = {k: n for k, n in b['lu'].items() if not any(q in k for q in PERMIS)}; ok = a['F'] == b['F'] and a['C'] == b['C'] and not tot and not ea + eb and b['avec']; bon &= ok

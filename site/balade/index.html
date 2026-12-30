@@ -30,7 +30,7 @@
     } catch { /* le jeu s'en charge */ }
     // Tout le code demandé d'un coup, le moteur et le lieu choisi : chaque fichier en appelle d'autres, et ils arrivaient en cascade (une seconde de perdue au
     // retour, 2026-12-23). La ligne qui suit est écrite par outils/balade/infos_lieux.mjs.
-    const CODE = {'moteur':['https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.module.min.js','https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.core.min.js','balade.js','../modeles3d.js','chantier.js','textures.js','carreaux.js','nuages.js','niveaux.js','mini-carte.js','carnet.js','qualite.js','reprise.js','vivant-glsl.js','styles.js','matieres-doux.js','personnages.js','animaux.js','allures.js','formes.js','compagnons.js','postures.js','monde.js','etiquettes.js','sumo.js','role.js','concours.js','talents.js','textes.js','dialogue.js','son.js','bruitage.js','bruitage-calcul.js','mouettes.js','betes.js','musique.js','effets.js','lueurs.js','tenues.js','tresors.js','feux.js','calendrier.js','photo.js','../commun.js','traversee.js','inkami.js','../config.js','lieux-infos.js'],'avec':{'itsukushima':['itsukushima.js','decor.js','corbeaux.js','assemblages.js'],'aogashima':['aogashima.js','decor.js'],'gokayama':['gokayama.js','decor.js','assemblages.js'],'himeji':['himeji.js','decor.js','carpes.js','assemblages.js'],'takachiho':['takachiho.js','decor.js','carpes.js','sculptures.js'],'kinkakuji':['kinkakuji.js','decor.js','carpes.js'],'beppu':['beppu.js','assemblages.js','decor.js'],'motonosumi':['motonosumi.js','decor.js','assemblages.js'],'sanjubutsu':['sanjubutsu.js','decor.js'],'udo':['udo.js','decor.js','assemblages.js'],'yakushima':['yakushima.js','decor.js','assemblages.js','esprits.js'],'tottori':['tottori.js','decor.js'],'tsubosaka':['tsubosaka.js','decor.js','sanjubutsu.js'],'iiyama':['iiyama.js','sculptures.js'],'dogo':['dogo.js','assemblages.js'],'isaniwa':['isaniwa.js','dogo.js','assemblages.js'],'nagoro':['nagoro.js','dogo.js','assemblages.js']},'vivant':['vie.js','temps-vivant.js','vivant.js','chemins.js','vivants.js','faune.js','yokai.js'],'doux':{'itsukushima':['lampes.js','arbres.js','sculptures.js','sculptures/plage.js','sculptures/pins.js','sculptures/feuillus.js','sculptures/daim.js'],'aogashima':['lampes.js','arbres.js','sculptures.js','sculptures/feuillus.js','sculptures/aogashima.js'],'gokayama':['lampes.js','arbres.js','sculptures.js','sculptures/cerisiers.js','sculptures/feuillus.js','sculptures/cedres.js'],'himeji':['lampes.js','arbres.js','sculptures.js','sculptures/cerisiers.js','sculptures/pins.js','sculptures/feuillus.js','sculptures/cedres.js'],'takachiho':['lampes.js','sculptures/takachiho.js','arbres.js','sculptures/cerisiers.js','sculptures/feuillus.js','sculptures/pins.js','sculptures/cedres.js'],'kinkakuji':['lampes.js','arbres.js','sculptures.js','sculptures/feuillus.js','sculptures/pins.js','sculptures/cedres.js','sculptures/kinkakuji.js'],'beppu':['lampes.js','arbres.js','sculptures.js','sculptures/cerisiers.js','sculptures/feuillus.js','sculptures/cedres.js','sculptures/oni.js'],'motonosumi':['lampes.js','arbres.js','sculptures.js','sculptures/feuillus.js','sculptures/pins.js','sculptures/motonosumi.js'],'sanjubutsu':['lampes.js','sculptures/feuillus.js','arbres.js','sculptures.js','sculptures/cedres.js','sculptures/sanjubutsu.js'],'udo':['lampes.js','arbres.js','sculptures.js','sculptures/feuillus.js','sculptures/udo.js'],'yakushima':['lampes.js','arbres.js','sculptures.js','sculptures/feuillus.js','sculptures/cedres.js','sculptures/yakushima.js'],'tottori':['lampes.js','arbres.js','sculptures.js','sculptures/pins.js','sculptures/tottori.js'],'tsubosaka':['lampes.js','arbres.js','sculptures.js','sculptures/cerisiers.js','sculptures/feuillus.js','sculptures/pins.js','sculptures/cedres.js','sculptures/tsubosaka.js','sculptures/sanjubutsu.js'],'iiyama':['lampes.js','sculptures/cerisiers.js','sculptures/cedres.js','sculptures/iiyama.js','arbres.js'],'dogo':['lampes.js','arbres.js','sculptures.js','sculptures/feuillus.js','sculptures/pins.js','sculptures/cedres.js','sculptures/kinkakuji.js','sculptures/dogo.js'],'isaniwa':['lampes.js','arbres.js','sculptures.js','sculptures/feuillus.js','sculptures/cedres.js','sculptures/kinkakuji.js'],'nagoro':['lampes.js','arbres.js','sculptures.js','sculptures/cerisiers.js','sculptures/feuillus.js','sculptures/cedres.js','sculptures/nagoro.js','sculptures/kinkakuji.js']},'empreintes':{'itsukushima':'492cf8ad4f8b','aogashima':'1aa47c4e05cb','gokayama':'e19c566c7154','himeji':'e0113a55b4c8','takachiho':'15d732797240','kinkakuji':'99d3e5347b22','beppu':'67b19343100b','motonosumi':'b1ae0ea61ddf','sanjubutsu':'bff4e8af61b6','udo':'da5f5967bd3a','yakushima':'7fca13dc2ccb','tottori':'d3082c408ea1','tsubosaka':'cfb532f3ea2e','iiyama':'7d7af4aaf464','dogo':'5188599341b8','isaniwa':'28ce9cf83ad4','nagoro':'5311ae8df6e5'}};
+    const CODE = {'moteur':['https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.module.min.js','https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.core.min.js','balade.js','../modeles3d.js','chantier.js','textures.js','carreaux.js','nuages.js','niveaux.js','mini-carte.js','carnet.js','qualite.js','reprise.js','vivant-glsl.js','styles.js','matieres-doux.js','personnages.js','animaux.js','allures.js','formes.js','compagnons.js','postures.js','monde.js','etiquettes.js','sumo.js','role.js','concours.js','talents.js','textes.js','dialogue.js','son.js','bruitage.js','bruitage-calcul.js','mouettes.js','betes.js','musique.js','effets.js','lueurs.js','tenues.js','tresors.js','feux.js','calendrier.js','photo.js','../commun.js','traversee.js','inkami.js','../config.js','lieux-infos.js'],'avec':{'itsukushima':['itsukushima.js','decor.js','corbeaux.js','assemblages.js'],'aogashima':['aogashima.js','decor.js'],'gokayama':['gokayama.js','decor.js','assemblages.js'],'himeji':['himeji.js','decor.js','carpes.js','assemblages.js'],'takachiho':['takachiho.js','decor.js','carpes.js','sculptures.js'],'kinkakuji':['kinkakuji.js','decor.js','carpes.js'],'beppu':['beppu.js','assemblages.js','decor.js'],'motonosumi':['motonosumi.js','decor.js','assemblages.js'],'sanjubutsu':['sanjubutsu.js','decor.js'],'udo':['udo.js','decor.js','assemblages.js'],'yakushima':['yakushima.js','decor.js','assemblages.js','esprits.js'],'tottori':['tottori.js','decor.js'],'tsubosaka':['tsubosaka.js','decor.js','sanjubutsu.js'],'iiyama':['iiyama.js','sculptures.js'],'dogo':['dogo.js','assemblages.js'],'isaniwa':['isaniwa.js','dogo.js','assemblages.js'],'nagoro':['nagoro.js','dogo.js','assemblages.js']},'vivant':['vie.js','temps-vivant.js','vivant.js','chemins.js','vivants.js','faune.js','yokai.js'],'doux':{'itsukushima':['lampes.js','arbres.js','sculptures.js','sculptures/plage.js','sculptures/pins.js','sculptures/feuillus.js','sculptures/daim.js'],'aogashima':['lampes.js','arbres.js','sculptures.js','sculptures/feuillus.js','sculptures/aogashima.js'],'gokayama':['lampes.js','arbres.js','sculptures.js','sculptures/cerisiers.js','sculptures/feuillus.js','sculptures/cedres.js'],'himeji':['lampes.js','arbres.js','sculptures.js','sculptures/cerisiers.js','sculptures/pins.js','sculptures/feuillus.js','sculptures/cedres.js'],'takachiho':['lampes.js','sculptures/takachiho.js','arbres.js','sculptures/cerisiers.js','sculptures/feuillus.js','sculptures/pins.js','sculptures/cedres.js'],'kinkakuji':['lampes.js','arbres.js','sculptures.js','sculptures/feuillus.js','sculptures/pins.js','sculptures/cedres.js','sculptures/kinkakuji.js'],'beppu':['lampes.js','arbres.js','sculptures.js','sculptures/cerisiers.js','sculptures/feuillus.js','sculptures/cedres.js','sculptures/oni.js'],'motonosumi':['lampes.js','arbres.js','sculptures.js','sculptures/feuillus.js','sculptures/pins.js','sculptures/motonosumi.js'],'sanjubutsu':['lampes.js','sculptures/feuillus.js','arbres.js','sculptures.js','sculptures/cedres.js','sculptures/sanjubutsu.js'],'udo':['lampes.js','arbres.js','sculptures.js','sculptures/feuillus.js','sculptures/udo.js'],'yakushima':['lampes.js','arbres.js','sculptures.js','sculptures/feuillus.js','sculptures/cedres.js','sculptures/yakushima.js'],'tottori':['lampes.js','arbres.js','sculptures.js','sculptures/pins.js','sculptures/tottori.js'],'tsubosaka':['lampes.js','arbres.js','sculptures.js','sculptures/cerisiers.js','sculptures/feuillus.js','sculptures/pins.js','sculptures/cedres.js','sculptures/tsubosaka.js','sculptures/sanjubutsu.js'],'iiyama':['lampes.js','sculptures/cerisiers.js','sculptures/cedres.js','sculptures/iiyama.js','arbres.js'],'dogo':['lampes.js','arbres.js','sculptures.js','sculptures/feuillus.js','sculptures/pins.js','sculptures/cedres.js','sculptures/kinkakuji.js','sculptures/dogo.js'],'isaniwa':['lampes.js','arbres.js','sculptures.js','sculptures/feuillus.js','sculptures/cedres.js','sculptures/kinkakuji.js'],'nagoro':['lampes.js','arbres.js','sculptures.js','sculptures/cerisiers.js','sculptures/feuillus.js','sculptures/cedres.js','sculptures/nagoro.js','sculptures/kinkakuji.js']},'empreintes':{'itsukushima':'c13b9f94cd0a','aogashima':'51f91b5f4895','gokayama':'0a2fd7a43ef1','himeji':'3b8ac6419fbe','takachiho':'1e7772ac1f26','kinkakuji':'9257d796fd41','beppu':'bb83a09dde94','motonosumi':'f99ecd727fa0','sanjubutsu':'fdd26a6baf83','udo':'ac3068ff8e2b','yakushima':'c2be3ffc2352','tottori':'9a27871f412d','tsubosaka':'6429381ad9e0','iiyama':'888e68bd8475','dogo':'f311fe0c7b7a','isaniwa':'3c562f1f77ab','nagoro':'be2272298d10'}};
     {
       const lieu = new URLSearchParams(location.search).get('lieu');
       CODE.fichiers = [...CODE.moteur, ...(CODE.avec[lieu] || CODE.avec.itsukushima)];
@@ -60,18 +60,20 @@
         if (sessionStorage.getItem('chantierDirect')) { indexedDB.deleteDatabase('balade-chantier'); return null; }
         const parts = +P.get('ouvriers') || Math.min(3, Math.max(1, (navigator.hardwareConcurrency || 4) - 1)), garder = P.has('garde') || !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
         const ecrire = P.has('garde') || Date.now() - Date.parse(document.lastModified) > 3600e3;
-        const equipe = [], H = { pour, cartes: null, relu: false, fini: finiChantier, legeres: (l) => H.enAvance.push(l), enAvance: [], renvoyer: () => equipe.forEach((w) => w.terminate()), garder: (cartes) => equipe[0].postMessage({ cartes: H.cartes ? null : cartes }),
-          // (en deux fois, chantier.js : les cartes du décor complet, le premier ouvrier les fait avec la part de chacun ; null : il n'a pas répondu)
-          finirCartes: (semis) => { equipe[0].postMessage({ semis }); setTimeout(H.rendreCartes, 8000, null); return H.cartesFinies; } };
-        H.cartesFinies = new Promise((bon) => { H.rendreCartes = bon; });
-        // (?lots=2 : en deux fois, on marche avant que tout soit là. À l'essai seulement : une à deux secondes gagnées, mais dix secondes saccadées sur un Galaxy S21, 2026-12-29)
-        const enDeux = doux && P.get('lots') === '2';
-        // Une fois le lieu livré, les ouvriers travaillent chacun leur tour (chantier-ouvrier.js, aSonTour) : le second lot, s'il y en a un ; tous gardent leur part ; puis chacun fait ses versions légères.
-        // reste : ceux qui n'ont pas encore gardé ; a : à qui le tour ; tranquille : ils ont tous fini.
+        const equipe = [], H = { pour, cartes: null, relu: false, fini: finiChantier, renvoyer: () => equipe.forEach((w) => w.terminate()), garder: (cartes) => equipe[0].postMessage({ cartes: H.cartes ? null : cartes }),
+          // (le lieu est ouvert : les ouvriers peuvent reprendre)
+          commencer() { tours.ouverts = true; tours.passer(); } };
+        // Le lieu livré, les ouvriers ont encore du travail, par petits morceaux (chantier-ouvrier.js, aSonTour) : un seul à la fois, le plus utile d'abord ; avant le premier pas,
+        // rien que garder le lieu. occupe : celui qui travaille ; tranquille : ils ont tous fini.
         const tours = {
-          finir: [], garder: [], alleger: [], reste: new Set(), a: null,
-          passer() { if (tours.a) return; tours.a = tours.finir.shift() || tours.garder.shift() || (!tours.reste.size && tours.alleger.shift()) || null; tours.a?.postMessage({ tour: true }); },
-          rendre(w, quoi) { if (quoi !== 'finir') tours.reste.delete(w); if (tours.a === w) tours.a = null; tours.passer(); },
+          attente: { garder: [], alleger: [], finir: [] }, ouverts: false, occupe: null,
+          passer() {
+            if (tours.occupe) return;
+            const { garder, alleger, finir } = tours.attente, file = [garder, ...(tours.ouverts ? [alleger, finir] : [])].find((q) => q.length);
+            tours.occupe = file?.shift() || null;
+            tours.occupe?.postMessage({ tour: true });
+          },
+          rendre(w) { if (tours.occupe === w) tours.occupe = null; tours.passer(); },
         };
         let auRepos = 0;
         H.tranquille = new Promise((bon) => { H.reposer = () => { if (++auRepos === parts) bon(); }; });
@@ -79,39 +81,33 @@
         // (un ouvrier dont on n'a plus de nouvelles pendant 20 s — depuis son dernier signe de vie, ou depuis que la page l'attend, guetter — : le téléphone l'a arrêté)
         const guets = [];
         H.guetter = () => guets.forEach((f) => f());
-        const ouvrier = (part, faire = { garder, ecrire, enDeux }) => new Promise((bon, non) => {
+        const ouvrier = (part) => new Promise((bon, non) => {
           const w = new Worker('chantier-ouvrier.js', { type: 'module' });
-          let guet = 0, fini = false, suite = null; // (suite : son second lot, attendu)
-          const rater = (e) => (suite ? suite.non(e) : non(e));
+          let guet = 0, fini = false;
           const veiller = () => {
             clearTimeout(guet);
             if (fini) return;
             // (l'appli passée derrière une autre : tout s'arrête, et au retour ce délai tombe avant le message qui attend ; on patiente encore une fois)
             const t = Date.now();
-            guet = setTimeout(() => (document.hidden || Date.now() - t > 25000 ? veiller() : rater(new Error('un ouvrier ne répond plus'))), 20000);
+            guet = setTimeout(() => (document.hidden || Date.now() - t > 25000 ? veiller() : non(new Error('un ouvrier ne répond plus'))), 20000);
           };
           equipe.push(w);
-          tours.reste.add(w);
           guets.push(veiller);
           w.onmessage = ({ data }) => {
-            if (data.attend) { tours[data.attend].push(w); tours.passer(); return; }
-            if (data.rendu) { tours.rendre(w, data.rendu); return; }
+            if (data.attend) { tours.attente[data.attend].push(w); tours.passer(); return; }
+            if (data.rendu) { tours.rendre(w); return; }
             if (data.repos) { H.reposer(); return; }
-            // (une fois le lieu livré : les versions légères du décor, niveaux.js ; les cartes du décor complet)
-            if (!data.plan && data.legeres) { H.legeres(data.legeres); return; }
-            if (!data.plan && data.cartes) { H.rendreCartes(data.cartes); return; }
+            // (une fois le lieu livré : des versions légères du décor, niveaux.js)
+            if (!data.plan && data.legeres) { for (const l of data.legeres) H.legeres?.(l); return; }
             if (fini) return;
-            fini = !data.vivant && !data.enDeux;
+            fini = !data.vivant;
             veiller();
-            if (data.panne) rater(new Error(data.panne));
-            else if (data.enDeux) { data.suite = new Promise((b, n) => { suite = { bon: b, non: n }; }); data.suite.catch(() => { /* balade.js s'en charge */ }); bon(data); }
-            else if (fini) { if (suite) suite.bon(data.suite); else bon(data); }
+            if (data.panne) non(new Error(data.panne));
+            else if (fini) bon(data);
           };
-          w.onerror = (e) => { tours.rendre(w); rater(new Error(e.message || 'un ouvrier ne démarre pas')); };
-          w.postMessage({ faire: { lieu, doux, role, sansPeintre, part, parts, empreinte, ...faire, memoire, adresse: location.search } });
+          w.onerror = (e) => { tours.rendre(w); non(new Error(e.message || 'un ouvrier ne démarre pas')); };
+          w.postMessage({ faire: { lieu, doux, role, sansPeintre, part, parts, empreinte, garder, ecrire, memoire, adresse: location.search } });
         });
-        // (l'un d'eux s'est arrêté en route, le jeu déjà commencé : un autre fait la suite à sa place, balade.js, completer)
-        H.remplacer = (part) => ouvrier(part, { garder: false, ecrire: false, enDeux: true, reprise: true });
         H.livraison = Promise.all(Array.from({ length: parts }, (_, part) => ouvrier(part))).then((q) => { H.arrivee = true; H.cartes = q[0].cartes; H.relu = q.every((r) => r.relu); H.temps = q.map((r) => r.temps); return q; });
         H.livraison.catch(() => { /* balade.js s'en charge */ });
         sessionStorage.setItem('chantierEnCours', '1');

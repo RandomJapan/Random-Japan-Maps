@@ -28,7 +28,7 @@ def passer(lieu, port):
         nav = pw.chromium.launch(channel='msedge', headless=True, args=['--enable-gpu', '--use-angle=d3d11', '--ignore-gpu-blocklist'])
         p = nav.new_page(viewport={'width': TAILLE[0], 'height': TAILLE[1]}); p.add_init_script("localStorage.setItem('modeDev','oui');localStorage.setItem('baladeYakushima','oui')")
         p.goto(f'http://localhost:{port}/balade/?lieu={lieu}&perso=fille&langue=fr&compagnon=kon&style=doux&demo&graine=7&qualite=leger&vie=non&gele=oui&heure=10&meteo=clair&lots=1')
-        p.wait_for_function('window.__pret === true', timeout=120000); p.evaluate('async () => { await balade.monde().complet }')
+        p.wait_for_function('window.__pret === true', timeout=120000)
         for _ in range(40): # (Iiyama s'ouvre sur un dialogue : on le finit)
             if p.evaluate("balade.etat.mode === 'jeu'"): break
             p.keyboard.press('Space'); p.evaluate('for (let i = 0; i < 30; i++) __pas(1 / 60)'); p.wait_for_timeout(120)

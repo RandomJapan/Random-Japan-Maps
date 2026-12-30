@@ -25,7 +25,7 @@ def un(lieu):
         p = nav.new_context(viewport={'width': 412, 'height': 780}, device_scale_factor=2.625, is_mobile=True, has_touch=True).new_page()
         u = f"http://localhost:{opt('--port', '8142')}/balade/?lieu={lieu}&perso=fille&langue=fr&compagnon=kon&style=doux&demo&chantier=oui&heure={opt('--heure', '9')}&meteo=clair&graine=7&gele=oui"
         p.goto(u); p.evaluate("localStorage.setItem('modeDev', 'oui'); localStorage.setItem('baladeYakushima', 'oui')"); p.goto(u); p.wait_for_function('window.__pret === true', timeout=60000)
-        p.wait_for_function('balade.monde().niveaux.livraisons >= 3', timeout=60000); p.evaluate(PRET, PALIER)
+        p.wait_for_function('window.chantier ? chantier.tranquille.then(() => new Promise((r) => setTimeout(r, 400, true))) : true', timeout=60000); p.evaluate(PRET, PALIER)
         p.add_style_tag(content='body > :not(canvas):not(:has(canvas)) { visibility: hidden !important; }')
         photo = lambda f: (p.evaluate(f"window.FORCE = {f}; for (let i = 0; i < 3; i++) window.__pas(0); void 0"), Image.open(io.BytesIO(p.screenshot())).convert('RGB'))[1]
         for u in PARTS:

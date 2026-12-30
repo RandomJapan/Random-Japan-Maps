@@ -31,7 +31,7 @@ def un(lieu):
         p = nav.new_context(viewport={'width': 412, 'height': 780}, device_scale_factor=2.625, is_mobile=True, has_touch=True).new_page()
         u = f'http://localhost:{PORT}/balade/?lieu={lieu}&perso=fille&langue=fr&compagnon=kon&style=doux&demo&heure=9&meteo=clair&graine=7&gele=oui&chantier=oui' + (f'&ecart={ECART}' if ECART else '')
         p.goto(u); p.evaluate("localStorage.setItem('modeDev', 'oui'); localStorage.setItem('baladeYakushima', 'oui')"); p.goto(u); p.wait_for_function('window.__pret === true', timeout=60000)
-        p.wait_for_function('!balade.monde().niveaux || balade.monde().niveaux.livraisons >= 3 || window.chantier === null', timeout=60000)  # (les versions légères : après le lieu, niveaux.js)
+        p.wait_for_function('window.chantier ? chantier.tranquille.then(() => new Promise((r) => setTimeout(r, 400, true))) : true', timeout=60000)  # (les versions légères : après le lieu, niveaux.js)
         S = p.evaluate(MESURE, [PALIER, PARTS]); nav.close()
     C, appels, gros = collections.Counter(), collections.Counter(), []
     for s in S:

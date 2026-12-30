@@ -15,7 +15,7 @@ const RETENUE = 1.18;
 export function creerNiveaux(doux) {
   // fixes : ce qui ne bouge pas ; vivants : ce qui marche. { geo, base : [index, départ, combien], paliers, boite (du morceau entier), place (du carreau), n, legeres, k, ombre }
   const fixes = [], vivants = [], centre = new THREE.Vector3();
-  let texel = 0.08, livraisons = 0;
+  let texel = 0.08;
   const montrer = (p, v) => { const { geo } = p; if (geo.index !== v[0]) geo.index = v[0]; geo.setDrawRange(v[1], v[2]); };
   const atelier = (p, n) => [p.base[0], ...[p.paliers.pres, p.paliers.moyen, p.paliers.loin][n]];
   /**
@@ -61,19 +61,14 @@ export function creerNiveaux(doux) {
       geo.userData.niveau = p;
       vivants.push(p);
     },
-    /** Les versions légères arrivent d'un ouvrier (alleger.js) ; trouver(numéro) : la géométrie de la page. */
+    /** Les versions légères arrivent d'un ouvrier (alleger.js) ; trouver(numéro) : la géométrie de la page ; attendre : entre deux images, s'il est tard (parMorceaux). */
     async relier({ plan, tampon }, trouver, attendre) {
-      for (const [cle, court, parts] of plan) {
-        await attendre();
-        const geo = trouver(cle);
-        if (!geo) continue;
-        const cibles = geo.userData.tuiles || [geo];
-        parts.forEach((listes, i) => { const p = cibles[i]?.userData.niveau; if (p && listes.length) donner(p, listes, court, tampon); });
+      for (const [cle, court, i, listes] of plan) {
+        await attendre?.();
+        const geo = trouver(cle), p = geo && (geo.userData.tuiles || [geo])[i]?.userData.niveau;
+        if (p) donner(p, listes, court, tampon);
       }
-      livraisons++;
     },
-    /** Combien d'ouvriers ont livré leurs versions légères (pour les essais). */
-    get livraisons() { return livraisons; },
     /** La carte des ombres change de finesse : point, la taille d'un de ses points (m). */
     ombres(point) { if (Math.abs(point - texel) < 1e-6) return; texel = point; for (const p of fixes) if (p.ombre) choisirOmbre(p); for (const p of vivants) choisirOmbre(p); },
     /** À chaque image. detail : [près, moyen], en mètres (qualite.js) ; hauteur : celle de l'image, en points ; seuil : l'écart permis, en pixels (0 : aucun). */

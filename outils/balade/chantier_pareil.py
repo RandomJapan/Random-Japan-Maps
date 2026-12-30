@@ -2,7 +2,7 @@
 """Le décor fabriqué par les ouvriers (chantier-ouvrier.js) est-il exactement celui que la page fabriquerait seule ? Dans chaque lieu, la scène des deux façons : autant de modèles, de triangles, et
 les mêmes données (toutes : places, couleurs, ombres, normales…, une somme par donnée). À lancer après avoir fait sauter un calcul à la page (atelier.muet), 2026-12-26. Et les cartes du décor (la canopée, l'ombre au pied des choses, semées par les ouvriers depuis le 28/12 : au
 arrondi près).
-    python -X utf8 -u outils/balade/chantier_pareil.py [lieu1,lieu2] [--port 8123] [--style doux] [--lots 2 : livré en deux fois, chantier-depart.js ; les cartes, faites par le premier ouvrier]"""
+    python -X utf8 -u outils/balade/chantier_pareil.py [lieu1,lieu2] [--port 8123] [--style doux]"""
 import sys
 from playwright.sync_api import sync_playwright
 sys.stdout.reconfigure(encoding='utf-8'); ARGS = sys.argv[1:]; opt = lambda n, d=None: ARGS[ARGS.index(n) + 1] if n in ARGS else d
@@ -21,9 +21,9 @@ with sync_playwright() as pw:
         for chantier in ('direct', 'oui'):
             ctx = nav.new_context(viewport={'width': 390, 'height': 844}); p = ctx.new_page()
             p.add_init_script("localStorage.setItem('modeDev', 'oui'); localStorage.setItem('baladeYakushima', 'oui'); { let g = 7; Math.random = () => (g = (g * 16807) % 2147483647) / 2147483647; }")
-            p.goto(f"http://localhost:{opt('--port', '8123')}/balade/?lieu={lieu}&perso=fille&langue=fr&compagnon=kon&demo&chantier={chantier}&style={opt('--style', 'doux')}&vie=non&ecart=0&lots={opt('--lots', '1')}"); p.wait_for_function('window.__pret === true', timeout=120000); LOTS = p.evaluate('(async () => { const c = balade.monde().complet; if (c) await c; return !!c; })()')
+            p.goto(f"http://localhost:{opt('--port', '8123')}/balade/?lieu={lieu}&perso=fille&langue=fr&compagnon=kon&demo&chantier={chantier}&style={opt('--style', 'doux')}&vie=non&ecart=0"); p.wait_for_function('window.__pret === true', timeout=120000)
             R.append((p.evaluate(COMPTE), p.evaluate('!!window.chantier'))); ctx.close()
-        A, B = R[0][0], R[1][0]; differe = [k for k in {*A, *B} if abs(A.get(k, 0) - B.get(k, 0)) > (2e-4 if k in ('carteCanopee', 'carteOmbre') else 1e-6) * max(1, abs(A.get(k, 0)))]; bon = not differe and R[1][1] and (LOTS or opt('--lots') != '2'); mauvais += not bon
+        A, B = R[0][0], R[1][0]; differe = [k for k in {*A, *B} if abs(A.get(k, 0) - B.get(k, 0)) > (2e-4 if k in ('carteCanopee', 'carteOmbre') else 1e-6) * max(1, abs(A.get(k, 0)))]; bon = not differe and R[1][1]; mauvais += not bon
         print(f"{lieu:12} {'pareil' if bon else 'DIFFÈRE : ' + ', '.join(f'{k} {A.get(k, 0):.6g} / {B.get(k, 0):.6g}' for k in differe) if differe else 'SANS OUVRIERS'} ({A['modeles']} modèles, {A['triangles']} triangles, {len(A) - 3} données)", flush=True)
     nav.close()
 print('tout est pareil' if not mauvais else f'{mauvais} lieux à regarder'); sys.exit(bool(mauvais))

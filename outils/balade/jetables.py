@@ -13,7 +13,7 @@ with sync_playwright() as pw:
         ctx = nav.new_context(viewport={'width': 390, 'height': 780}); p = ctx.new_page()
         p.add_init_script("localStorage.setItem('modeDev','oui');localStorage.setItem('baladeYakushima','oui');")
         p.goto(f'http://localhost:{PORT}/balade/?lieu={lieu}&perso=fille&langue=fr&compagnon=kon&style={STYLE}&demo&chantier=oui&graine=7&qualite=leger&heure=10&meteo=clair&rencontre=non{PLUS}')
-        p.wait_for_function('window.__pret === true', timeout=90000); p.evaluate("async () => { await balade.monde().complet; }"); p.wait_for_timeout(3000)
+        p.wait_for_function('window.__pret === true', timeout=90000); p.wait_for_timeout(3000)
         c = ctx.new_cdp_session(p); marche = f"() => {{ for (let i = 0; i < {IMAGES // 4}; i++) __pas(1 / 60, ['KeyW']); }}"; p.evaluate(marche)
         c.send('HeapProfiler.enable'); c.send('HeapProfiler.collectGarbage')
         # (le ménage : la trace du navigateur, en millisecondes)

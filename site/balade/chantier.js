@@ -7,8 +7,7 @@
 //   - par la page, en muet : ses ateliers ne dessinent rien, mais tout le reste du lieu y est (les obstacles, les habitants, ce qu'on y fait).
 //  Chaque maillage de la page est d'abord une coquille vide ; l'ouvrier fait le même, à la même place dans l'ordre : son numéro. La page remplit ses
 //  coquilles quand tout est livré, avant la première image : rien ne surgit. Sans ouvriers (vieux navigateur, panne, ?chantier=direct) : comme avant.
-//  En deux fois, dans le style doux (V4.1, 2026-12-28) : d'abord ce qui se voit de l'arrivée (chantier-depart.js), le jeu commence ; puis le reste, qui se pose entre les
-//  images (balade.js, completer).
+//  (Essayé le 2026-12-28, puis retiré : livrer d'abord ce qui se voit de l'arrivée, le reste une fois en marche. Une à deux secondes gagnées, mais dix secondes saccadées sur un Galaxy S21.)
 //  Ici : le registre (les numéros, les coquilles), l'emballage, et les calculs (normales, sommets communs, sol, herbe, ombres au sol), sans rien de la page.
 // ================================================================
 import { MATIERES } from './textures.js';
@@ -46,10 +45,10 @@ function muetDe(vrai) {
 
 /**
  * Le registre d'un chantier. mode : 'direct' (tout sur place, comme avant), 'pose' (la page : des coquilles, remplies par livrer) ou 'ouvrier' (part, parts :
- * lequel, sur combien). poids : ce que pèse chaque tâche du lieu (chantier-poids.js ; sans eux : chacun son tour). dans(tâche) : est-elle de cette fois-ci ?
+ * lequel, sur combien). poids : ce que pèse chaque tâche du lieu (chantier-poids.js ; sans eux : chacun son tour).
  */
-export function creerRegistre({ mode = 'direct', part = 0, parts = 1, poids = null, dans = () => true } = {}) {
-  const partage = partager(poids, parts, dans), vides = new Map();
+export function creerRegistre({ mode = 'direct', part = 0, parts = 1, poids = null } = {}) {
+  const partage = partager(poids, parts);
   const R = {
     mode, part, parts, pieces: [], tableaux: {}, serie: 'lieu', n: 0, faits: 0, ouvert: mode === 'direct', livre: mode === 'direct', moi: true, suites: [],
     /** Une nouvelle suite de numéros (les objets du lieu, ses habitants) ; moi : pour l'ouvrier, est-ce sa part ? */
@@ -85,28 +84,25 @@ export function creerRegistre({ mode = 'direct', part = 0, parts = 1, poids = nu
       if (!geo.userData.vide && !geo.userData.pris) { faire(geo); geo.userData.pris = true; R.pieces.push([cle, geo]); }
       return geo;
     },
-    /**
-     * Remplit les coquilles. livraisons : ce qu'emballer a rendu, un par ouvrier (autre : son second lot, relu avec le premier ; suite : ce second lot est encore à venir,
-     * ses coquilles restent vides, et l'on revient ici avec lui). Lève une erreur s'il manque un modèle.
-     */
+    /** Remplit les coquilles. livraisons : ce qu'emballer a rendu, un par ouvrier. Lève une erreur s'il manque un modèle. */
     livrer(livraisons) {
-      const tout = new Map(vides), lots = livraisons.flatMap((q) => (q.autre ? [q, q.autre] : [q])), encore = livraisons.some((q) => q.suite);
-      for (const { plan, colis } of lots) {
+      const tout = new Map();
+      for (const { plan, colis } of livraisons) {
         for (const p of plan.pieces) if (p.n || !tout.has(p.cle)) tout.set(p.cle, [p, colis]);
         for (const [nom, t] of Object.entries(plan.tableaux)) R.tableaux[nom] = deballer(t, colis);
       }
-      const comptes = new Set(lots.map(({ plan }) => plan.compte));
+      const comptes = new Set(livraisons.map(({ plan }) => plan.compte));
       if (comptes.size > 1 || !comptes.has(R.compte())) throw new Error(`chantier : la page compte ${R.compte()}, les ouvriers ${[...comptes].join(' / ')}`);
-      const faites = new Set(), reste = [];
+      const faites = new Set();
       for (const [cle, geo] of R.pieces) {
         const q = tout.get(cle);
-        if (encore && !q?.[0].n && !faites.has(geo)) { reste.push([cle, geo]); if (q) vides.set(cle, q); continue; }
         if (q) { remplir(geo, q[0], q[1]); faites.add(geo); } else if (!faites.has(geo)) throw new Error(`chantier : le modèle ${cle} n'est pas livré`);
       }
       for (const f of R.suites) f();
       // (les versions légères arrivent plus tard, niveaux.js : à quel modèle va quel numéro)
-      if (!R.livre) { const parNumero = new Map(R.pieces); R.trouver = (cle) => parNumero.get(cle); }
-      R.pieces = reste; R.suites = [];
+      const parNumero = new Map(R.pieces);
+      R.trouver = (cle) => parNumero.get(cle);
+      R.pieces = []; R.suites = [];
       R.livre = R.ouvert = true;
     },
     trouver: () => null,
@@ -123,14 +119,14 @@ export function creerRegistre({ mode = 'direct', part = 0, parts = 1, poids = nu
 
 /**
  * À qui chaque tâche ? Les plus lourdes d'abord, chacune à l'ouvrier le moins chargé ; les petites (reste), au fil du lieu, de même. Tous les ouvriers font le même
- * partage. Renvoie (tâche, rang) → ouvrier (−1 : à personne cette fois-ci, dans).
+ * partage. Renvoie (tâche, rang) → ouvrier.
  */
-function partager(poids, parts, dans) {
+function partager(poids, parts) {
   const charge = new Array(parts).fill(0), donne = new Map(), prendre = (cle, w) => { let q = 0; for (let k = 1; k < parts; k++) if (charge[k] < charge[q]) q = k; charge[q] += w; donne.set(cle, q); return q; };
-  for (const [cle, w] of Object.entries(poids || { sol: 1, lointains: 1 }).filter(([cle]) => cle !== 'reste' && dans(cle)).sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1))) prendre(cle, w);
+  for (const [cle, w] of Object.entries(poids || { sol: 1, lointains: 1 }).filter(([cle]) => cle !== 'reste').sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1))) prendre(cle, w);
   // (les ateliers sont demandés dans l'ordre : le prochain petit va au moins chargé. Sans poids : chacun son tour)
   const reste = poids?.reste || 0.2;
-  return (tache, i) => { const cle = tache === 'lieu' || SERIES.has(tache) ? `${tache} ${i}` : tache; return dans(cle) ? donne.get(cle) ?? prendre(cle, reste) : -1; };
+  return (tache, i) => { const cle = tache === 'lieu' || SERIES.has(tache) ? `${tache} ${i}` : tache; return donne.get(cle) ?? prendre(cle, reste); };
 }
 const SERIES = new Set(['passants', 'voyageurs', 'daims']);
 
@@ -290,17 +286,13 @@ export const fabriqueDe = (T, ateliers, style, module) => ateliers(T, style.repe
   doux: style.doux, charpente: style.doux ? { bois: style.palette.boisFonce, bout: style.palette.mortier } : null, sansCouleur: SANS_COULEUR[module.infos.id] || '#5a5048',
 });
 
-/**
- * Un long travail de la page en petits morceaux, entre les images : attendre(octets) rend la main dès que ce morceau a pris ms millisecondes, ou mo mégaoctets à envoyer à la
- * carte graphique ; attendre(Infinity) : à l'image suivante, quoi qu'il en soit.
- */
-export function parMorceaux(ms = 2.5, mo = 1.5) {
-  let t = performance.now(), n = 0;
-  return async (octets = 0) => {
-    n += octets;
-    if (performance.now() - t < ms && n < mo * 1e6) return;
+/** Un long travail de la page en petits morceaux, entre les images : attendre() rend la main dès que ce morceau a pris ms millisecondes. */
+export function parMorceaux(ms = 2.5) {
+  let t = performance.now();
+  return async () => {
+    if (performance.now() - t < ms) return;
     await new Promise((r) => requestAnimationFrame(r));
-    t = performance.now(); n = 0;
+    t = performance.now();
   };
 }
 
@@ -322,6 +314,7 @@ export function jouerLieu({ ateliers, creerStyle, fondre, P: { creerPersonnage, 
     g.computeBoundingBox(); g.computeBoundingSphere();
     if (!semis) return;
     m.position.set(o.x, o.y, o.z); m.rotation.y = o.ry; entier.updateWorldMatrix(true, false);
+    g.userData.pose = [o.x, o.z, o.ry]; // (alleger.js : par où commencer)
     semis.semer(g, entier.matrixWorld, i); semis.feuillage.compter(o);
   });
   R.semis = semis?.brut();

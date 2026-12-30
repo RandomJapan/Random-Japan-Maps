@@ -45,7 +45,7 @@ def corps(chemin):
         if b and chemin.endswith('chantier-ouvrier.js') and FREIN > 1:
             # (le frein du navigateur ne touche pas les travailleurs : chacun attend, une fois son travail fait, (N - 1) fois le temps qu'il y a passé ; de même pour relire)
             t = b.decode().replace('\r\n', '\n')
-            rendre = next(r for r in ("  return { ...chantier.emballer(R), pieces: R.pieces, semis: R.semis };", "  return { ...chantier.emballer(R), pieces: R.pieces };", "  return chantier.emballer(R);") if r in t or r == "  return chantier.emballer(R);")
+            rendre = next(r for r in ("  return { ...chantier.emballer(R), pieces: R.pieces, semis: R.semis, depart };", "  return { ...chantier.emballer(R), pieces: R.pieces, semis: R.semis };", "  return { ...chantier.emballer(R), pieces: R.pieces };", "  return chantier.emballer(R);") if r in t or r == "  return chantier.emballer(R);")
             attendre = lambda d: f"for (const fin = performance.now(); performance.now() < fin + (fin - {d}) * {FREIN - 1};);"
             deux = "    return { ...chantier.emballer(R), pieces: R.pieces, semis: R.semis, cartes: null, faireCartes: (semis) => chantier.cartesDesSemis(semis, lieu) };"
             if deux in t:  # (depuis le 28/12/2026 : le lieu en deux fois ; et les cartes du décor complet, par le premier ouvrier)
@@ -57,6 +57,8 @@ def corps(chemin):
             if long in t: changes.append((long, f"(async () => {{ const d = performance.now(), q = await {long}; {attendre('d')} return q; }})()"))
             tour = "await alleger(relu ? await depaqueter(brut) : w ? [...v.pieces, ...w.pieces] : v.pieces)"  # (depuis le 29/12/2026 : chacun son tour)
             if tour in t: changes.append((tour, f"await (async () => {{ const d = performance.now(), q = {tour}; {attendre('d')} return q; }})()"))
+            paquet = "aSonTour(tour, () => suite.next())"  # (depuis le 30/12/2026 : par petits paquets)
+            if paquet in t: changes.append((paquet, f"aSonTour(tour, () => {{ const d = performance.now(), q = suite.next(); {attendre('d')} return q; }})"))
             for a, z in changes:
                 assert t.count(a) == 1, a
                 t = t.replace(a, z)
@@ -85,7 +87,7 @@ ROBOT = """(() => {
     const b = window.balade, e = b?.etat; if (!e) return;
     n++;
     const boite = document.querySelector('.dialogue'), choix = document.querySelector('.dialogue-choix');
-    if (!J.suivi && e.mode) { J.suivi = true; b.monde().complet?.then(() => { J.complet = performance.now(); }); }
+    if (!J.suivi && e.mode) { J.suivi = true; window.chantier?.tranquille?.then(() => { J.complet = performance.now(); }); }
     if (!boite.hidden || !choix.hidden) { J.dialogue ??= performance.now(); if (n % 2) { touche('keydown', 'Enter'); touche('keyup', 'Enter'); } return; }
     if (e.mode !== 'jeu') return;
     if (!tenue) { tenue = true; d = [e.x, e.z]; J.jeu = performance.now(); touche('keydown', 'ArrowUp'); return; }

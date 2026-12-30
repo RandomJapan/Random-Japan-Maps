@@ -45,7 +45,6 @@ JS_CARTES = r"""(async (SEUIL) => {
   const T = await import('https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.module.min.js');
   const { scene, rendu } = balade, M = balade.monde(), PAS = 0.25;
   // (le décor entier, dans sa version la plus fine : de loin, le jeu dessine des versions légères, à quelques décimètres près ; V4.1)
-  if (M.complet) await M.complet;
   M.niveaux?.imposer?.(0);
   // (on cache ce qui bouge : le voyageur, son compagnon, les passants, les bêtes ; et ce qui n'est pas un maillage)
   const caches = [];

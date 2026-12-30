@@ -10,7 +10,7 @@ Style concerné : « doux », en mode développeur. Les visiteurs (style « encr
 - **Est-ce plus fluide ?** En marche, oui : dix minutes à 58,8 images/s sur le S21 (V4 : 53), trois fois moins de pauses. À nuancer : le réglage automatique était resté au plus léger. Au banc, la qualité légère demande 20 à 37 % de triangles en moins et chaque image 4 à 17 % de processeur en moins. Pour le S20 FE (29,5 images/s à Tsubosaka en V4), dépasser 30 reste *une hypothèse*.
 - **Est-ce que ça s'ouvre plus vite ?** **Pas encore, si l'on veut aussi que ce soit régulier.** Un lieu livré d'un coup s'ouvre dans le même temps qu'en V4 ; livré en deux fois, il s'ouvre plus tôt, mais c'est cette façon qui faisait saccader le S21. Elle a été adoucie ; elle reste à l'essai (`?lots=2`), et le S21 choisira. Téléphone simulé, premier pas, deux passages :
 
-| Lieu | V4 | V4.1, d'un coup (par défaut) | V4.1, en deux fois (à l'essai) | puis lieu complet | retour, partout |
+| Lieu | V4 | V4.1, d'un coup (par défaut) | V4.1, en deux fois (essayée, retirée le 30/12) | puis lieu complet | retour, partout |
 |---|---|---|---|---|---|
 | Tsubosaka | 13,0 et 15,1 s | 12,8 et 13,2 s | 10,9 et 11,0 s | 15,8 s | 2,5 à 2,6 s |
 | Beppu | 10,6 et 10,8 s | 9,9 et 10,3 s | 8,5 et 8,8 s | 14,1 s | 3,5 s |
@@ -47,7 +47,7 @@ Galaxy S21, style doux, qualité automatique, Tsubosaka. V4.1 à la révision `0
 
 Le tour de quatre lieux sur le lot son et mémoire (8152) s'est déroulé sans erreur ni plantage, mais en style doux, pas dans celui des visiteurs. **Le propriétaire confirme (29/12) : le son ne s'est pas coupé**, alors même que le jeu tombait à 14, 24 et 15 images/s à Tsubosaka, Beppu et Yakushima, là où il se coupait avant. Le code du son ne dépend pas du style.
 
-## 2 ter · Deuxième passage sur le S21 (30/12/2026, version corrigée `39108f1`) — travail en pause
+## 2 ter · Deuxième passage sur le S21 (30/12/2026, version corrigée `39108f1`)
 
 Dix-neuf essais reçus, tous du S21 (le S20 FE n'a rien envoyé). Style doux, la nuit (00 h 41 à 00 h 59).
 
@@ -57,14 +57,29 @@ Dix-neuf essais reçus, tous du S21 (le S20 FE n'a rien envoyé). Style doux, la
 | les dix secondes d'après | 56,1 images/s, 0 pause | **53,9 images/s, 0 pause** (18,5 et 19 pauses le 29/12) | 27,4 images/s, 17 pauses |
 | retour | 3,3 s | **3,3 s** (12,1 s le 29/12) | 3,2 s |
 
-- **Livraison : d'un coup, c'est tranché.** Le code « en deux fois » peut partir (`completer`, `second`/`semis`/`reprise`, `chantier-depart.js`, `depart_chantier.py`, `deux_fois.py`).
+- **Livraison : d'un coup, c'est tranché.** Le code « en deux fois » est retiré (30/12).
 - **Dix minutes à Tsubosaka : 53,1 images/s, 4 pauses, aucune tranche lente, en belle qualité** (palier 1 puis 2, au lieu du plus léger le 29/12).
 - **Tour de quatre lieux, téléphone déjà chaud : Beppu accroche encore**, 23,1 images/s et 34 pauses dans les dix secondes d'après l'ouverture. Tsubosaka 32,9 ; Yakushima 49,9 ; Himeji 53. Aucune erreur. (Le cinquième, Tsubosaka refait à neuf : normal, on ne garde que trois lieux.)
 - La suite de 00 h 41 à 00 h 43 a été interrompue (page cachée, puis rouverte d'elle-même) : à ne pas compter.
 
 **Beppu, ce qui est établi.** Le défaut est ancien (34 à 40 pauses la première minute le 26/12, V4, dans les deux styles). Écartés, mesures à l'appui : les pauses du processeur (aucune sur deux cœurs lents), la nuit, la vapeur, l'eau, les petits tampons réécrits, la mémoire. Ce qui reste : à l'arrivée, Beppu dessine **1,14 million de triangles** (Tsubosaka 0,87, Yakushima 0,96) ; au-delà de 0,9 million environ, même la carte de ce PC passe de 0,3 à 0,8 ms par image. Les versions légères ramènent à 0,64 million, mais sur deux cœurs lents elles n'arrivent que 11, 18 et 26 s après le premier pas. *Le lien avec le S21 est probable, pas prouvé : seul un nouvel essai le dira.*
 
-**Ce qui était en train (rien n'est encore changé dans le code) :** livrer les versions légères par petits paquets, les plus utiles d'abord. À Beppu : forêts lointaines 1240 → 480 k triangles en 3,6 s de calcul, habitants 282 → 71 k en 0,6 s, sol 295 → 77 k en 0,4 s ; décor bâti presque rien. Ordre prévu : sol et habitants, forêts, puis la sauvegarde, puis le décor bâti ; à plusieurs ouvriers avant le premier pas si le téléphone a assez de cœurs, un seul ensuite. Fichiers : `alleger.js`, `chantier-ouvrier.js`, `index.html` (tours). Scripts de mesure gardés dans `outils/balade/essais-telephone/en-pause/` (hors de GitHub) : `dix4.py` (coût et triangles par seconde), `tours.py` (qui travaille quand), `sortes.py` (temps par famille).
+**Ce qui a été corrigé (30/12, contrôlé sur le PC, à essayer sur le S21) :**
+
+- le calcul des versions légères est trois fois plus court : une forme répétée (une couronne d'arbre) n'est simplifiée qu'une fois. Beppu 5,3 → 1,7 s de calcul, Tsubosaka 3,8 → 1,2, Yakushima 3,3 → 1,2 ;
+- elles arrivent par petits paquets, à partir du premier pas : les habitants, puis ce qu'on a devant soi, le reste ensuite ;
+- le lieu est gardé tout de suite : en repartant deux secondes après le premier pas, le retour prend 1 à 2 s (ce PC).
+
+| Milliers de triangles par image, seconde par seconde (deux cœurs lents, qualité légère) | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Beppu, avant (`39108f1`) | 1093 | 1082 | 1071 | 965 | 881 | 890 | 794 | 702 | 698 | 574 |
+| Beppu, maintenant | 1046 | 951 | 788 | 624 | 595 | 599 | 594 | 575 | 578 | 573 |
+| Tsubosaka, avant | 795 | 773 | 764 | 686 | 652 | 609 | 553 | 489 | 446 | 441 |
+| Tsubosaka, maintenant | 760 | 698 | 558 | 489 | 454 | 447 | 443 | 438 | 441 | 440 |
+
+Premier pas, même banc, médiane de trois : Beppu 9,7 s avant, 9,7 maintenant ; Tsubosaka 11,8 avant, 12,4 maintenant (11,9 au passage précédent, contre 12,1 : la même chose, à l'incertitude près). La première seconde reste donc presque aussi lourde qu'avant : si Beppu accroche encore, elle sera à regarder.
+
+Essayé et écarté le même jour : alléger **avant** le premier pas (première seconde à 865 000 triangles au lieu de 1 046 000, mais l'ouverture dure une seconde de plus) ; garder le lieu après les versions légères (retour lent pour qui repart dans les dix secondes).
 
 ## 3 · Les lots, dans l'ordre
 
@@ -87,11 +102,13 @@ Chaque ligne : révision · problème · ce qui a été fait · effet mesuré ·
 | `e20aa3c` | sous l'averse, les trois promeneurs de Beppu restaient dehors : leurs quatre seuls abris étaient dans une cour où l'on n'arrive pas | un avant-toit étroit est accepté faute de mieux ; un toit inaccessible écarte ses voisins ; un passant ne coupe plus l'angle d'un mur en partant | Beppu 0/3 → 3/3 au sec, Isaniwa 1/2 → 2/2 ; aucun coût à l'ouverture | habitants sous la pluie seulement | gardé |
 | `005f0d6` | l'étiquette de chargement restait vide environ cinq secondes sur un téléphone simulé | la page écrit « Chargement… » tout de suite, dans la langue du visiteur | – | l'écran d'attente, en mode développeur | gardé |
 | 29/12 (l'enregistrement qui contient cette ligne) | le S21 : dix secondes saccadées après l'ouverture, retour lent, qualité bloquée au plus léger | un ouvrier à la fois après l'ouverture ; le décor sauvegardé d'abord, les versions légères ensuite, à part, reprises à la visite suivante ; livraison d'un coup par défaut ; la qualité enlevée pendant les travaux revient une fois, quand ils sont finis | deux cœurs lents : retour après 3, 6 ou 10 s de visite, 1,3 à 2,6 s (avant : 8 à 11 s à Tsubosaka) ; aucune pause ; quatre téléphones encombrés simulés | identique (17/17 lieux, 42/42 vues des visiteurs) | gardé, à confirmer sur le S21 |
+| 30/12 (l'enregistrement qui contient cette ligne) | le S21 : Beppu accroche à l'arrivée (23 images/s, 34 pauses) | versions légères trois fois plus vite calculées, par petits paquets, ce qu'on a devant soi d'abord ; le lieu gardé avant le premier pas ; livraison en deux fois retirée | section 2 ter : Beppu allégé en 4 s au lieu de 10 ; ouverture inchangée | visiteurs : identique (42/42 vues) ; doux : mêmes écarts qu'avant (≤ 2,1 % des points à la qualité légère) | gardé, à confirmer sur le S21 |
 
 **Où en est chaque lot** (au sens du plan) :
 
 - Marche, triangles, processeur (`6af2ff9`, `2b9b22c`, `a1db846`) : bon résultat sur le S21 à Tsubosaka, mais au réglage le plus léger ; **à revalider** avec la qualité corrigée. Non testé ailleurs.
-- Ouverture en deux fois (`0e5acad`) : **à corriger** d'après le S21 ; adoucie, retirée du réglage par défaut.
+- Ouverture en deux fois (`0e5acad`) : écartée d'après le S21, retirée du code le 30/12.
+- Arrivée à Beppu : corrigée le 30/12, **non testée sur téléphone**.
 - Réglage automatique (`326755f`) : **à corriger** d'après le S21 ; corrigé, à confirmer.
 - Tous les autres : **non testés** sur appareil.
 
@@ -189,7 +206,6 @@ Part de la version vraiment publiée (`d0f5803`, l'assiette de Himeji comprise).
 | Fabriquer les versions légères | `alleger.js`, dans les ouvriers, après l'ouverture | meshoptimizer 1.3.0 ne se charge que là |
 | Ouvrir un lieu | `chantier.js` (la page) et `chantier-ouvrier.js` (les ouvriers) | une livraison qui n'est pas du lieu demandé est jetée ; un ouvrier en panne est remplacé |
 | Après l'ouverture | `index.html` (`tours`) donne les tours, `chantier-ouvrier.js` (`aSonTour`) travaille | un seul ouvrier à la fois ; sauvegarder avant d'alléger |
-| Ce qui peut attendre (à l'essai, `?lots=2`) | `chantier-depart.js`, fabriqué par `depart_chantier.py` | à retirer si le S21 préfère la livraison d'un coup ; sinon, à refaire quand un lieu change ; les barrières sont toujours là dès la première image |
 | Garder un lieu sur l'appareil | `chantier-ouvrier.js` (IndexedDB) | par lieu et par empreinte du code ; trois lieux au plus, les derniers visités ; jamais si la place manque |
 | Reprendre après une image perdue | `reprise.js` | une fois : on reprend sur place ; deux fois en deux minutes : on propose la carte |
 | La caméra et le terrain | `balade.js`, `surLeRelief` | seulement quand rien d'autre (toit, grotte, dune, barque) ne commande la caméra |
@@ -256,7 +272,7 @@ Adresse sur le même Wi-Fi que le PC : `http://192.168.1.98:8151/`. Batterie au-
 
 | Priorité | Appareil | Essai | Ce que ça décide |
 |---|---|---|---|
-| 1 | S21 | Tsubosaka, « ouverture » (la V4, puis la V4.1 d'un coup, puis en deux fois) ; puis « dix minutes de marche » | les saccades ont-elles disparu ? une ou deux livraisons ? la qualité remonte-t-elle ? |
+| 1 | S21 | **Beppu, V4.1, « ouverture »** ; puis « le tour de quatre lieux » | Beppu accroche-t-il encore à l'arrivée ? (Tsubosaka : réglé le 30/12) |
 | 1 bis | S20 FE | Tsubosaka, V4.1, « dix minutes de marche », qualité automatique ; puis Beppu | est-ce que 30 images/s tiennent ? |
 | 2 | S20 FE | Tsubosaka, V4.1, « chercher ce qui freine » | faut-il alléger encore, et quoi (triangles, lissage des bords) ? |
 | 3 | S21 ou S20 FE | V4.1, « le tour de quatre lieux », en écoutant | le son et la mémoire tiennent-ils dans la version qui partira en ligne ? (le tour du 29/12 était sur le lot séparé) |
@@ -275,3 +291,5 @@ Adresse sur le même Wi-Fi que le PC : `http://192.168.1.98:8151/`. Batterie au-
 - Prochaine étape : les essais 1 à 3 de la section 9, tous sur `http://192.168.1.98:8151/`, puis son choix sur ce que « tout » contient, puis son accord.
 - 30/12/2026 · Où on en est : deuxième passage sur le S21 lu (section 2 ter). L'ouverture et la marche sont réglées à Tsubosaka ; Beppu accroche encore à l'arrivée, cause probable trouvée. **En pause à la demande du propriétaire.** Rien n'est en ligne.
 - Prochaine étape : versions légères par petits paquets, contrôles, essai de Beppu sur le S21 ; puis le S20 FE ; puis préparer la mise en ligne de tout (quatre réglages, `origin/main`), et demander l'accord final.
+- 30/12/2026 · Où on en est : travail repris. L'arrivée à Beppu est allégée en 4 secondes au lieu de 10, sans allonger l'ouverture ; la livraison en deux fois est retirée ; contrôles passés sur le PC. Rien n'est en ligne.
+- Prochaine étape : un essai court sur le S21 (Beppu), puis le S20 FE ; pendant ce temps, préparer la mise en ligne de tout, en local ; puis demander l'accord final.

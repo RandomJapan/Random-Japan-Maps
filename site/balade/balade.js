@@ -485,8 +485,7 @@ async function construire() {
   for (const g of [sol.grand, sol.fin]) { const q = new THREE.Mesh(g, mats.sol); q.receiveShadow = true; terre.add(q); terres.push(q); }
   if (style.doux) { terre.matrixAutoUpdate = false; groupe.add(terre); }
   dimensionner();
-  // Le décor arrive des ouvriers, et chaque coquille se remplit. Tout ce qui se voit de l'arrivée est là avant la première image, rien ne surgit devant le voyageur ; dans le style
-  // doux, le reste suit (completer)
+  // Le décor arrive des ouvriers, et chaque coquille se remplit : tout est là avant la première image, rien ne surgit devant le voyageur
   let recu = [];
   if (CHANTIER) {
     // (le temps de voir s'ils ont fini : au retour, le décor gardé est déjà là)
@@ -500,7 +499,7 @@ async function construire() {
   // (le style doux : le sol et les grands morceaux du décor en carreaux, pour ne dessiner que ceux qui se voient ; carreaux.js. entiers : le décor d'avant ce découpage, pour qui le lit)
   const entiers = [];
   for (const q of terres) for (const c of enCarreaux(THREE, q)) niveaux.fixe(c);
-  const poserMorceau = (o, m) => {
+  for (const [o, m] of poses) {
     // (l'enduit du dedans d'une boutique : aucune ombre du dehors n'y tombe ; udo.js, doublure)
     if (o.recoit === false) m.traverse((q) => { q.receiveShadow = false; });
     m.position.set(o.x, o.y, o.z);
@@ -526,9 +525,7 @@ async function construire() {
     if (o.dedans || o.avant) { m.updateWorldMatrix(true, true); decorsDedans.push([m, o.dedans, new THREE.Box3().setFromObject(m)]); }
     // (son trait d'encre, et la boîte du morceau : loin de la caméra, on ne dessine plus le trait, voir dessiner)
     if (traitDecor) traitsDecor.push([traitDecor, boite]);
-  };
-  const enRetard = poses.filter(([, m]) => m.children[0].geometry.userData.vide);
-  for (const [o, m] of poses) if (!m.children[0].geometry.userData.vide) poserMorceau(o, m);
+  }
   /** Une carte du chantier (des octets), en texture. */
   const enTexture = (c, format, lisse) => {
     const texture = new THREE.DataTexture(c.d, c.nx, c.nz, format);
@@ -544,7 +541,7 @@ async function construire() {
   mats.carte.tailleSol.value.set(carte.nx, carte.nz);
   /** Les cartes du décor (chantier.js) : sous les arbres à feuilles caduques, où tombent les feuilles et les pétales (styles.js, solSaison) ; l'ombre au pied des choses (lireOmbreSol) ; l'écume autour de ce qui sort de l'eau. */
   const mettreCartes = (cartes) => {
-    const canopee = enTexture(cartes.canopee, THREE.RGBAFormat, true), ombreSol = enTexture(cartes.ombre, THREE.RedFormat, true), avant = [mats.canopee.canopee.value, mats.ombreSol.ombreSol.value];
+    const canopee = enTexture(cartes.canopee, THREE.RGBAFormat, true), ombreSol = enTexture(cartes.ombre, THREE.RedFormat, true);
     mats.canopee.canopee.value = canopee.texture;
     mats.canopee.zoneCanopee.value.set(canopee.x0, canopee.z0, canopee.pas, 1);
     mats.canopee.tailleCanopee.value.set(canopee.nx, canopee.nz);
@@ -552,12 +549,11 @@ async function construire() {
     mats.ombreSol.zoneOmbre.value.set(ombreSol.x0, ombreSol.z0, ombreSol.pas, 1);
     mats.ombreSol.tailleOmbre.value.set(ombreSol.nx, ombreSol.nz);
     M.feuillage = feuillageAutour(cartes.feuillage);
-    if (eau && cartes.contact) { avant.push(eau.material.uniforms.contact.value); poserContact(eau, { ...cartes.contact, texture: enTexture(cartes.contact, THREE.RedFormat, true).texture }); }
-    return avant;
+    if (eau && cartes.contact) poserContact(eau, { ...cartes.contact, texture: enTexture(cartes.contact, THREE.RedFormat, true).texture });
   };
   const semis = style.doux ? recu.map((q) => q.semis) : []; // (chaque ouvrier a fait sa part)
   const cartes = CHANTIER?.cartes || (semis.length && semis.every(Boolean) ? cartesDesSemis(semis, lieu) : cartesDuDecor(entiers, lieu, style.doux));
-  if (!enRetard.length) CHANTIER?.garder(cartes);
+  CHANTIER?.garder(cartes);
   mettreCartes(cartes);
   const touffes = creerTouffes(sol.touffes, mats, style);
   groupe.add(touffes.groupe);
@@ -590,44 +586,22 @@ async function construire() {
   if (style.doux && eau) enCarreaux(THREE, eau);
   if (miroir) vetir();
   // ce qui est à l'abri sous un toit : ni neige, ni feuilles mortes, ni flocons (styles.js, abrite)
-  for (const _ of carteAbri(decor, lieu, mats.abri)) { /* d'un seul coup */ }
-  if (VIE) M.vie = VIE.installerVie(M, { THREE, rendu, scene, camera, cam, etat, renard, params, memoire, panDe, nuit: NUIT, ctxPerso, lieu: LIEU, partiel: !!enRetard.length, changerSaison: (q) => changerSaison(q, { tout: true, noter: false }) });
+  carteAbri(decor, lieu, mats.abri);
+  if (VIE) M.vie = VIE.installerVie(M, { THREE, rendu, scene, camera, cam, etat, renard, params, memoire, panDe, nuit: NUIT, ctxPerso, lieu: LIEU, changerSaison: (q) => changerSaison(q, { tout: true, noter: false }) });
   // la brume posée au fond de la vallée (Gokayama), de la couleur de la brume (elle suit la nuit)
   if (lieu.brumeVallee) M.finale.vallee(lieu.brumeVallee, scene.fog.color);
-  // Les versions légères de tout cela, au loin (niveaux.js) : gardées de la dernière visite, ou calculées par les ouvriers pendant qu'on commence à marcher
+  // Les versions légères de tout cela, au loin (niveaux.js) : gardées de la dernière visite, elles sont posées tout de suite ; calculées par les ouvriers, elles arrivent
+  // par petits paquets une fois le lieu ouvert, et se posent un peu entre deux images
   if (style.doux && CHANTIER) {
     for (const p of passants) p.perso.objet.traverse((q) => { if (q.isSkinnedMesh) niveaux.vivant(q); });
     for (const d of daims) d.b.objet.traverse((q) => { if (q.isSkinnedMesh) niveaux.vivant(q); });
-    // (celles d'un ouvrier après celles d'un autre, un peu entre deux images)
-    const attendre = parMorceaux();
     let file = Promise.resolve();
-    const relier = (l) => (file = file.then(() => niveaux.relier(l, R.trouver, attendre)).catch((e) => console.warn('versions légères', e))); // (une livraison abîmée : on dessine la forme fine, et les autres suivent)
-    const brancher = () => {
-      for (const l of [...recu.map((q) => q.legeres), ...CHANTIER.enAvance.splice(0)]) if (l) relier(l);
-      CHANTIER.legeres = relier;
-    };
-    if (enRetard.length) M.complet = completer(brancher); else brancher();
-  }
-  /**
-   * La suite du lieu (V4.1, 2026-12-28) : on marche déjà ; ce qu'on ne voyait pas de l'arrivée se pose, un peu entre deux images, puis tout ce qui se lit sur le décor entier est
-   * refait : l'ombre au pied des choses, les toits, les abris de la pluie, la mini-carte. Un ouvrier en panne ici : un autre reprend sa part, on ne dérange pas le voyageur.
-   */
-  async function completer(brancher) {
-    const attendre = parMorceaux();
-    const suite = (await Promise.all(recu.map((q, part) => q.suite?.catch((e) => { console.warn(e); return CHANTIER.remplacer(part); })))).filter(Boolean);
-    const tous = [...semis, ...suite.map((q) => q.semis)], partages = tous.every(Boolean);
-    const neuves = partages ? CHANTIER.finirCartes(tous) : null;
-    R.livrer(suite);
-    for (const [o, m] of enRetard) { await attendre(octetsDe(m.children[0].geometry)); poserMorceau(o, m); }
-    for (const texture of mettreCartes((await neuves) || (partages ? cartesDesSemis(tous, lieu) : cartesDuDecor(entiers, lieu, true)))) texture?.dispose();
-    for (const _ of carteAbri(decor, lieu, mats.abri, niveaux, 10)) await attendre(Infinity);
-    await M.vie?.completer(attendre);
-    brancher();
-    if (!PHOTO) await miniCarte.installerEnJouant(M, nomDe(lieu), etat, attendre);
+    const relier = (l, attendre) => (file = file.then(() => niveaux.relier(l, R.trouver, attendre)).catch((e) => console.warn('versions légères', e))); // (une livraison abîmée : on dessine la forme fine, et les autres suivent)
+    for (const l of recu.flatMap((q) => q.legeres || [])) relier(l);
+    const morceaux = parMorceaux();
+    CHANTIER.legeres = (l) => relier(l, morceaux);
   }
 }
-/** Ce qu'une géométrie pèse pour la carte graphique, en octets. */
-const octetsDe = (g) => [...new Set([...Object.values(g.attributes).map((a) => (a.data || a).array), g.index?.array])].reduce((s, q) => s + (q?.byteLength || 0), 0);
 
 /**
  * La répétition (2026-12-24) : pendant que les ouvriers finissent, la carte graphique prépare toutes les matières du lieu, sur les coquilles encore vides (brin : une touffe
@@ -1020,13 +994,11 @@ function poserContact(eau, { texture, x0, z0, pas, nx, nz }) {
  * l'étage au-dessus, cinq mètres plus haut, perdaient leur neige.)
  */
 const CALQUE_ABRI = 7;
-// (un générateur : d'un seul coup, ou, le jeu commencé, lot morceaux du décor à la fois, entre deux images ; elle ne remplace l'ancienne qu'une fois finie)
-function* carteAbri(decor, lieu, u, niveaux = null, lot = Infinity) {
+function carteAbri(decor, lieu, u) {
   if (!rendu.extensions.has('EXT_color_buffer_float') && !rendu.extensions.has('EXT_color_buffer_half_float')) return;
   const f = lieu.etendue.fin, b = new THREE.Box3();
   // de la plus basse à la plus haute des choses à comparer : le décor, et le sol de l'étendue fine (la gorge)
   let bas = -20, haut = 10;
-  const vus = [];
   for (const m of decor) {
     m.updateWorldMatrix(true, false);
     if (!m.geometry.boundingBox) m.geometry.computeBoundingBox();
@@ -1034,7 +1006,7 @@ function* carteAbri(decor, lieu, u, niveaux = null, lot = Infinity) {
     if (b.max.x < f.x0 || b.min.x > f.x1 || b.max.z < f.z0 || b.min.z > f.z1) continue;
     bas = Math.min(bas, b.min.y);
     haut = Math.max(haut, b.max.y);
-    vus.push(m);
+    m.layers.enable(CALQUE_ABRI);
   }
   bas = Math.max(-80, bas) - 1;
   haut = Math.min(150, haut) + 1;
@@ -1065,51 +1037,36 @@ function* carteAbri(decor, lieu, u, niveaux = null, lot = Infinity) {
   const cam = new THREE.Camera(), zInverse = rendu.capabilities.reversedDepthBuffer;
   cam._reversedDepth = zInverse;
   cam.layers.set(CALQUE_ABRI);
-  const fond = new THREE.Color(), alpha = rendu.getClearAlpha(), ancienne = u.abri.value;
+  const fond = new THREE.Color(), alpha = rendu.getClearAlpha();
   rendu.getClearColor(fond);
   // (rien sur une droite : une hauteur bien plus basse que tout)
-  const ouvrir = () => { rendu.setClearColor(new THREE.Color(-1000, 0, 0), 1); }, fermer = () => { rendu.setRenderTarget(null); rendu.setClearColor(fond, alpha); };
-  const cadres = DIRECTIONS_NEIGE.map(([dx, dz]) => {
+  rendu.setClearColor(new THREE.Color(-1000, 0, 0), 1);
+  scene.overrideMaterial = mat;
+  u.abriFin.value.set(f.x0, f.z0, f.x1, f.z1);
+  DIRECTIONS_NEIGE.forEach(([dx, dz], k) => {
     const tx = dx * PENTE_NEIGE, tz = dz * PENTE_NEIGE;
     // le rectangle au sol (x − y·tx, z − y·tz) de tout ce qu'on comparera, de bas à haut
     const x0 = f.x0 - Math.max(tx * bas, tx * haut), x1 = f.x1 - Math.min(tx * bas, tx * haut);
     const z0 = f.z0 - Math.max(tz * bas, tz * haut), z1 = f.z1 - Math.min(tz * bas, tz * haut);
-    return [tx, tz, (x0 + x1) / 2, (z0 + z1) / 2, (x1 - x0) / 2, (z1 - z0) / 2];
+    const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, hx = (x1 - x0) / 2, hz = (z1 - z0) / 2;
+    u.abriRect.value[k].set(cx, cz, hx, hz);
+    // une projection parallèle penchée : x, z le long de la pente → l'image ; le plus haut, le plus près
+    cam.projectionMatrix.set(
+      1 / hx, -tx / hx, 0, -cx / hx,
+      0, -tz / hz, 1 / hz, -cz / hz,
+      // (le plus haut, le plus près : à -1 ; avec la profondeur inversée, à 1, et le plus bas à 0)
+      ...(zInverse ? [0, 1 / (haut - bas), 0, -bas / (haut - bas)] : [0, -2 / (haut - bas), 0, 1 + (2 * bas) / (haut - bas)]),
+      0, 0, 0, 1,
+    );
+    cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
+    const vx = (k % 2) * Q, vy = Math.floor(k / 2) * Q;
+    cible.viewport.set(vx, vy, Q, Q);
+    cible.scissor.set(vx, vy, Q, Q);
+    cible.scissorTest = true;
+    rendu.setRenderTarget(cible);
+    rendu.render(scene, cam);
   });
-  // (par morceaux : une petite scène à part ; parcourir tout le lieu à chaque fois prenait plus de temps que le dessin)
-  const aPart = lot === Infinity ? null : new THREE.Scene();
-  if (aPart) aPart.matrixWorldAutoUpdate = false;
-  for (let de = 0; de < Math.max(1, vus.length); de += lot) {
-    if (aPart) {
-      aPart.clear();
-      for (const m of vus.slice(de, de + lot)) { const q = new THREE.Mesh(m.geometry, mat); q.matrixAutoUpdate = q.frustumCulled = false; q.matrixWorld.copy(m.matrixWorld); q.layers.set(CALQUE_ABRI); aPart.add(q); }
-    } else { for (const m of vus) m.layers.enable(CALQUE_ABRI); scene.overrideMaterial = mat; }
-    // (en jouant, une partie du décor est à son niveau de loin : les toits, eux, se lisent de près)
-    const remettre = aPart && niveaux.imposer(0);
-    ouvrir();
-    rendu.autoClear = de === 0;
-    cadres.forEach(([tx, tz, cx, cz, hx, hz], k) => {
-      // une projection parallèle penchée : x, z le long de la pente → l'image ; le plus haut, le plus près
-      cam.projectionMatrix.set(
-        1 / hx, -tx / hx, 0, -cx / hx,
-        0, -tz / hz, 1 / hz, -cz / hz,
-        // (le plus haut, le plus près : à -1 ; avec la profondeur inversée, à 1, et le plus bas à 0)
-        ...(zInverse ? [0, 1 / (haut - bas), 0, -bas / (haut - bas)] : [0, -2 / (haut - bas), 0, 1 + (2 * bas) / (haut - bas)]),
-        0, 0, 0, 1,
-      );
-      cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
-      const vx = (k % 2) * Q, vy = Math.floor(k / 2) * Q;
-      cible.viewport.set(vx, vy, Q, Q);
-      cible.scissor.set(vx, vy, Q, Q);
-      cible.scissorTest = true;
-      rendu.setRenderTarget(cible);
-      rendu.render(aPart || scene, cam);
-    });
-    rendu.autoClear = true;
-    remettre?.();
-    if (!aPart) { scene.overrideMaterial = null; for (const m of vus) m.layers.disable(CALQUE_ABRI); }
-    if (lot !== Infinity) { fermer(); yield; }
-  }
+  scene.overrideMaterial = null;
   // un point de plus de chaque côté, le plus haut des neuf (dans son quart) : une fente de quelques millimètres entre
   // deux morceaux d'un toit (les travées de la galerie d'Itsukushima) laissait passer des traînées de neige
   const fente = new THREE.WebGLRenderTarget(2 * Q, 2 * Q, { type: THREE.HalfFloatType, format: THREE.RedFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false, depthBuffer: false });
@@ -1133,18 +1090,16 @@ function* carteAbri(decor, lieu, u, niveaux = null, lot = Infinity) {
       }`,
   }));
   const camQuad = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
-  if (lot !== Infinity) ouvrir();
   rendu.setRenderTarget(fente);
   rendu.render(quad, camQuad);
-  fermer();
+  rendu.setRenderTarget(null);
+  rendu.setClearColor(fond, alpha);
   mat.dispose();
   quad.geometry.dispose();
   quad.material.dispose();
   cible.dispose();
-  u.abriFin.value.set(f.x0, f.z0, f.x1, f.z1);
-  cadres.forEach(([, , ...rect], k) => u.abriRect.value[k].set(...rect));
+  for (const m of decor) m.layers.disable(CALQUE_ABRI);
   u.abri.value = fente.texture;
-  ancienne?.renderTarget?.dispose();
 }
 
 /**
@@ -4693,9 +4648,9 @@ majInterface();
 ecranEtroit.addEventListener('change', majInterface); // (le téléphone qu'on tourne)
 if (PHOTO === 'perso' || (!sorte && !PHOTO && !DEMO)) cadrerLesDeux(); else placer();
 // (la mini-carte : son fond se dessine maintenant, pendant que le chargement est encore à l'écran)
-const poserMiniCarte = () => { if (!PHOTO && M.style.doux) { miniCarte.installer(M, nomDe(M.lieu)); miniCarte.maj(etat.x, etat.z, etat.cap); } };
-if (M.complet) M.complet.catch(sansOuvriers); else poserMiniCarte();
+if (!PHOTO && M.style.doux) { miniCarte.installer(M, nomDe(M.lieu)); miniCarte.maj(etat.x, etat.z, etat.cap); }
 await M.matieres;
+CHANTIER?.commencer();
 $('.chargement').hidden = true;
 window.balade = { miniCarte, scene, rendu, camera, monde: () => M, etat, cam, renard, jeu, rappel, ouvrirBoutique, commencerDanse, lancerFeux, ouvrirPhoto, changerSaison, photo, get paliers() { return paliers; }, get vie() { return modeDev() ? M.vie : null; } }; // (pour les essais)
 
@@ -4792,7 +4747,7 @@ if (DEMO) {
     dessiner(PHOTO ? 0 : dt, temps);
     if (++images === 4) window.__pret = true;
     if (images === 4 && CHANTIER) {
-      (M.complet || Promise.resolve()).then(CHANTIER.fini, () => {});
+      CHANTIER.fini();
       paliers?.occuper(true); CHANTIER.tranquille.then(() => paliers?.occuper(false));
     }
   });

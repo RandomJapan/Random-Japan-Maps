@@ -84,7 +84,7 @@ MESURE = r"""(() => {
     finir();
   };
   const decrire = async () => { try { const g = balade.rendu.getContext(), x = g.getExtension('WEBGL_debug_renderer_info'); J.puce = x ? g.getParameter(x.UNMASKED_RENDERER_WEBGL) : ''; } catch {} try { const b = await navigator.getBattery(); J.batterie = [Math.round(b.level * 100), b.charging]; } catch {}
-    J.octets = Math.round(performance.getEntriesByType('resource').reduce((s, e) => s + (e.transferSize || 0), 0) / 1024); balade.monde().complet?.then(() => { J.complet = Math.round(performance.now()); }); };
+    J.octets = Math.round(performance.getEntriesByType('resource').reduce((s, e) => s + (e.transferSize || 0), 0) / 1024); window.chantier?.tranquille?.then(() => { J.complet = Math.round(performance.now()); }); };
   const memoire = () => { const m = performance.memory; J.memoire = m ? Math.round(m.usedJSHeapSize / 1048576) : null; };
   let avant = 0, debut = 0, T = [], tout = [], derniers = [], T0 = 0, vu = 0;
   const finir = () => {
@@ -157,13 +157,13 @@ ACCUEIL = r"""<!DOCTYPE html><html lang="fr"><meta charset="utf-8"><meta name="v
 <button data-e="ouverture">1 · Ouverture (3 à 4 minutes, tout s’enchaîne)</button><button data-e="marche">2 · Dix minutes de marche automatique</button><button data-e="freins">3 · Chercher ce qui freine (deux minutes et demie)</button><button data-e="tour">4 · Le tour de quatre lieux (deux minutes, tout s’enchaîne)</button><button class="b" data-e="libre">5 · Marche libre, mesures à l’écran</button><button class="b" data-e="jouer">Jouer, sans mesure</button>
 <h1 style="margin-top:26px">Résultats déjà revenus</h1><div class="t">TABLEAU</div>
 <script>
-// (le style proposé : le nouveau pour cette version ; pour le lot son et mémoire, qui n'a pas chantier-depart.js, toujours celui des visiteurs)
-// (FACONS : les versions de l'essai d'ouverture ; celle d'ici, aussi avec le décor en deux fois, dans le style doux)
-const $ = (i) => document.getElementById(i), VERSIONS = AVEC; for (const i of ['lieu', 'style', 'qualite', 'temps']) { const v = i === 'style' ? (DEUX ? localStorage.getItem('essai-style') || 'doux' : 'encre') : localStorage.getItem('essai-' + i); if (v) $(i).value = v; $(i).onchange = () => localStorage.setItem('essai-' + i, $(i).value); }
+// (le style proposé : le nouveau pour cette version ; pour le lot son et mémoire, qui n'a pas alleger.js, toujours celui des visiteurs)
+// (FACONS : les versions de l'essai d'ouverture)
+const $ = (i) => document.getElementById(i), VERSIONS = AVEC; for (const i of ['lieu', 'style', 'qualite', 'temps']) { const v = i === 'style' ? (DOUX ? localStorage.getItem('essai-style') || 'doux' : 'encre') : localStorage.getItem('essai-' + i); if (v) $(i).value = v; $(i).onchange = () => localStorage.setItem('essai-' + i, $(i).value); }
 localStorage.removeItem('essaiSuite');
 const adresse = (v, n, plus, lieu = $('lieu').value) => `/${v}-${n}/balade/?lieu=${lieu}&perso=fille&langue=fr&compagnon=kon&style=${$('style').value}` + ($('style').value === 'doux' && $('qualite').value !== 'auto' ? '&qualite=' + $('qualite').value : '') + ($('style').value === 'doux' ? $('temps').value : '') + plus;
 for (const b of document.querySelectorAll('button')) b.onclick = async () => {
-  const FACONS = VERSIONS.flatMap((v) => (v === 'ici' && DEUX && $('style').value === 'doux' ? [[v, ''], [v, '&lots=2']] : [[v, '']]));
+  const FACONS = VERSIONS.map((v) => [v, '']);
   const n = Date.now().toString(36), e = b.dataset.e;
   try { localStorage.setItem('modeDev', $('style').value === 'doux' ? 'oui' : 'non'); } catch {}
   if (e === 'ouverture' || e === 'tour') await new Promise((r) => { try { const q = indexedDB.deleteDatabase('balade-chantier'); q.onsuccess = q.onerror = q.onblocked = r; setTimeout(r, 1500); } catch { r(); } });
@@ -185,7 +185,7 @@ class S(BaseHTTPRequestHandler):
         if not c:
             lieux = re.findall(r'^  (\w+): \{', (SITES['ici'] / 'balade/lieux-infos.js').read_text(encoding='utf-8'), re.M); premiers = ['beppu', 'tsubosaka', 'gokayama', 'itsukushima']; lieux = premiers + [l for l in lieux if l not in premiers]
             t = '<table><tr>' + ''.join(f'<th>{x}</th>' for x in TITRES) + '</tr>' + ''.join('<tr>' + ''.join('<td>' + x.replace('&', '&amp;').replace('<', '&lt;') + '</td>' for x in ligne(q)) + '</tr>' for q in lire()[::-1]) + '</table>'
-            return self.rendre(200, ACCUEIL.replace('LIEUX', ''.join(f'<option>{l}</option>' for l in lieux)).replace('TABLEAU', t).replace('DEUX', json.dumps((SITES['ici'] / 'balade/chantier-depart.js').is_file())).replace('AVEC', json.dumps([v for v in ('avant', 'ici') if v in SITES])).encode('utf-8'), Cache_Control='no-store')
+            return self.rendre(200, ACCUEIL.replace('LIEUX', ''.join(f'<option>{l}</option>' for l in lieux)).replace('TABLEAU', t).replace('DOUX', json.dumps((SITES['ici'] / 'balade/alleger.js').is_file())).replace('AVEC', json.dumps([v for v in ('avant', 'ici') if v in SITES])).encode('utf-8'), Cache_Control='no-store')
         v, _, reste = c.partition('/'); v = v.split('-')[0]; reste = reste + 'index.html' if reste == '' or reste.endswith('/') else reste; q = corps(v, reste) if v in SITES else None
         if not q: return self.rendre(404)
         b, gz, tag = q; garder = dict(ETag=tag, Cache_Control='no-cache' if '-' not in c.partition('/')[0] or c.partition('/')[0].endswith('-essai') else 'max-age=600', Last_Modified='Tue, 01 Dec 2026 08:00:00 GMT')

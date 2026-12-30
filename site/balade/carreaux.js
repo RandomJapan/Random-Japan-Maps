@@ -11,11 +11,13 @@
 const PAR_CARREAU = 7000;
 /** Le vent plie les feuillages : la boule d'un carreau est un peu plus large que lui (m). */
 const MARGE = 0.6;
+/** Une pièce plus petite que cela (m : une cime, un rocher, une maison) n'est pas coupée en deux carreaux : ses copies restent pareilles, et ne se simplifient qu'une fois (alleger.js, Formes). */
+const ENTIERE = 14;
 const NIVEAUX = ['pres', 'moyen', 'loin'];
 
 /**
  * Range les triangles d'une géométrie carreau par carreau, et note les carreaux (userData.carreaux) ; ne fait rien si elle est déjà assez petite. On coupe en deux, par le
- * milieu des triangles, le long du plus grand côté, jusqu'à la bonne taille. L'ordre des triangles est gardé dans chaque carreau : ses tranches de niveau (userData.paliers :
+ * milieu des triangles (ou des pièces, ENTIERE), le long du plus grand côté, jusqu'à la bonne taille. L'ordre des triangles est gardé dans chaque carreau : ses tranches de niveau (userData.paliers :
  * 1, 3, toujours, 2, 4 ; modeles3d.js) restent d'un seul tenant, et chaque carreau a les siennes. Celles de l'ensemble n'ont plus de sens : voir tranches.
  */
 export function ranger(geo, max = PAR_CARREAU) {
@@ -23,6 +25,7 @@ export function ranger(geo, max = PAR_CARREAU) {
   if (!nb || geo.attributes.position.isInterleavedBufferAttribute || (paliers ? paliers.loin[1] / 3 : nb) <= max * 1.5) return;
   const cx = new Float32Array(nb), cz = new Float32Array(nb), l0 = paliers ? paliers.loin[0] / 3 : 0, l1 = paliers ? l0 + paliers.loin[1] / 3 : nb;
   for (let t = 0, k = 0; t < nb; t++, k += 3) { const a = I[k] * 3, b = I[k + 1] * 3, c = I[k + 2] * 3; cx[t] = (P[a] + P[b] + P[c]) / 3; cz[t] = (P[a + 2] + P[b + 2] + P[c + 2]) / 3; }
+  rassembler(I, P.length / 3, cx, cz);
   const ordre = new Uint32Array(nb), reste = new Uint32Array(nb), feuilles = [];
   for (let t = 0; t < nb; t++) ordre[t] = t;
   const diviser = (d, f) => {
@@ -55,6 +58,25 @@ export function ranger(geo, max = PAR_CARREAU) {
     return c;
   });
   delete geo.userData.paliers;
+}
+
+/** Donne à tous les triangles d'une même pièce (ils se tiennent par leurs sommets) le milieu de cette pièce, si elle est assez petite. */
+function rassembler(I, sommets, cx, cz) {
+  const nb = cx.length, chef = new Int32Array(sommets).fill(-1), S = new Float64Array(sommets * 7);
+  const racine = (v) => { while (chef[v] >= 0) { if (chef[chef[v]] >= 0) chef[v] = chef[chef[v]]; v = chef[v]; } return v; };
+  const unir = (a, b) => { a = racine(a); b = racine(b); if (a === b) return; if (chef[a] > chef[b]) [a, b] = [b, a]; chef[a] += chef[b]; chef[b] = a; };
+  for (let k = 0; k < I.length; k += 3) { unir(I[k], I[k + 1]); unir(I[k], I[k + 2]); }
+  // (par pièce : combien de triangles, la somme de leurs milieux, et leur étendue)
+  for (let t = 0; t < nb; t++) {
+    const s = racine(I[t * 3]) * 7, x = cx[t], z = cz[t];
+    if (!S[s]) { S[s + 3] = S[s + 4] = x; S[s + 5] = S[s + 6] = z; }
+    S[s]++; S[s + 1] += x; S[s + 2] += z;
+    if (x < S[s + 3]) S[s + 3] = x; if (x > S[s + 4]) S[s + 4] = x; if (z < S[s + 5]) S[s + 5] = z; if (z > S[s + 6]) S[s + 6] = z;
+  }
+  for (let t = 0; t < nb; t++) {
+    const s = racine(I[t * 3]) * 7;
+    if (Math.max(S[s + 4] - S[s + 3], S[s + 6] - S[s + 5]) < ENTIERE) { cx[t] = S[s + 1] / S[s]; cz[t] = S[s + 2] / S[s]; }
+  }
 }
 
 /** Les tranches d'indices [de, combien] d'une géométrie entière à un niveau de détail (pres, moyen, loin), rangée en carreaux ou non ; nb : combien elle a d'indices (ou de sommets). */

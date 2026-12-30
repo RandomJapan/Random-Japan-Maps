@@ -3,7 +3,7 @@
 //  freine, et les plus nombreux sont ceux qu'on distingue le moins, les forêts et les maisons au-delà de 40 m. Ici, chaque morceau reçoit des versions de plus en plus
 //  simples, chacune avec son écart (en mètres) à la vraie forme ; le jeu dessine la plus simple dont l'écart reste plus petit qu'un pixel ou deux (niveaux.js).
 //  Une version n'est qu'une autre liste de triangles sur les mêmes sommets : presque pas de mémoire en plus. Les formes d'origine ne changent pas.
-//  Fait par les ouvriers du chantier (chantier-ouvrier.js) APRÈS avoir livré le lieu : l'ouverture n'attend pas. Style doux seulement.
+//  Fait par les ouvriers du chantier (chantier-ouvrier.js) APRÈS avoir livré le lieu : l'ouverture n'attend pas. Style doux seulement. Une forme répétée ne se simplifie qu'une fois (Formes).
 //  Le simplificateur : meshoptimizer 1.3.0 (meshopt_simplifier.js, tel quel ; Arseny Kapoulkine, licence MIT), qui ne se charge que dans l'ouvrier.
 // ================================================================
 import { MeshoptSimplifier as S } from './meshopt_simplifier.js';
@@ -110,8 +110,63 @@ export function serrer(I, nb, memoire = 14) {
   return sortie;
 }
 
+/**
+ * Les formes déjà simplifiées (2026-12-30). Une forêt répète les mêmes cimes, les habitants les mêmes mains : à Tsubosaka, 657 000 triangles d'arbres n'en font que 81 000 de différents.
+ * Une forme se simplifie une fois, ses copies reprennent sa liste. Deux pièces ont la même forme quand leurs triangles relient leurs sommets dans le même ordre, et que, sur
+ * TEMOINS sommets au plus, les distances au premier (tournée, retournée, peu importe) et les couleurs tiennent à TOLERANCE près. COPIEE : au moins combien de triangles ;
+ * plus petite, elle va plus vite avec les autres, en paquet.
+ */
+const TEMOINS = 48, TOLERANCE = 0.06, COPIEE = 24;
+class Formes {
+  constructor() { this.connues = new Map(); this.rang = new Uint32Array(4096); }
+  /** La forme de la pièce de triangles T (numéros de sommets), telle qu'on l'a déjà vue, ou une nouvelle. Renvoie { forme, V } ; V : ses sommets, dans l'ordre. */
+  trouver(T, pos, att, large, tenus, permis, teinte) {
+    if (this.rang.length < pos.length / 3) this.rang = new Uint32Array(pos.length / 3);
+    const { rang } = this, L = new Uint32Array(T.length), tous = new Uint32Array(T.length);
+    let nu = 0;
+    for (let i = 0; i < T.length; i++) if (!rang[T[i]]) { rang[T[i]] = 1; tous[nu++] = T[i]; }
+    const V = tous.slice(0, nu).sort();
+    for (let i = 0; i < nu; i++) rang[V[i]] = i;
+    let h = nu;
+    for (let i = 0; i < T.length; i++) { L[i] = rang[T[i]]; h = Math.imul(h ^ L[i], 0x9e3779b1); h ^= h >>> 15; }
+    for (let i = 0; i < nu; i++) rang[V[i]] = 0;
+    if (tenus) for (let i = 0; i < nu; i++) if (tenus[V[i]]) { h = Math.imul(h ^ (i * 4 + tenus[V[i]]), 0x85ebca6b); h ^= h >>> 13; }
+    const saut = Math.max(1, Math.floor(nu / TEMOINS)), a = V[0] * 3, c = V[0] * large + 3, signe = [permis];
+    for (let i = saut; i < nu; i += saut) {
+      const b = V[i] * 3, d = V[i] * large + 3;
+      signe.push(Math.hypot(pos[b] - pos[a], pos[b + 1] - pos[a + 1], pos[b + 2] - pos[a + 2]));
+      if (teinte) signe.push(att[d] - att[c], att[d + 1] - att[c + 1], att[d + 2] - att[c + 2], att[d + 3] - att[c + 3]);
+    }
+    const pas = teinte ? 5 : 1;
+    let grand = 0;
+    for (let i = 1; i < signe.length; i += pas) grand = Math.max(grand, signe[i]);
+    const pareille = (f) => {
+      if (f.L.length !== L.length || f.signe[0] !== permis || Math.abs(f.grand - grand) > 0.15 * f.grand) return false;
+      for (let i = 1; i < signe.length; i += pas) {
+        // (la même forme un peu plus grande ou plus petite : ses distances, ramenées à la même taille)
+        if (Math.abs(signe[i] / grand - f.signe[i] / f.grand) > TOLERANCE) return false;
+        for (let k = 1; k < pas; k++) if (Math.abs(signe[i + k] - f.signe[i + k]) > TOLERANCE) return false;
+      }
+      for (let i = 0; i < L.length; i++) if (f.L[i] !== L[i]) return false;
+      return true;
+    };
+    let liste = this.connues.get(h);
+    if (!liste) this.connues.set(h, liste = []);
+    let forme = liste.find(pareille);
+    if (!forme) liste.push(forme = { L, signe, grand, suite: [] }); // (suite : ses versions, une par écart ; null : elle a donné tout ce qu'elle pouvait)
+    return { forme, V };
+  }
+  /** Des sommets, en numéros de la forme : leur rang dans V. */
+  numeros(T, V) {
+    for (let i = 0; i < V.length; i++) this.rang[V[i]] = i;
+    const L = T.map((v) => this.rang[v]);
+    for (let i = 0; i < V.length; i++) this.rang[V[i]] = 0;
+    return L;
+  }
+}
+
 /** Les versions légères d'un morceau : [[écart, ses triangles (Uint32Array)], …], de la plus fidèle à la plus simple. I : ses triangles ; [de, n] : ceux d'où l'on part. */
-function versions(g, sorte, I, de, n, table) {
+function versions(g, sorte, I, de, n, table, formes) {
   const { ecarts, normale, couleur, matiere, peints, options } = SORTES[sorte], A = g.attributes, P = lecteur(A.position), N = lecteur(A.normal), C = lecteur(A.color), M = lecteur(A.matiere || A.motif), B = lecteur(A.motifN), K = lecteur(A.motifC);
   // les sommets de ce morceau seulement, renumérotés
   const local = new Uint32Array(n), global = [];
@@ -138,30 +193,63 @@ function versions(g, sorte, I, de, n, table) {
     if (j !== i && (Math.abs(att[a] - att[b]) + Math.abs(att[a + 1] - att[b + 1]) + Math.abs(att[a + 2] - att[b + 2]) > 0.12 || Math.abs(att[a + 3] - att[b + 3]) > 0.5)) { tenus[i] |= 2; tenus[j] |= 2; }
   }
   const poids = [normale, normale, normale, couleur, couleur, couleur, matiere], sortie = [];
-  const simplifier = (t, e) => (t.length ? S.simplifyWithAttributes(t, pos, 3, att, large, poids, tenus, 0, e, options)[0] : t);
+  // (le simplificateur recopie tous les sommets qu'on lui donne : une petite pièce n'apporte que les siens)
+  const seul = new Uint32Array(nb);
+  const simplifier = (t, e) => {
+    if (!t.length || t.length > nb) return t.length ? S.simplifyWithAttributes(t, pos, 3, att, large, poids, tenus, 0, e, options)[0] : t;
+    const L = new Uint32Array(t.length), V = new Uint32Array(t.length);
+    let m = 0;
+    for (let i = 0; i < t.length; i++) { const v = t[i]; if (!seul[v]) { V[m] = v; seul[v] = ++m; } L[i] = seul[v] - 1; }
+    const p = new Float32Array(m * 3), a = new Float32Array(m * large), k = tenus && new Uint8Array(m);
+    for (let i = 0; i < m; i++) { const v = V[i]; seul[v] = 0; p.set(pos.subarray(v * 3, v * 3 + 3), i * 3); a.set(att.subarray(v * large, (v + 1) * large), i * large); if (k) k[i] = tenus[v]; }
+    return S.simplifyWithAttributes(L, p, 3, a, large, poids, k, 0, e, options)[0].map((i) => V[i]);
+  };
   const barreau = (i) => { const v = global[i]; return B[0][v * B[1] + 3] > 0 ? K[0][v * K[1] + 3] / 100 : Infinity; };
   // (le sol est d'un seul tenant : tout d'un bloc)
   const Q = sorte === 'sol' ? null : piecesDe(local, pos, places, SORTES[sorte], tenus);
   // des paquets de pièces qui permettent autant ; fait : elles ont donné tout ce qu'elles pouvaient
   let encours, garde = n;
   if (Q) {
-    const rangs = new Map();
-    for (let t = 0; t < n / 3; t++) {
+    const rangs = new Map(), copies = new Map(), nb3 = n / 3;
+    // (les pièces assez grandes, chacune avec la forme qu'elle répète ; une façade à barreaux perd les siens un par un, elle reste en paquets)
+    if (!B) {
+      const combien = new Uint32Array(Q.bouge.length);
+      for (let t = 0; t < nb3; t++) combien[Q.piece[t]]++;
+      for (let t = 0; t < nb3; t++) {
+        const q = Q.piece[t];
+        if (combien[q] < COPIEE || Math.min(Q.bouge[q], ecarts.at(-1)) < ecarts[0] / 3) continue;
+        let T = copies.get(q);
+        if (!T) { copies.set(q, T = new Uint32Array(combien[q] * 3)); combien[q] = COPIEE; T.k = 0; }
+        T[T.k++] = local[t * 3]; T[T.k++] = local[t * 3 + 1]; T[T.k++] = local[t * 3 + 2];
+      }
+    }
+    for (let t = 0; t < nb3; t++) {
+      if (copies.has(Q.piece[t])) continue;
       const q = Q.piece[t], permis = Q.bouge[q], long = Q.long[q], pas = B ? Math.min(barreau(local[t * 3]), barreau(local[t * 3 + 1]), barreau(local[t * 3 + 2])) : Infinity;
       const r = [Math.floor(Math.log2(Math.max(permis, 1e-4)) * 2), Math.ceil(Math.log2(Math.max(long, 1e-3)) * 2), pas === Infinity ? 0 : Math.round(pas * 100)], cle = r.join();
       if (!rangs.has(cle)) rangs.set(cle, { permis: 2 ** (r[0] / 2), long: 2 ** (r[1] / 2), pas: r[2] ? r[2] / 100 : Infinity, t: [] });
       rangs.get(cle).t.push(local[t * 3], local[t * 3 + 1], local[t * 3 + 2]);
     }
     encours = [...rangs.values()].map((r) => ({ ...r, t: new Uint32Array(r.t) }));
+    for (const [q, T] of copies) {
+      const permis = 2 ** (Math.floor(Math.log2(Math.max(Q.bouge[q], 1e-4)) * 2) / 2), long = 2 ** (Math.ceil(Math.log2(Math.max(Q.long[q], 1e-3)) * 2) / 2);
+      encours.push({ permis, long, pas: Infinity, t: T, ...formes.trouver(T, pos, att, large, tenus, permis, sorte !== 'foret') });
+    }
   } else encours = [{ permis: Infinity, long: Infinity, pas: Infinity, t: local }];
-  for (const e of ecarts) {
+  for (const [rang, e] of ecarts.entries()) {
     const suite = [];
     for (const r of encours) {
       if (r.long < e / 2 || r.pas < e * PAS_BARREAU) continue; // (on ne la voit plus)
-      if (r.fait || r.t.length < 180) { suite.push(r); continue; }
+      if (r.fait || (!r.forme && r.t.length < 180)) { suite.push(r); continue; }
       const permis = Math.min(e, r.permis);
       if (permis < ecarts[0] / 3) { suite.push({ ...r, fait: true }); continue; }
-      suite.push({ ...r, t: simplifier(r.t, permis), fait: r.permis <= e });
+      let t;
+      if (r.forme) {
+        const { L, suite: faites } = r.forme, { V } = r;
+        if (!faites[rang]) faites[rang] = formes.numeros(simplifier(r.t, permis), V);
+        t = faites[rang].map((i) => V[i]);
+      } else t = simplifier(r.t, permis);
+      suite.push({ ...r, t, fait: r.permis <= e });
     }
     encours = suite;
     let total = 0;
@@ -178,33 +266,55 @@ function versions(g, sorte, I, de, n, table) {
   return sortie;
 }
 
+/** La caméra, derrière le voyageur (m ; balade.js). */
+const RECUL = 6.4;
+/** Le simplificateur est prêt (il se compile). */
+export const pret = S.ready;
+
 /**
- * Tout ce qu'un ouvrier a dessiné, en versions légères. pieces : [[son numéro, sa géométrie], …] (chantier.js, le registre) ; souffler : appelée entre deux morceaux.
- * Renvoie { plan : [[numéro, court (des indices sur 16 bits), par carreau : [[écart, départ, combien], …]], …], tampon }.
+ * Ce qu'un ouvrier a dessiné, en versions légères, par petits paquets : un générateur, qui en rend un toutes les duree millisecondes. pieces : [[son numéro, sa géométrie], …]
+ * (chantier.js, le registre) ; sortes : lesquelles (SORTES) ; depart : d'où l'on regarde en arrivant, { x, z, cap } : les habitants d'abord, puis ce qu'on a devant soi. Un paquet :
+ * { plan : [[numéro, court (des indices sur 16 bits), le carreau, [[écart, départ, combien], …]], …], tampon }.
  */
-export async function alleger(pieces, souffler = () => {}) {
-  await S.ready;
-  const plan = [], blocs = [], vues = new Set();
-  let taille = 0, table = new Uint32Array(0);
+export function* alleger(pieces, sortes, depart = null, duree = 120) {
+  const taches = [], vues = new Set(), formes = Object.fromEntries(sortes.map((k) => [k, new Formes()]));
+  // de combien il faut tourner la tête pour voir ce carreau (rad ; 0 : il est devant)
+  const decote = (g, [bx, , bz, r]) => {
+    if (!depart) return 0;
+    const [px, pz, ry] = g.userData.pose || [0, 0, 0], s = Math.sin(ry), c = Math.cos(ry);
+    const x = px + bx * c + bz * s - depart.x + Math.sin(depart.cap) * RECUL, z = pz - bx * s + bz * c - depart.z + Math.cos(depart.cap) * RECUL, d = Math.hypot(x, z);
+    return d <= r ? 0 : Math.max(0, Math.acos((x * Math.sin(depart.cap) + z * Math.cos(depart.cap)) / d) - Math.asin(r / d));
+  };
   for (const [cle, g] of pieces) {
-    const sorte = sorteDe(g), I = g.index?.array;
+    const I = g.index?.array, sorte = sorteDe(g);
     if (!sorte || !I || vues.has(g)) continue;
     vues.add(g);
-    if (table.length < g.attributes.position.count) table = new Uint32Array(g.attributes.position.count);
-    const { carreaux, paliers } = g.userData, court = I instanceof Uint16Array;
-    const parts = (carreaux || [{ de: 0, n: I.length, paliers }]).map((c) => {
-      const [a, n] = c.paliers ? c.paliers.loin : [0, c.n];
-      if (n < MINIMUM) return [];
-      souffler();
-      return versions(g, sorte === 'decor' && enForet(g, I, c.de + a, n) ? 'foret' : sorte, I, c.de + a, n, table).map(([e, t]) => {
-        const q = court ? new Uint16Array(t) : t, depart = taille;
-        blocs.push([q, taille]); taille += (q.byteLength + 3) & ~3;
-        return [e, depart, q.length];
-      });
+    const { carreaux, paliers } = g.userData;
+    (carreaux || [{ de: 0, n: I.length, paliers }]).forEach((c, i) => {
+      const [a, n] = c.paliers ? c.paliers.loin : [0, c.n], de = c.de + a;
+      if (n < MINIMUM) return;
+      const s = sorte === 'decor' && enForet(g, I, de, n) ? 'foret' : sorte, q = g.boundingSphere;
+      if (sortes.includes(s)) taches.push({ s, rang: s === 'vivant' ? -1 : c.boule || q ? decote(g, c.boule || [...q.center, q.radius]) : 0, cle, g, i, de, n });
     });
-    if (parts.some((q) => q.length)) plan.push([cle, court, parts]);
   }
-  const tampon = new ArrayBuffer(taille), tout = new Uint8Array(tampon);
-  for (const [t, ou] of blocs) tout.set(new Uint8Array(t.buffer, t.byteOffset, t.byteLength), ou);
-  return { plan, tampon };
+  taches.sort((a, b) => a.rang - b.rang);
+  let table = new Uint32Array(0), plan = [], blocs = [], taille = 0, debut = performance.now();
+  const emballer = () => {
+    const tampon = new ArrayBuffer(taille), tout = new Uint8Array(tampon), lot = { plan, tampon };
+    for (const [t, ou] of blocs) tout.set(new Uint8Array(t.buffer, t.byteOffset, t.byteLength), ou);
+    plan = []; blocs = []; taille = 0;
+    return lot;
+  };
+  for (const { s, cle, g, i, de, n } of taches) {
+    if (performance.now() - debut > duree) { yield emballer(); debut = performance.now(); }
+    const I = g.index.array, court = I instanceof Uint16Array, nb = g.attributes.position.count;
+    if (table.length < nb) table = new Uint32Array(nb);
+    const liste = versions(g, s, I, de, n, table, formes[s]).map(([e, t]) => {
+      const q = court ? new Uint16Array(t) : t, depart = taille;
+      blocs.push([q, taille]); taille += (q.byteLength + 3) & ~3;
+      return [e, depart, q.length];
+    });
+    if (liste.length) plan.push([cle, court, i, liste]);
+  }
+  yield emballer();
 }
