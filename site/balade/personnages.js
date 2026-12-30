@@ -378,36 +378,71 @@ export function lanterneChochin(THREE, atelier) {
 }
 
 /**
- * La flèche porte-bonheur (hamaya, 破魔矢 : le sanctuaire Isaniwa, 2026-12-07 : la récompense de ses cinq tampons ; mon premier choix,
- * pas encore celui du propriétaire) : la flèche que les sanctuaires donnent au Nouvel An, celle qui « brise le malheur » ; Isaniwa est
- * un sanctuaire de Hachiman, le dieu des archers. Tenue par la hampe, les plumes en haut : la hampe blanche, ses ligatures rouges et
- * dorées, trois plumes blanches à deux barres rouges, un bout rond doré (elle n'a pas de pointe) ; sous les plumes, pendus à deux
- * cordelettes rouges, un grelot doré et une petite tablette de bois (ema) au rond rouge. Le long de y depuis la main (y = 0).
+ * L'arc et le carquois de Hachiman (弓と矢筒 : le sanctuaire Isaniwa ; le 2026-12-30, le propriétaire a demandé une autre récompense que la flèche
+ * porte-bonheur tenue à la main, trop petite : celle-ci se voit de dos, comme on voit le voyageur presque tout le temps), à la place du sac à dos.
+ * Isaniwa est un sanctuaire de Hachiman, le dieu des archers. Un carquois de laque vermillon cerclé d'or, le médaillon aux trois virgules (三つ巴) ;
+ * cinq flèches aux plumes blanches barrées de rouge, dont une hamaya, la flèche qui « brise le malheur », avec son grelot et sa tablette de bois ;
+ * l'arc de laque noire, ligaturé de rouge et de blanc, sa poignée au tiers (l'arc japonais, 弓, est plus long en haut), entre le carquois et le dos.
+ * Dans le repère du corps ; la sangle, selon le buste : sangleCarquois. Tout passe à côté de la tête.
  */
-export const HAMAYA = { haut: 0.5, bas: 0.13 };
-export function flecheHamaya(THREE, atelier) {
-  const a = atelier(), BLANC = '#f6f1e6', ROUGE = '#c8402c', OR = '#e2b23a', BOIS = '#e0c08a', NOIR = '#2a2420', H = HAMAYA.haut, B = HAMAYA.bas;
-  a.cylindre(0.0075, 0.0075, H + B, 8, BLANC, { y: (H - B) / 2 })
-    .cylindre(0.0094, 0.0094, 0.034, 8, ROUGE, { y: H - 0.2, trait: false })
-    .cylindre(0.0094, 0.0094, 0.012, 8, OR, { y: H - 0.176, trait: false })
-    .cylindre(0.0094, 0.0094, 0.022, 8, ROUGE, { y: H - 0.01, trait: false })
-    .cylindre(0.0094, 0.0094, 0.03, 8, ROUGE, { y: -0.05, trait: false })
-    .boule(0.0125, OR, { y: -B - 0.004 }, 1);
-  // les trois plumes : des lames autour de la hampe, cinq bandes chacune (blanc, rouge, blanc, rouge, blanc), la dernière plus étroite
-  for (let i = 0; i < 3; i++) {
-    const t = (i * 2 * Math.PI) / 3 + 0.5, sn = Math.sin(t), cs = Math.cos(t);
-    [[0.034, 0.03, BLANC], [0.016, 0.038, ROUGE], [0.036, 0.04, BLANC], [0.016, 0.04, ROUGE], [0.04, 0.034, BLANC]].reduce((y, [h, l, c]) => {
-      a.boite(0.004, h, l, c, { ordre: 'YXZ', x: sn * (0.006 + l / 2), y: y - h / 2, z: cs * (0.006 + l / 2), ry: t, trait: c === BLANC });
-      return y - h;
-    }, H - 0.024);
+const CARQUOIS = { bas: [-0.115, 0.385, -0.262], haut: [0.148, 0.735, -0.262] };
+export function carquoisHachiman(THREE, atelier) {
+  const a = atelier(), PI = Math.PI, ROUGE = '#cf3f2a', NOIR = '#2a2420', OR = '#e2b23a', BLANC = '#f6f1e6', BOIS = '#e0c08a';
+  const V = (q) => new THREE.Vector3(...q), B = V(CARQUOIS.bas), Y = V(CARQUOIS.haut).sub(B), L = Y.length(), Z = new THREE.Vector3(0, 0, -1), X = new THREE.Vector3();
+  Y.normalize(); X.crossVectors(Y, Z).normalize();
+  const M = new THREE.Matrix4().makeBasis(X, Y, Z).setPosition(B), ici = (x, y, z) => new THREE.Vector3(x, y, z).applyMatrix4(M).toArray();
+  const poser = (g, c, o) => a.piece(g.applyMatrix4(M), c, o);
+  // le tube : un seul profil (le fond bombé, le ventre, l'ouverture évasée, sa lèvre rentrée), peint par bandes
+  const profil = [[0, -0.012], [0.034, -0.01], [0.049, 0.004], [0.053, 0.03], [0.05, L * 0.45], [0.054, L * 0.82], [0.062, L - 0.004], [0.059, L + 0.006], [0.05, L], [0.046, L - 0.05], [0, L - 0.055]];
+  const bande = (y) => (y < 0.05 || y > L - 0.062 ? NOIR : ROUGE);
+  poser(new THREE.LatheGeometry(new THREE.SplineCurve(profil.map(([r, y]) => new THREE.Vector2(r, y))).getPoints(44), 22), ROUGE, { teinte: (x, y, z) => bande(new THREE.Vector3(x, y, z).sub(B).dot(Y)) });
+  for (const [y, r] of [[0.052, 0.0535], [L - 0.062, 0.0565], [L + 0.002, 0.061]]) poser(new THREE.TorusGeometry(r, 0.0048, 6, 26).rotateX(PI / 2).translate(0, y, 0), OR);
+  // le médaillon : un disque noir au bord d'or, trois virgules d'or qui tournent
+  const yM = L * 0.47, zM = 0.0505;
+  poser(new THREE.CylinderGeometry(0.0375, 0.041, 0.012, 24).rotateX(PI / 2).translate(0, yM, zM - 0.002), NOIR);
+  poser(new THREE.TorusGeometry(0.0385, 0.0042, 6, 26).translate(0, yM, zM + 0.003), OR);
+  for (let k = 0; k < 3; k++) {
+    const t0 = (k * 2 * PI) / 3 + 0.4, pts = [];
+    poser(new THREE.SphereGeometry(0.0098, 12, 8).scale(1, 1, 0.45).translate(0.0145 * Math.cos(t0), yM + 0.0145 * Math.sin(t0), zM + 0.005), OR, { trait: false });
+    for (let i = 0; i <= 6; i++) { const u = i / 6, t = t0 + 0.25 + u * 1.45, r = 0.0185 + 0.0095 * u; pts.push(new THREE.Vector3(r * Math.cos(t), yM + r * Math.sin(t), zM + 0.0055)); }
+    const g = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 10, 0.0062, 5), A = g.attributes.position;   // (la queue de la virgule : de plus en plus fine)
+    for (let s = 0; s <= 10; s++) { const q = new THREE.CatmullRomCurve3(pts).getPointAt(s / 10), f = 1 - 0.78 * (s / 10); for (let c = 0; c <= 5; c++) { const n = s * 6 + c; A.setXYZ(n, q.x + (A.getX(n) - q.x) * f, q.y + (A.getY(n) - q.y) * f, q.z + (A.getZ(n) - q.z) * f); } }
+    poser(g, OR, { trait: false });
   }
-  // le grelot et la tablette, pendus sous les plumes
-  a.baton([0.008, H - 0.2, 0], [0.034, H - 0.262, 0.004], 0.0028, ROUGE, 4, { trait: false })
-    .boule(0.0165, OR, { x: 0.036, y: H - 0.277, z: 0.004 }, 1)
-    .boite(0.022, 0.004, 0.006, NOIR, { x: 0.036, y: H - 0.288, z: 0.0165, trait: false })
-    .baton([-0.008, H - 0.2, 0], [-0.03, H - 0.25, 0.004], 0.0028, ROUGE, 4, { trait: false })
-    .boite(0.05, 0.036, 0.006, BOIS, { x: -0.032, y: H - 0.27, z: 0.004, rz: 0.12 })
-    .cylindre(0.009, 0.009, 0.002, 10, ROUGE, { x: -0.032, y: H - 0.27, z: 0.0082, rx: Math.PI / 2, trait: false });
+  // les cinq flèches, en éventail : la hampe, l'encoche dorée, trois plumes, blanches à deux barres rouges (cinq bandes chacune)
+  const BARBES = [[0, 0.03, 0.012, 0.03, BLANC], [0.03, 0.046, 0.03, 0.032, '#c8402c'], [0.046, 0.068, 0.032, 0.032, BLANC], [0.068, 0.084, 0.032, 0.031, '#c8402c'], [0.084, 0.118, 0.031, 0.008, BLANC]];
+  const barbe = ([y0, y1, l0, l1]) => { const s = new THREE.Shape(); s.moveTo(0.004, y0); s.lineTo(l0, y0); s.lineTo(l1, y1); s.lineTo(0.004, y1); s.lineTo(0.004, y0); return new THREE.ExtrudeGeometry(s, { depth: 0.004, bevelEnabled: false }).translate(0, 0, -0.002); };
+  const FL = [[-0.026, 0.004, 0.118, -0.16], [0.0, 0.02, 0.16, -0.03], [0.026, 0.0, 0.128, 0.15], [-0.012, -0.022, 0.186, -0.07], [0.016, -0.022, 0.198, 0.07]];
+  FL.forEach(([x, z, h, rz], k) => {
+    const N = new THREE.Matrix4().makeRotationZ(-rz).setPosition(x, L - 0.03, z), pose = (g, c, o) => poser(g.applyMatrix4(N), c, o);
+    pose(new THREE.CylinderGeometry(0.0062, 0.0062, h + 0.04, 7).translate(0, (h - 0.04) / 2 + 0.02, 0), k % 2 ? '#e8dcc0' : BLANC);
+    pose(new THREE.SphereGeometry(0.0088, 8, 6).translate(0, h + 0.042, 0), OR);
+    for (let i = 0; i < 3; i++) for (const q of BARBES) pose(barbe(q).rotateY((i * 2 * PI) / 3 + 0.5 + k).translate(0, h - 0.092, 0), q[4], { trait: q[4] === BLANC });
+  });
+  // la hamaya : son grelot et sa petite tablette, pendus à deux cordelettes rouges devant le carquois
+  const noeud = ici(0.03, L + 0.03, 0.012), gr = [noeud[0] + 0.022, noeud[1] - 0.1, -0.345], em = [noeud[0] - 0.036, noeud[1] - 0.118, -0.345];
+  for (const q of [gr, em]) a.tube([noeud, [(noeud[0] + q[0]) / 2, noeud[1] - 0.022, -0.335], [q[0], q[1] + 0.02, q[2]]], 0.0036, '#c8402c', { cotes: 5, pas: 10, trait: false });
+  a.boule(0.0185, OR, { x: gr[0], y: gr[1] + 0.004, z: gr[2] }, 2).boite(0.024, 0.0045, 0.006, NOIR, { x: gr[0], y: gr[1] - 0.004, z: gr[2] - 0.0165, trait: false });
+  const ema = new THREE.Shape(); ema.moveTo(-0.027, -0.018); ema.lineTo(0.027, -0.018); ema.lineTo(0.027, 0.011); ema.lineTo(0, 0.024); ema.lineTo(-0.027, 0.011); ema.lineTo(-0.027, -0.018);
+  a.piece(new THREE.ExtrudeGeometry(ema, { depth: 0.007, bevelEnabled: false }).translate(em[0], em[1], em[2] - 0.0035), BOIS).cylindre(0.009, 0.009, 0.002, 12, '#c8402c', { x: em[0], y: em[1] - 0.001, z: em[2] - 0.0045, rx: PI / 2, trait: false });
+  // l'arc, dans l'autre sens : le bois courbé, ses deux bouts qui repartent, la corde ; la poignée au tiers, les ligatures
+  // (en bas, il s'écarte de la jupe et des jambes ; en haut, il s'arrête sous les couettes)
+  const P = [[0.232, 0.352, -0.24], [0.196, 0.366, -0.234], [0.092, 0.452, -0.208], [0.0, 0.572, -0.196], [-0.088, 0.698, -0.196], [-0.18, 0.812, -0.198], [-0.27, 0.89, -0.202], [-0.308, 0.9, -0.204]], C = new THREE.CatmullRomCurve3(P.map((q) => new THREE.Vector3(...q)));
+  a.tube(P, 0.0115, NOIR, { cotes: 7, pas: 40 });
+  const lie = (u, l, c, r) => { const n = 3, q = []; for (let i = 0; i <= n; i++) q.push(C.getPointAt(Math.min(1, Math.max(0, u + (l * (i / n - 0.5))))).toArray()); a.tube(q, r, c, { cotes: 7, pas: 4, trait: false }); };
+  lie(0.36, 0.13, '#c8402c', 0.0142);
+  for (const u of [0.07, 0.16, 0.24, 0.5, 0.6, 0.7, 0.8, 0.9]) { lie(u, 0.018, '#c8402c', 0.0132); lie(u + 0.02, 0.012, BLANC, 0.0131); }
+  a.tube([[0.226, 0.354, -0.24], [0.045, 0.539, -0.197], [-0.303, 0.901, -0.204]], 0.0032, BLANC, { cotes: 5, pas: 12, trait: false });
+  return a;
+}
+/** Sa sangle : une tresse rouge du haut du carquois, par-dessus l'épaule, en travers de la poitrine, puis sous l'autre bras jusqu'au bas du carquois (sur le buste de la tenue). */
+export function sangleCarquois(THREE, a, { avant = 0.014, rayon = (y) => 0.15 + 0.022 * Math.min(1, Math.max(0, (0.8 - y) / 0.25)), aplati = 0.9 } = {}) {
+  const devant = (x, y) => { const r = rayon(y); return aplati * r * Math.sqrt(Math.max(0, 1 - (x / r) ** 2)) + avant + 0.01; };
+  const rb = rayon(0.8), epaule = 0.795 + 0.42 * rb * Math.sqrt(Math.max(0, 1 - (0.105 / rb) ** 2)) + 0.01, r = rayon(0.58) + 0.014, pts = [[0.118, 0.7, -0.222], [0.112, 0.785, -0.165], [0.106, epaule - 0.002, -0.08], [0.104, epaule, 0], [0.098, 0.78, devant(0.098, 0.78)]];
+  // (elle reste au-dessus de la taille : une jupe évasée la couperait)
+  for (let k = 1; k <= 5; k++) { const x = 0.098 - 0.042 * k, y = 0.78 - 0.037 * k; pts.push([x, y, devant(x, y)]); }
+  pts.push([-r * 0.97, 0.575, 0.05], [-r, 0.566, -0.03], [-r * 0.84, 0.555, -0.125], [-0.075, 0.53, -0.19], [-0.02, 0.515, -0.216]);
+  a.tube(pts, 0.0125, '#b8341f', { cotes: 6, pas: 48 });
   return a;
 }
 
@@ -1848,8 +1883,6 @@ export function creerHeros(ctx, sorte = 'garcon') {
   let cape = null, capeL = null, ecartCape = 0, phaseCape = 0, leveQueue = 0, ombrelle = null, ombrellePortee = false, ombrelleRangee = false, aCheval = false;
   // (la lanterne du calendrier de l'Avent de la carte, 2026-11-22 : tenue comme l'ombrelle, rangée comme elle ; voir porter et animer)
   let lanterne = null, lanternePortee = false;
-  // (la flèche porte-bonheur du sanctuaire Isaniwa, 2026-12-07 : tenue droite devant soi, rangée comme l'ombrelle ; voir porter et animer)
-  let hamaya = null, hamayaPortee = false;
   // (le shamisen de Sawaichi, Tsubosaka : tenu devant soi, en travers du corps, en marchant aussi ; à l'arrêt, au bout de 2,2 s, on en joue : un air
   // à nous, dans la gamme in ; permis : seulement quand on joue (pas pendant un dialogue) ; noteCompte : à chaque coup de plectre, la note)
   let shamisen = null, shamisenPorte = false, shamisenPermis = false, jeuShamisen = 0, immobile = 0, noteCompte = 0, noteIdx = 0, tempsNote = 0, coupPlectre = 0, iNote = 0;
@@ -1859,8 +1892,6 @@ export function creerHeros(ctx, sorte = 'garcon') {
   const BRAS_OMBRELLE = -1.32;
   // (le bras qui tient la perche de la lanterne : tendu devant, baissé de 34° (la perche, le long de son z, monte alors de 34° devant soi))
   const BRAS_LANTERNE = -0.6;
-  // (le bras qui tient la flèche porte-bonheur : levé de 46° devant soi, le poing à la hauteur du ventre ; la flèche, presque droite)
-  const BRAS_HAMAYA = -0.8;
   const animerCape = (dt, vitesse, fete, souffle = 0) => {
     const C = cape?.objet.visible ? cape : capeL?.objet.visible ? capeL : null;
     if (!C) return;
@@ -2146,7 +2177,7 @@ export function creerHeros(ctx, sorte = 'garcon') {
   // l'étole avec lui (majCollier)
   let sacGarde = true, dosPorte = null;
   /** A-t-on sur le dos une chose épaisse, tenue par des bretelles (le sac de cadeaux, le petit épouvantail de Nagoro) ? */
-  const dosEncombre = () => !!dosPorte && (dosPorte === pieces.hotte || dosPorte === pieces.kakashi);
+  const dosEncombre = () => !!dosPorte && (dosPorte === pieces.hotte || dosPorte === pieces.kakashi || dosPorte === pieces.carquois);
   // la capuche de la cape du loup : levée sans chapeau (tête nue), couchée dans le dos sinon, ou avec le masque de renard, posé sur le côté de la tête (il sortait à moitié de la fourrure) ;
   // levée, elle cache les épis du garçon et rentre les couettes de la fille
   let teteId = 'defaut', yeuxId = 'aucune';
@@ -2156,13 +2187,13 @@ export function creerHeros(ctx, sorte = 'garcon') {
     if (dessus) dessus.visible = teteId !== 'defaut' && teteId !== 'kabuto' && teteId !== 'heron' && teteId !== 'bonnetNoel' && !levee;
     if (couettes) couettes.visible = !levee;
   };
-  // (les bretelles du sac de cadeaux et du petit épouvantail : sur le buste de ce qu'on porte, comme le collier ; une par buste, faite la première fois)
+  // (les bretelles du sac de cadeaux et du petit épouvantail, la sangle du carquois : sur le buste de ce qu'on porte, comme le collier ; une par buste, faite la première fois)
   const sangles = {};
   const majSangles = () => {
     for (const m of Object.values(sangles)) m.visible = false;
     if (!dosEncombre()) return;
-    const k = BUSTES[habitCourant] ? habitCourant : 'habit-defaut';
-    if (!sangles[k]) { sangles[k] = maillage(sanglesHotte(THREE, atelier(), BUSTES[k]).fin(0, false)); corps.add(sangles[k]); }
+    const b = BUSTES[habitCourant] ? habitCourant : 'habit-defaut', seule = dosPorte === pieces.carquois, k = seule ? `${b}-carquois` : b;
+    if (!sangles[k]) { sangles[k] = maillage((seule ? sangleCarquois : sanglesHotte)(THREE, atelier(), BUSTES[b]).fin(0, false)); corps.add(sangles[k]); }
     sangles[k].visible = true;
   };
   const majSac = () => { mSac.visible = sacGarde && !dosPorte; majSangles(); majCollier(); };
@@ -2436,10 +2467,6 @@ export function creerHeros(ctx, sorte = 'garcon') {
       lanterne.pivot.rotation.set(-(B.rotation.x + corps.rotation.x) + Math.sin(2 * PI * m.phase) * 0.14 * elan + Math.sin(temps * 1.3) * 0.03 * calme, 0, -B.rotation.z + Math.cos(2 * PI * m.phase) * 0.05 * elan, 'ZXY');
     };
     if (lanterneEnMain) tenirLanterne();
-    const hamayaEnMain = hamayaPortee && !ombrelleRangee && libre && !enMain;
-    if (hamaya) hamaya.objet.visible = hamayaEnMain;
-    const tenirHamaya = () => tendre(BRAS_HAMAYA - corps.rotation.x * 0.8 + deux * 0.03 * elan, -0.12);
-    if (hamayaEnMain) tenirHamaya();
 
     if (finGeste !== null && (tGeste >= finGeste || vitesse > 0.35)) { geste = null; finGeste = null; if (objetPris) { danseur.remove(objetPris); objetPris = null; } }
     let rendu = pose;
@@ -2452,7 +2479,6 @@ export function creerHeros(ctx, sorte = 'garcon') {
       }
       if (ombrelleEnMain) leverOmbrelle();
       if (lanterneEnMain) tenirLanterne();
-      if (hamayaEnMain) tenirHamaya();
       if (rame !== null) {
         // (o = −1 : l'attaque, les bras tendus, les genoux pliés ; o = 1 : la fin du coup, les coudes tirés en arrière, les jambes qui poussent)
         const c = Math.sin(rame), tire = 0.5 + 0.5 * c;
@@ -2599,16 +2625,6 @@ export function creerHeros(ctx, sorte = 'garcon') {
           lanterne = { objet, pivot: pivotL, centre };
         }
         if (lanterne) lanterne.objet.visible = lanternePortee;
-        // (la flèche porte-bonheur : sa hampe dans le poing, presque droite quand le bras est levé à BRAS_HAMAYA, un peu penchée en avant et vers le dehors)
-        hamayaPortee = id === 'hamaya';
-        if (hamayaPortee && !hamaya) {
-          const objet = maillage(flecheHamaya(THREE, atelier).fin(0, false));
-          objet.position.set(0, -0.312, 0);
-          objet.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(-0.07, 0.5, 0.86).normalize());
-          prise(0).add(objet);
-          hamaya = { objet };
-        }
-        if (hamaya) hamaya.objet.visible = hamayaPortee;
         if (shamisenPorte && !shamisen) {
           // (l'instrument et le plectre : dans le repère du corps, placés à chaque image)
           const o = shamisenSawaichi(THREE, atelier), objet = maillage(o.instrument.fin(0, false)), plectre = maillage(o.plectre.fin(0, false));
@@ -2675,6 +2691,12 @@ export function creerHeros(ctx, sorte = 'garcon') {
           if (!pieces.kakashi) { pieces.kakashi = maillage(kakashiDos(THREE, atelier).fin(0, false)); corps.add(pieces.kakashi); }
           pieces.kakashi.visible = true;
           dosPorte = pieces.kakashi;
+        }
+        // l'arc et le carquois de Hachiman (Isaniwa) ; sa sangle : majSangles
+        if (id === 'carquois') {
+          if (!pieces.carquois) { pieces.carquois = maillage(carquoisHachiman(THREE, atelier).fin(0, false)); corps.add(pieces.carquois); }
+          pieces.carquois.visible = true;
+          dosPorte = pieces.carquois;
         }
         // les ailes du phénix (le Pavillon d'or) : deux pivots entre les omoplates
         if (id === 'ailes') {
@@ -2874,14 +2896,6 @@ export function creerHeros(ctx, sorte = 'garcon') {
           -bras[0].rotation.z + Math.cos(phase) * 0.05 * marche, 'ZXY');
       };
       if (lanterneEnMain) tenirLanterne();
-      // (la flèche porte-bonheur : le bras droit levé devant soi, la flèche droite, qui se balance à peine à chaque pas ; rangée comme la lanterne)
-      const hamayaEnMain = hamayaPortee && !ombrelleRangee && !danse && !geste && rame === null && !enMain;
-      if (hamaya) hamaya.objet.visible = hamayaEnMain;
-      const tenirHamaya = () => {
-        bras[0].rotation.x = BRAS_HAMAYA + Math.sin(phase * 2) * 0.03 * marche;
-        bras[0].rotation.z = -0.12;
-      };
-      if (hamayaEnMain) tenirHamaya();
       if (assis) {
         jambes[0].rotation.x = jambes[1].rotation.x = -1.3;
         bras[0].rotation.x = bras[1].rotation.x = -0.55;
@@ -2895,7 +2909,6 @@ export function creerHeros(ctx, sorte = 'garcon') {
         }
         if (ombrelleEnMain) leverOmbrelle();
         if (lanterneEnMain) tenirLanterne();
-        if (hamayaEnMain) tenirHamaya();
         if (rame !== null) {
           // (o = −1 : l'attaque, les pelles du côté de la proue ; o = 1 : la fin du coup, du côté de la poupe — balade.js, piloter)
           // à l'attaque, penché vers la poupe, les bras tendus, les genoux pliés ; puis il tire : les poignées vers la
@@ -3662,13 +3675,53 @@ export function creerPersonnage(ctx, T) {
       const { x, y, z } = corps.rotation, hausse = corps.position.y;
       if (poseLibre) { K.buste(x, z, y, Math.min(hausse, 0.03)); if (balai) balayer(coupBalai); if (!jambes[0].rotation.x && !jambes[1].rotation.x) K.planter([0.02], [-0.02]); }
     }
+    // (un parapluie à la main, parapluies.js : ce bras-là le tient, quoi que fasse le reste)
+    if (averse.k > 0.01) {
+      const b = bras[averse.i], m = membres.bras[averse.i].bas.rotation, x = m.x, y = m.y;
+      averse.q.copy(b.quaternion);
+      K.main(averse.i, averse.x, averse.y, averse.z);
+      averse.r.copy(b.quaternion);
+      b.quaternion.slerpQuaternions(averse.q, averse.r, averse.k);
+      m.x = x + (m.x - x) * averse.k; m.y = y * (1 - averse.k);
+    }
     fondu.apres(dt);
     if (evase && !seiza) for (let i = 0; i < 2; i++) evase.suivre(i, jambes[i].rotation.x, membres.jambes[i].bas.rotation.x, corps.rotation.x);
   };
   let poseLibre = false;
+  const averse = D ? { k: 0, i: 0, x: 0, y: 0, z: 0, q: new THREE.Quaternion(), r: new THREE.Quaternion() } : null;
+  let rangee = null;
 
   const perso = {
     objet: racine,
+    ...(D && {
+      /** Ce qu'il tient au-dessus de lui (parapluies.js) : objet, dans le repère du buste ; i : la main (0 : la droite), qui va en x, y, z. */
+      porter(objet, i, x, y, z) { corps.add(objet); Object.assign(averse, { i, x, y, z }); },
+      /** Le bras se lève (1) ou revient (0). */
+      abriter(k) { averse.k = k; },
+      /** Il laisse ce qu'il faisait (balayer, tailler) et s'y remet : son balai n'est plus là. */
+      ranger(oui) {
+        if (oui === (rangee !== null)) return;
+        if (oui) { rangee = T.pose; T.pose = null; } else { T.pose = rangee; rangee = null; }
+        if (balai) balai.scale.setScalar(oui ? 0.001 : 1);
+      },
+      /** Sa tête et son chapeau, au repos, dans le repère du buste : { large (de l'axe au bord), bord (à quelle hauteur), points } ; un point sur trois. */
+      mesurer() {
+        let M = null;
+        racine.traverse((m) => {
+          const n = m.isSkinnedMesh ? m.skeleton.bones.indexOf(tete) : -1, g = m.geometry;
+          if (n < 0 || M) return;
+          M = { large: 0, bord: 1.17, points: [] };
+          const P = g.attributes.position, I = g.attributes.skinIndex;
+          for (let k = 0; k < P.count; k++) {
+            if (I.getX(k) !== n) continue;
+            const x = P.getX(k), y = P.getY(k);
+            if (y > 0.85 && Math.abs(x) > M.large) { M.large = Math.abs(x); M.bord = Math.max(1.05, y); }
+            if (k % 3 === 0 && y > 1.1) M.points.push([x, y, P.getZ(k)]);
+          }
+        });
+        return M;
+      },
+    }),
     /** Une petite courbette (on lui parle, il remercie…). */
     saluer() { salut = 1; },
     /** Assis sur un banc (oui) ou debout : les jambes tendues devant (la racine posée à la hauteur du siège moins ASSIS). */

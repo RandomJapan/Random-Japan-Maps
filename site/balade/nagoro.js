@@ -1731,7 +1731,20 @@ export function construire(ctx) {
     { x: ATELIER[0] - 0.32, z: -12.34, y: YA + 0.45, cap: -PI / 2, ou: [ATELIER[0] - 1.45, -12.3], cote: 0.3, d: 2.9, range: [ATELIER[0] - 0.95, -11.2] },               // sur le banc de la véranda de l'atelier
     { x: ABSENTE.bureau.x, z: ABSENTE.bureau.z, y: ABSENTE.bureau.y, cap: 0, ou: [BUREAU.x - 1.15, BUREAU.z - 0.5], fin: true },
   ];
-  const PETITE = { etape: 0, part: false, mesh: [] };
+  /**
+   * Ses traces, à voir en plein jour depuis les chemins (2026-12-30, demande du propriétaire : des indices) : un fil de laine rouge, sorti de sa
+   * manche, qui va d'elle au chemin par où l'on arrive, un pompon tous les deux ou trois mètres. Ses points [x, z] ou [x, z, hauteur].
+   */
+  const eR = (z, e) => { const q = surLigne(ROUTE, enZ(ROUTE, z), e); return [q.x, q.z]; };
+  const FILS = [
+    [[-3.3, -40.99, 0.5], [-3.42, -41.12, 0.03], [-4.9, -42.4], eR(-45.5, 2.7), eR(-50, 1.6), eR(-55, 2.4), eR(-60, 1.2), eR(-63, 0.2)],
+    [[PONT.x0 - 0.1, PONT.z + PONT.demi + 0.02, 1.0], [PONT.x0 + 0.12, PONT.z + PONT.demi - 0.32, 0.1], [-27, 7.35, 0.1], [-22, 7.0, 0.1], [-16, 7.3, 0.1], [-11, 6.7, 0.1], [-6, 6.9, 0.1]],
+    [[BALANCOIRE.x + 0.8, BALANCOIRE.z + 0.1], [-44.3, -3.9], [-42, -1.6], [-39.4, 0.2], [-36.6, 2.4], [-33.6, 4.6]],
+    [[GYM[1] + 1.1, -17.3], [-45.6, -15.6], [-44.6, -12.6], [-44.8, -9.4], [-42.6, -6.2], [-40.2, -3.4]],
+    [[ATELIER[0] - 0.42, -11.75, YA + 0.03], [7.5, -11.6, YA + 0.03], [6.98, -11.5, YA + 0.03], [6.8, -11.45, 0.03], [4.6, -9.6], [3.6, -6], [2.4, -2.4], [1.7, 2.2]],
+    [[-59.2, 11.6, YE + 0.03], [-59.2, 9.6, YE + 0.03], [-57.8, 7.0, YE + 0.03], [-54.6, 6.1, YE + 0.03], [-51.6, 6.1, YE + 0.03]],
+  ];
+  const PETITE = { etape: 0, part: false, mesh: [], fils: [], vue: 0 };
   {
     const b = atelier();
     b.boite(0.6, 0.5, 0.6, '#b98a54', { x: LIEUX_ABSENTE[3].x, y: 0.25, z: LIEUX_ABSENTE[3].z, nuance: 0.06 }).boite(0.64, 0.05, 0.64, BOIS, { x: LIEUX_ABSENTE[3].x, y: 0.49, z: LIEUX_ABSENTE[3].z }); poser(b.fin(), 0, 0, { y: 0 });
@@ -1740,16 +1753,45 @@ export function construire(ctx) {
     LIEUX_ABSENTE.forEach((L, i) => {
       const c = atelier();
       poupee(K, c, 0, 0, 0, L.cap, { taille: 0.72, haut: '#f2e4d0', col: '#c8302c', jupe: '#b83a34', bas: '#f0e6d8', chaussures: '#7a3a2a', chapeau: { sorte: 'bonnet', c: '#d8342c', c2: '#f8f2e6' }, echarpe: '#d8342c', coiffure: 'nattes', ruban: '#f8f2e6', frange: true, yeux: 'boutons', graine: 0.22, assis: true, sol: -0.3, bras: i === 5 ? ['devant', 'devant'] : 'genoux', tete: [0.02, 0.12, 0.08] });
+      {
+        // le fil : une ligne souple sur le sol, et ses pompons
+        const f = atelier(), F = FILS[i].map(([x, z, y]) => [x, y ?? terrain(x, z) + 0.035, z]), Q = [];
+        for (let k = 1; k < F.length; k++) {
+          const [p, q] = [F[k - 1], F[k]], l = Math.hypot(q[0] - p[0], q[2] - p[2]), n = Math.max(1, Math.round(l / 0.55)), sol = FILS[i][k - 1][2] === undefined && FILS[i][k][2] === undefined;
+          for (let v = k === 1 ? 0 : 1; v <= n; v++) { const w = v / n, o = l > 1 ? 0.13 * Math.sin((k * 7 + v) * 1.05) * Math.sin(w * PI) : 0, x = melange(p[0], q[0], w) + (o * (q[2] - p[2])) / l, z = melange(p[2], q[2], w) - (o * (q[0] - p[0])) / l; Q.push([x, sol ? terrain(x, z) + 0.035 : melange(p[1], q[1], w), z]); }
+        }
+        f.tube(Q, 0.024, '#d8342c', { cotes: 4, pas: Q.length * 2, trait: false });
+        let reste = 1.2;
+        for (let k = 1; k < Q.length; k++) {
+          reste -= Math.hypot(Q[k][0] - Q[k - 1][0], Q[k][2] - Q[k - 1][2]);
+          if (reste < 0 || k === Q.length - 1) { reste = 2.5; f.boule(0.105, '#d8342c', { x: Q[k][0], y: Q[k][1] + 0.07, z: Q[k][2], sy: 0.92 }, 2); }
+        }
+        const g = aPart(f, 0, 0, 0); g.visible = false; PETITE.fils.push(g); animes.push({ objet: g, maj: () => [] });
+      }
       const m = aPart(c, L.x, L.y, L.z); m.visible = false; if (L.fin) m.traverse((q) => { q.receiveShadow = false; }); PETITE.mesh.push(m);
       animes.push({
         objet: m,
         maj(dt, temps, ctxA) {
           if (i === 0 && PETITE.part) {
             // (elle s'en va dès qu'on s'éloigne et que la caméra ne la voit plus, ou qu'on est loin)
-            const A = LIEUX_ABSENTE[PETITE.etape], j = ctxA.joueur, o = ctxA.oeil, d = Math.hypot(j.x - A.x, j.z - A.z), devant = (j.x - o.x) * (A.x - o.x) + (j.z - o.z) * (A.z - o.z);
-            if ((d > 4 && devant < 0) || d > 26) { PETITE.part = false; PETITE.etape = Math.min(5, PETITE.etape + 1); }
+            // (son fil part avec elle : ses deux bouts non plus ne se voient pas ; ni l'endroit où elle arrive)
+            const A = LIEUX_ABSENTE[PETITE.etape], B = LIEUX_ABSENTE[Math.min(5, PETITE.etape + 1)], j = ctxA.joueur, o = ctxA.oeil;
+            const cache = (x, z, loin) => Math.hypot(j.x - x, j.z - z) > loin || (j.x - o.x) * (x - o.x) + (j.z - o.z) * (z - o.z) < 0;
+            const F = FILS[PETITE.etape], b = F[F.length - 1];
+            if (Math.hypot(j.x - A.x, j.z - A.z) > 4 && cache(A.x, A.z, 26) && cache(b[0], b[1], 14) && cache(B.x, B.z, 26)) { PETITE.part = false; PETITE.etape = Math.min(5, PETITE.etape + 1); }
           }
           m.visible = PETITE.etape === i;
+          PETITE.fils[i].visible = m.visible && !(i === 5 && secretTrouve('absente'));
+          if (!m.visible || L.fin) return [];
+          // au milieu de tous ces immobiles, elle se dandine un instant, puis s'arrête ; de près, plus rien ne bouge : « un, deux, trois, soleil »
+          const j = ctxA.joueur, d = Math.hypot(j.x - L.x, j.z - L.z), k = (temps % 3.4) / 1.5, a = d > 5 && d < 40 && k < 1 ? 0.17 * Math.sin(k * PI) * Math.sin(temps * 9) : 0;
+          m.rotation.set(a * Math.sin(L.cap), 0, a * Math.cos(L.cap));
+          m.position.y = L.y + Math.abs(a) * 0.12;
+          // (personne n'est obligé de lire le tableau de la classe : la première fois qu'on la voit de près, le compagnon la remarque)
+          if (i === 0 && !PETITE.vue && d < 7.5 && !indiceVu('absente-1') && ctxA.scene && (L.x - j.x) * (j.x - ctxA.oeil.x) + (L.z - j.z) * (j.z - ctxA.oeil.z) > 0) {
+            PETITE.vue = 1;
+            ctxA.scene(async (jeu) => { if (PETITE.etape === 0 && !PETITE.part) await jeu.dire(jeu.tx('absenteRemarque')[jeu.compagnon], 'compagnon'); });
+          }
           return [];
         },
       });
@@ -1785,6 +1827,15 @@ export function construire(ctx) {
   // ================================================================ CE QU'ON PEUT FAIRE
   const comp = (jeu, cle) => jeu.dire(jeu.tx(cle)[jeu.compagnon], 'compagnon');
   const parler = (id) => ({ id, passant: id, verbe: 'parler', action: (jeu) => jeu.dire(jeu.txn(id), id) });
+  /** Ceux qui l'ont vue passer (2026-12-30) : après leur phrase, où elle est, là, maintenant ; à chaque nouvel endroit, les uns le disent d'une façon, les autres d'une autre. */
+  const DIT = new Map();
+  const temoin = async (jeu, id) => {
+    if (jeu.secretTrouve('absente')) return;
+    const i = Math.min(5, PETITE.etape + (PETITE.part ? 1 : 0)), cle = `${i}-${id}`;
+    if (!DIT.has(cle)) DIT.set(cle, [...DIT.keys()].filter((k) => k.startsWith(`${i}-`)).length % 2);
+    await jeu.dire(jeu.tx('absenteTemoin')[i][DIT.get(cle)], id);
+  };
+  const parlerVue = (id) => ({ id, passant: id, verbe: 'parler', action: async (jeu) => { await jeu.dire(jeu.txn(id), id); await temoin(jeu, id); } });
   const debout = () => window.innerHeight > window.innerWidth;
   // (un téléphone tenu couché : peu de hauteur, le texte en bas, les panneaux en haut)
   const couche = () => window.innerHeight <= 430 && !debout();
@@ -1805,6 +1856,7 @@ export function construire(ctx) {
   };
   /** La grand-mère : le soir, ou le matin. */
   const soirOuMatin = async (jeu) => {
+    if (!DIT.has(`${Math.min(5, PETITE.etape + (PETITE.part ? 1 : 0))}-obaachan`)) await temoin(jeu, 'obaachan');
     const r = await jeu.choisir(jeu.tx(jeu.estNuit ? 'obaachanMatin' : 'obaachanSoir'), [jeu.t('oui'), jeu.t('non')], 'obaachan');
     if (r !== 0) return;
     await jeu.nuit(!jeu.estNuit);
@@ -2004,7 +2056,7 @@ export function construire(ctx) {
   { const it = iBancs[bancs.indexOf(bBus)]; it.tampon = 'abribus'; it.action = (jeu) => attendreLeBus(jeu, bBus); }
 
   const interactions = [
-    parler('factrice'), parler('fermier'), parler('chauffeur'), parler('eleve'), parler('touriste'), parler('gamin'), parler('randonneuse'),
+    ...['factrice', 'fermier', 'chauffeur', 'eleve', 'touriste', 'gamin', 'randonneuse'].map(parlerVue),
     { id: 'obaachan', passant: 'obaachan', verbe: 'parler', action: soirOuMatin },
     { id: 'dormeur', passant: 'dormeur', verbe: 'regarder', tampon: 'engawa', action: reveiller },
     { id: 'benevole', passant: 'benevole', verbe: 'parler', tampon: 'kobo', action: fabriquer },
@@ -2061,6 +2113,8 @@ export function construire(ctx) {
     // (la saison du lieu : le printemps, les cerisiers en fleur, comme dans la vidéo du propriétaire ; le calendrier magique n'y change rien)
     saison: 'printemps',
     secret: 'absente', marchand: MARCHAND,
+    // (dans le carnet, une fois qu'on l'a vue : où regardaient ses yeux)
+    piste: () => { const i = PETITE.etape - (PETITE.part ? 0 : 1); return i < 0 ? null : ['absentePiste', Math.min(4, i)]; },
     // (les talents en balade, talents.js : des endroits inventés pour le jeu)
     talents: [{ id: 'kon', x: 10.6, z: 1.4 }, { id: 'chapu', x: 19.9, z: -1.9 }, { id: 'fuwa', x: -37.4, z: -9.8, ry: PI / 2 }],
     // le concours de fête (concours.js) : l'estrade au sud de la cour de l'école, tournée vers le pont d'où l'on arrive
@@ -2870,6 +2924,16 @@ const TEXTES = {
       ['Assise sur une caisse, devant le gymnase. Elle a un bout de fil rouge qui dépasse de la manche.', 'Ses yeux cherchent, de l’autre côté du pont… l’atelier où l’on recoud les épouvantails.'],
       ['Sur le banc de l’atelier ! Sa manche est recousue, bien proprement. Par qui ?', 'Dans sa main, un petit papier : « Je suis prête. Je retourne en classe. »'],
     ],
+    absenteRemarque: { kon: ['« Attends. Sur le muret, la petite au bonnet rouge… Elle vient de bouger. Allons la voir. »'], pon: ['« Pon ! La petite au bonnet rouge, sur le muret… Elle a gigoté ! On va voir ? »'], chapu: ['« Chapu ! Là, sur le muret ! Le bonnet rouge a bougé ! »'], gao: ['« Gao… Le bonnet rouge, sur le muret. Ça a bougé. Va voir. Moi, je regarde d’ici. »'], fuwa: ['« Fuwa… Sur le muret, quelqu’un se dandine. Un bonnet rouge. Approchons. »'], saya: ['« Tous sont immobiles ici. Sauf une : le bonnet rouge, sur le muret. »'] },
+    absenteTemoin: [
+      [['Dis, tu n’aurais pas vu une petite au bonnet rouge ? Elle laisse traîner un fil de laine partout.', 'Je crois qu’elle est assise sur le muret, au bord de la route, entre le champ et la vieille maison.'], ['Ce fil rouge, par terre, au bord de la route ? Il mène au muret, sous la vieille maison. Va voir qui est au bout !']],
+      [['La petite au bonnet rouge ? Elle a filé vers la rivière. Regarde au bout du pont, du côté de l’école.'], ['Il y a un fil de laine rouge sur le pont de l’école. Quelqu’un est assis au bout, je crois.']],
+      [['La petite au bonnet rouge ? Je l’ai aperçue dans la cour de l’école. Près de la balançoire.'], ['La balançoire de l’école grince toute seule… Enfin, toute seule. Avec un bonnet rouge dessus.']],
+      [['La petite au bonnet rouge ? Du côté du gymnase. Elle a trouvé une caisse pour s’asseoir.'], ['Un fil rouge traverse la cour de l’école, jusqu’au gymnase. Il est de plus en plus long, son fil !']],
+      [['La petite au bonnet rouge ? Elle est revenue par ici. Elle attend sur le banc de l’atelier, sous la véranda.'], ['Sa manche était tout effilochée. Je parie qu’elle est à l’atelier, celui où l’on recoud les épouvantails.']],
+      [['La petite au bonnet rouge ? Elle est repassée par le pont, bien droite. Je crois qu’elle retourne en classe.'], ['Va voir dans la classe de l’école, au premier rang. J’ai entendu quelqu’un tirer une chaise.']],
+    ],
+    absentePiste: ['La petite au bonnet rouge regardait le pont qui mène à l’école.', 'La petite au bonnet rouge regardait la cour, vers la balançoire.', 'La petite au bonnet rouge regardait du côté du gymnase.', 'La petite au bonnet rouge cherchait des yeux l’atelier des épouvantails.', 'La petite au bonnet rouge retourne en classe.'],
     absenteCompagnon: { kon: ['« Je note : elle était là. On vérifiera en repassant. »'], pon: ['« Pon… Elle a cligné ? Non. Si ? »'], chapu: ['« Chapu ! On la suit ! »'], gao: ['« Gao. … Je reste derrière toi. »'], fuwa: ['« Fuwa… Elle fait l’école buissonnière. »'], saya: ['« Elle ne bouge que si l’on ne regarde pas. Allons-nous-en, pour voir. »'] },
     bureauVide: ['Un bureau vide, au premier rang. Le cahier est ouvert, le crayon est taillé.', 'Au tableau : « Absents aujourd’hui : une élève. » Où peut-elle bien être ? Elle est sûrement dehors, par ce beau temps…'],
     bureauCherche: ['Son bureau est toujours vide. La petite au bonnet rouge se promène encore dans le village.', 'Chaque fois, elle regarde l’endroit où elle veut aller.'],
@@ -2990,6 +3054,16 @@ const TEXTES = {
       ['Sitting on a crate outside the gym. A bit of red thread sticks out of her sleeve.', 'Her eyes search, across the bridge… for the workshop where scarecrows are mended.'],
       ['On the workshop bench! Her sleeve has been neatly sewn up. By whom?', 'In her hand, a slip of paper: “I’m ready. I’m going back to class.”'],
     ],
+    absenteRemarque: { kon: ['“Wait. On the low wall, the little girl in the red hat… She just moved. Let’s go and see.”'], pon: ['“Pon! The little one in the red hat, on the wall… She wiggled! Shall we go and see?”'], chapu: ['“Chapu! There, on the wall! The red hat moved!”'], gao: ['“Gao… The red hat, on the wall. It moved. You go. I’ll watch from here.”'], fuwa: ['“Fuwa… Someone is wiggling on the low wall. A red hat. Let’s go closer.”'], saya: ['“Everyone here keeps still. Except one: the red hat, on the low wall.”'] },
+    absenteTemoin: [
+      [['Say, have you seen a little girl in a red hat? She leaves a trail of wool everywhere.', 'I think she’s sitting on the low wall by the road, between the field and the old house.'], ['That red thread along the road? It leads to the low wall, below the old house. Go and see who’s at the end!']],
+      [['The little girl in the red hat? She went off towards the river. Look at the far end of the bridge, on the school side.'], ['There’s a red woollen thread on the school bridge. Someone is sitting at the end of it, I think.']],
+      [['The little girl in the red hat? I spotted her in the schoolyard. Near the swing.'], ['The school swing creaks all by itself… Well, not quite by itself. There’s a red hat on it.']],
+      [['The little girl in the red hat? Over by the gym. She found a crate to sit on.'], ['A red thread runs across the schoolyard to the gym. It keeps getting longer, that thread!']],
+      [['The little girl in the red hat? She came back this way. She’s waiting on the workshop bench, on the veranda.'], ['Her sleeve was all frayed. I bet she’s at the workshop, where they mend the scarecrows.']],
+      [['The little girl in the red hat? She crossed the bridge again, sitting up very straight. I think she’s going back to class.'], ['Go and look in the school classroom, in the front row. I heard someone pull out a chair.']],
+    ],
+    absentePiste: ['The little girl in the red hat was looking at the bridge to the school.', 'The little girl in the red hat was looking at the yard, towards the swing.', 'The little girl in the red hat was looking towards the gym.', 'The little girl in the red hat was looking for the scarecrow workshop.', 'The little girl in the red hat is going back to class.'],
     absenteCompagnon: { kon: ['“Noted: she was here. We’ll check on the way back.”'], pon: ['“Pon… Did she blink? No. Yes?”'], chapu: ['“Chapu! Let’s follow her!”'], gao: ['“Gao. … I’ll stay behind you.”'], fuwa: ['“Fuwa… She’s playing truant.”'], saya: ['“She only moves when no one is looking. Let us walk away, and see.”'] },
     bureauVide: ['An empty desk in the front row. The notebook is open, the pencil is sharp.', 'On the board: “Absent today: one pupil.” Where can she be? Outside, surely, in this fine weather…'],
     bureauCherche: ['Her desk is still empty. The girl in the red hat is wandering around the village.', 'Each time, she looks at the place where she wants to go next.'],
@@ -3110,6 +3184,16 @@ const TEXTES = {
       ['たいいくかんの　まえの　はこに　すわって　いる。そでから　赤い　いとが　出て　いる。', 'めは　はしの　むこう…　かかしを　なおす　工房を　さがして　いる。'],
       ['工房の　ベンチに　いた！　そでは　きれいに　ぬって　ある。だれが　ぬったの？', '手には　小さな　かみ。「もう　だいじょうぶ。きょうしつに　もどります。」'],
     ],
+    absenteRemarque: { kon: ['「まって。石がきの　上の、赤い　ぼうしの　子……いま、うごいた。見に　いこう。」'], pon: ['「ポン！　石がきの　赤い　ぼうしの　子、もぞもぞ　したよ！　見に　いく？」'], chapu: ['「チャプ！　あそこ、石がきの　上！　赤い　ぼうしが　うごいた！」'], gao: ['「ガオ……石がきの　赤い　ぼうし。うごいた。見て　きて。ぼくは　ここで　見てる。」'], fuwa: ['「フワ……石がきの　上で、だれかが　ゆれてる。赤い　ぼうし。ちかづいて　みよう。」'], saya: ['「ここでは　みんな　うごかぬ。ひとりを　のぞいて。石がきの　上の、赤い　ぼうし。」'] },
+    absenteTemoin: [
+      [['ねえ、赤い　ぼうしの　女の子を　見なかった？　毛糸を　あちこちに　たらして　いくんだ。', '道ばたの　石がきに　すわって　いると　思うよ。はたけと　古い　家の　あいだ。'], ['道ばたの　赤い　毛糸？　古い　家の　下の　石がきまで　つづいて　いるよ。先に　だれが　いるか、見て　ごらん！']],
+      [['赤い　ぼうしの　子？　川の　ほうへ　いったよ。橋の　むこう、学校の　がわを　見て　ごらん。'], ['学校の　橋に　赤い　毛糸が　おちて　いるよ。先に　だれか　すわって　いる　みたい。']],
+      [['赤い　ぼうしの　子？　学校の　校庭で　見かけたよ。ブランコの　そば。'], ['学校の　ブランコが　ひとりでに　きしんで　いる……。いや、赤い　ぼうしが　のって　いるね。']],
+      [['赤い　ぼうしの　子？　体育館の　ほう。木の　はこに　すわって　いたよ。'], ['赤い　毛糸が、校庭を　よこぎって　体育館まで　つづいて　いる。どんどん　長く　なるね！']],
+      [['赤い　ぼうしの　子？　こっちへ　もどって　きたよ。かかし工房の　えんがわの　ベンチで　まって　いる。'], ['そでが　ほつれて　いたからね。きっと、かかしを　なおす　工房に　いるよ。']],
+      [['赤い　ぼうしの　子？　また　橋を　わたって　いったよ。教室に　もどるんだと　思う。'], ['学校の　教室の、いちばん　前の　せきを　見て　ごらん。いすを　引く　音が　したよ。']],
+    ],
+    absentePiste: ['赤い　ぼうしの　子は、学校へ　わたる　橋を　見て　いた。', '赤い　ぼうしの　子は、校庭の　ブランコの　ほうを　見て　いた。', '赤い　ぼうしの　子は、体育館の　ほうを　見て　いた。', '赤い　ぼうしの　子は、かかし工房を　さがして　いた。', '赤い　ぼうしの　子は、教室に　もどる。'],
     absenteCompagnon: { kon: ['「ここに　いた、と　おぼえて　おこう。かえりに　たしかめる。」'], pon: ['「ポン…　いま、まばたき　した？　して　ない？　した？」'], chapu: ['「チャプ！　ついて　いこう！」'], gao: ['「ガオ。…うしろに　いるね。」'], fuwa: ['「フワ…　学校を　ぬけだしたんだね。」'], saya: ['「だれも　見て　いない　ときにだけ　うごく。すこし　はなれて　みよう。」'] },
     bureauVide: ['いちばん　まえの　つくえが　ひとつ　あいて　いる。ノートが　ひらいて、えんぴつは　けずって　ある。', 'こくばんには　「本日の欠席　一名」。どこへ　いったのかな？　こんなに　いい　おてんきだから、きっと　そとだ…'],
     bureauCherche: ['つくえは　まだ　からっぽ。赤い　ぼうしの　子は　村を　さんぽして　いる。', 'あの子は　いつも、つぎに　いきたい　ところを　見て　いるよ。'],

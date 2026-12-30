@@ -1999,6 +1999,8 @@ const carnet = creerCarnet({ fond: $('.fond-carnet'), page: $('.carnet') }, {
     const id = SECRETS[L.id], T = t('tresors');
     let h = '';
     if (id && secretTrouve(id)) h = `<p class="carnet-secret trouve">${dessinKoban(30, `c-${id}`)}<span>${T.carnetSecretTrouve(T.secrets[id])}</span></p>`;
+    // (ce qu'on sait déjà de lui, quand le lieu a une piste : Nagoro)
+    else if (id && M.lieu?.id === L.id && M.lieu.piste?.()) { const [cle, k] = M.lieu.piste(); h = `<p class="carnet-secret"><span class="point">？</span><span>${tx(cle)[k]}</span></p>`; }
     else if (id && complet) h = `<p class="carnet-secret"><span class="point">？</span><span>${T.carnetSecret}</span></p>`;
     // (un secret en plus, une fois trouvé : la grotte de l'ermite des Trente Bouddhas)
     for (const e of SECRETS_EN_PLUS[L.id] || []) if (secretTrouve(e)) h += `<p class="carnet-secret trouve">${dessinKoban(30, `c-${e}`)}<span>${T.carnetSecretTrouve(T.secrets[e])}</span></p>`;
@@ -4213,6 +4215,33 @@ function vivre(dt, temps, pasJoueur, pasKon) {
   M.musique.maj(M.nuit.v, 1 - 0.8 * no);
 }
 
+/**
+ * Les arbres où la caméra est entrée (lieu.monde.cimes, arbres.js) s'effacent en un quart de seconde, et reviennent de même (styles.js, effacerCime). Un peu avant d'y entrer : une branche
+ * basse passe déjà devant l'œil.
+ */
+const cimesEffacees = [];
+let cimesDe = null;
+function effacerCimes(dt) {
+  if (cimesDe !== M) { cimesDe = M; cimesEffacees.length = 0; }
+  const { a, g } = M.mats.cimes, q = camera.position, vite = dt > 0 ? 1 - Math.exp(-dt * 14) : 1;
+  if (!M.cadre?.entier) for (const c of M.lieu.monde.cimes || []) {
+    const h = ((q.x - c.x) ** 2 + (q.z - c.z) ** 2) / (c.r * c.r), v = (q.y - c.y) / (c.dy + 0.25);
+    c.veut = h * h + v ** 4 < 1.1;
+    if (c.veut && !cimesEffacees.includes(c)) { c.efface = 0; cimesEffacees.push(c); }
+  }
+  for (let i = cimesEffacees.length - 1; i >= 0; i--) {
+    const c = cimesEffacees[i];
+    if (M.cadre?.entier) c.veut = false;
+    c.efface += ((c.veut ? 1 : 0) - c.efface) * vite;
+    if (!c.veut && c.efface < 0.03) cimesEffacees.splice(i, 1);
+  }
+  cimesEffacees.sort((u, w) => w.efface - u.efface);
+  for (let i = 0; i < 3; i++) {
+    const c = cimesEffacees[i];
+    a.value[i].set(c?.x ?? 0, c?.z ?? 0, c?.r ?? 0, c ? Math.max(0.001, c.efface * 1.05) : 0);
+    g.value[i] = c?.graine ?? -9;
+  }
+}
 function dessiner(dt, temps) {
   const { joueur, autre, kon, lieu } = M;
   joueur.objet.position.set(etat.x, etat.y, etat.z);
@@ -4447,6 +4476,7 @@ function dessiner(dt, temps) {
   // (sauf dans une scène posée qui le demande, jeu.cadrer({ entier: true }) : l'œil et la cible partent au loin, plus rien ne s'efface)
   if (M.cadre?.entier) { M.mats.coupe.oeil.value.set(0, -1e4, 0); M.mats.coupe.cible.value.set(0, -1e4, 0); }
   else { M.mats.coupe.oeil.value.copy(camera.position); M.mats.coupe.cible.value.set(etat.x, etat.y + 0.95, etat.z); }
+  if (DOUX) effacerCimes(dt);
   if (DOUX) { camera.updateMatrixWorld(); CHAMP.setFromProjectionMatrix(MAT_CHAMP.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse), camera.coordinateSystem, camera.reversedDepth); }
   for (const p of M.passants) {
     const d = Math.hypot(camera.position.x - p.etat.x, camera.position.z - p.etat.z), loin = d > TRAIT_PASSANT;

@@ -56,12 +56,12 @@ export const PIECES = [
   { id: 'loup', place: 'dos', lieu: 'yakushima', avec: ['nue'] },
   // (le petit épouvantail porté sur le dos : les cinq tampons de Nagoro, 2026-12-16)
   { id: 'kakashi', place: 'dos', lieu: 'nagoro' },
+  // (l'arc et le carquois de Hachiman, le dieu des archers : les cinq tampons du sanctuaire Isaniwa, 2026-12-30, à la place d'une flèche tenue à la main)
+  { id: 'carquois', place: 'dos', lieu: 'isaniwa' },
   { id: 'hotte', place: 'dos', noel: 'sac' },
   { id: 'main-rien', place: 'main' },
   { id: 'ombrelle', place: 'main', lieu: 'tottori' },
   { id: 'shamisen', place: 'main', lieu: 'tsubosaka' },
-  // (la flèche porte-bonheur, hamaya : les cinq tampons du sanctuaire Isaniwa, 2026-12-07)
-  { id: 'hamaya', place: 'main', lieu: 'isaniwa' },
   { id: 'lanterne', place: 'main', noel: 'lanterne' },
   { id: 'cou-rien', place: 'cou' },
   { id: 'magatama', place: 'cou', lieu: 'takachiho' },
@@ -180,6 +180,10 @@ const DESSINS = {
     <path d="M24.5 24.5 L31.5 23.5 L34.5 42 L27 43 Z" fill="#d33a2c" stroke="${ENCRE}" stroke-width="2.1" stroke-linejoin="round"/>
     <path d="M15.3 31 L22.6 32 M14.8 34.4 L22.1 35.4 M26 34 L33.2 33 M26.6 37.6 L33.8 36.6" stroke="#fbf6ea" stroke-width="2" stroke-linecap="butt"/>
     <path d="M15 38.5 l-0.6 3.4 M17.8 38.9 l-0.3 3.4 M20.6 39.3 l0 3.4 M28 43.2 l0.2 3.4 M30.8 42.8 l0.5 3.4 M33.6 42.4 l0.8 3.3" stroke="#d33a2c" stroke-width="1.6" stroke-linecap="round"/>`,
+  // l'arc et le carquois de Hachiman (Isaniwa) : l'arc noir en travers, sa corde ; le carquois vermillon cerclé d'or, son médaillon, les plumes blanches barrées de rouge
+  carquois: `<path d="M42 40 L6 5" stroke="#f6f1e6" stroke-width="1.4"/><path d="M43 40 Q39 41 33 35 Q24 27.500 17 17 Q11 8 5 5" fill="none" stroke="${ENCRE}" stroke-width="4.200" stroke-linecap="round"/><path d="M30.600 32.800 L27 29.200" stroke="#c8402c" stroke-width="4.200"/>
+    ${[[31, 13, 20], [37.500, 15.500, 44], [34, 8.500, 32]].map(([x, y, r]) => `<g transform="translate(${x} ${y}) rotate(${r})"><path d="M0 13 V0" stroke="${ENCRE}" stroke-width="2"/><path d="M0 -6 Q4.600 -4 4.600 0 V5 L0 8 L-4.600 5 V0 Q-4.600 -4 0 -6 Z" fill="#f6f1e6" stroke="${ENCRE}" stroke-width="1.600" stroke-linejoin="round"/><path d="M-4.300 0.200 H4.300 M-4.300 3.800 H4.300" stroke="#c8402c" stroke-width="1.700"/></g>`).join('')}
+    <g transform="translate(20.500 30.500) rotate(37)"><path d="M-6.600 -13.500 H6.600 L5.800 13 Q0 16.500 -5.800 13 Z" fill="#cf3f2a" stroke="${ENCRE}" stroke-width="2.200" stroke-linejoin="round"/><path d="M-6.300 -9.600 H6.300 M-5.700 9 H5.700" stroke="#e2b23a" stroke-width="2.200"/><circle cy="-0.400" r="4.600" fill="${ENCRE}" stroke="#e2b23a" stroke-width="1.300"/>${[0, 120, 240].map((r) => `<path transform="translate(0 -0.400) rotate(${r})" d="M0 -2.700 A1.300 1.300 0 1 0 0.900 -0.600 Q2.700 -1.300 2.400 -3 Q1.500 -2.500 0 -2.700 Z" fill="#e2b23a"/>`).join('')}</g>`,
   // le petit épouvantail (Nagoro) : son chapeau de paille, son visage へのへのもへじ, les bras ouverts sur leur bâton, sa veste bleue rapiécée
   kakashi: `<path d="M4 25.500 H44" stroke="${ENCRE}" stroke-width="5.400" stroke-linecap="round"/><path d="M4 25.500 H44" stroke="#c8a860" stroke-width="2.800" stroke-linecap="round"/>
     <path d="M24 40 V46" stroke="${ENCRE}" stroke-width="5" stroke-linecap="round"/><path d="M24 40 V45.600" stroke="#c8a860" stroke-width="2.400" stroke-linecap="round"/>
@@ -220,15 +224,6 @@ const DESSINS = {
   // fois le corps) et ses cordes, la tête et ses trois chevilles ; à part, le plectre en éventail, couleur d'écaille. (2026-11-08, le
   // propriétaire : « Le shamisen est mal fait sur son image de présentation » : le corps rond et le manche court en faisaient un banjo, et le
   // plectre, un triangle sur un bâton)
-  // la flèche porte-bonheur (hamaya, le sanctuaire Isaniwa) : la hampe blanche en travers, ses plumes blanches à deux barres rouges, son bout doré ;
-  // pendus sous les plumes, le grelot doré et la petite tablette de bois
-  hamaya: `<path d="M9 40 L37 10" stroke="${ENCRE}" stroke-width="5.2" stroke-linecap="round"/><path d="M9 40 L37 10" stroke="#f6f1e6" stroke-width="2.6" stroke-linecap="round"/>
-    <path d="M27 13 L36 5 L43 11.5 L34.5 20 Z" fill="#f6f1e6" stroke="${ENCRE}" stroke-width="2" stroke-linejoin="round"/>
-    <path d="M30.6 10 L37.6 16.6 M33.6 7.3 L40.6 13.9" stroke="#c8402c" stroke-width="2.4"/>
-    <circle cx="8.6" cy="40.4" r="2.7" fill="#e2b23a" stroke="${ENCRE}" stroke-width="1.4"/>
-    <path d="M29.6 18 Q27.4 23 27 27 M31 17 Q36 20 37.6 24.4" fill="none" stroke="#c8402c" stroke-width="1.5" stroke-linecap="round"/>
-    <circle cx="27" cy="30.6" r="3.8" fill="#e2b23a" stroke="${ENCRE}" stroke-width="1.5"/><path d="M24.6 31.6 H29.4" stroke="${ENCRE}" stroke-width="1.2"/>
-    <rect x="33" y="24.6" width="10" height="8.4" rx="1" transform="rotate(10 38 28.8)" fill="#e0c08a" stroke="${ENCRE}" stroke-width="1.5"/><circle cx="38" cy="28.8" r="1.7" fill="#c8402c"/>`,
   shamisen: `<g transform="translate(12.5 36.5) rotate(35)">${trait('M0 -5.6 V-35.6', '#4a2e1e', 2)}${trait('M0 5.6 V7.8', '#4a2e1e', 1.4)}
     ${trait('M-1.1 -37.2 L-5 -37.7', '#efe6cc', 1.4)}${trait('M1.1 -38.6 L5 -39.1', '#efe6cc', 1.4)}${trait('M-1.1 -40 L-5 -40.5', '#efe6cc', 1.4)}
     <path d="M-1.7 -35.2 L-2 -41.2 Q0 -43.2 2 -41.2 L1.7 -35.2 Z" fill="#3a2418" stroke="${ENCRE}" stroke-width="1.7" stroke-linejoin="round"/>

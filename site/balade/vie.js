@@ -9,6 +9,7 @@ import { creerLumiere, carteFlaques, creerPluie } from './vivant.js';
 import { creerRefuges, trouverAbris } from './chemins.js';
 import { LIEUX_VIVANTS } from './vivants.js';
 import { creerFaune } from './faune.js';
+import { creerParapluies } from './parapluies.js';
 import { creerTirage, creerKappa } from './yokai.js';
 import { ABRI_GLSL, rafale, VITESSE_RAFALE } from './styles.js';
 
@@ -95,6 +96,12 @@ export function installerVie(M, env) {
   const abris = D.abris || trouverAbris(L.monde, gens, { terrain: L.terrain, couvert, ouvert: (x, z) => flaques.ouvert(x, z) > 0.8, eviter: [...(L.interactions || []), ...(L.tampons || []), ...M.passants.filter((p) => !gens.includes(p)).map((p) => p.etat)].filter((q) => Number.isFinite(q.x) && Number.isFinite(q.z)).map((q) => [q.x, q.z]) });
   const dureeAbris = performance.now() - debutAbris;
   const refuges = creerRefuges(L.monde, gens, abris, { hasard: hasardGens, tous: M.passants, presents: () => [[etat.x, etat.z, 0.65]], causeries: params.get('causeries') !== 'non' });
+  // (ceux qui restent dehors ouvrent un parapluie, parapluies.js)
+  const enRoute = new Set(), hasardParapluies = tirage(graine0 ^ 0x9e3779b9);
+  const parapluies = env.ctxPerso.maillageUni ? creerParapluies(THREE, {
+    ctx: env.ctxPerso, groupe: M.groupe, passants: M.passants, camera, etat, hasard: hasardParapluies, enRoute: (id) => enRoute.has(id), libre: (x, z, y) => L.monde.libre(x, z, y),
+    exposes: ({ etat: q }) => flaques.ouvert(q.x, q.z) > 0.5 && !(L.monde.abri(q.x, q.z, q.y + 1) < Infinity),
+  }) : null;
   // (les bêtes en liberté : les daims d'Itsukushima, les cerfs de Yakushima)
   const autourBete = (d) => [[etat.x, etat.z, 0.9], [renard.x, renard.z, 0.7], ...M.passants.filter((p) => Math.hypot(p.etat.x - d.x, p.etat.z - d.z) < 12).map((p) => [p.etat.x, p.etat.z, 0.8])];
   const faune = M.daims.length ? creerFaune(L.monde, M.daims, { hasard: hasardGens, autres: autourBete }) : null;
@@ -237,6 +244,12 @@ export function installerVie(M, env) {
     if (!pluieFaite && TEMPS[E.temps].pluie) { pluieFaite = true; M.bruitage.sons(['boucle/pluie', 'boucle/pluieToit']); }
     pluie.maj(dt, E.pluie, brise, camera.position, camera, rendu.domElement.height, R.horizon);
     if (dt > 0) refuges.maj(dt, E.pluie > 0.1, R.nuit > 0.55);
+    if (dt > 0 && parapluies) {
+      enRoute.clear();
+      for (const g of refuges.gens) if (g.etat === 'cherche' || g.etat === 'va') enRoute.add(g.p.id);
+      parapluies.maj(dt, E.pluie > 0.1);
+      if (pluieFaite && !(E.pluie > 0.1)) parapluies.preparer();
+    }
     if (dt > 0) faune?.maj(dt, etat, actif && !M.cadre);
     attention(dt, actif);
     if (rare) {
@@ -249,7 +262,7 @@ export function installerVie(M, env) {
 
   const H2 = { vent: null, sourire: false, regard: null }, RIEN = [0, 0];
   const vie = {
-    T, E, R, flaques, refuges, faune, abris, couvert, pluie, tirage: TIRAGE, regard, maj, appliquer, dureeFlaques, dureeAbris, capVent,
+    T, E, R, flaques, refuges, parapluies, faune, abris, couvert, pluie, tirage: TIRAGE, regard, maj, appliquer, dureeFlaques, dureeAbris, capVent,
     /** La rencontre rare du lieu (ses étapes, pour les essais). */
     get kappa() { return rare; },
     get brise() { return brise; },
@@ -316,9 +329,9 @@ export function installerVie(M, env) {
       return refus;
     },
     /** Recommence le dernier essai, avec la même graine. */
-    rejouer() { refuges.remettre(); faune?.remettre(); rare?.taire(); return vie.forcer({ graine: graine0, ...dernier }); },
+    rejouer() { refuges.remettre(); parapluies?.remettre(); faune?.remettre(); rare?.taire(); return vie.forcer({ graine: graine0, ...dernier }); },
     /** Tout redevient normal. */
-    normal() { dernier = {}; capVent.vers = null; T.liberer(); E.gele = false; rare?.taire(); TIRAGE.remettre(); refuges.remettre(); faune?.remettre(); if (L.saison) env.changerSaison(L.saison); },
+    normal() { dernier = {}; capVent.vers = null; T.liberer(); E.gele = false; rare?.taire(); TIRAGE.remettre(); refuges.remettre(); parapluies?.remettre(); faune?.remettre(); if (L.saison) env.changerSaison(L.saison); },
   };
   let dernier = {};
   const demande = Object.fromEntries(['heure', 'saison', 'meteo', 'vent', 'rencontre', 'gele', 'apres', 'capvent'].filter((k) => params.get(k) != null).map((k) => [k, params.get(k)]));

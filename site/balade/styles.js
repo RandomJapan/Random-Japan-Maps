@@ -735,11 +735,12 @@ const FEUILLES_GLSL = `
   }
   // les trois tons (2026-12-22, la refonte) : la lumière douce (le dessus, le côté du soleil), décalée par le dessin de la couche, puis coupée net : le bord entre
   // deux tons suit les feuilles ou les pétales. À l'ombre, un vert bleu ; au milieu, le vert de l'arbre ; en haut, un vert jaune. En fleurs : rose vif, rose, blanc.
-  // Et leur silhouette est festonnée (partVue : ce que le pixel garde ; la matière en fait une couverture des quatre points du pixel, sans escalier) : au ras du bord,
-  // là où la touffe fuit le regard, des creux ronds la découpent ; juste avant, un liseré plus sombre la détache de la suivante. Aucun triangle de plus.
+  // Au ras du bord, là où la touffe fuit le regard, un liseré plus sombre la détache de la suivante.
+  // (Jusqu'au 2026-12-30, des creux ronds découpaient aussi ce bord. Le propriétaire : « il y a des trous dans les nouveaux arbres » : le ciel se voyait à travers. Une cime est
+  // une peau pleine, sans aucun pixel retiré : les formes viennent de la sculpture. outils/balade/trous_arbres.py.)
   uniform vec3 versSoleil;
   uniform float fleurDouce; // (lieu.fleurDouce, 0 à 1 : à l'ombre, un cerisier rose pâle ; Gokayama, le grand arbre de l'arrivée, vu à contre-jour, virait au saumon)
-  float partVue = 1.0, ombreVue = 1.0;
+  float ombreVue = 1.0;
   vec3 feuilles(vec3 base, float couche, vec3 nf) {
     float s = floor(vSaison.x + 0.5);
     if (s > 20.5) s -= 20.0;
@@ -778,9 +779,8 @@ const FEUILLES_GLSL = `
       vec3 fleur = base * mix(mix(mix(vec3(1.14, 0.7, 0.96), vec3(1.16, 0.88, 1.1), fleurDouce), mix(vec3(1.0, 0.4, 0.7), vec3(1.04, 0.62, 0.92), fleurDouce), bas), vec3(1.24, 1.17, 1.22), haut) * mix(vec3(1.0), t.rgb * 2.0, 0.34);
       c = mix(vert, mix(t.rgb, fleur, t.a), fl);
       if (sapin < 0.5) {
-        // (les creux du dessin, entre deux grappes de pétales ou deux rosettes de feuilles, s'ouvrent les premiers : il reste des bords ronds ; une découpe étroite : plus large (0,2 + 0,46), des lambeaux de feuilles flottaient à côté de l'arbre, 2026-12-26)
-        float face = dot(n, normalize(cameraPosition - vCoupe)), seuil = 0.14 + 0.2 * clamp(0.45 - dessin * (fl > 0.5 ? 1.5 : 1.2), 0.0, 1.0), pas = fwidth(face) * 0.7 + 1e-4;
-        partVue = smoothstep(seuil - pas, seuil + pas, face);
+        // (le bord suit le dessin des pétales ou des rosettes)
+        float face = dot(n, normalize(cameraPosition - vCoupe)), seuil = 0.14 + 0.2 * clamp(0.45 - dessin * (fl > 0.5 ? 1.5 : 1.2), 0.0, 1.0);
         c *= mix(vec3(1.0), mix(vec3(0.6, 0.74, 0.8), vec3(0.88, 0.62, 0.78), fl), 0.75 * (1.0 - smoothstep(seuil + 0.02, seuil + 0.17, face)));
       }
     } else c = peindre(base, couche, vCoupe, nf, vPan);
@@ -849,6 +849,28 @@ const COUPE_GLSL = `
     float R = mix(0.3, 0.85, clamp(u / L, 0.0, 1.0)) + coupeMarge;
     f = max(f, (1.0 - smoothstep(R * 0.6, R, r)) * step(0.0, u) * (1.0 - smoothstep(L - 1.0, L - 0.5, u)));
     f *= 1.0 - step(0.6, vCoupeN.y) * step(vCoupe.y, coupeCible.y - 0.35);
+    if (f > bayer4(gl_FragCoord.xy) + 0.02) discard;
+  }`;
+
+/**
+ * L'arbre où la caméra est entrée s'efface tout entier, son bois comme ses feuilles (2026-12-30 ; le propriétaire, sur le pont de Nagoro : « des bandes noires » : la caméra reculait dans le vieux cerisier de la berge,
+ * dont la peau ne se voit pas du dedans, et ses branches sombres barraient l'image). Trois arbres au plus à la fois (balade.js, effacerCimes) : cimeA, x, z, rayon et effacement (0 à 1) ; cimeG, sa graine, que
+ * portent son bois et ses feuilles (arbres.js) : ni son voisin, ni un mur, ni une barrière.
+ */
+const CIMES_GLSL = `
+  uniform vec4 cimeA[3];
+  uniform float cimeG[3];
+  void effacerCime() {
+    if (cimeA[0].w <= 0.0) return;
+    float s = floor(vSaison.x + 0.5);
+    if (s > 20.5) s -= 20.0;
+    // (les branches d'une teinte sans matière, vMatiere = 0, en sont aussi : leur graine les nomme)
+    if (abs(vMatiere - ${MATIERES.ecorce}.0) > 0.5 && !(s < 0.5 && vMatiere < 0.5) && !((s > 0.5 && s < 4.5) || abs(s - 11.0) < 0.5 || abs(s - 12.0) < 0.5)) return;
+    float f = 0.0;
+    for (int i = 0; i < 3; i++) {
+      if (cimeA[i].w <= 0.0) break;
+      if (abs(vSaison.y - cimeG[i]) < 0.0009 && distance(vCoupe.xz, cimeA[i].xy) < cimeA[i].z * 1.3) f = max(f, cimeA[i].w);
+    }
     if (f > bayer4(gl_FragCoord.xy) + 0.02) discard;
   }`;
 
@@ -1176,6 +1198,7 @@ export function matieresStyle(THREE, style, { anisotropie = 4, vivant = false, d
     'directionalLightShadow.shadowIntensity', 'directionalLightShadow.shadowIntensity * ombreVue'),
     // (ailleurs, une face que le soleil rase passe à l'ombre d'un coup, avant que la carte d'ombres n'y trace des dents de scie : deux tons nets)
     /(vDirectionalShadowCoord\[ i \] \) : 1\.0;)/, '$1\n\t\tdirectLight.color *= mix( 1.0, smoothstep( 0.0, 0.18, dot( geometryNormal, directLight.direction ) ), step( 0.9, ombreVue ) );')); };
+  const cimes = { a: { value: Array.from({ length: 3 }, () => new THREE.Vector4()) }, g: { value: [0, 0, 0] } };
   const uniformesCoupe = (sphere, marge) => ({ coupeOeil: coupe.oeil, coupeCible: coupe.cible, coupeSphere: { value: sphere }, coupeMarge: { value: marge } });
   const douce = rampe(THREE, ...style.rampe.decor);
   // le vent (balade.js règle le temps, la direction et la force du lieu), commun au décor, à son trait, à ses ombres et à l'herbe
@@ -1261,11 +1284,11 @@ export function matieresStyle(THREE, style, { anisotropie = 4, vivant = false, d
     }`;
 
   // le décor : la position et la normale dans le monde (la coupe, les matières), et la matière de chaque sommet
-  const corps = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: douce, alphaToCoverage: doux });
+  const corps = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: douce });
   corps.onBeforeCompile = (s) => {
     if (doux) ombreLegere(s);
     ombreAttachee(s);
-    Object.assign(s.uniforms, uniformesCoupe(0.6, 0), communs, vent, abri, { lueur, saisons, versSoleil, fleurDouce, aretes, focale, motifs });
+    Object.assign(s.uniforms, uniformesCoupe(0.6, 0), communs, vent, abri, { lueur, saisons, versSoleil, fleurDouce, aretes, focale, motifs, ...(doux ? { cimeA: cimes.a, cimeG: cimes.g } : {}) });
     if (vivant) Object.assign(s.uniforms, { humide: humide.humide, allume });
     s.vertexShader = s.vertexShader
       .replace('#include <common>', `#include <common>\nattribute float matiere;\nattribute vec3 saison;\nattribute vec3 contour;\nuniform vec3 saisons;\nuniform vec3 versSoleil;\nvarying float vMatiere;\nvarying float vLueur;\nvarying vec3 vCoupe;\nvarying vec3 vCoupeN;\nvarying vec3 vLisse;\nvarying vec3 vSaison;\nvarying vec2 vPan;${doux ? '\nattribute float areteA;\nattribute float areteB;\nvarying vec2 vArete;\nvarying vec3 vRepos;' : ''}${serres ? MOTIF_ATTRIBUTS : ''}${VENT_GLSL}${CHUTE_GLSL}`)
@@ -1293,7 +1316,7 @@ export function matieresStyle(THREE, style, { anisotropie = 4, vivant = false, d
     eclairerParLampes(s, lampes, 1, doux ? { p: 'vCoupe', n: 'inverseTransformDirection(vNormal, viewMatrix)' } : null);
     const li = vivant ? 'lueurIci' : 'lueur';
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', `#include <common>${doux ? '\n#define STYLE_DOUX' : ''}\nvarying float vMatiere;\nvarying float vLueur;\nvarying vec3 vLisse;\nvarying vec3 vSaison;\nvarying vec2 vPan;\nuniform float lueur;${COUPE_GLSL}${PEINDRE_GLSL}${SAISONS_GLSL}${ABRI_GLSL}${doux ? `\nvarying vec3 vRepos;\n${FEUILLES_GLSL}${ARETES_GLSL}${BRUIT_GLSL}${MOUSSE_GLSL(THREE)}` : ''}${serres ? BARREAUX_GLSL : ''}${vivant ? GROUPES_GLSL + DECOR_MOUILLE_GLSL : ''}`)
+      .replace('#include <common>', `#include <common>${doux ? '\n#define STYLE_DOUX' : ''}\nvarying float vMatiere;\nvarying float vLueur;\nvarying vec3 vLisse;\nvarying vec3 vSaison;\nvarying vec2 vPan;\nuniform float lueur;${COUPE_GLSL}${doux ? CIMES_GLSL : ''}${PEINDRE_GLSL}${SAISONS_GLSL}${ABRI_GLSL}${doux ? `\nvarying vec3 vRepos;\n${FEUILLES_GLSL}${ARETES_GLSL}${BRUIT_GLSL}${MOUSSE_GLSL(THREE)}` : ''}${serres ? BARREAUX_GLSL : ''}${vivant ? GROUPES_GLSL + DECOR_MOUILLE_GLSL : ''}`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>${doux ? '\nif (dot(areteVue, areteVue) > 0.0) normal = normalize(normal + (viewMatrix * vec4(areteVue, 0.0)).xyz);' : ''}`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         // (les croisillons des shōji, la nuit : de loin, ils prennent un peu de la lumière du papier, la fenêtre devient
@@ -1303,7 +1326,7 @@ export function matieresStyle(THREE, style, { anisotropie = 4, vivant = false, d
         else if (vLueur > 2.5) totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.86, 0.68) * 0.55 * ${li};
         else if (vLueur > 1.5) totalEmissiveRadiance += diffuseColor.rgb * (0.75 + 0.5 * ${li});
         else if (vLueur > 0.5) totalEmissiveRadiance += mix(diffuseColor.rgb, vec3(1.0, 0.78, 0.45), 0.55 * (1.0 - clamp(diffuseColor.r - diffuseColor.b, 0.0, 1.0))) * 1.1 * ${li};`)
-      .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\ncoupe();')
+      .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>\ncoupe();${doux ? '\neffacerCime();' : ''}`)
       // (le style doux : les feuillages et l'herbe des modèles à l'ombre, d'un vert plus froid, style.verdure)
       .replace('#include <aomap_fragment>', REFLETS_DECOR + (style.ombre ? OMBRE_BLEUE(style.ombre.decor) : '') + (style.verdure ? `
         {
@@ -1328,7 +1351,6 @@ export function matieresStyle(THREE, style, { anisotropie = 4, vivant = false, d
           peint *= adoucir(nf);` : 'vec3 peint = peindre(diffuseColor.rgb, couche, vCoupe, nf, vPan);'}
           diffuseColor.rgb = neigeFeuillage(peint, vSaison.x, ${doux ? 'ns' : 'nf'}, vLisse, vCoupe, saisons.z > 0.001 ? ${serres ? 'max(abrite(vCoupe), 0.85 * dessin)' : 'abrite(vCoupe)'} : 0.0);
           ${vivant ? `diffuseColor.rgb = decorMouille(diffuseColor.rgb, vSaison.x > 20.5 ? floor(vSaison.x + 0.5) - 20.0 : floor(vSaison.x + 0.5), vCoupe, nf);` : ''}
-          ${doux ? 'if (partVue < 0.12) discard;\n          diffuseColor.a = partVue;' : ''}
         }`);
   };
   corps.customProgramCacheKey = () => (vivant ? 'corps-decor-vivant' : doux ? 'corps-decor-doux' : 'corps-decor') + (serres ? '-motifs' : '');
@@ -1592,7 +1614,7 @@ void main() {
     aretes, focale, motifs,
     corps, corpsPerso, corpsPersoPlie, sol, trait: creerTrait(true, epaisseurs.decor), traitPerso: creerTrait(false, epaisseurs.perso),
     vivant, humide, allume,
-    brume, coupe, ecran, epaisseurs, carte, canopee, ombreSol, abri, eauSol, dunes, details, vent, profondeur, ancreTrous, persoMouille, lueur, lampes, saisons,
+    brume, coupe, cimes, ecran, epaisseurs, carte, canopee, ombreSol, abri, eauSol, dunes, details, vent, profondeur, ancreTrous, persoMouille, lueur, lampes, saisons,
   };
 }
 
