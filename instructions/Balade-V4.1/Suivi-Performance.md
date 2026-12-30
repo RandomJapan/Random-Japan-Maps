@@ -137,9 +137,14 @@ Dans les deux cas le jeu était déjà au plus léger (palier 6, 328 × 620). Ba
 | à l'arrivée, ombres comprises, 5e seconde | 594 000 → 222 000 | 456 000 → 326 000 |
 
   Processeur, freiné quatre fois, à Beppu : 4,3 → 3,4 ms par image. Ouverture, un seul passage sur deux cœurs lents : 12,7 → 12,9 s à Beppu, 11,7 → 12,0 s à Tsubosaka.
-- **Est-ce que cela se voit ?** `caches_image.py` compare la même image avec et sans, une image sur trois, dans les 17 lieux, avec trois ou quatre images de retard de plus dans les réponses, et des tours brusques de la caméra : au pire 0,14 % des points, à Motonosumi. Avec six images de retard de plus, Himeji monte à 1 % pendant un cinquième de seconde : c'est la limite connue. Trois défauts trouvés ainsi et corrigés : un morceau coupé par le bord de l'image arrivait en retard quand la caméra tourne ; un tronc traversé par la caméra faisait disparaître tout le fond un instant ; un passant qui tient un objet de plusieurs mètres disparaissait trop tôt.
+- **Est-ce que cela se voit ?** `caches_image.py` compare la même image avec et sans, une image sur trois, dans les 17 lieux, avec trois ou quatre images de retard de plus dans les réponses, et des tours brusques de la caméra : au pire 0,22 % des points (Gokayama), sauf à Himeji. **La limite connue** : là, sous la poutre de la grande porte, une mince bande du décor lointain peut revenir quelques images trop tard quand la caméra tourne d'un coup ou que la puce tarde à répondre (1,27 % des points au pire, dans 1 % des images d'un passage ; pas revu dans deux autres, de trente secondes). Trois défauts trouvés ainsi et corrigés : un morceau coupé par le bord de l'image arrivait en retard quand la caméra tourne ; un tronc traversé par la caméra faisait disparaître tout le fond un instant ; un passant qui tient un objet de plusieurs mètres disparaissait trop tôt.
 - **Estimation, pas une mesure** : environ 0,085 ms par millier de triangles sur cette puce. Beppu passerait de 42 à moins de 30 ms par image, donc 30 images/s. **Non testé sur téléphone.**
+- **Une sécurité** : aucun téléphone n'a encore joué avec cette correction. Un témoin (un petit cube invisible, tout contre la caméra) doit d'abord être vu par la puce ; sinon rien n'est caché, et tout se dessine comme avant. Essayé avec de fausses réponses (toujours « rien », jamais de réponse, au hasard, toujours « vu ») : aucun morceau ne disparaît. Les 17 lieux comparés de nouveau avec elle.
 - **Non expliqué** : les 36 secondes d'ouverture à Tsubosaka. C'était la première page ouverte par ce téléphone avec cette version ; Beppu, juste après, s'est ouvert en 11,5 s. Peut-être les matières, que la puce prépare la première fois. À revérifier avec « 1 · Ouverture ».
+
+### Décision du propriétaire (30/12/2026, au soir) : fin des essais
+
+« On considère que les tests sont bons car je ne pourrais plus refaire de tests pour le moment, je pense que l'optimisation est déjà pas mal pour l'instant. » L'optimisation s'arrête donc là pour cette sortie, avec 29,0 images/s à Tsubosaka et 23,5 à Beppu comme derniers chiffres du S20 FE. **La correction ci-dessus part sans avoir été essayée sur un téléphone** ; l'iPhone n'a jamais été essayé. Ce n'est pas encore l'accord de mise en ligne : il lui est demandé à part.
 
 ## 3 · Les lots, dans l'ordre
 
@@ -163,7 +168,7 @@ Chaque ligne : révision · problème · ce qui a été fait · effet mesuré ·
 | `005f0d6` | l'étiquette de chargement restait vide environ cinq secondes sur un téléphone simulé | la page écrit « Chargement… » tout de suite, dans la langue du visiteur | – | l'écran d'attente, en mode développeur | gardé |
 | 29/12 (l'enregistrement qui contient cette ligne) | le S21 : dix secondes saccadées après l'ouverture, retour lent, qualité bloquée au plus léger | un ouvrier à la fois après l'ouverture ; le décor sauvegardé d'abord, les versions légères ensuite, à part, reprises à la visite suivante ; livraison d'un coup par défaut ; la qualité enlevée pendant les travaux revient une fois, quand ils sont finis | deux cœurs lents : retour après 3, 6 ou 10 s de visite, 1,3 à 2,6 s (avant : 8 à 11 s à Tsubosaka) ; aucune pause ; quatre téléphones encombrés simulés | identique (17/17 lieux, 42/42 vues des visiteurs) | gardé, à confirmer sur le S21 |
 | 30/12 (l'enregistrement qui contient cette ligne) | le S21 : Beppu accroche à l'arrivée (23 images/s, 34 pauses) | versions légères trois fois plus vite calculées, par petits paquets, ce qu'on a devant soi d'abord ; le lieu gardé avant le premier pas ; livraison en deux fois retirée | section 2 ter : Beppu allégé en 4 s au lieu de 10 ; ouverture inchangée | visiteurs : identique (42/42 vues) ; doux : mêmes écarts qu'avant (≤ 2,1 % des points à la qualité légère) | gardé, à confirmer sur le S21 |
-| 30/12, nuit (l'enregistrement qui contient cette ligne) | le S20 FE : 23,5 images/s à Beppu, 29,0 à Tsubosaka | ce qui est caché n'est plus dessiné, ni les ombres hors de l'image (`caches.js`) ; carreaux deux fois plus petits | section 2 sexies : un tiers de triangles en moins, et moins de processeur | la même (≤ 0,15 % des points) | gardé, à confirmer sur le S20 FE |
+| 30/12, nuit (l'enregistrement qui contient cette ligne) | le S20 FE : 23,5 images/s à Beppu, 29,0 à Tsubosaka | ce qui est caché n'est plus dessiné, ni les ombres hors de l'image (`caches.js`) ; carreaux deux fois plus petits | section 2 sexies : un tiers de triangles en moins, et moins de processeur | la même (≤ 0,22 % des points ; Himeji, un instant, 1,27 %) | gardé, à confirmer sur le S20 FE |
 
 **Où en est chaque lot** (au sens du plan) :
 
@@ -330,6 +335,8 @@ python -X utf8 "D:/Business/Claude Code/Maps Japon/.claude/worktrees/balade-v4/o
 
 ## 9 · Ce qui reste à essayer sur de vrais appareils
 
+Depuis le 30/12/2026 au soir, le propriétaire a arrêté les essais : cette liste est pour plus tard et ne retient plus la sortie.
+
 Adresse sur le même Wi-Fi que le PC : `http://192.168.1.98:8151/`. Batterie au-dessus de 50 %, pas en charge, téléphone froid. La page fait choisir la version, le lieu, le style (déjà réglé sur « le nouveau, doux ») et l'essai ; le résultat revient seul.
 
 | Priorité | Appareil | Essai | Ce que ça décide |
@@ -365,3 +372,5 @@ Adresse sur le même Wi-Fi que le PC : `http://192.168.1.98:8151/`. Batterie au-
 - Prochaine étape : le S20 FE (dix minutes à Tsubosaka, puis à Beppu), l'avis du propriétaire sur les trois secrets et sur l'arrivée à Beppu, puis son accord.
 - 30/12/2026, nuit · Où on en est : le S20 FE a répondu (section 2 sexies) : 29,0 images/s à Tsubosaka, 23,5 à Beppu. Ce qui est caché n'est plus dessiné : un tiers de triangles en moins sur le PC, même image dans les 17 lieux. Rien n'est en ligne.
 - Prochaine étape : le S20 FE (dix minutes à Beppu, puis à Tsubosaka, et l'ouverture de Tsubosaka), l'avis du propriétaire sur les trois secrets et sur l'arrivée à Beppu, puis son accord.
+- 30/12/2026, nuit · Où on en est : le propriétaire considère les essais comme bons et arrête l'optimisation pour cette sortie. Une sécurité ajoutée : un appareil qui répond mal dessine tout, comme avant. Rien n'est en ligne.
+- Prochaine étape : son accord explicite pour la mise en ligne, et son avis sur les secrets de Dōgo, Isaniwa et Nagoro.
