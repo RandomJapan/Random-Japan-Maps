@@ -3358,13 +3358,7 @@ export function construire(ctx) {
       id: 'inari', x: TRONC_INARI.x, z: TRONC_INARI.z + 1.15, rayon: 1.7, haut: 1.4, verbe: 'prier', vers: [TRONC_INARI.x, TRONC_INARI.z - 0.6],
       async action(jeu) {
         jeu.cadrer({ de: [TRONC_INARI.x + 2.8, Y_INARI + 1.9, TRONC_INARI.z + 2.9], vers: [TRONC_INARI.x - 0.3, Y_INARI + 1.5, TRONC_INARI.z - 1.4], champ: 56 });
-        jeu.son('cloche');
-        jeu.geste('prier');
-        await jeu.attendre(900);
-        jeu.son('claque');
-        await jeu.attendre(2200);
-        jeu.geste(null);
-        await jeu.dire(jeu.txn('inari'));
+        await jeu.prier({ cloche: 'cloche', dit: jeu.txn('inari') });
         jeu.cadrer(null);
         await gagner(jeu, 'inari', 'inariCompagnon');
       },
@@ -3450,7 +3444,7 @@ export function construire(ctx) {
         if (r !== 0) { await jeu.dire(jeu.tx('echoppeNon'), 'echoppe'); return; }
         jeu.donner('undama');
         jeu.son('papier');
-        await jeu.dire(jeu.tx(jeu.estNuit ? 'echoppeNuit' : 'echoppeDonne'), 'echoppe');
+        await jeu.trouver('undama', { dit: jeu.tx(jeu.estNuit ? 'echoppeNuit' : 'echoppeDonne'), qui: 'echoppe' });
       },
     },
     {
@@ -3460,7 +3454,7 @@ export function construire(ctx) {
         const r = await jeu.choisir(jeu.tx('vendeuse'), [jeu.t('oui'), jeu.t('non')], 'vendeuse');
         if (r !== 0) { await jeu.dire(jeu.tx('vendeuseNon'), 'vendeuse'); return; }
         jeu.son('papier');
-        await jeu.dire(jeu.tx('ame'), 'vendeuse');
+        await jeu.manger('ame', { dit: jeu.tx('ame'), qui: 'vendeuse' });
         await comp(jeu, 'ameCompagnon');
       },
     },
@@ -3588,14 +3582,14 @@ export function construire(ctx) {
         etatPlumes.oublier();
         jeu.cadrer(null);
         const n = ramassees();
-        await jeu.dire(jeu.tx('plumeRamassee')(n));
+        await jeu.trouver(null, { dit: jeu.tx('plumeRamassee')(n) });
         if (n === 1) await comp(jeu, indiceVu('plumes') ? 'plumeCompagnon' : 'plumeInconnueCompagnon');
         jeu.voirIndice('plumes');
         if (n >= 2) { plumesSecret.vue = true; await plumesSecret.montrer(jeu); }
       },
     })),
-    { id: 'honden', x: TRONC_HONDEN.x + 1.15, z: TRONC_HONDEN.z, rayon: 1.8, haut: 1.4, verbe: 'prier', vers: [TRONC_HONDEN.x, TRONC_HONDEN.z], async action(jeu) { jeu.son('cloche'); jeu.geste('prier'); await jeu.attendre(900); jeu.son('claque'); await jeu.attendre(2200); jeu.geste(null); await jeu.dire(jeu.txn('honden')); } },
-    { id: 'oji', x: OJI.x, z: OJI.z - 2.3, rayon: 1.6, haut: 1.2, verbe: 'prier', vers: [OJI.x, OJI.z], async action(jeu) { jeu.geste('prier'); jeu.son('claque'); await jeu.attendre(2400); jeu.geste(null); await jeu.dire(jeu.tx('oji')); } },
+    { id: 'honden', x: TRONC_HONDEN.x + 1.15, z: TRONC_HONDEN.z, rayon: 1.8, haut: 1.4, verbe: 'prier', vers: [TRONC_HONDEN.x, TRONC_HONDEN.z], action: (jeu) => jeu.prier({ cloche: 'cloche', dit: jeu.txn('honden') }) },
+    { id: 'oji', x: OJI.x, z: OJI.z - 2.3, rayon: 1.6, haut: 1.2, verbe: 'prier', vers: [OJI.x, OJI.z], action: (jeu) => jeu.prier({ piece: false, dit: jeu.tx('oji') }) },
     { id: 'voute', x: X_SALLE + 0.3, z: GROTTE.z - 3.0, rayon: 2.2, haut: 1.6, verbe: 'regarder', async action(jeu) { jeu.cadrer({ de: [X_SALLE + 0.8, Y_T + 1.5, GROTTE.z + 5.6], vers: [X_SALLE - 6, Y_T + 7.5, GROTTE.z - 1], champ: 64 }); await jeu.attendre(700); await jeu.dire(jeu.txn('voute')); jeu.cadrer(null); } },
     { id: 'torii-grotte', x: X_GROTTE + 2.2, z: GROTTE.z + 0.8, rayon: 1.8, haut: 2.6, verbe: 'regarder', vers: [TORII_GROTTE.x, GROTTE.z], action: (jeu) => jeu.dire(jeu.txn('toriiGrotte')) },
     { id: 'tamabashi', x: PONT.x0 - 1.4, z: 0.4, rayon: 1.6, haut: 1.6, verbe: 'regarder', vers: [(PONT.x0 + PONT.x1) / 2, PONT.z], action: (jeu) => jeu.dire(jeu.txn('tamabashi')) },

@@ -2073,9 +2073,9 @@ export function construire(ctx) {
           if (jeu.aDansSac('aburaage')) { await jeu.dire(jeu.tx('aburaageDeja'), 'vendeuse'); return; }
           jeu.donner('aburaage');
           jeu.son('papier');
-          await jeu.dire(jeu.tx('aburaageDonne'), 'vendeuse');
+          await jeu.trouver('aburaage', { dit: jeu.tx('aburaageDonne'), qui: 'vendeuse' });
         } else if (r === 1) {
-          await jeu.dire(jeu.tx('glace'), 'vendeuse');
+          await jeu.manger('glace-natsumikan', { dit: jeu.tx('glace'), qui: 'vendeuse' });
           await comp(jeu, 'glaceCompagnon');
         } else await jeu.dire(jeu.tx('vendeuseNon'), 'vendeuse');
       },
@@ -2102,10 +2102,10 @@ export function construire(ctx) {
         if (!jeu.aTampon('kitsune')) { await jeu.tampon('kitsune'); await comp(jeu, 'offrandeCompagnon'); }
       },
     },
-    { id: 'honden', x: HONDEN.x + 2.45, z: HONDEN.z + 1.25, rayon: 1.5, haut: 1.4, verbe: 'prier', vers: [HONDEN.x, HONDEN.z], async action(jeu) { jeu.geste('prier'); jeu.son('claque'); await jeu.attendre(3200); jeu.geste(null); await jeu.dire(jeu.txn('honden')); } },
+    { id: 'honden', x: HONDEN.x + 2.45, z: HONDEN.z + 1.25, rayon: 1.5, haut: 1.4, verbe: 'prier', vers: [HONDEN.x, HONDEN.z], action: (jeu) => jeu.prier({ piece: false, dit: jeu.txn('honden') }) },
     { id: 'ema', x: 4.9, z: 19.4, rayon: 1.7, haut: 1.3, verbe: 'regarder', vers: [6.4, 19.6], action: (jeu) => jeu.dire(jeu.tx('ema')) },
     { id: 'chozuya', x: 3.6, z: 25.9, rayon: 1.6, haut: 1.0, verbe: 'regarder', vers: [3.6, 27.4], action: (jeu) => jeu.dire(jeu.tx('chozuya')) },
-    { id: 'petit', x: PETIT.x + 1.9, z: PETIT.z + 0.8, rayon: 1.6, haut: 1.2, verbe: 'prier', vers: [PETIT.x, PETIT.z], async action(jeu) { jeu.geste('prier'); jeu.son('claque'); await jeu.attendre(2600); jeu.geste(null); await jeu.dire(jeu.tx('petit')); } },
+    { id: 'petit', x: PETIT.x + 1.9, z: PETIT.z + 0.8, rayon: 1.6, haut: 1.2, verbe: 'prier', vers: [PETIT.x, PETIT.z], action: (jeu) => jeu.prier({ piece: false, dit: jeu.tx('petit') }) },
     { id: 'otorii', x: 0, z: 17.0, rayon: 1.8, haut: 2.6, verbe: 'regarder', vers: [OTORII.x, OTORII.z], async action(jeu) { jeu.cadrer({ de: [0.6, Y_PARVIS + 1.4, 19.6], vers: [0, Y_PARVIS + 4.6, OTORII.z], champ: 54 }); await jeu.attendre(600); await jeu.dire(jeu.txn('otorii')); jeu.cadrer(null); } },
     { id: 'mer', x: 2.0, z: -53.0, rayon: 2.6, haut: 1.4, verbe: 'regarder', vers: [2, -80], action: (jeu) => jeu.dire(jeu.txn('mer')) },
     { id: 'rochers', x: -16.6, z: -44.0, rayon: 2.2, haut: 1.4, verbe: 'regarder', vers: [-26, -46], action: (jeu) => jeu.dire(jeu.tx('rochers')) },

@@ -1979,9 +1979,11 @@ export function construire(ctx) {
     return [
       faire((a) => { plateau(a); bol(a, 0.095, '#2a3a5a', '#f4f0e4'); const y = PLAT_Y + 0.094; for (const [dx, dz, c, l] of [[-0.035, -0.03, '#d8402c', 0.05], [0.03, -0.035, '#f08a4a', 0.05], [-0.03, 0.035, '#f4f0ea', 0.05], [0.035, 0.03, '#d8402c', 0.04], [0, 0, '#f2c443', 0.03], [0.05, -0.005, '#5a9a4a', 0.025]]) a.boite(l, 0.012, 0.03, c, { x: PLAT_X + dx, y, z: PLAT_Z + dz, ry: dx * 18, trait: false }); }),
       faire((a) => { plateau(a); bol(a, 0.11, '#f4efe2', '#e8c88a'); const y = PLAT_Y + 0.106; for (const [dx, dz, c, l] of [[-0.03, -0.03, '#f2dc8a', 0.06], [0.03, 0.03, '#f2dc8a', 0.05], [0.02, -0.04, '#5a9a4a', 0.04], [-0.04, 0.03, '#e88a7a', 0.04], [0.045, -0.005, '#f4f0ea', 0.03]]) a.boite(l, 0.012, 0.03, c, { x: PLAT_X + dx, y, z: PLAT_Z + dz, ry: dx * 22, trait: false }); }),
-      faire((a) => { plateau(a); const x = PLAT_X - 0.05; a.cylindre(0.08, 0.085, 0.03, 12, '#d8a860', { x, y: PLAT_Y + 0.028, z: PLAT_Z, trait: false }).cylindre(0.086, 0.086, 0.02, 12, '#d8604a', { x, y: PLAT_Y + 0.052, z: PLAT_Z, trait: false }).cylindre(0.088, 0.088, 0.008, 12, '#7ab84a', { x, y: PLAT_Y + 0.066, z: PLAT_Z, trait: false }).ovale(0.08, '#d8a860', { x, y: PLAT_Y + 0.076, z: PLAT_Z, sy: 0.5 }, 10); a.cylindre(0.03, 0.026, 0.12, 8, '#e8e88a', { x: PLAT_X + 0.1, y: PLAT_Y + 0.072, z: PLAT_Z - 0.03, trait: false }); }),
+      faire((a) => { plateau(a); a.cylindre(0.03, 0.026, 0.12, 8, '#e8e88a', { x: PLAT_X + 0.1, y: PLAT_Y + 0.072, z: PLAT_Z - 0.03, trait: false }); }),
+      faire((a) => { const x = PLAT_X - 0.05; a.cylindre(0.08, 0.085, 0.03, 12, '#d8a860', { x, y: PLAT_Y + 0.028, z: PLAT_Z, trait: false }).cylindre(0.086, 0.086, 0.02, 12, '#d8604a', { x, y: PLAT_Y + 0.052, z: PLAT_Z, trait: false }).cylindre(0.088, 0.088, 0.008, 12, '#7ab84a', { x, y: PLAT_Y + 0.066, z: PLAT_Z, trait: false }).ovale(0.08, '#d8a860', { x, y: PLAT_Y + 0.076, z: PLAT_Z, sy: 0.5 }, 10); }),
     ];
   })();
+  const burger = plats[3];
   animes.push({ objet: plats[0].parent, maj: () => [] });
   // ---- les jumelles du toit : une pièce de 100 yens, 45 secondes : trouver six choses, l'une après l'autre (le joystick ou les flèches tournent le regard ; on garde la chose au milieu un instant)
   const JUMELLES_JEU = (() => {
@@ -2193,12 +2195,14 @@ export function construire(ctx) {
         await jeu.fondu(true);
         const F = GARE_H.F;
         plats[r].visible = true;
+        burger.visible = r === 2;
         jeu.rangerOmbrelle(true);
         jeu.asseoir({ x: 365.66, z: 56.78, y: F + 0.47, cap: 0, libre: false, cote: { x: 366.34, z: 56.78, y: F + 0.47, cap: 0, aussitot: true } }, { lacet: 0.72, tangage: 0.36, distance: 2.5 });
         await jeu.attendre(300);
         await jeu.fondu(false);
-        for (let k = 0; k < 3; k++) { jeu.geste('baguettes'); await jeu.attendre(850); jeu.geste(null); await jeu.attendre(220); }
-        await jeu.dire(jeu.tx('menuDit')[r]);
+        // (le burger quitte le plateau : il l'a dans les mains)
+        burger.visible = false;
+        await jeu.manger(['kaisendon', 'chanpon', 'burger-crabe'][r], { dit: jeu.tx('menuDit')[r], ancien: 'baguettes' });
         await comp(jeu, 'repasCompagnon');
         await jeu.fondu(true);
         plats[r].visible = false;
@@ -2215,7 +2219,7 @@ export function construire(ctx) {
       id: 'vendeuseR', passant: 'vendeuseR', verbe: 'parler',
       async action(jeu) {
         const r = await jeu.choisir(jeu.tx('vendeuseR'), jeu.tx('vendeuseRChoix'), 'vendeuseR');
-        if (r === 0) { await jeu.dire(jeu.tx('glace'), 'vendeuseR'); await comp(jeu, 'glaceCompagnon'); }
+        if (r === 0) { await jeu.manger('glace-poire', { dit: jeu.tx('glace'), qui: 'vendeuseR' }); await comp(jeu, 'glaceCompagnon'); }
       },
     },
     parler('vendeuseF'),

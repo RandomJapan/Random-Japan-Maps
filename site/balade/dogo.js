@@ -2161,10 +2161,7 @@ for (const [dx, dz, y, l, h, f] of [[-0.6, 0.6, 0.3, 5.4, 1.9, 0.95], [0.9, -0.6
     jeu.asseoirSurBanc(bDango);
     await jeu.attendre(350);
     await jeu.fondu(false);
-    jeu.geste('baguettes');
-    await jeu.attendre(1900);
-    jeu.geste(null);
-    await jeu.dire(jeu.tx(deja ? 'dangoMange2' : 'dangoMange'));
+    await jeu.manger('dango-botchan', { dit: jeu.tx(deja ? 'dangoMange2' : 'dangoMange'), ancien: 'baguettes' });
     if (!deja) { await jeu.tampon('dango'); await comp(jeu, 'dangoCompagnon'); } else await exploit(jeu, 'dango');
   };
   /** Le bain de la Honkan : la dame des billets y mène ; dans l'eau jusqu'aux épaules, la vapeur ; on peut y nager, comme Botchan. */
@@ -2349,15 +2346,7 @@ for (const [dx, dz, y, l, h, f] of [[-0.6, 0.6, 0.3, 5.4, 1.9, 0.95], [0.9, -0.6
       // Yu Jinja : une pièce, deux claquements de mains
       id: 'priere', x: YU.x0 - 3.3, z: YU.zc, rayon: 1.5, haut: 1.3, verbe: 'prier', vers: [YU.x0, YU.zc],
       async action(jeu) {
-        jeu.son('saisen');
-        await jeu.attendre(500);
-        jeu.geste('prier');
-        jeu.son('claque');
-        await jeu.attendre(450);
-        jeu.son('claque');
-        await jeu.attendre(1300);
-        jeu.geste(null);
-        await jeu.dire(jeu.tx('priere'));
+        await jeu.prier({ dit: jeu.tx('priere') });
       },
     },
     { id: 'nakajima', x: 64.3, z: 66.4, rayon: 1.5, haut: 1.3, verbe: 'regarder', vers: [66, 68.5], action: (jeu) => jeu.dire(jeu.tx('nakajima')) },

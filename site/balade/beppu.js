@@ -2512,7 +2512,7 @@ export function construire(ctx) {
           jeu.son('plouf');
           await jeu.attendre(1600);
           const r = await jeu.choisir(jeu.tx('oeufs'), [jeu.t('oui'), jeu.t('non')], 'tamago');
-          if (r === 0) await jeu.dire(jeu.tx('oeufGoute'));
+          if (r === 0) { jeu.cadrer(null); await jeu.manger('oeuf', { dit: jeu.tx('oeufGoute') }); }
           panier.lever(false);
         }
         jeu.cadrer(null);
@@ -2521,7 +2521,7 @@ export function construire(ctx) {
     },
     { id: 'akaike', x: -15.4, z: -14.2, rayon: 2.2, haut: 1.2, verbe: 'regarder', vers: [BASSIN.akaike.x, BASSIN.akaike.z], action: (jeu) => jeu.dire(jeu.tx('akaike')) },
     { id: 'hasu', x: -18.6, z: -47.6, rayon: 2.4, haut: 1.0, verbe: 'regarder', vers: [BASSIN.hasu.x, BASSIN.hasu.z], action: (jeu) => jeu.dire(jeu.tx('hasu')) },
-    { id: 'inari', x: -51.6, z: -45.6, rayon: 1.9, haut: 1.6, verbe: 'prier', vers: [INARI.x, INARI.z], async action(jeu) { jeu.geste('prier'); jeu.son('claque'); await jeu.attendre(3600); jeu.geste(null); await jeu.dire(jeu.txn('inariPriere')); } },
+    { id: 'inari', x: -51.6, z: -45.6, rayon: 1.9, haut: 1.6, verbe: 'prier', vers: [INARI.x, INARI.z], action: (jeu) => jeu.prier({ dit: jeu.txn('inariPriere') }) },
     {
       // l'enfer des crânes de moines (le tampon) : une grosse bulle de boue grise gonfle comme un crâne rasé, et crève
       id: 'bozu', x: 14.8, z: -24.0, rayon: 2.2, haut: 1.2, verbe: 'regarder', vers: [BASSIN.bozu1.x + 1.2, BASSIN.bozu1.z + 0.4],
@@ -2651,7 +2651,7 @@ export function construire(ctx) {
         await comp(jeu, 'mushiCompagnon');
       },
     },
-    { id: 'nomiyu', x: FONTAINE.x - 0.4, z: FONTAINE.z - 0.9, rayon: 1.6, haut: 1.2, verbe: 'gouter', vers: [FONTAINE.x, FONTAINE.z], action: (jeu) => jeu.dire(jeu.tx('nomiyu')) },
+    { id: 'nomiyu', x: FONTAINE.x - 0.4, z: FONTAINE.z - 0.9, rayon: 1.6, haut: 1.2, verbe: 'gouter', vers: [FONTAINE.x, FONTAINE.z], action: (jeu) => jeu.manger('eau-source', { dit: jeu.tx('nomiyu'), ancien: 'boire' }) },
     { id: 'statue', x: IPPEN.x + 0.4, z: IPPEN.z + 1.8, rayon: 2.0, haut: 2.2, verbe: 'regarder', vers: [IPPEN.x, IPPEN.z], action: (jeu) => jeu.dire(jeu.tx('statue')) },
     { id: 'mushiyu', x: MUSHIYU.x - 0.4, z: -7.8, rayon: 2.2, haut: 1.6, verbe: 'regarder', vers: [MUSHIYU.x, MUSHIYU.z], action: (jeu) => jeu.dire(jeu.txn('mushiyu')) },
     {
@@ -2700,7 +2700,7 @@ export function construire(ctx) {
         jeu.voirIndice(`ippen-${p.id}`);
         jeu.cadrer(null);
         const n = ramassees();
-        await jeu.dire(jeu.tx('pierreRamassee')(n));
+        await jeu.trouver(null, { dit: jeu.tx('pierreRamassee')(n) });
         await comp(jeu, indiceVu('ippen') ? 'pierreCompagnon' : 'pierreInconnueCompagnon');
         jeu.voirIndice('ippen');
         if (n === 2) await pierres.montrer(jeu);

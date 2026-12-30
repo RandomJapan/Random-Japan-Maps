@@ -1338,6 +1338,31 @@ function slurp(sr) {
   return cadrer([c.b], sr, 0.22);
 }
 
+/** Une bouchée (2026-12-30) : les dents dans une croûte (la peau grillée d'un poisson, un cornet) : une trentaine de petits éclats qui se pressent puis s'éteignent. (En trois craquements nets, on entendait un tambour.) */
+function croque(sr) {
+  const r = alea(graine('croque')), c = composer(sr, r, 0.48), n = 32, duree = 0.27;
+  for (let i = 0; i < n; i++) {
+    const u = i / n;
+    c.bruit(0.012 + duree * Math.pow(u, 1.25) + r() * 0.006, { f: 1800 + r() * 4400, q: 1.6 + r() * 2, attaque: 0.0008, tau: 0.0036 * (0.6 + r()), gain: (0.35 + 0.65 * r()) * Math.sin(Math.PI * Math.min(1, 0.12 + u * 0.95)) });
+  }
+  c.bruit(0, { type: 'bas', f: 380, attaque: 0.03, tau: 0.06, gain: 0.12 });
+  return cadrer([c.b], sr, 0.2);
+}
+/** Une bouchée tendre (un gâteau, une boulette) : douce, un peu humide, sans attaque. */
+function bouchee(sr) {
+  const r = alea(graine('bouchee')), c = composer(sr, r, 0.46), n = 18;
+  for (let i = 0; i < n; i++) c.bruit(0.01 + 0.24 * (i / n) + r() * 0.012, { f: 600 + r() * 1300, q: 2.2, attaque: 0.005, tau: 0.011, gain: (0.2 + 0.3 * r()) * Math.sin(Math.PI * Math.min(1, 0.15 + (i / n) * 0.9)) });
+  c.bruit(0, { type: 'bas', f: 300, attaque: 0.04, tau: 0.06, gain: 0.16 }).bulles(8, { de: 0.05, a: 0.34, f: [450, 1100], g: [0.05, 0.12] });
+  return cadrer([c.b], sr, 0.2);
+}
+/** Une gorgée : l'air et le liquide aspirés au bord de la tasse, puis on avale (« gokun »). */
+function gorgee(sr) {
+  const r = alea(graine('gorgee')), c = composer(sr, r, 0.9);
+  c.bruit(0, { f: (t) => 1500 + 900 * Math.min(1, t / 0.3), q: 1.2, duree: 0.36, forme: (t) => ad(0.09, 0.12, 0.36)(t) * (0.7 + 0.3 * Math.sin(t * 190)), gain: 0.3 })
+    .bulles(9, { de: 0.04, a: 0.34, f: [700, 1700], g: [0.03, 0.08] }).bulles(5, { de: 0.46, a: 0.62, f: [260, 620], g: [0.25, 0.5] });
+  return cadrer([c.b], sr, 0.2);
+}
+
 // ---------------------------------------------------------------- Kinkaku-ji
 /** Les dernières `duree` secondes de x s'éteignent en douceur (un son qui chante plus longtemps que sa place). */
 function eteindre(x, sr, duree) {
@@ -1513,6 +1538,9 @@ export function fabriquer(quoi, sr) {
   if (sorte === 'caillou') return caillou(sr);
   if (sorte === 'roc') return roc(sr);
   if (sorte === 'slurp') return slurp(sr);
+  if (sorte === 'croque') return croque(sr);
+  if (sorte === 'bouchee') return bouchee(sr);
+  if (sorte === 'gorgee') return gorgee(sr);
   if (sorte === 'piece') return piece(sr);
   if (sorte === 'saisen') return saisen(sr);
   if (sorte === 'bol') return bol(sr);

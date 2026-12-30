@@ -3918,9 +3918,7 @@ export function construire(ctx) {
       await jeu.attendre(1500);
       await jeu.dire(jeu.tx('cerfRegarde'));
       await comp(jeu, 'cerfCompagnon');
-      jeu.geste('prier');
-      await jeu.attendre(1500);
-      jeu.geste(null);
+      await jeu.prier({ sorte: 'temple', piece: false });
       // il s'incline, souffle ; un anneau de lumière sur l'eau ; le koban remonte du fond et vient à nous
       cerf.incliner(1);
       await jeu.attendre(1500);
@@ -4086,7 +4084,7 @@ export function construire(ctx) {
         // la source de la souche de Wilson (la mission du petit esprit)
         id: 'source', x: WILSON.x + 0.42, z: WILSON.z - 0.62, y: WILSON.y, rayon: 0.95, haut: 0.95, verbe: 'regarder', quoi: QUOI_EAU, vers: [WILSON.x + 0.62, WILSON.z - 1.02],
         si: (jeu) => { const S = etatEsprits(); return S.demande && !S.arrose && !jeu.aDansSac('eau-source'); },
-        async action(jeu) { jeu.geste('creuser'); jeu.son('magie'); await jeu.attendre(800); jeu.geste(null); jeu.donner('eau-source'); sacEau = true; await jeu.dire(jeu.tx('source')); },
+        async action(jeu) { jeu.geste('creuser'); jeu.son('magie'); await jeu.attendre(800); jeu.geste(null); jeu.donner('eau-source'); sacEau = true; await jeu.trouver('eau-feuille', { dit: jeu.tx('source') }); },
       },
     ];
     const api = {
@@ -4332,9 +4330,7 @@ export function construire(ctx) {
       async action(jeu) {
         // (de l'allée, entre les chiens gardiens : le voyageur de dos, le pavillon, sa corde)
         jeu.cadrer({ de: [HAIDEN.x - 3.5, JINJA.y + 1.42, HAIDEN.z + 0.5], vers: [RJ(0, 0, 1).x, JINJA.y + 1.72, HAIDEN.z], champ: 56 });
-        jeu.son('cloche'); jeu.geste('prier');
-        await jeu.attendre(900); jeu.son('claque'); await jeu.attendre(2200); jeu.geste(null);
-        await jeu.dire(jeu.txn('yakujinja'));
+        await jeu.prier({ cloche: 'cloche', dit: jeu.txn('yakujinja') });
         jeu.cadrer(null);
         await gagner(jeu, 'yakujinja', 'yakujinjaCompagnon');
       },
@@ -4380,7 +4376,7 @@ export function construire(ctx) {
         await gagner(jeu, 'wilson', 'wilsonCompagnon');
       },
     },
-    { id: 'hokora', x: WILSON.x + 0.28, z: WILSON.z + 0.12, y: WILSON.y, rayon: 0.72, haut: 1.05, verbe: 'prier', vers: [WILSON.x + 1.08, WILSON.z + 0.12], async action(jeu) { jeu.geste('prier'); jeu.son('claque'); await jeu.attendre(2200); jeu.geste(null); await jeu.dire(jeu.tx('hokora')); } },
+    { id: 'hokora', x: WILSON.x + 0.28, z: WILSON.z + 0.12, y: WILSON.y, rayon: 0.72, haut: 1.05, verbe: 'prier', vers: [WILSON.x + 1.08, WILSON.z + 0.12], action: (jeu) => jeu.prier({ piece: false, dit: jeu.tx('hokora') }) },
     {
       // le Jōmon Sugi, de sa plateforme : la caméra monte le long du tronc (le tampon)
       id: 'jomonsugi', tampon: 'jomonsugi', quoi: QUOI.jomonsugi, x: JOMON.x, z: DECK.z1 - 0.5, rayon: 2.0, haut: 1.5, verbe: 'regarder', vers: [JOMON.x, JOMON.z],

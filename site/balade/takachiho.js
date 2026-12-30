@@ -3945,7 +3945,7 @@ export function construire(ctx) {
     lueurPendu.visible = false;
     objet.add(lueurPendu);
     return {
-      objet,
+      sol, objet,
       prendre() { miroirPris = true; sol.visible = eclat.visible = lueur.visible = false; },
       accrocher() { pendu.visible = lueurPendu.visible = true; },
       maj(dt, temps, c) {
@@ -4171,7 +4171,7 @@ export function construire(ctx) {
     },
     {
       // le miroir, dans la fente de la paroi : on le prend depuis la barque (le secret)
-      id: 'miroir', barque: true, x: MIROIR.x - MIROIR.ox * 1.4, z: MIROIR.z - MIROIR.oz * 1.4, rayon: 2.6, haut: 2.2, verbe: 'prendre',
+      id: 'miroir', barque: true, x: MIROIR.x - MIROIR.ox * 1.4, z: MIROIR.z - MIROIR.oz * 1.4, rayon: 2.6, haut: 2.2, verbe: 'prendre', objet: () => miroir.sol,
       si: () => !miroirPris && !secretTrouve('miroir'),
       async action(jeu) {
         jeu.cadrerDeCote(MIROIR.x, MIROIR.y, MIROIR.z, { distance: 3.2, haut: 1.1, champ: 50 });
@@ -4182,7 +4182,7 @@ export function construire(ctx) {
         jeu.donner('miroir');
         jeu.son('magie');
         jeu.geste(null);
-        await jeu.dire(jeu.tx('miroirTrouve'));
+        await jeu.trouver(null, { dit: jeu.tx('miroirTrouve') });
         jeu.cadrer(null);
         await jeu.dire(jeu.tx('miroirCompagnon')[jeu.compagnon], 'compagnon');
       },
@@ -4194,7 +4194,7 @@ export function construire(ctx) {
         if (jeu.estNuit) { await jeu.dire(jeu.tx('chihoNuit'), 'chiho'); return; }
         const r = await jeu.choisir(jeu.tx(jeu.aTampon('somen') ? 'chihoEncore' : 'chiho'), [jeu.t('oui'), jeu.t('non')], 'chiho');
         if (r !== 0) { await jeu.dire(jeu.tx('chihoNon'), 'chiho'); return; }
-        jeu.asseoir({ x: SIEGE_SOMEN.x, z: SIEGE_SOMEN.z, y: terrain(SIEGE_SOMEN.x, SIEGE_SOMEN.z) + 0.45, cap: -PI / 2 }, { lacet: -PI / 2 - 0.9, tangage: 0.45, distance: 3.6 });
+        jeu.asseoir({ x: SIEGE_SOMEN.x, z: SIEGE_SOMEN.z, y: terrain(SIEGE_SOMEN.x, SIEGE_SOMEN.z) + 0.45, cap: -PI / 2, cote: { x: SIEGE_SOMEN.x + 0.62, z: SIEGE_SOMEN.z - 0.62, y: terrain(SIEGE_SOMEN.x + 0.62, SIEGE_SOMEN.z - 0.62), cap: -PI / 2, aussitot: true } }, { lacet: -PI / 2 - 0.9, tangage: 0.45, distance: 3.6 });
         // (la caméra au bout de la rigole, basse : les nouilles arrivent vers elle ; le voyageur à droite, la famille à gauche)
         jeu.cadrer({ de: [SOMEN.x + 0.35, 1.4, SOMEN.z1 + 1.7], vers: [SOMEN.x + 0.3, 0.75, SIEGE_SOMEN.z - 1.2], champ: 50 });
         await jeu.attendre(500);
@@ -4221,9 +4221,11 @@ export function construire(ctx) {
         });
         jeu.aide(null);
         jeu.cadrer(null);
+        if (pris < 3) { jeu.asseoir(null); await jeu.dire(jeu.tx('somenPerdu'), 'chiho'); return; }
+        // (il pivote sur son tabouret, dos à la rigole : de face, le bambou cachait son bol)
+        if (jeu.doux) jeu.asseoir({ x: SIEGE_SOMEN.x, z: SIEGE_SOMEN.z, y: terrain(SIEGE_SOMEN.x, SIEGE_SOMEN.z) + 0.45, cap: 0.45, cote: { x: SIEGE_SOMEN.x + 0.8, z: SIEGE_SOMEN.z - 0.32, y: terrain(SIEGE_SOMEN.x + 0.8, SIEGE_SOMEN.z - 0.32), cap: 0.1, aussitot: true } }, { lacet: 0.45, tangage: 0.3, distance: 3.6 });
+        await jeu.manger('somen', { dit: jeu.tx('somenGagne'), qui: 'chiho', ancien: null });
         jeu.asseoir(null);
-        if (pris < 3) { await jeu.dire(jeu.tx('somenPerdu'), 'chiho'); return; }
-        await jeu.dire(jeu.tx('somenGagne'), 'chiho');
         if (!jeu.aTampon('somen')) await jeu.tampon('somen');
         await jeu.dire(jeu.tx('somenCompagnon')[jeu.compagnon], 'compagnon');
       },
@@ -4371,15 +4373,9 @@ export function construire(ctx) {
     },
     {
       // le pavillon de prière : la cloche, deux saluts, deux battements de mains
-      id: 'haiden', x: HAIDEN.x, z: HAIDEN.z + 5.6, rayon: 1.8, haut: 1.6, verbe: 'prier',
+      id: 'haiden', x: HAIDEN.x, z: HAIDEN.z + 5.6, rayon: 1.8, haut: 1.6, vers: [HAIDEN.x, HAIDEN.z], verbe: 'prier',
       async action(jeu) {
-        jeu.son('cloche');
-        jeu.geste('prier');
-        await jeu.attendre(2150); jeu.son('claque');
-        await jeu.attendre(470); jeu.son('claque');
-        await jeu.attendre(1900);
-        jeu.geste(null);
-        await jeu.dire(jeu.txn('haiden'));
+        await jeu.prier({ cloche: 'cloche', dit: jeu.txn('haiden') });
       },
     },
     { id: 'chozu', x: CHOZU.x, z: CHOZU.z + 1.4, rayon: 1.6, haut: 1.2, verbe: 'regarder', action: (jeu) => jeu.dire(jeu.tx('chozu')) },

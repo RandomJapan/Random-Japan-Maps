@@ -111,12 +111,14 @@ export function installerVie(M, env) {
   for (const m of [M.eau, ...M.courants]) if (m?.material.uniforms.eauSoleil) eau.push(m.material.uniforms);
   const regard = { x: 0, z: 0, t: 0, eveil: 0 }, curieux = { lent: 0, repos: 6, ou: null, ronds: 0 };
   let sourire = 0;
+  // (la mini-carte : en bas à droite, ou en haut à droite sur un écran qu'on touche)
+  const sousLaCarte = (px, py) => px > 0.55 && (document.body.classList.contains('tactile') ? py > 0.35 : py < -0.15);
   /** Voit-on ce point de la rivière ? 0 : non (hors de l'image, sous la mini-carte, derrière un pont, D.ponts : [x0, x1, z0, z1, hauteur]) ; sinon, d'autant plus qu'il est près du milieu. */
   const P3 = new THREE.Vector3(), MOI = [0, 0, 0.4, 0, 0], LUI = [0, 0, 0.3, 0, 0];
   function voit(x, y, z) {
     const o = camera.position, d = Math.hypot(x - o.x, y - o.y, z - o.z);
     P3.set(x, y, z).project(camera);
-    if (P3.z > 1 || Math.abs(P3.x) > 0.8 || P3.y > 0.6 || P3.y < -0.72 || (P3.x > 0.55 && P3.y < -0.3)) return 0;
+    if (P3.z > 1 || Math.abs(P3.x) > 0.8 || P3.y > 0.6 || P3.y < -0.72 || sousLaCarte(P3.x, P3.y)) return 0;
     for (const [x0, x1, z0, z1, h] of D.ponts || []) { const t = (h - o.y) / (y - o.y), px = o.x + (x - o.x) * t, pz = o.z + (z - o.z) * t; if (t > 0 && t < 1 && px > x0 && px < x1 && pz > z0 && pz < z1) return 0; }
     // (un poteau ou une borne juste devant : on le voit mal, D.poteaux : [x, z, rayon, bas, haut])
     let gene = 0;

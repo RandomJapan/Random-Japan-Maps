@@ -2820,12 +2820,15 @@ export function construire(ctx) {
   // ---------------------------------------------------------------- Le plateau du thé (le tampon du salon de thé)
   // un plateau laqué : le bol de thé matcha mousseux, le petit gâteau et sa feuille d'or ; posé sur le banc, à côté du voyageur
   const plateau = (() => {
-    const a = atelier();
-    a.boite(0.34, 0.025, 0.26, '#2a1f1c').cylindre(0.065, 0.05, 0.07, 14, '#3a3a40', { y: 0.05, x: -0.06 }).cylindre(0.058, 0.058, 0.005, 14, '#7fae3a', { y: 0.083, x: -0.06, trait: false })
-      .boite(0.08, 0.008, 0.08, '#f4efe2', { x: 0.09, y: 0.017 }).ovale(0.03, '#e8d8b0', { x: 0.09, y: 0.04, sy: 0.6 }, 8).boite(0.02, 0.003, 0.02, '#e8c25a', { x: 0.09, y: 0.058, ry: 0.5, trait: false });
-    const objet = ctx.maillage(a.fin(0, false));
+    // (le bol et le gâteau à part : ils quittent le plateau quand le voyageur les prend)
+    const a = atelier(), b = atelier(), g = atelier();
+    a.boite(0.34, 0.025, 0.26, '#2a1f1c').boite(0.08, 0.008, 0.08, '#f4efe2', { x: 0.09, y: 0.017 });
+    b.cylindre(0.065, 0.05, 0.07, 14, '#7fb0a6', { y: 0.05, x: -0.06 }).cylindre(0.058, 0.058, 0.005, 14, '#7fae3a', { y: 0.083, x: -0.06, trait: false });
+    g.ovale(0.03, '#e8d8b0', { x: 0.09, y: 0.04, sy: 0.6 }, 8).boite(0.02, 0.003, 0.02, '#e8c25a', { x: 0.09, y: 0.058, ry: 0.5, trait: false });
+    const objet = new THREE.Group(), [bas, bol, gateau] = [a, b, g].map((q) => ctx.maillage(q.fin(0, false)));
+    objet.add(bas, bol, gateau);
     objet.visible = false;
-    return { objet, maj: () => [], poser(x, y, z, ry) { objet.position.set(x, y, z); objet.rotation.y = ry; objet.visible = true; }, ranger() { objet.visible = false; } };
+    return { objet, bol, gateau, maj: () => [], poser(x, y, z, ry) { objet.position.set(x, y, z); objet.rotation.y = ry; objet.visible = true; }, ranger() { objet.visible = false; } };
   })();
   animes.push(plateau);
 
@@ -2945,8 +2948,8 @@ export function construire(ctx) {
     },
     { id: 'ashihara', x: 42.6, z: 38.0, rayon: 2.2, haut: 1.4, verbe: 'regarder', action: (jeu) => jeu.dire(jeu.tx('ashihara')) },
     { id: 'rikushu', x: 49.4, z: 15.4, rayon: 1.8, haut: 1.6, verbe: 'regarder', async action(jeu) { jeu.cadrer({ de: [50.2, 2.6, 15.4], vers: [RIKUSHU.x - 1, 1.6, RIKUSHU.z], champ: 55 }); await jeu.attendre(500); await jeu.dire(jeu.tx('rikushu')); jeu.cadrer(null); } },
-    { id: 'jozo', x: JOZO.x + 1.6, z: JOZO.z - 1.2, rayon: 1.8, haut: 1.8, verbe: 'prier', async action(jeu) { jeu.geste('prier'); await jeu.attendre(3800); jeu.geste(null); await jeu.dire(jeu.tx('jozo')); } },
-    { id: 'shinun', x: SHINUN.x + 0.9, z: SHINUN.z + 2.4, rayon: 1.8, haut: 1.6, verbe: 'prier', async action(jeu) { jeu.geste('prier'); jeu.son('cloche'); await jeu.attendre(3800); jeu.geste(null); await jeu.dire(jeu.tx('shinun')); } },
+    { id: 'jozo', x: JOZO.x + 1.6, z: JOZO.z - 1.2, rayon: 1.8, haut: 1.8, vers: [JOZO.x, JOZO.z], verbe: 'prier', action: (jeu) => jeu.prier({ sorte: 'temple', piece: false, dit: jeu.tx('jozo') }) },
+    { id: 'shinun', x: SHINUN.x + 0.9, z: SHINUN.z + 2.4, rayon: 1.8, haut: 1.6, vers: [SHINUN.x, SHINUN.z], verbe: 'prier', action: (jeu) => jeu.prier({ sorte: 'temple', piece: false, dit: jeu.tx('shinun') }) },
     {
       // la source de la Voie lactée : le jour, l'eau du thé de Yoshimitsu ; la nuit… le reflet d'un phénix (le secret)
       id: 'gingasen', x: SOURCE.x, z: SOURCE.z + 2.6, rayon: 2.2, haut: 1.0, verbe: 'regarder',
@@ -3074,7 +3077,13 @@ export function construire(ctx) {
         await jeu.attendre(600);
         plateau.poser(mx + (dx / l) * 0.35, b.y - 0.03, mz + (dz / l) * 0.35, b.cap);
         jeu.son('chasen');
-        await jeu.dire(jeu.tx('matcha'));
+        await jeu.attendre(900);
+        // (le gâteau d'abord, le thé ensuite : c'est l'usage)
+        plateau.gateau.visible = false;
+        await jeu.manger('gateau-or', { dit: jeu.tx('matcha').slice(0, 1), ancien: null });
+        plateau.bol.visible = false;
+        await jeu.manger('matcha', { dit: jeu.tx('matcha').slice(1), ancien: null });
+        plateau.bol.visible = plateau.gateau.visible = true;
         plateau.ranger();
         jeu.asseoir(null);
         if (!jeu.aTampon('matcha')) { await jeu.tampon('matcha'); await comp(jeu, 'matchaCompagnon'); }
@@ -3109,8 +3118,8 @@ export function construire(ctx) {
     },
     {
       // la salle de Fudō : frapper le gong (les deux cordes), prier
-      id: 'fudo', x: FUDO.x, z: FUDO.z + 5.0, rayon: 1.8, haut: 2.0, verbe: 'prier',
-      async action(jeu) { jeu.geste('prier'); jeu.son('waniguchi'); await jeu.attendre(3800); jeu.geste(null); await jeu.dire(jeu.txn('fudo')); },
+      id: 'fudo', x: FUDO.x, z: FUDO.z + 5.0, rayon: 1.8, haut: 2.0, vers: [FUDO.x, FUDO.z], verbe: 'prier',
+      action: (jeu) => jeu.prier({ sorte: 'temple', cloche: 'waniguchi', dit: jeu.txn('fudo') }),
     },
     { id: 'bougie', x: FUDO.x + 3.9, z: FUDO.z + 7.3, rayon: 1.6, haut: 1.4, verbe: 'poser', action: (jeu) => jeu.dire(jeu.tx('bougie')) },
     {

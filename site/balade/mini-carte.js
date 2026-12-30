@@ -1,5 +1,5 @@
 // ================================================================
-//  La mini-carte (2026-12-22, la refonte graphique, étape 3) : en bas à droite, tout le lieu où l'on est, le nord en haut, et une flèche pour le voyageur.
+//  La mini-carte (2026-12-22, la refonte graphique, étape 3) : en bas à droite (en haut à droite sur un écran qu'on touche), tout le lieu où l'on est, le nord en haut, et une flèche pour le voyageur.
 //
 //  Son fond est une vraie vue du dessus du lieu, dessinée UNE fois (au premier regard, puis si la saison change) : le même décor, vu par une caméra droite
 //  au-dessus de lui, avec des couleurs de carte (le chemin clair, l'eau bleue, les arbres en touffes, les toits) et un trait autour de ce qui dépasse. Les
@@ -264,8 +264,11 @@ export function creerMiniCarte(THREE, rendu, { petite, grande, langue, tactile, 
   const rafraichir = () => {
     if (getComputedStyle(petite).display === 'none') return false;
     const c = carteDe(n);
-    const max = parseFloat(getComputedStyle(petite).getPropertyValue('--cote')) || 190;
+    // (sa part de l'écran, balade.css : un grand écran a une grande carte ; elle ne dépasse ni en largeur ni en hauteur)
+    const css = getComputedStyle(petite), lire = (nom, sinon) => parseFloat(css.getPropertyValue(nom)) || sinon;
+    const max = Math.round(Math.min(lire('--max', 420), Math.max(lire('--min', 112), Math.min(innerWidth * lire('--part-l', 0.19), innerHeight * lire('--part-h', 0.4)))));
     const [l, h] = tailleDans(c, max, max * 0.8);
+    document.body.style.setProperty('--mc-l', `${l}px`); document.body.style.setProperty('--mc-h', `${h}px`);
     petite.style.width = `${l}px`; petite.style.height = `${h}px`;
     P.l = l; P.h = h;
     poser(P.toile, c, l, h);

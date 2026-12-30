@@ -1811,7 +1811,9 @@ export function construire(ctx) {
         if (jeu.aTampon('oeufs')) { await jeu.dire(jeu.tx('gardienne2'), 'gardienne'); return; }
         const r = await jeu.choisir(jeu.tx('gardienne'), [jeu.t('oui'), jeu.t('non')], 'gardienne');
         if (r !== 0) { await jeu.dire(jeu.tx('gardienneNon'), 'gardienne'); return; }
-        await jeu.dire(jeu.tx('gardienneOui'));
+        // (d'abord la cuisson ; il croque dans l'œuf quand il est cuit)
+        await jeu.dire(jeu.tx('gardienneOui').slice(0, -1));
+        await jeu.manger('oeuf', { dit: jeu.tx('gardienneOui').slice(-1) });
         await jeu.tampon('oeufs');
       },
     },

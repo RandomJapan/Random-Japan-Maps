@@ -40,6 +40,8 @@ const V = {
   // Takachiho (2026-10-25) : la cascade de Manai, les grenouilles kajika de la rivière la nuit, le kagura (comme le nō) ;
   // les coups de rame, le coq, une pierre posée sur une autre, la porte de pierre qui roule, les nouilles aspirées
   cascade: 0.013, kajika: 0.0065, kagura: 0.0085, rame: 0.06, coq: 0.07, caillou: 0.11, roc: 0.15, slurp: 0.08,
+  // (2026-12-30) manger, boire : une bouchée croustillante, une bouchée tendre, une gorgée
+  croque: 0.08, bouchee: 0.09, gorgee: 0.075,
   // Kinkaku-ji (2026-10-26) : les cigales de l'été (le jour, plus fort sous les arbres) ; la pièce lancée, la vasque, le
   // gravier ; le fouet du matcha, le pinceau, les sceaux ; le gong de la salle de Fudō
   semi: 0.004, piece: 0.07, bol: 0.09, tombe: 0.08, chasen: 0.08, pinceau: 0.07, tampon: 0.1, waniguchi: 0.09,

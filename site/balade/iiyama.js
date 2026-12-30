@@ -1710,9 +1710,7 @@ export function construire(ctx) {
     await jeu.attendre(350);
     await jeu.fondu(false);
     await jeu.dire(jeu.tx('repas1'), 'serveuse');
-    for (let k = 0; k < 2; k++) { jeu.geste('baguettes'); await jeu.attendre(700); jeu.son('slurp'); await jeu.attendre(1200); }
-    jeu.geste(null);
-    await jeu.dire(jeu.tx('repas2'));
+    await jeu.manger('nabe', { dit: jeu.tx('repas2'), ancien: 'baguettes' });
     await comp(jeu, 'repasCompagnon');
     if (!jeu.aTampon('nabe')) await jeu.tampon('nabe');
     jeu.prendre('nabe');
@@ -1753,15 +1751,15 @@ export function construire(ctx) {
     },
     {
       id: 'banane', passant: 'banane', verbe: 'parler',
-      async action(jeu) { await jeu.dire(jeu.txn('banane'), 'banane'); jeu.geste('offrir'); await jeu.attendre(900); jeu.geste(null); await comp(jeu, 'bananeCompagnon'); },
+      async action(jeu) { await jeu.dire(jeu.txn('banane'), 'banane'); await jeu.manger('banana-boat'); await comp(jeu, 'bananeCompagnon'); },
     },
     {
       id: 'kinoko', passant: 'kinoko', verbe: 'parler',
-      async action(jeu) { await jeu.dire(jeu.txn('kinoko'), 'kinoko'); jeu.geste('boire'); await jeu.attendre(1700); jeu.geste(null); await jeu.dire(jeu.tx('kinokoBu')); },
+      async action(jeu) { await jeu.dire(jeu.txn('kinoko'), 'kinoko'); await jeu.manger('soupe-kinoko', { dit: jeu.tx('kinokoBu'), ancien: 'boire' }); },
     },
     {
       id: 'amazake', passant: 'amazake', verbe: 'parler',
-      async action(jeu) { await jeu.dire(jeu.txn('amazake'), 'amazake'); jeu.geste('boire'); await jeu.attendre(1700); jeu.geste(null); await comp(jeu, 'amazakeCompagnon'); },
+      async action(jeu) { await jeu.dire(jeu.txn('amazake'), 'amazake'); await jeu.manger('amazake', { ancien: 'boire' }); await comp(jeu, 'amazakeCompagnon'); },
     },
     parler('sasa'), parler('soba'), parler('pork'), parler('frileux'), parler('frileuse'), parler('gourmand'), parler('promeneur'),
     { id: 'boissons', x: -18.6, z: 20.6, rayon: 2.6, haut: 1.1, verbe: 'regarder', action: (jeu) => jeu.dire(jeu.tx('boissons')) },
@@ -1898,11 +1896,7 @@ export function construire(ctx) {
       id: 'offrande', x: SANCTUAIRE.x, z: SANCTUAIRE.z - SANCTUAIRE.r + 2.55, y: YB, rayon: 1.5, haut: 1.2, verbe: 'prier', vers: [SANCTUAIRE.x, SANCTUAIRE.z - SANCTUAIRE.r + 0.55], tampon: 'jinja', quoi: QUOI.jinja,
       async action(jeu) {
         await jeu.dire(jeu.tx('offrande'));
-        jeu.son('saisen');
-        await jeu.attendre(600);
-        jeu.geste('prier');
-        await jeu.attendre(2600);
-        jeu.geste(null);
+        await jeu.prier();
         if (!jeu.aTampon('jinja')) { await jeu.tampon('jinja'); await comp(jeu, 'jinjaCompagnon'); } else await comp(jeu, 'jinjaEncoreCompagnon');
       },
     },
@@ -1935,7 +1929,7 @@ export function construire(ctx) {
     solDetaille,
     etendue: ETENDUE,
     // (toujours l'hiver : le calendrier magique n'y change rien)
-    saison: 'hiver',
+    saison: 'hiver', saisonFixe: true,
     // (un jour de neige : le ciel couvert, une lumière douce, peu d'ombre ; les ombres de la neige sont bleues)
     jour: { lumiere: { ambiance: 1.28, force: 2.35, ciel: '#b0c8ff', sol: '#dce6ff' }, cielHaut: '#5f9ddc', horizon: '#d6e6f5' },
     nuit: { ambiance: 1.0, force: 0.9, ciel: '#4a5cb8', sol: '#39407a', lune: '#9cb0ff' },

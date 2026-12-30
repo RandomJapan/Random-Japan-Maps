@@ -1666,15 +1666,15 @@ export function construire(ctx) {
           const r = await jeu.choisir(jeu.tx('marchandeEncore'), [jeu.t('oui'), jeu.t('non')], 'marchande');
           if (r !== 0) { await jeu.dire(jeu.tx('marchande2'), 'marchande'); return; }
           jeu.donner('manju');
-          await jeu.dire(jeu.tx('marchandeEmporte'));
+          await jeu.trouver('manju-papier', { dit: jeu.tx('marchandeEmporte') });
           return;
         }
         const r = await jeu.choisir(jeu.tx('marchande'), [jeu.t('oui'), jeu.t('non')], 'marchande');
         if (r !== 0) { await jeu.dire(jeu.tx('marchandeNon'), 'marchande'); return; }
-        await jeu.dire(jeu.tx('marchandeOui'));
+        await jeu.manger('manju', { dit: jeu.tx('marchandeOui') });
         await jeu.tampon('momiji');
         jeu.donner('manju');
-        await jeu.dire(jeu.tx('marchandeEmporte'));
+        await jeu.trouver('manju-papier', { dit: jeu.tx('marchandeEmporte') });
       },
     },
     { id: 'touriste', passant: 'touriste', verbe: 'parler', action: (jeu) => jeu.dire(jeu.txn('touriste'), 'touriste') },
@@ -1703,11 +1703,10 @@ export function construire(ctx) {
       },
     },
     {
-      id: 'offrande', x: 0, z: -5.6, y: PLANCHER, rayon: 1.6, verbe: 'prier',
+      id: 'offrande', x: 0, z: -5.6, y: PLANCHER, rayon: 1.6, vers: [0, -9], verbe: 'prier',
       async action(jeu) {
         if (jeu.aTampon('sanctuaire')) { await jeu.dire(jeu.tx('offrande2')); return; }
-        jeu.saluer();
-        await jeu.dire(jeu.tx('offrande'));
+        await jeu.prier({ dit: jeu.tx('offrande') });
         await jeu.tampon('sanctuaire');
       },
     },
@@ -1782,7 +1781,7 @@ export function construire(ctx) {
         await jeu.trouverSecret('corbeaux');
       },
     },
-    { id: 'hokora', x: HOKORA.x + 0.5, z: HOKORA.z, rayon: 1.6, haut: 1.5, verbe: 'prier', si: (jeu) => ouvert && jeu.secretTrouve('corbeaux'), action: async (jeu) => { jeu.saluer(); await jeu.dire(jeu.tx('hokora')); } },
+    { id: 'hokora', x: HOKORA.x + 0.5, z: HOKORA.z, rayon: 1.6, haut: 1.5, vers: [HOKORA.x, HOKORA.z], verbe: 'prier', si: (jeu) => ouvert && jeu.secretTrouve('corbeaux'), action: (jeu) => jeu.prier({ piece: false, dit: jeu.tx('hokora') }) },
   ];
   // les daims : on peut les caresser (le premier donne le tampon)
   const actionDaim = async (jeu) => {

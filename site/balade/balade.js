@@ -41,7 +41,8 @@ import { COUCHANT_GLSL, EAU_VIVANTE_GLSL } from './vivant-glsl.js';
 import { creerStyle, matieresStyle, eclairerParLampes, LAMPES_GLSL, EAU_GLSL, passeFinale, rafale, VENT_GLSL, VITESSE_RAFALE, PENTE_NEIGE, QUART_ABRI, DIRECTIONS_NEIGE, VERDURE } from './styles.js';
 import { creerHeros, creerPersonnage, creerCompagnon, COMPAGNONS, COMPAGNONS_SECRETS, creerDaim, creerMarchand } from './personnages.js';
 import { fondre } from './allures.js';
-import { GESTE_DU_VERBE, GESTE_PRECIS, poigneesRames } from './postures.js';
+import { BOUCHEE, COUP, DEBUT_REPAS, GESTE_DU_VERBE, GESTE_PRECIS, poigneesRames } from './postures.js';
+import { creerEclat, creerProvisions } from './provisions.js';
 import { creerPassant, avancerPassant, tourner, lisse, pointDuBanc, ASSIS } from './monde.js';
 import { creerEtiquettes } from './etiquettes.js';
 import { installerSumo, carnetSumo } from './sumo.js';
@@ -462,7 +463,7 @@ async function construire() {
   M = {
     carte: null, effets, lueurs, betes, mouilleJoueur, mouilleKon, feuillage: null, bruitage: creerBruitage({ oiseaux: lieu.oiseaux || [], ambiances: lieu.ambiances || [], betes: [...(lieu.betes?.chats?.length ? ['miaou', 'ronron'] : []), ...(lieu.betes?.chiens?.length ? ['ouaf'] : [])], extras: lieu.sons || [] }), musique: creerMusique(lieu.id), focale: 800,
     marchand, feux, chutes, barque, miroir, role, sac: new Set(), trace: null, saison: 'ete', flash: { v: 0, c: new THREE.Color() }, hemiBase: { intensite: 0, couleur: new THREE.Color() },
-    style, jour, ctx, unir: style.doux ? ctxPerso.maillageUni : null, mats, lieu, groupe, decor, decorsDedans, traitsDecor, niveaux, voyageurs, compagnons, kon: null, cadre: null, passants, daims, mouettes: null, eau, courants, ciel, nuages, soleil, hemi, etoiles, vapeurs, rais, touffes: null, finale, cible: null, sauvage: null, nuit: { v: 0, cible: 0, fin: null } };
+    style, jour, ctx, ctxPerso, provisions: null, eclat: null, unir: style.doux ? ctxPerso.maillageUni : null, mats, lieu, groupe, decor, decorsDedans, traitsDecor, niveaux, voyageurs, compagnons, kon: null, cadre: null, passants, daims, mouettes: null, eau, courants, ciel, nuages, soleil, hemi, etoiles, vapeurs, rais, touffes: null, finale, cible: null, sauvage: null, nuit: { v: 0, cible: 0, fin: null } };
   // (lieu.flou : [début, fin] du lointain flou, en mètres ; 2026-10-29, Motonosumi : « le fond est un peu flou », ses falaises
   // à 50–150 m)
   if (lieu.flou) M.finale.reglerFlou(...lieu.flou);
@@ -476,12 +477,14 @@ async function construire() {
   const vetir = () => { for (const s of ['garcon', 'fille']) habiller(s); };
   if (!miroir) vetir();
   // la saison du calendrier magique (s'il est à nous), gardée d'une visite à l'autre ; ou celle du lieu, s'il a la sienne pour toujours
-  // (lieu.saison, 2026-11-20 : la fête de la neige d'Iiyama, en hiver quoi qu'on ait choisi ailleurs ; le calendrier n'y change rien, et ce
-  // qu'on avait choisi reste noté pour les autres lieux)
+  // (lieu.saison, 2026-11-20 : la fête de la neige d'Iiyama, en hiver quoi qu'on ait choisi ailleurs, et ce qu'on avait choisi reste noté pour les
+  // autres lieux. saisonFixe : le calendrier magique n'y peut rien, et le menu le dit ; sans elle (Nagoro), il change la saison le temps de la
+  // visite. 2026-12-30, le propriétaire : « on peut pas utiliser le calendrier des saisons sur téléphone » : il était à Nagoro, où la ligne « Saison »
+  // disparaissait du menu sans un mot)
   if (lieu.saison) changerSaison(lieu.saison, { tout: true, noter: false });
   else if (aAchete('calendrier')) changerSaison(memoire.lire('baladeSaison') || 'ete', { tout: true });
   // (le temps vivant : la saison du monde, qui passe tous les trois jours joués ; le calendrier magique garde le dernier mot, sauf chez un lieu à saison fixe)
-  if (VIE && !(aAchete('calendrier') && memoire.lire('baladeSaison'))) { const q = VIE.saisonDuMonde(memoire, LIEU); if (q) changerSaison(q, { tout: true, noter: false }); }
+  if (VIE && !lieu.saison && !(aAchete('calendrier') && memoire.lire('baladeSaison'))) { const q = VIE.saisonDuMonde(memoire, LIEU); if (q) changerSaison(q, { tout: true, noter: false }); }
   M.hemiBase.intensite = hemi.intensity;
   M.hemiBase.couleur.copy(hemi.color);
   const terre = style.doux ? new THREE.Group() : groupe, terres = [];
@@ -2258,10 +2261,11 @@ function cadrerDeFace(panneau = true) {
  * butte) et les passants.
  */
 const rayon = new THREE.Raycaster();
-function gene(de, cible = etat) {
+function gene(de, cible = etat, assis = false) {
   const L = M.lieu, ex = de.x - cible.x, ez = de.z - cible.z, le = Math.hypot(ex, ez) || 1;
   let n = 0;
   for (const [h, c] of [[0.2, 0], [0.75, 0], [1.3, 0], [0.3, -0.28], [0.3, 0.28], [0.85, -0.3], [0.85, 0.3], [1.35, -0.32], [1.35, 0.32]]) {
+    if (assis && h < 0.7) continue; // (assis : ses jambes peuvent être sous une table)
     // (c : de côté, vu de la caméra)
     const vers = new THREE.Vector3(cible.x - (ez / le) * c, cible.y + h, cible.z + (ex / le) * c), d = vers.clone().sub(de), l = d.length();
     d.divideScalar(l);
@@ -2409,8 +2413,8 @@ function ouvrirMenu() {
     <button type="button" class="menu-carnet">${t('carnet')} <small>${$('.carnet-n').textContent}</small></button>
     <button type="button" class="menu-tenue">${t('tenue').titre} <small>${PIECES_VUES.filter((p) => p.lieu && gagnee(p, totalTampons)).length}/${PIECES_VUES.filter((p) => p.lieu).length}</small></button>
     ${kobanTrouves() > 0 ? `<p class="menu-koban">${dessinKoban(22, 'menu')}<span>${T.menuKoban}</span><b>${koban()}</b></p>` : ''}
+    ${aAchete('calendrier') ? `<div class="menu-ligne menu-saison"><span>${iconeArticle('calendrier', 24)}${T.menuSaison}</span><div>${SAISONS.map((k) => `<button type="button" data-menusaison="${k}" class="${k === M.saison ? 'actif' : ''}"${M.lieu.saisonFixe ? ' disabled' : ''}>${T.saisons[k]}</button>`).join('')}</div>${M.lieu.saisonFixe ? `<small>${T.saisonFixe(phraseDe(M.lieu))}</small>` : ''}</div>` : ''}
     ${['danse', 'feux', 'photo'].filter(aAchete).map((id) => `<button type="button" class="menu-action" data-action="${id}">${iconeArticle(id, 28)}<span>${T[{ danse: 'menuDanser', feux: 'menuFeux', photo: 'menuPhoto' }[id]]}</span></button>`).join('')}
-    ${aAchete('calendrier') && !M.lieu.saison ? `<div class="menu-ligne"><span>${T.menuSaison}</span><div>${SAISONS.map((k) => `<button type="button" data-menusaison="${k}" class="${k === M.saison ? 'actif' : ''}">${T.saisons[k]}</button>`).join('')}</div></div>` : ''}
     ${choix('menuVoyageur', [['garcon', t('garcon')], ['fille', t('fille')]], sorte)}
     ${choix('menuCompagnon', compagnonsDispo().map((e) => [e, tcDe(e, 'nom')]), espece)}
     ${paliers ? `<div class="menu-ligne"><span>${(TEXTES_QUALITE[langue] || TEXTES_QUALITE.en).titre}</span><div>${['auto', 'leger', 'eco', 'equilibre', 'eleve'].map((k) => `<button type="button" data-menuqualite="${k}" class="${k === paliers.choix ? 'actif' : ''}">${(TEXTES_QUALITE[langue] || TEXTES_QUALITE.en)[k]}</button>`).join('')}</div></div>` : ''}
@@ -2440,7 +2444,8 @@ $('.menu').addEventListener('click', (e) => {
   if (d.menusaison) {
     fermerTout();
     if (d.menusaison !== M.saison) {
-      changerSaison(d.menusaison);
+      // (un lieu qui a sa saison, Nagoro au printemps : le calendrier la change le temps de la visite, et ce qu'on avait choisi ailleurs reste noté)
+      changerSaison(d.menusaison, { noter: !M.lieu.saison });
       son.magie();
       jouerScene((jeu) => jeu.dire(t('tresors').saisonChange(t('tresors').saisons[d.menusaison])));
     }
@@ -2607,8 +2612,18 @@ function jouerGeste(nom) {
     a.minuteur = setTimeout(a.fin, 2500);
   });
 }
+/** L'instant t (secondes) du geste nom, ou sa fin s'il s'arrête avant : l'heure du geste, pas celle de l'horloge (une image qui peine ne décale plus le son des mains). */
+const attentesGeste = new Set();
+function jusquAu(nom, t) {
+  return new Promise((fin) => {
+    const a = { nom, t, fin: () => { attentesGeste.delete(a); clearTimeout(a.minuteur); fin(); } };
+    a.minuteur = setTimeout(a.fin, 4000 + t * 3000);
+    attentesGeste.add(a);
+  });
+}
 /** À chaque image : le geste attendu a-t-il fait effet ? */
 function surveillerGeste() {
+  if (attentesGeste.size) { const g = M.joueur.gesteEnCours; for (const a of [...attentesGeste]) if (!g || g.nom !== a.nom || g.t >= a.t) a.fin(); }
   if (enAction?.copie && !enAction.copie.visible) { const g = M.joueur.gesteEnCours; if (g && g.t >= g.effet && (!enAction.original.visible || !enAction.original.parent || g.t > g.effet + 0.25)) enAction.copie.visible = true; }
   const a = attenteEffet;
   if (!a) return;
@@ -2652,6 +2667,164 @@ async function commencerGeste(c) {
   M.joueur.prendre(copie, prises);
   if (!g.geste) return;
   if (g.attend) await jouerGeste(g.geste); else M.joueur.geste(g.geste);
+}
+
+// ---- Manger, prier, trouver (2026-12-30, le propriétaire : « animation mieux faites, ex : manger avec le vrai objet dans la main, animation pour prier, quand on ramasse un objet une animation avec
+// l'objet et une musique spécifique ») : jeu.manger, jeu.prier, jeu.trouver. Les aliments et les trouvailles : provisions.js ; les gestes : postures.js.
+const provisions = () => (M.provisions ??= creerProvisions(THREE, M.ctxPerso));
+/**
+ * La caméra devant le voyageur, de trois quarts, sans le tourner : là où rien ne le cache (gene), du côté le plus proche de la caméra d'avant. ecarts : les angles à essayer, autour de son cap ;
+ * recul : plus loin (1 : sa taille à lui, du ventre au chapeau). Si tout est bouché, debout, il se tourne vers la caméra (cadrerDeFace) ; assis, elle reste où elle est.
+ * Renvoie de quoi lui rendre sa place d'avant.
+ */
+function cadrerVisage({ ecarts = [0.5, 0.75, 0.25, 1.0, 1.3], recul = 1, assis = false, tourner = false } = {}) {
+  const portrait = innerWidth < innerHeight, champ = portrait ? 50 : 36, D = (portrait ? 3.1 : 2.55) * recul, demiH = D * Math.tan(THREE.MathUtils.degToRad(champ / 2)), Y = etat.y + (assis ? 0.02 : 0);
+  // (dans la barque, il tourne le dos à la proue : son cap est celui de son corps)
+  const avant = { cadre: M.cadre, cap: etat.cap }, face = M.barque?.actif ? M.joueur.objet.rotation.y : etat.cap;
+  let mieux = null;
+  const cote = Math.sin(cam.lacet - face) >= 0 ? 1 : -1;
+  for (const e of ecarts) for (const s of [cote, -cote]) {
+    const a = face + s * e, x = etat.x + Math.sin(a) * D, z = etat.z + Math.cos(a) * D, de = new THREE.Vector3(x, Math.max(M.lieu.terrain(x, z) + 0.45, Y + 1.06), z);
+    // (sur une pente, la caméra monte avec le terrain : de haut, le chapeau cache tout)
+    const g = gene(de, etat, assis) + e * 0.3 + Math.max(0, de.y - Y - 1.3) * 1.2;
+    if (!mieux || g < mieux.g) mieux = { g, de, a, s, e };
+  }
+  if (mieux.g < (assis ? 3 : 1.8)) { M.cadre = { de: mieux.de, vers: new THREE.Vector3(etat.x, Y + 0.8 - (portrait ? 0.24 : 0.13) * demiH, etat.z), champ, entier: assis }; camera.userData.place = false; }
+  else if (assis) return () => {};
+  else cadrerDeFace(false);
+  // (devant un comptoir, la caméra ne peut être que de côté ou derrière : c'est lui qui se tourne vers elle, son repas à la main ; sinon on ne lui voyait que la nuque)
+  if (tourner && !assis && mieux.e > 0.6 && mieux.g < 1.8) etat.cap = mieux.a - mieux.s * 0.45;
+  rangerCompagnon();
+  return () => { renard.pause = false; M.cadre = avant.cadre; etat.cap = avant.cap; camera.userData.place = false; };
+}
+/** La caméra vient de sauter devant le voyageur : le compagnon saute aussi, à côté de lui (sinon il traversait l'image, tout près de l'objectif, pour rejoindre sa nouvelle place). */
+function rangerCompagnon() {
+  if (siege || !M.kon || renard.banc || renard.nage || M.barque?.actif) return;
+  const c = M.cadre, a = c ? Math.atan2(c.de.x - etat.x, c.de.z - etat.z) : etat.cap;
+  for (const [cote, avance] of [[0.86, 0.12], [-0.86, 0.12], [0.8, -0.35], [-0.8, -0.35], [0.45, -0.75]]) {
+    const x = etat.x + Math.cos(a) * cote + Math.sin(a) * avance, z = etat.z - Math.sin(a) * cote + Math.cos(a) * avance, y = M.lieu.monde.hauteur(x, z, etat.y);
+    if (Math.abs(y - etat.y) > 0.22 || !M.lieu.monde.libre(x, z, y)) continue;
+    Object.assign(renard, { x, z, y, vitesse: 0, cap: Math.atan2(etat.x - x, etat.z - z) + 0.5 * Math.sign(cote), pause: true });
+    return;
+  }
+}
+/** Peut-on tourner la caméra autour de lui ? (ni dans la barque, ni pendant une échelle ou un trajet) */
+const camLibre = () => !M.barque?.actif && !grimpe && !marche && !M.lieu.conduite?.actif;
+/** L'objet o posé sur la paume, sa base en 0, à une taille qui se voit (une pièce de 6 cm grandit, un grand miroir rapetisse) ; une chose plate se dresse, face à nous. */
+function enMainHaute(o) {
+  const g = new THREE.Group(), dedans = new THREE.Group(), b = new THREE.Box3(), d = new THREE.Vector3(), m = new THREE.Vector3();
+  g.add(dedans.add(o));
+  o.visible = true;
+  o.updateWorldMatrix(false, true);
+  b.setFromObject(dedans); b.getSize(d);
+  if (d.y < 0.3 * Math.max(d.x, d.z)) { dedans.rotation.x = Math.PI / 2; dedans.updateWorldMatrix(false, true); b.setFromObject(dedans); b.getSize(d); }
+  b.getCenter(m);
+  dedans.position.set(-m.x, -b.min.y, -m.z);
+  const t = Math.max(d.x, d.y, d.z) || 1, echelle = t > 0.36 ? 0.36 / t : t < 0.17 ? Math.min(2.6, 0.17 / t) : 1;
+  return { objet: g, echelle, haut: d.y * echelle };
+}
+/** Manger ou boire, pour de vrai : l'aliment id dans les mains, bouchée après bouchée ; dit (et qui) : ce qui s'écrit dès la première bouchée. Se résout quand tout est mangé et lu. */
+async function manger(id, { dit, qui, cadre = true, ancien = 'offrir' } = {}) {
+  const R = doux() ? provisions().repas(id) : null, J = M.joueur;
+  if (!R) { if (ancien) { J.geste(ancien); await attendre(ancien === 'offrir' ? 900 : 1800); } if (dit) await jeu.dire(dit, qui); if (ancien) J.geste(null); return; }
+  const rendre = cadre && !M.cadre && camLibre() ? cadrerVisage({ assis: !!siege, tourner: true, ecarts: siege ? undefined : [0.5, 0.75, 0.25, 1.0, 1.3, 1.75, 2.2] }) : null, B = M.bruitage, bruit = { mou: 'bouchee', glace: 'bouchee', bonbon: 'bouchee' }[R.bruit] || R.bruit;
+  B.sons([bruit]);
+  J.geste(null); J.prendre(R.objet, { repas: R }); J.geste(R.geste);
+  R.quand = () => B.jouerSon(bruit, { vitesse: 0.94 + Math.random() * 0.14, gain: R.bruit === 'bonbon' ? 0.6 : 1 });
+  const n = R.n || R.bouchees.length, pas = R.geste === 'manger' ? BOUCHEE : COUP;
+  try {
+    await jusquAu(R.geste, DEBUT_REPAS + 0.75);
+    const fin = jusquAu(R.geste, DEBUT_REPAS + (n - 1) * pas + 1.7);
+    if (dit) await jeu.dire(dit, qui);
+    await fin;
+  } finally { R.quand = null; J.geste(null); rendre?.(); }
+}
+/**
+ * Prier. sorte 'sanctuaire' : la pièce dans le tronc, (cloche : la corde qu'on secoue), deux saluts, deux battements de mains, les mains jointes, un dernier salut ; 'temple' : la pièce, les mains
+ * jointes, un long salut, sans battre des mains. La caméra passe de côté : de dos, on ne voyait rien. dit (et qui) : ce qui s'écrit ensuite, les mains encore jointes.
+ */
+async function prier({ sorte = 'sanctuaire', piece = true, cloche = null, dit, qui, cadre = true } = {}) {
+  const J = M.joueur, B = M.bruitage, temple = sorte === 'temple';
+  B.sons([...(piece ? ['saisen'] : []), ...(temple ? [] : ['claque']), ...(cloche ? [cloche] : [])]);
+  if (!doux()) {
+    if (piece) B.jouerSon('saisen');
+    J.geste('prier');
+    if (!temple) { await attendre(2150); B.jouerSon('claque'); await attendre(470); B.jouerSon('claque'); await attendre(1000); } else await attendre(1200);
+    if (dit) await jeu.dire(dit, qui);
+    J.geste(null);
+    return;
+  }
+  // (il va se mettre bien en face, à l'endroit où l'on prie, et se tourne vers l'autel : la pièce doit tomber dans le tronc)
+  if (cible?.vers && !siege && camLibre()) {
+    const d = Math.hypot(cible.x - etat.x, cible.z - etat.z), n = Math.ceil(d / 0.12), libre = (k) => M.lieu.monde.libre(etat.x + ((cible.x - etat.x) * k) / n, etat.z + ((cible.z - etat.z) * k) / n, etat.y);
+    if (d > 0.3 && d < 2.6 && Array.from({ length: n }, (_, k) => k + 1).every(libre)) await jeu.marcher([[etat.x, etat.z], [cible.x, cible.z]], 3.2);
+    etat.cap = Math.atan2(cible.vers[0] - etat.x, cible.vers[1] - etat.z);
+  }
+  const rendre = cadre && !M.cadre && camLibre() ? cadrerVisage({ ecarts: [0.95, 1.2, 0.7, 1.45, 0.45], recul: 1.22, assis: !!siege }) : null;
+  try {
+    if (piece && !siege) {
+      J.geste(null); J.prendre(provisions().piece()); J.geste('saisen');
+      await jusquAu('saisen', 0.86); B.jouerSon('saisen');
+      await jusquAu('saisen', 1.05); J.geste(null);
+    }
+    if (cloche && !siege) { J.geste('sonner'); await jusquAu('sonner', 0.5); B.jouerSon(cloche); await jusquAu('sonner', 1.45); }
+    if (temple) { J.geste('recueillir'); await jusquAu('recueillir', 2.9); }
+    else {
+      J.geste('prier');
+      await jusquAu('prier', 2.2); B.jouerSon('claque', { vitesse: 1 });
+      await jusquAu('prier', 2.66); B.jouerSon('claque', { vitesse: 1.03 });
+      await jusquAu('prier', 4.25);
+    }
+    if (dit) await jeu.dire(dit, qui);
+  } finally { J.geste(null); rendre?.(); }
+}
+/**
+ * Une trouvaille : il la lève bien haut, face à nous, sur des rayons peints, avec sa petite musique ; le compagnon saute de joie ; puis il la glisse dans son sac. quoi : un nom de provisions.js
+ * (un cadeau, un koban), un Object3D, ou rien : ce qu'il vient de ramasser. dit (et qui) : ce qui s'écrit pendant qu'il la montre.
+ */
+async function trouver(quoi = null, { dit, qui, ruban, enMain = false } = {}) {
+  const J = M.joueur, G = J.gesteEnCours;
+  let o = !doux() ? null : typeof quoi === 'string' ? provisions().objet(quoi) : quoi;
+  if ((!quoi || enMain) && doux() && enAction?.copie) {
+    // (il finit de se relever, l'objet contre lui)
+    if (G && (G.nom === 'ramasser' || G.nom === 'prendre') && G.t < 1.2 && !siege && !M.barque?.actif) await jusquAu(G.nom, 1.2);
+    if (!quoi) o = enAction.copie;
+    enAction.copie = null;
+  }
+  M.musique.trouvaille();
+  if (!o) { if (dit) await jeu.dire(dit, qui); return; }
+  const h = enMainHaute(o), libre = !siege && camLibre(), avant = { cadre: M.cadre, cap: etat.cap }, el = $('.tampon-obtenu');
+  if (!M.eclat) { M.eclat = creerEclat(THREE); M.effets.groupe.add(M.eclat.objet); }
+  if (libre) {
+    cadrerDeFace(false); rangerCompagnon();
+    // (un peu plus loin et plus haut que pour un portrait : ce qu'il lève au-dessus de sa tête tient dans l'image, sous le nom du lieu)
+    const { de, vers } = M.cadre;
+    de.set(vers.x + (de.x - vers.x) * 1.14, de.y + 0.1, vers.z + (de.z - vers.z) * 1.14); vers.y += 0.2;
+  }
+  // (dans la barque : devant lui, un peu plus loin, pour qu'on voie ses bras levés)
+  const enBarque = !siege && M.barque?.actif ? cadrerVisage({ assis: true, recul: 1.35, ecarts: [0.35, 0.6, 0.9, 1.2] }) : null;
+  if (siege || M.barque?.actif || grimpe) J.asseoir(true, doux() && siege?.parTerre !== undefined);
+  J.geste(null); J.prendre(h.objet, { echelle: h.echelle, sortir: typeof quoi === 'string' && !enMain }); J.geste('brandir');
+  try {
+    await jusquAu('brandir', 0.45);
+    const p = h.objet.getWorldPosition(new THREE.Vector3());
+    M.eclat.poser(p.x, p.y + h.haut * 0.5, p.z);
+    if (ruban) { el.innerHTML = `<div class="ruban-trouvaille">${ruban}</div>`; el.hidden = false; }
+    M.kon.sauter();
+    await jusquAu('brandir', 1.35);
+    M.bruitage.cri(espece, { pan: panDe(renard.x, renard.z), force: 0.7 });
+    if (dit) { await jusquAu('brandir', 1.6); await jeu.dire(dit, qui); }
+    await jusquAu('brandir', 2.3);
+    el.hidden = true;
+    M.eclat.fin();
+    const t = J.gesteEnCours?.t ?? 0;
+    J.prendre(h.objet, { echelle: h.echelle, range: t });
+    await jusquAu('brandir', t + 0.36);
+  } finally {
+    el.hidden = true;
+    M.eclat.fin(); J.geste(null); enBarque?.();
+    if (libre) { renard.pause = false; M.cadre = avant.cadre; etat.cap = avant.cap; camera.userData.place = false; }
+  }
 }
 
 let cible = null;
@@ -2788,7 +2961,7 @@ const jeu = {
   dire: (pages, qui) => dialogue.dire(pages, { qui: qui && nomQui(qui) }),
   choisir: (pages, options, qui) => dialogue.choisir(pages, options, { qui: qui && nomQui(qui) }),
   aTampon: (id) => aLeTampon(M.lieu.id, id),
-  tampon, video, attendre,
+  tampon, video, attendre, manger, prier, trouver, get doux() { return doux(); },
   saluer: () => M.joueur.saluer(),
   /** L'ombrelle de Shan-shan rangée (oui), ou de nouveau à la main : sous le petit toit d'un siège du télésiège, elle le traversait. */
   rangerOmbrelle: (oui) => M.joueur.rangerOmbrelle(oui),
@@ -2827,7 +3000,9 @@ const jeu = {
    * d'un côté ou de l'autre, un peu tournée au besoin, là où rien ne les cache ; haut : sa hauteur au-dessus d'eux.
    */
   cadrerDeCote(x, y, z, { distance = 4.2, haut = 1.5, champ = 55 } = {}) {
-    const L = M.lieu, cx = (x + etat.x) / 2, cz = (z + etat.z) / 2, dx = x - etat.x, dz = z - etat.z, l = Math.hypot(dx, dz) || 1;
+    const L = M.lieu, cx = (x + etat.x) / 2, cz = (z + etat.z) / 2, pres = Math.hypot(x - etat.x, z - etat.z) < 0.15;
+    // (juste au-dessus de la chose : de côté par rapport à lui)
+    const dx = pres ? Math.sin(etat.cap) : x - etat.x, dz = pres ? Math.cos(etat.cap) : z - etat.z, l = Math.hypot(dx, dz);
     const bas = Math.min(y, etat.y), vers = new THREE.Vector3((x * 2 + etat.x) / 3, bas + 0.7, (z * 2 + etat.z) / 3);
     let de = null, mieux = Infinity;
     for (const a of [0, 0.35, -0.35, 0.7, -0.7]) {
@@ -2861,9 +3036,11 @@ const jeu = {
     const avant = [etat.x, etat.y, etat.z];
     if (s && !siege) debout = { x: etat.x, z: etat.z, y: etat.y, t: 0 };
     else if (!s && siege && debout) Object.assign(etat, debout);
+    // (parTerre : la hauteur du sol, quand on s'assied à même une nappe ou une natte ; dans l'ancien style, on reste sur un siège, à s.y)
+    if (s && doux() && s.parTerre !== undefined) s = { ...s, y: s.parTerre };
     siege = s;
     if (doux()) { if (s) Object.assign(etat, { x: s.x, z: s.z, y: s.y - ASSIS, cap: s.cap }); glisserDepuis(...avant); }
-    M.joueur.asseoir(!!s);
+    M.joueur.asseoir(!!s, doux() && s?.parTerre !== undefined);
     if (s) {
       vueAvantSiege = { lacet: cam.lacet, tangage: cam.tangage, distance: cam.distance };
       if (vue) Object.assign(cam, vue);
@@ -3116,12 +3293,16 @@ function montrerFeuille(html, classe = '') {
 async function decouvrirSecret(id) {
   if (!trouverSecret(id)) return;
   const T = t('tresors'), el = $('.tampon-obtenu');
-  el.innerHTML = `<div class="tampon-papier piece-gagnee koban-gagne"><span class="ruban">${T.secrets[id]}</span><div class="tampon-presse koban-tourne">${dessinKoban(120, 'obtenu')}</div></div>`;
-  el.hidden = false;
-  son.koban();
-  await attendre(1100);
-  await dialogue.dire(T.trouve(phraseDe(M.lieu)));
-  el.hidden = true;
+  // (le style doux : le koban, pour de vrai, levé dans sa main ; assis, ou en barque : la fiche, comme avant)
+  if (doux() && !siege && camLibre() && M.joueur.objet.visible) await trouver('koban', { ruban: T.secrets[id], dit: T.trouve(phraseDe(M.lieu)), enMain: ['prendre', 'ramasser'].includes(enAction?.verbe) });
+  else {
+    el.innerHTML = `<div class="tampon-papier piece-gagnee koban-gagne"><span class="ruban">${T.secrets[id]}</span><div class="tampon-presse koban-tourne">${dessinKoban(120, 'obtenu')}</div></div>`;
+    el.hidden = false;
+    son.koban();
+    await attendre(1100);
+    await dialogue.dire(T.trouve(phraseDe(M.lieu)));
+    el.hidden = true;
+  }
   M.kon.sauter();
   M.bruitage.cri(espece, { pan: panDe(renard.x, renard.z) });
   await dialogue.dire(tc('koban'), { qui: tc('nom') });
@@ -3131,6 +3312,7 @@ async function decouvrirSecret(id) {
 /** Un koban gagné autrement qu'en trouvant un secret (le sumo des compagnons, role.js) : la pièce qui tourne, son ruban, une phrase ; vrai s'il est nouveau. */
 async function gagnerKoban(id, ruban, phrase) {
   if (!trouverSecret(id)) return false;
+  if (doux() && !siege && camLibre() && M.joueur.objet.visible) { await trouver('koban', { ruban, dit: phrase }); return true; }
   const el = $('.tampon-obtenu');
   el.innerHTML = `<div class="tampon-papier piece-gagnee koban-gagne"><span class="ruban">${ruban}</span><div class="tampon-presse koban-tourne">${dessinKoban(120, 'obtenu')}</div></div>`;
   el.hidden = false;
@@ -3273,8 +3455,22 @@ function acheterArticle(id) {
   son.achat();
   M.marchand.perso.saluer();
   M.kon.sauter();
+  // (le calendrier magique : on s'en sert tout de suite, sans chercher où)
+  if (id === 'calendrier' && !M.lieu.saisonFixe) { essayerCalendrier(); return; }
   messageBoutique = `${TM.merci} ${a.sorte === 'compagnon' ? TM.apres.compagnon(tcDe(id, 'nom')) : TM.apres[a.sorte]}`;
   majBoutique('.boutique-message');
+}
+
+/** Le calendrier vient d'être acheté : la boutique se ferme, et l'on choisit sa première saison. */
+function essayerCalendrier() {
+  const T = t('tresors');
+  fermerBoutique();
+  jouerScene(async (jeu) => {
+    const r = await dialogue.choisir([`${T.marchand.merci} ${T.calendrierChoix}`], SAISONS.map((k) => T.saisons[k]), { qui: T.marchand.nom });
+    const k = SAISONS[r];
+    if (k && k !== M.saison) { changerSaison(k, { noter: !M.lieu.saison }); son.magie(); }
+    await jeu.dire([...(k ? T.saisonChange(T.saisons[k]) : []), T.calendrierMenu]);
+  });
 }
 
 // ---------------------------------------------------------------- Sumi, le peintre d'Inkami, et ses tableaux (inkami.js, 2026-11-19)
@@ -3726,7 +3922,7 @@ function avancer(dt) {
     }
     // (on lui parle : il reste où il est, tourné vers le voyageur ; sa place, derrière un voyageur qui vient de se tourner vers lui, l'envoyait de l'autre
     // côté, souvent à travers ses jambes, et le voyageur parlait dans le vide ; 2026-12-22)
-    if (renard.parle) { cx = renard.x; cz = renard.z; renard.surPiste = false; }
+    if (renard.parle || renard.pause) { cx = renard.x; cz = renard.z; renard.surPiste = false; }
     const d = Math.hypot(cx - renard.x, cz - renard.z);
     // (il va droit à sa place ; bloqué, le long de la piste)
     let vx = cx, vz = cz, reste = d;
@@ -4396,6 +4592,7 @@ function dessiner(dt, temps) {
   M.mats.vent.ventTemps.value = temps;
   if (!PHOTO && etat.mode !== 'depart') vivre(dt, temps, pasJoueur, pasKon);
   M.effets.maj(dt, temps, M.focale, M.nuit.v);
+  M.eclat?.maj(dt, camera);
   const N = M.nuit;
   if (!M.vie && N.v !== N.cible) {
     N.v += Math.sign(N.cible - N.v) * Math.min(Math.abs(N.cible - N.v), dt * 0.75);
@@ -4697,7 +4894,7 @@ if (!PHOTO && M.style.doux) { miniCarte.installer(M, nomDe(M.lieu)); miniCarte.m
 await M.matieres;
 CHANTIER?.commencer();
 $('.chargement').hidden = true;
-window.balade = { miniCarte, scene, rendu, camera, monde: () => M, etat, cam, renard, jeu, rappel, ouvrirBoutique, commencerDanse, lancerFeux, ouvrirPhoto, changerSaison, photo, get paliers() { return paliers; }, get vie() { return modeDev() ? M.vie : null; } }; // (pour les essais)
+window.balade = { get cible() { return cible; }, miniCarte, scene, rendu, camera, monde: () => M, etat, cam, renard, jeu, rappel, ouvrirBoutique, commencerDanse, lancerFeux, ouvrirPhoto, changerSaison, photo, get paliers() { return paliers; }, get vie() { return modeDev() ? M.vie : null; } }; // (pour les essais)
 
 /**
  * La qualité qui s'adapte : si l'image peine (la moitié des images de 2 s en plus de 22 ms, moins de 45 par

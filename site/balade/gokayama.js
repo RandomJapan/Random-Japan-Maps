@@ -3310,14 +3310,9 @@ export function construire(ctx) {
     },
     {
       // prier au sanctuaire : la cloche, deux saluts, deux battements de mains, un salut (le tampon)
-      id: 'jinja', x: xS + 2.3 + 0.85, z: zS, y: yS + 0.05, rayon: 1.8, verbe: 'prier',
+      id: 'jinja', x: xS + 2.3 + 0.85, z: zS, y: yS + 0.05, rayon: 1.8, vers: [xS, zS], verbe: 'prier',
       async action(jeu) {
-        jeu.son('cloche');
-        jeu.geste('prier');
-        await jeu.attendre(2150); jeu.son('claque');
-        await jeu.attendre(470); jeu.son('claque');
-        await jeu.attendre(1900);
-        jeu.geste(null);
+        await jeu.prier({ cloche: 'cloche' });
         if (jeu.aTampon('jinja')) { await jeu.dire(jeu.txn('jinja2')); return; }
         await jeu.dire(jeu.txn('jinja'));
         await jeu.tampon('jinja');
@@ -3344,7 +3339,7 @@ export function construire(ctx) {
         const r = await jeu.choisir(jeu.txn('aruji'), [jeu.t('oui'), jeu.t('non')], 'aruji');
         if (r !== 0) { await jeu.dire(jeu.tx('arujiNon'), 'aruji'); return; }
         jeu.saluer();
-        await jeu.dire(jeu.tx('iwana'));
+        await jeu.manger('iwana', { dit: jeu.tx('iwana') });
         await jeu.dire(jeu.tx('iwanaCompagnon')[jeu.compagnon], 'compagnon');
       },
     },
@@ -3368,7 +3363,7 @@ export function construire(ctx) {
         const r = await jeu.choisir(jeu.tx('vendeuse'), [jeu.t('oui'), jeu.t('non')], 'vendeuse');
         if (r !== 0) { await jeu.dire(jeu.tx('vendeuseNon'), 'vendeuse'); return; }
         jeu.saluer();
-        await jeu.dire(jeu.tx('tofu'));
+        await jeu.manger('tofu', { dit: jeu.tx('tofu') });
         await jeu.dire(jeu.tx('tofuCompagnon')[jeu.compagnon], 'compagnon');
       },
     },
@@ -3406,9 +3401,9 @@ export function construire(ctx) {
     {
       // le secret : la tombe du guerrier Heike, derrière le sanctuaire ; le koban quand la luciole dorée y a mené
       id: 'tombe', x: TOMBE.x + 1.15, z: TOMBE.z, y: Y_ESPLANADE, rayon: 1.8, haut: 1.4,
-      verbe: (jeu) => (jeu.secretTrouve('heike') ? 'prier' : heike.kobanVisible() ? 'prendre' : 'regarder'),
+      vers: [TOMBE.x, TOMBE.z], verbe: (jeu) => (jeu.secretTrouve('heike') ? 'prier' : heike.kobanVisible() ? 'prendre' : 'regarder'),
       async action(jeu) {
-        if (jeu.secretTrouve('heike')) { jeu.saluer(); await jeu.dire(jeu.tx('tombeApres')); return; }
+        if (jeu.secretTrouve('heike')) { await jeu.prier({ sorte: 'temple', piece: false, dit: jeu.tx('tombeApres') }); return; }
         if (!heike.kobanVisible()) { await jeu.dire(jeu.tx('tombeJour')); return; }
         jeu.geste('offrir');
         await jeu.attendre(700);

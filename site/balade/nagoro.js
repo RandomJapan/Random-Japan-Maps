@@ -2110,7 +2110,7 @@ export function construire(ctx) {
   const lieu = {
     ...infos, textes: TEXTES,
     objets, monde, terrain, etiquettes, passants, daims: [], interactions, actionDaim: null, vapeurs: [], bancs, lumieres, actionBete, animes, courants,
-    // (la saison du lieu : le printemps, les cerisiers en fleur, comme dans la vidéo du propriétaire ; le calendrier magique n'y change rien)
+    // (la saison du lieu : le printemps, les cerisiers en fleur, comme dans la vidéo du propriétaire ; le calendrier magique la change le temps de la visite, 2026-12-30)
     saison: 'printemps',
     secret: 'absente', marchand: MARCHAND,
     // (dans le carnet, une fois qu'on l'a vue : où regardaient ses yeux)

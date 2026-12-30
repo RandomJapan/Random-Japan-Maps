@@ -986,6 +986,7 @@ export function construire(ctx) {
   // (les trois ronds de bois du secret : au bord du bassin, sur la bordure du premier palier, sur la table de la galerie du sud)
   const RONDS = ['eau', 'palier', 'table'];
   const OU_RONDS = { eau: [CHOZU.x - 0.45, YH + 0.752, CHOZU.z + 0.13], palier: [VOLEES[0].x0 + LV + PALIER / 2, VOLEES[1].h0 + 0.73, DEMI + 0.2], table: [TABLE.x + 0.9, YC + 0.8, TABLE.z - 0.05] };
+  const MAILLE_ROND = {}; // (le voyageur les lève dans sa main quand il les trouve)
   const pris = Object.fromEntries(RONDS.map((r) => [r, indiceVu(`tomoe-${r}`)]));
   const etatSecret = { pose: secretTrouve('tomoe') };
   {
@@ -1070,6 +1071,7 @@ export function construire(ctx) {
       const [x, y, z] = OU_RONDS[r], d = atelier();
       rond(d);
       const m = aPart(d, x, y, z);
+      MAILLE_ROND[r] = m;
       animes.push({ objet: m, maj() { m.visible = !pris[r]; return []; } });
     }
     {
@@ -1274,7 +1276,7 @@ export function construire(ctx) {
     jeu.voirIndice(`tomoe-${r}`);
     pris[r] = true;
     jeu.son('oiseau/trouve');
-    await jeu.dire(jeu.tx(`rond_${r}`));
+    await jeu.trouver(null, { dit: jeu.tx(`rond_${r}`) });
     await jeu.dire(jeu.tx(RONDS.every((q) => pris[q]) ? 'rondTous' : 'rondTablette'));
   };
 
@@ -1393,15 +1395,7 @@ export function construire(ctx) {
       // devant le pavillon des prières (le tampon) : une pièce, deux claquements de mains ; puis les deux toits du sanctuaire, vus de côté
       id: 'sanpai', x: SAISEN.x - 0.95, z: 0, rayon: 1.4, haut: 1.3, verbe: 'prier', vers: [SAISEN.x, 0], tampon: 'sanpai',
       async action(jeu) {
-        jeu.son('saisen');
-        await jeu.attendre(500);
-        jeu.geste('prier');
-        jeu.son('claque');
-        await jeu.attendre(450);
-        jeu.son('claque');
-        await jeu.attendre(1300);
-        jeu.geste(null);
-        await jeu.dire(jeu.tx('sanpai'));
+        await jeu.prier({ dit: jeu.tx('sanpai') });
         const debout = window.innerHeight > window.innerWidth;
         await jeu.fondu(true);
         jeu.cacherVoyageur(true);
@@ -1432,9 +1426,9 @@ export function construire(ctx) {
       },
     },
     // ---- le secret : les trois ronds de bois (on les voit de loin, à leur place), la tablette inachevée de la galerie du fond
-    { id: 'rond-eau', x: OU_RONDS.eau[0], z: CHOZU.z + 1.0, rayon: 1.0, haut: 1.0, verbe: 'ramasser', vers: [OU_RONDS.eau[0], OU_RONDS.eau[2]], si: () => !pris.eau, action: (jeu) => ramasser(jeu, 'eau') },
-    { id: 'rond-palier', x: OU_RONDS.palier[0], z: DEMI - 0.75, rayon: 1.1, haut: 1.0, verbe: 'ramasser', vers: [OU_RONDS.palier[0], OU_RONDS.palier[2]], si: () => !pris.palier && !COURSE.active, action: (jeu) => ramasser(jeu, 'palier') },
-    { id: 'rond-table', x: OU_RONDS.table[0], z: TABLE.z - 0.7, rayon: 1.0, haut: 1.0, verbe: 'ramasser', vers: [OU_RONDS.table[0], OU_RONDS.table[2]], si: () => !pris.table, action: (jeu) => ramasser(jeu, 'table') },
+    { id: 'rond-eau', x: OU_RONDS.eau[0], z: CHOZU.z + 1.0, rayon: 1.0, haut: 1.0, verbe: 'ramasser', vers: [OU_RONDS.eau[0], OU_RONDS.eau[2]], objet: () => MAILLE_ROND.eau, si: () => !pris.eau, action: (jeu) => ramasser(jeu, 'eau') },
+    { id: 'rond-palier', x: OU_RONDS.palier[0], z: DEMI - 0.75, rayon: 1.1, haut: 1.0, verbe: 'ramasser', vers: [OU_RONDS.palier[0], OU_RONDS.palier[2]], objet: () => MAILLE_ROND.palier, si: () => !pris.palier && !COURSE.active, action: (jeu) => ramasser(jeu, 'palier') },
+    { id: 'rond-table', x: OU_RONDS.table[0], z: TABLE.z - 0.7, rayon: 1.0, haut: 1.0, verbe: 'ramasser', vers: [OU_RONDS.table[0], OU_RONDS.table[2]], objet: () => MAILLE_ROND.table, si: () => !pris.table, action: (jeu) => ramasser(jeu, 'table') },
     {
       id: 'tablette', x: TABLETTE.x - 1.1, z: 0, rayon: 1.4, haut: 1.5, verbe: 'regarder', vers: [TABLETTE.x, 0],
       async action(jeu) {

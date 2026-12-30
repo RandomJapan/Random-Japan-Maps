@@ -35,9 +35,11 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .btn-menu, .btn-tenue { width: 48px; justify-content: center; padding: 0 !important; }
 .btn-menu svg { color: var(--encre) !important; }
 
-/* ---- la mini-carte (mini-carte.js, 2026-12-22) : tout le lieu, en bas à droite ; sur un téléphone, au-dessus du bouton A. --cote : son plus grand côté */
+/* ---- la mini-carte (mini-carte.js, 2026-12-22) : tout le lieu, en bas à droite ; sur un écran qu'on touche, en haut à droite, sous les boutons. Son plus grand côté : mini-carte.js,
+   d'après --part (sa part de la largeur et de la hauteur de l'écran), entre --min et --max. (2026-12-30, le propriétaire : « carte trop petite pour ordinateur et
+   déplacer la carte sur téléphone en haut à droite ») */
 .mini-carte {
-  --cote: 216; position: fixed; right: max(14px, env(safe-area-inset-right)); bottom: var(--bas); padding: 0; box-sizing: content-box; overflow: visible;
+  --part-l: 0.19; --part-h: 0.4; --min: 216; --max: 420; position: fixed; right: max(14px, env(safe-area-inset-right)); bottom: var(--bas); padding: 0; box-sizing: content-box; overflow: visible;
   border: 3px solid var(--encre); border-radius: 16px; background: #fffdf5; box-shadow: 0 0 0 4px #fffdf5 inset, 0 3px 0 rgba(58, 50, 54, 0.35); touch-action: none;
 }
 .mini-carte canvas { display: block; width: 100%; height: 100%; border-radius: 13px; }
@@ -110,6 +112,9 @@ body.occupe .mini-carte, body.en-photo .mini-carte, body.en-tenue .mini-carte, b
 body.occupe .rappel-compagnon, body.en-tenue .rappel-compagnon, body.en-boutique .rappel-compagnon, body.en-photo .rappel-compagnon, body.en-danse .rappel-compagnon { display: none; }
 /* (un téléphone couché : plus large et plus petit, pour ne pas cacher la tête du personnage) */
 @media (max-height: 430px) { .rappel-compagnon { max-width: min(680px, calc(100vw - 24px)); padding: 8px 14px; font-size: 15px; } }
+/* (la mini-carte est en haut à droite : le message passe dessous ; couché, à sa gauche) */
+@media (orientation: portrait) { body.tactile:has(.mini-carte:not([hidden])) .rappel-compagnon { top: calc(max(10px, env(safe-area-inset-top)) + 84px + var(--mc-h, 110px)); } }
+@media (orientation: landscape) and (max-height: 500px) { body.tactile:has(.mini-carte:not([hidden])) .rappel-compagnon { max-width: calc(100vw - 2 * (var(--mc-l, 140px) + 44px)); } }
 @media (prefers-reduced-motion: reduce) { .rappel-compagnon { animation: none; } }
 
 .aide {
@@ -124,6 +129,8 @@ body.occupe .rappel-compagnon, body.en-tenue .rappel-compagnon, body.en-boutique
   background: rgba(255, 250, 240, 0.94); font-variant-numeric: tabular-nums; text-align: center; white-space: nowrap; pointer-events: none; line-height: 1.15;
 }
 .chrono[hidden] { display: none; }
+@media (orientation: portrait) and (max-width: 700px) { body.tactile:has(.mini-carte:not([hidden])) .chrono { top: calc(max(10px, env(safe-area-inset-top)) + 84px + var(--mc-h, 110px)); } }
+body.occupe .chrono { top: calc(env(safe-area-inset-top, 0px) + 58px) !important; }
 .chrono b { font-size: 25px; letter-spacing: 0.02em; }
 .chrono small { font-size: 12.5px; opacity: 0.86; }
 .chrono .bon { color: #2a7a4a; font-weight: 700; }
@@ -173,13 +180,11 @@ body.occupe .rappel-compagnon, body.en-tenue .rappel-compagnon, body.en-boutique
 @keyframes appel { 50% { filter: brightness(1.15); } }
 body.tactile .joystick, body.tactile .bouton-a { display: block; }
 body.tactile .aide { bottom: calc(var(--bas) + 150px); }
-/* (sur un téléphone, la mini-carte : au-dessus du bouton A, plus petite ; couché, à gauche du bouton, tout en bas) */
-body.tactile .mini-carte { --cote: 128; bottom: calc(var(--bas) + 126px); }
-/* (l'aide du début passe au-dessus d'elle, et ne prend jamais un toucher) */
-.aide { pointer-events: none; }
-@media (orientation: portrait) and (max-width: 700px) { body.tactile:has(.mini-carte:not([hidden])) .aide { bottom: calc(var(--bas) + 276px); } }
-@media (min-width: 700px) and (min-height: 600px) { body.tactile .mini-carte { --cote: 190; } }
-@media (orientation: landscape) and (max-height: 500px) { body.tactile .mini-carte { --cote: 132; bottom: calc(var(--bas) + 6px); right: calc(max(22px, env(safe-area-inset-right)) + 98px); } }
+/* (un écran qu'on touche, la mini-carte : en haut à droite, sous les boutons ; couché, plus petite) */
+body.tactile .mini-carte { --part-l: 0.35; --part-h: 0.24; --min: 112; --max: 230; top: calc(max(10px, env(safe-area-inset-top)) + 66px); right: max(16px, calc(env(safe-area-inset-right) + 6px)); bottom: auto; }
+.aide { pointer-events: none; } /* (l'aide du début ne prend jamais un toucher) */
+@media (orientation: landscape) and (max-height: 500px) { body.tactile .aide { bottom: calc(var(--bas) + 6px); } }
+@media (orientation: landscape) and (max-height: 500px) { body.tactile .mini-carte { --part-l: 0.2; --part-h: 0.42; --min: 108; --max: 170; top: calc(max(10px, env(safe-area-inset-top)) + 62px); } }
 body.tactile.occupe .joystick { opacity: 0.35; }
 /* pendant un dialogue, sur téléphone, la boîte passe au-dessus du bouton A */
 body.tactile .dialogue { bottom: calc(var(--bas) + 124px); }
@@ -219,6 +224,12 @@ body.tactile .dialogue-choix { bottom: calc(var(--bas) + 248px); }
   position: absolute; top: -16px; left: 50%; transform: translateX(-50%) rotate(-2deg); z-index: 1; white-space: nowrap;
   background: var(--rouge); color: #fff; padding: 3px 16px; border: 3px solid var(--encre); border-radius: 6px; font-size: 16px; font-weight: 800;
 }
+/* le nom d'un secret trouvé, au-dessus du voyageur qui lève son koban */
+.ruban-trouvaille {
+  align-self: start; margin-top: max(9vh, calc(env(safe-area-inset-top, 0px) + 16px)); background: var(--rouge); color: #fff; padding: 5px 20px 6px; border: 3px solid var(--encre); border-radius: 7px;
+  font-size: 19px; font-weight: 800; max-width: calc(100vw - 48px); text-align: center; animation: ruban-tombe 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+}
+@keyframes ruban-tombe { from { transform: translateY(-26px) rotate(-3deg); opacity: 0; } }
 @keyframes cadeau {
   0% { transform: scale(0.3) rotate(-30deg); opacity: 0; }
   55% { transform: scale(1.12) rotate(5deg); opacity: 1; }
@@ -341,6 +352,11 @@ body.en-tenue .joystick, body.en-tenue .bouton-a, body.en-tenue .aide, body.en-t
 /* (cinq qualités : trois puis deux, dans les trois langues) */
 .menu-ligne button[data-menuqualite] { flex-basis: 29%; white-space: nowrap; }
 .menu-ligne button.actif { background: var(--encre); color: var(--papier); }
+.menu-saison > span { display: flex; align-items: center; gap: 7px; }
+.menu-saison button { min-height: 40px; }
+.menu-saison button:disabled { opacity: 0.45; }
+.menu-saison button.actif:disabled { opacity: 0.8; }
+.menu-saison small { font-size: 13px; line-height: 1.35; color: var(--encre-2); }
 
 .cadre-video { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 14px 16px 16px; max-height: calc(100dvh - 24px); box-sizing: border-box; }
 .video-titre { margin: 0; font-size: 18px; }

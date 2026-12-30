@@ -1503,14 +1503,17 @@ export function creerHeros(ctx, sorte = 'garcon') {
     bouche.rotation.set(q.rx, 0, 0);
     tete.add(bouche);
   }
-  /** Son visage : 'normal', ou 'content' (les yeux fermés en arc, la bouche grande ouverte). */
+  /** Son visage : 'normal', 'content' (les yeux fermés en arc, la bouche grande ouverte), ou 'paisible' (les yeux fermés, la bouche au repos : une prière). */
   const visage = (nom) => {
     if (!D || nom === humeur) return;
     humeur = nom;
-    for (const g of yeux) g.visible = nom !== 'content';
-    for (const g of yeuxContents) g.visible = nom === 'content';
-    bouche.scale.setScalar(nom === 'content' ? 1.25 : 1);
+    for (const g of yeux) g.visible = nom === 'normal';
+    for (const g of yeuxContents) { g.visible = nom !== 'normal'; g.scale.y = nom === 'paisible' ? -0.7 : 1; }
+    bouche.scale.setScalar(nom === 'content' ? 1.25 : nom === 'paisible' ? 0.7 : 1);
   };
+  /** Sa bouche, le temps d'un geste (elle s'ouvre, elle mâche) : son échelle de côté et en hauteur. */
+  let boucheBouge = false;
+  const machoire = (l, h) => { boucheBouge = true; bouche.scale.set(l, h, 1); };
 
   // le couvre-chef, à part (incliné d'un bloc, en arrière) : la casquette (son devant blanc, le Fuji rouge, la
   // visière qui s'arrondit, le bouton) ; le chapeau de paille (bord et calotte tournés, en rangs de paille ; le
@@ -2375,7 +2378,7 @@ export function creerHeros(ctx, sorte = 'garcon') {
     }
   }
 
-  let phase = 0, salut = 0, foulee = 0, assis = false, danse = false, tDanse = 0, geste = null, tGeste = 0, rame = null, poignees = null, enMain = null, enMainLeve = false;
+  let phase = 0, salut = 0, foulee = 0, assis = false, auSol = false, danse = false, tDanse = 0, geste = null, tGeste = 0, rame = null, poignees = null, enMain = null, enMainLeve = false;
   // ---- Le style doux : les mêmes états (marcher, tenir, jouer, s'asseoir, ramer, danser, faire un geste), avec des genoux et des coudes,
   // des pieds qui ne glissent pas (creerMarcheur) et un fondu d'une pose à la suivante
   let objetPris = null, optionsGeste = {}, finGeste = null;
@@ -2474,12 +2477,15 @@ export function creerHeros(ctx, sorte = 'garcon') {
       rendu = 0;
       K.asseoir(0.07 * Math.sin(temps * 1.7) * Math.max(0, Math.sin(temps * 0.31)));
       if (courbe) K.buste(courbe, 0, 0, 0.02);
+      // (à même le sol, sur une natte ou une nappe : les jambes allongées devant lui, un peu écartées)
+      if (auSol) for (let i = 0; i < 2; i++) { jambes[i].rotation.x = -1.5; jambes[i].rotation.z = (i ? 1 : -1) * 0.2; K.genou(i, 0.1); K.pied(i, 0.12); }
       if (aCheval) {
         for (let i = 0; i < 2; i++) { const s = i ? 1 : -1; jambes[i].rotation.x = -0.62; jambes[i].rotation.z = s * 0.92; K.genou(i, 0.55); bras[i].rotation.x = -0.82; bras[i].rotation.z = -s * 0.2; K.coude(i, -0.3); }
       }
       if (ombrelleEnMain) leverOmbrelle();
       if (lanterneEnMain) tenirLanterne();
-      if (rame !== null) {
+      // (dans la barque aussi : il lâche les rames le temps de lever sa trouvaille)
+      if (rame !== null && !GESTES[geste]?.assis) {
         // (o = −1 : l'attaque, les bras tendus, les genoux pliés ; o = 1 : la fin du coup, les coudes tirés en arrière, les jambes qui poussent)
         const c = Math.sin(rame), tire = 0.5 + 0.5 * c;
         if (poignees) K.ramer(c, poignees);
@@ -2490,9 +2496,12 @@ export function creerHeros(ctx, sorte = 'garcon') {
         tGeste += dt;
         const j = [0, 1].map((i) => [jambes[i].rotation.x, membres.jambes[i].bas.rotation.x]);
         for (let i = 0; i < 2; i++) K.coude(i, -0.1);
-        poseGeste(geste, tGeste);
-        j.forEach(([h, g], i) => { jambes[i].rotation.x = h; K.genou(i, g); });
-        tete.rotation.y = 0;
+        // (manger, brandir, se recueillir : le même geste, assis ; les jambes ne bougent pas)
+        if (GESTES[geste]?.assis) { Object.assign(optionsGeste, { objet: objetPris, visage, machoire, assis: true }); GESTES[geste].poser(K, tGeste, optionsGeste); } else {
+          poseGeste(geste, tGeste);
+          j.forEach(([h, g], i) => { jambes[i].rotation.x = h; K.genou(i, g); });
+          tete.rotation.y = 0;
+        }
       }
     } else if (danse) {
       rendu = 0;
@@ -2508,8 +2517,7 @@ export function creerHeros(ctx, sorte = 'garcon') {
       K.remise();
       const g = GESTES[geste];
       if (g) {
-        optionsGeste.objet = objetPris;
-        optionsGeste.visage = visage;
+        Object.assign(optionsGeste, { objet: objetPris, visage, machoire, assis: false });
         g.poser(K, tGeste, optionsGeste);
       } else {
         for (let i = 0; i < 2; i++) K.coude(i, -0.12);
@@ -2518,6 +2526,7 @@ export function creerHeros(ctx, sorte = 'garcon') {
         tete.rotation.y = 0;
       }
     }
+    if (!geste && boucheBouge) { boucheBouge = false; bouche.scale.setScalar(1); humeur = ''; visage('normal'); }
     if (!geste && humeur !== 'normal' && !o.sourire) visage('normal');
     // (le temps vivant : vie.js) une bourrasque : la tête se baisse et se tourne un peu, les yeux se plissent, une main tient le chapeau si elle est libre ;
     // quelque chose de drôle sur l'eau : il regarde, il sourit
@@ -2585,13 +2594,14 @@ export function creerHeros(ctx, sorte = 'garcon') {
      */
     ramer(p, mains = null) { rame = p; poignees = mains; },
     /** Assis sur un banc (oui) ou debout : les jambes tendues devant (la racine posée à la hauteur du siège moins ASSIS). */
-    asseoir(oui) { assis = oui; },
+    /** Assis (oui), ou à même le sol, les jambes allongées (parTerre). */
+    asseoir(oui, parTerre = false) { assis = oui; auSol = !!oui && parTerre; },
     /** La danse des fêtes (oui), ou plus ; t0 : où en est la musique (en battements), pour danser en mesure. */
     danser(oui, t0 = 0) { danse = oui; tDanse = t0; },
     /** Un geste ('victoire', 'saut', 'salut', 'coeur', 'coucou', 'creuser', 'offrir', 'prier', 'washi', 'kokiriko', 'grimper', 'baguettes', 'boire'), ou null. */
     geste(g) { if (g !== geste) tGeste = 0; geste = g; finGeste = null; if (D && !g && objetPris) this.prendre(null); },
     /** Laisser son geste aller au bout, puis revenir au repos ; il s'interrompt dès qu'on marche (le style doux ; l'autre : tout de suite). */
-    finirGeste() { if (D && geste && GESTES[geste] && !assis) finGeste = tGeste < GESTES[geste].duree ? GESTES[geste].duree : tGeste; else this.geste(null); },
+    finirGeste() { if (D && GESTES[geste]?.duree && !assis) finGeste = tGeste < GESTES[geste].duree ? GESTES[geste].duree : tGeste; else this.geste(null); },
     /** Tenir un objet (un Object3D, bâti autour de la main) dans la main droite, ou plus rien (null) : la tasse de thé de Tsubosaka, le temps du geste « boire ». Il suit la main. */
     // (o.leve : le bras reste levé tant qu'on le tient, en marchant aussi : une torche ; voir animer)
     tenir(objet, o = {}) { if (enMain && enMain !== objet) prise(0).remove(enMain); enMain = objet; enMainLeve = !!(objet && o.leve); if (objet) prise(0).add(objet); },

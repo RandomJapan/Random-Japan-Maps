@@ -2309,7 +2309,10 @@ export function construire(ctx) {
     lumieres.push({ x: pL.x, y: pL.y, z: pL.z, halo: 0.45, sol: y, r: 2.4 });
     monde.mur(...[R(-0.95, 0, 0), R(0.95, 0, 0)].flatMap((p) => [p.x, p.z]), 0.42);
     // le pique-nique sous le grand cerisier : la bâche bleue, les boîtes à repas, la théière, les gobelets, les dango
-    const yN = terrain(NAPPE.x, NAPPE.z);
+    // (posée 3 cm plus haut le 2026-12-30 : l'herbe du style doux la recouvrait, on ne la voyait plus)
+    const yN = terrain(NAPPE.x, NAPPE.z) + 0.03;
+    // (on marche dessus : et là où l'on marche sur autre chose que le sol, l'herbe ne pousse pas ; elle passait au travers des boîtes)
+    monde.surface(NAPPE.x - 1.6, NAPPE.x + 1.6, NAPPE.z - 1.35, NAPPE.z + 1.35, yN + 0.02);
     a.boite(3.2, 0.02, 2.6, '#3f6fb0', { x: NAPPE.x, y: yN + 0.012, z: NAPPE.z, ry: 0.12, trait: false });
     for (const [dx, dz, c] of [[0.2, -0.1, '#a82a2a'], [0.55, 0.15, '#2a2420'], [-0.2, 0.25, '#a82a2a']]) a.boite(0.36, 0.1, 0.26, c, { x: NAPPE.x + dx, y: yN + 0.07, z: NAPPE.z + dz, ry: 0.12 });
     a.cylindre(0.09, 0.1, 0.16, 10, '#5a6a50', { x: NAPPE.x - 0.5, y: yN + 0.1, z: NAPPE.z - 0.25 });
@@ -2743,7 +2746,7 @@ export function construire(ctx) {
         if (r === 0) {
           jeu.donner('fu');
           jeu.son('papier');
-          await jeu.dire(jeu.tx('vieilleDonne'), 'vieille');
+          await jeu.trouver('fu', { dit: jeu.tx('vieilleDonne'), qui: 'vieille' });
         } else await jeu.dire(jeu.tx('vieilleNon'), 'vieille');
         if (jeu.aTampon('koi')) await jeu.dire(jeu.tx('vieilleOkiku'), 'vieille');
       },
@@ -2756,9 +2759,9 @@ export function construire(ctx) {
         if (jeu.aTampon('sakura')) { await jeu.dire(jeu.tx('mere2'), 'mere'); return; }
         const r = await jeu.choisir(jeu.tx('mere'), [jeu.t('oui'), jeu.t('non')], 'mere');
         if (r !== 0) { await jeu.dire(jeu.tx('mereNon'), 'mere'); return; }
-        jeu.asseoir({ x: SIEGE.x, z: SIEGE.z, y: yN + 0.3, cap: PI + 0.2, libre: true }, { lacet: 0.6, tangage: 0.25, distance: 3.4 });
+        jeu.asseoir({ x: SIEGE.x, z: SIEGE.z, y: yN + 0.3, parTerre: yN + 0.05, cap: PI + 0.2, libre: true }, { lacet: 0.6, tangage: 0.25, distance: 3.4 });
         await jeu.attendre(500);
-        await jeu.dire(jeu.tx('pique'));
+        await jeu.manger('dango-hanami', { dit: jeu.tx('pique') });
         await jeu.dire(jeu.tx('piqueFin'), 'mere');
         jeu.asseoir(null);
         await jeu.tampon('sakura');
@@ -2810,7 +2813,7 @@ export function construire(ctx) {
       // le puits d'Okiku : le jour, sa légende (le tampon) ; la nuit, le fantôme qui compte les assiettes ; avec la dixième,
       // la lui rendre (le secret)
       id: 'puits', x: PUITS.x, z: PUITS.z + 1.3, y: yP, rayon: 1.9, haut: 1.4,
-      verbe: (jeu) => (okiku.kobanVisible() ? 'prendre' : secretTrouve('okiku') ? 'prier' : jeu.estNuit ? (jeu.aDansSac('assiette') ? 'rendre' : 'ecouter') : 'regarder'),
+      vers: [PUITS.x, PUITS.z], verbe: (jeu) => (okiku.kobanVisible() ? 'prendre' : secretTrouve('okiku') ? 'prier' : jeu.estNuit ? (jeu.aDansSac('assiette') ? 'rendre' : 'ecouter') : 'regarder'),
       async action(jeu) {
         if (okiku.kobanVisible()) {
           jeu.geste('offrir');
@@ -2822,7 +2825,7 @@ export function construire(ctx) {
           await jeu.trouverSecret('okiku');
           return;
         }
-        if (secretTrouve('okiku')) { jeu.saluer(); await jeu.dire(jeu.txn('puitsApres')); return; }
+        if (secretTrouve('okiku')) { await jeu.prier({ sorte: 'temple', piece: false, dit: jeu.txn('puitsApres') }); return; }
         if (!jeu.estNuit) {
           if (jeu.aDansSac('assiette')) { await jeu.dire(jeu.tx('puitsJourAssiette')); return; }
           await jeu.dire(jeu.tx(jeu.aTampon('okiku') ? 'puits2' : 'puits'));
@@ -2871,7 +2874,7 @@ export function construire(ctx) {
         jeu.donner('assiette');
         jeu.son('assiette');
         jeu.geste(null);
-        await jeu.dire(jeu.tx('assietteTrouvee'));
+        await jeu.trouver(null, { dit: jeu.tx('assietteTrouvee') });
         await jeu.dire(jeu.tx('assietteCompagnon')[jeu.compagnon], 'compagnon');
       },
     },
@@ -2950,15 +2953,9 @@ export function construire(ctx) {
     },
     {
       // le petit sanctuaire d'Osakabe, la princesse qui protège le château (tant que l'assiette d'Okiku est sur l'autel, on la ramasse d'abord)
-      id: 'osakabe', x: DONJON.x, z: zAutel + 1.6, y: Y_HAUT, rayon: 1.3, haut: 1.6, verbe: 'prier', si: () => !assietteLa(),
+      id: 'osakabe', x: DONJON.x, z: zAutel + 1.6, y: Y_HAUT, rayon: 1.3, haut: 1.6, vers: [DONJON.x, zAutel], verbe: 'prier', si: () => !assietteLa(),
       async action(jeu) {
-        jeu.son('cloche');
-        jeu.geste('prier');
-        await jeu.attendre(2150); jeu.son('claque');
-        await jeu.attendre(470); jeu.son('claque');
-        await jeu.attendre(1900);
-        jeu.geste(null);
-        await jeu.dire(jeu.txn('osakabe'));
+        await jeu.prier({ piece: false, cloche: 'cloche', dit: jeu.txn('osakabe') });
       },
     },
     { id: 'piliers', x: DONJON.x - 2.6, z: DONJON.z + 1.4, y: SALLE.y, rayon: 1.6, verbe: 'regarder', action: (jeu) => jeu.dire(jeu.tx('piliers')) },
@@ -2973,7 +2970,7 @@ export function construire(ctx) {
         const r = await jeu.choisir(jeu.tx('chaya'), [jeu.t('oui'), jeu.t('non')], 'chaya');
         if (r !== 0) { await jeu.dire(jeu.tx('chayaNon'), 'chaya'); return; }
         jeu.saluer();
-        await jeu.dire(jeu.tx('oden'));
+        await jeu.manger('oden', { dit: jeu.tx('oden') });
         await jeu.dire(jeu.tx('odenCompagnon')[jeu.compagnon], 'compagnon');
       },
     },

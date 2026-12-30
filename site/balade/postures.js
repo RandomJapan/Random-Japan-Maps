@@ -25,6 +25,7 @@ export function poigneesRames(rames, { y, z, poignee, echelle = 1, sortie }) {
 
 /** Le corps d'un personnage à deux jambes : ses pivots (danseur : tout le corps ; corps : le buste, la tête, les bras ; jambes, bras, tete) et ses membres. */
 export function creerPosture(THREE, { danseur, corps, jambes, bras, tete, membres }) {
+  if (!V) { [V, P, P2, D] = Array.from({ length: 4 }, () => new THREE.Vector3()); HAUT = new THREE.Vector3(0, 1, 0); [Q, Q2] = [new THREE.Quaternion(), new THREE.Quaternion()]; E = new THREE.Euler(); }
   const v = new THREE.Vector3(), angles = {}, H = JAMBE.hanche, XB = bras.map((b) => b.position.x), XJ = jambes.map((j) => j.position.x), YB = bras[0].position.y, YT = tete.position.y;
   const K = {
     danseur, corps, jambes, bras, tete, membres, hausse: 0, aplomb: 0,
@@ -81,6 +82,16 @@ export function creerPosture(THREE, { danseur, corps, jambes, bras, tete, membre
     },
     /** La main i au point x, y, z du repère du buste. */
     main(i, x, y, z) { amenerMain(membres.bras[i], v.set(x, y, z)); },
+    /** La main i au point x, y, z du buste, même un peu trop loin pour elle : le bras s'étire alors, d'un tiers au plus (comme dans un dessin animé). */
+    tendre(i, x, y, z) {
+      const m = membres.bras[i], b = bras[i].position, k = Math.min(1.36, Math.max(1, Math.hypot(x - b.x, y - b.y, z - b.z) / (m.l1 + m.l2 + 0.03)));
+      amenerMain({ haut: m.haut, bas: m.bas, l1: m.l1 * k, l2: m.l2 * k }, v.set(x, y, z), 0.04 * k);
+      bras[i].scale.y = k;
+    },
+    /** Où est sa bouche, dans le repère du buste (la tête tournée comme elle l'est) ; devant : à combien d'elle. */
+    bouche(vers, devant = 0) { return vers.set(0, 0.104, 0.262 + devant).applyEuler(tete.rotation).add(tete.position); },
+    /** Un objet à sa place p (Vector3), tourné de q (Quaternion), dans le repère du buste (l'objet, lui, est dans celui du personnage). */
+    poserObjet(objet, p, q) { objet.position.copy(p).applyQuaternion(corps.quaternion).add(corps.position); objet.quaternion.copy(corps.quaternion).multiply(q); },
     /** Ramer : le buste qui se penche puis se redresse (o = −1 : l'attaque, bras tendus ; 1 : la fin du coup), les jambes qui poussent, les mains sur les poignées. */
     ramer(o, poignees) {
       K.buste(0.09 - 0.21 * o, 0, 0, 0.02);
@@ -153,34 +164,139 @@ const mainsAuDos = (K, k) => { for (let i = 0; i < 2; i++) { K.bras[i].rotation.
 /** Le corps qui descend de k (0 à 1 : accroupi) : le bassin, le pied droit devant, le talon gauche qui se lève. */
 const accroupi = (K, k, penche, avance = -0.05) => { K.buste(penche, 0, 0, -0.228 * k, avance * k); K.planter([0.02 + 0.06 * k], [-0.01 - 0.07 * k, 0.05 * k, 0.62 * k]); };
 
+/** Un repas : quand la première bouchée part vers la bouche, combien de temps entre deux bouchées, entre deux coups de baguettes (secondes). */
+export const DEBUT_REPAS = 0.62, BOUCHEE = 1.45, COUP = 1.62;
+// (de quoi calculer, partagé par ces gestes : creerPosture les fait, three.js lui est donné)
+let V, P, P2, D, HAUT, Q, Q2, E;
+/** La bouche qui s'ouvre à l'approche (m : 0 à 1), qui mâche (petite, elle va et vient), et le sourire une fois la bouchée prise. */
+const visageRepas = (o, m, mache, ma, boire, content) => {
+  // (les yeux fermés de plaisir tant qu'il mâche ; la dernière bouchée avalée, il garde le sourire)
+  o.visage?.(content && m < 0.2 ? 'content' : 'normal');
+  if (content && !mache && m < 0.2) o.machoire?.(1.25, 1.25); else if (mache) o.machoire?.(0.8 + 0.12 * ma, 0.42 + 0.16 * ma); else o.machoire?.(boire ? 1 - 0.45 * m : 1 + 0.12 * m, boire ? 1 - 0.55 * m : 1 + 0.75 * m);
+};
+
 export const GESTES = {
-  // ramasser : regarder par terre, plier les genoux, tendre les mains, saisir, se relever l'objet contre soi, puis le montrer, tout content
+  // ramasser : regarder par terre, plier les genoux, tendre les mains, saisir, se relever l'objet contre soi, le regarder (puis, si c'est une trouvaille : brandir)
   ramasser: {
-    duree: 2.0, effet: 0.62, tenu: true,
+    duree: 1.5, effet: 0.62, tenu: true,
     poser(K, t, o) {
       const y = o.y ?? 0.1, z = o.z ?? 0.34;
       // (posé haut, sur une table, un muret : il se penche à peine)
       const profond = 1 - rampe(0.12, 0.62, y);
-      const regarde = rampe(0, 0.2, t), bas = rampe(0.12, 0.46, t) * (1 - rampe(0.74, 1.12, t)), tend = rampe(0.2, 0.52, t), leve = rampe(1.2, 1.5, t), releve = rampe(0.72, 1.12, t);
-      const petit = sin(max(0, t - 1.5) * 5) * 0.012 * leve, saute = sin(PI * leve);
-      accroupi(K, bas * profond, 0.1 * regarde * (1 - releve) + mele(0.26, 0.98, profond) * bas - 0.05 * leve);
-      if (leve > 0) { K.buste(-0.05 * leve, 0, 0, 0.03 * saute + petit); K.planter([0.03, 0.02 * saute], [-0.02, 0.02 * saute]); }
-      K.tete.rotation.x = 0.3 * regarde * (1 - releve) - 0.38 * bas * profond + 0.14 * releve * (1 - leve) - 0.14 * leve;
-      // les mains : au sol de part et d'autre de l'objet, puis contre le ventre, puis levées en V (la tête est grosse : elles passent à côté)
-      for (let i = 0; i < 2; i++) {
-        const s = cote(i), V = K.bras[i], p = entre(entre(REPOS(s), [s * 0.075, y + 0.03, z], tend), [s * 0.085, 0.6, 0.27], releve);
-        K.mainAuSol(i, p[0], p[1], p[2]);
-        if (leve > 0) {
-          const x0 = V.rotation.x, z0 = V.rotation.z, c0 = K.membres.bras[i].bas.rotation.x;
-          V.rotation.x = mele(x0, -0.35, leve); V.rotation.z = mele(z0, s * 2.12, leve); K.coude(i, mele(c0, -0.3, leve));
-        }
-      }
+      const regarde = rampe(0, 0.2, t), bas = rampe(0.12, 0.46, t) * (1 - rampe(0.74, 1.12, t)), tend = rampe(0.2, 0.52, t), releve = rampe(0.72, 1.12, t), petit = 0.008 * sin(t * 4) * releve;
+      accroupi(K, bas * profond, 0.1 * regarde * (1 - releve) + mele(0.26, 0.98, profond) * bas);
+      K.tete.rotation.x = 0.3 * regarde * (1 - releve) - 0.38 * bas * profond + 0.24 * releve;
+      // les mains : au sol de part et d'autre de l'objet, puis contre le ventre
+      for (let i = 0; i < 2; i++) { const s = cote(i), p = entre(entre(REPOS(s), [s * 0.075, y + 0.03, z], tend), [s * 0.08, 0.62, 0.26], releve); K.mainAuSol(i, p[0], p[1], p[2]); }
+      if (o.objet) o.objet.position.set(0, mele(y, 0.62, releve) + petit, mele(z, 0.3, releve));
+      o.visage?.(t > 1.15 ? 'content' : 'normal');
+    },
+  },
+  // brandir une trouvaille (2026-12-30) : l'objet contre soi, un temps ; il se tasse, puis le lève bien haut dans sa main, sur la pointe des pieds, tout content. o.range : l'instant où
+  // il le redescend et le glisse dans son sac. L'objet est posé sur sa paume (sa base en 0 : balade.js, enMainHaute) : il ne flotte pas.
+  brandir: {
+    duree: 1.2, effet: 0.46, tenu: true, assis: true,
+    poser(K, t, o) {
+      const r = o.range == null ? 0 : rampe(0, 0.34, t - o.range), l = rampe(0.3, 0.46, t) * (1 - r), tasse = bosse(0.06, 0.4, t), rebond = 0.05 * sin(PI * min(1, max(0, (t - 0.34) / 0.3))) * (1 - r), vit = sin(t * 2.6) * l;
+      K.buste(0.12 * tasse - 0.09 * l, -0.07 * l, 0.1 * l, o.assis ? K.hausse : -0.07 * tasse + 0.024 * l + rebond + 0.004 * vit);
+      if (!o.assis) K.planter([0.05 * l + 0.01, rebond * 0.9, 0.3 * l], [-0.05 * l - 0.01, 0.012 * l + rebond * 0.9, 0.45 * l]);
+      const h = entre([-0.055, 0.6, 0.27], [-0.43, 1.1 + 0.012 * vit, 0.17], l), g = entre([0.055, 0.6, 0.27], [0.262, 0.545, 0.1], l);
+      K.tendre(0, h[0], h[1], h[2]); K.tendre(1, g[0], g[1], g[2]);
+      K.tete.rotation.set(0.26 * (1 - l) - 0.1 * l, 0.1 * l, 0.09 * l + 0.03 * vit);
       if (o.objet) {
-        const h = o.haut ?? 1.66;
-        o.objet.position.set(0, mele(mele(y, 0.6, releve), h, leve) + petit * 2, mele(mele(z, 0.3, releve), 0.02, leve) + 0.16 * saute);
-        o.objet.rotation.y = leve * (t - 1.2) * 1.6;
+        // (de l'entre-deux-mains, contre soi, à la paume levée ; puis dans le sac, en rapetissant)
+        const p = entre([0, 0.55, 0.32], [h[0], h[1] + 0.045, h[2] + 0.012], l);
+        // (ce qu'il n'avait pas en main, un koban, un cadeau : il le sort de son sac, une fois les mains en place)
+        const s = max(r, o.sortir ? 1 - rampe(0.12, 0.3, t) : 0);
+        K.poserObjet(o.objet, V.set(mele(p[0], 0.1, s), mele(p[1], 0.62, s), mele(p[2], 0.05, s)), Q.setFromEuler(E.set(0.12 * l, mele(0, 0.45 * sin(t * 1.5) - 0.1, l), 0)));
+        o.objet.scale.setScalar((o.echelle ?? 1) * max(0.001, 1 - rampe(0.3, 1, s)));
       }
-      o.visage?.(t > 1.25 ? 'content' : 'normal');
+      o.visage?.(t > 0.34 ? 'content' : 'normal');
+      o.machoire?.(t > 0.34 ? 1.25 + 0.2 * l : 1, t > 0.34 ? 1.25 + 0.35 * l : 1);
+    },
+  },
+  // manger, boire (2026-12-30, le propriétaire : « manger avec le vrai objet dans la main ») : l'objet monte du ventre à la bouche, on croque (ou l'on boit une gorgée), on mâche, et l'on
+  // recommence jusqu'à la dernière bouchée. o.repas (provisions.js) : { bouchees : [la place de chaque bouchée dans l'objet], prises : [où le tient la main droite, la gauche, ou null], repos :
+  // [place contre soi, inclinaison], levre : l'inclinaison à la bouche, boire, montrer(k) : ce qui reste après k bouchées, quand(k) : la bouchée k vient d'être prise }
+  manger: {
+    duree: 0, effet: 0.45, tenu: true, assis: true,
+    poser(K, t, o) {
+      const R = o.repas, n = R.bouchees.length, u = t - DEBUT_REPAS, k = max(0, min(n - 1, Math.floor(u / BOUCHEE))), w = u - k * BOUCHEE, fini = u > (n - 1) * BOUCHEE + 1.0;
+      const long = R.boire ? 0.3 : 0, m = u < 0 || fini && w > 1 ? 0 : rampe(0, 0.32, w) * (1 - rampe(0.52 + long, 0.86 + long, w)), prises = u < 0 ? 0 : k + (w >= 0.36 ? 1 : 0), vide = !R.reste && k === n - 1 ? rampe(0.8, 1.2, w) : 0, entree = rampe(0, 0.3, t) * (1 - vide);
+      R.montrer(prises);
+      if (prises > (R.pris ?? 0)) { R.pris = prises; R.quand?.(prises); }
+      // (la tête va vers la bouchée ; pour boire, elle part en arrière avec la gorgée)
+      const gorgee = R.boire ? rampe(0.3, 0.5, w) * m : 0, mache = u > 0 && prises > 0 && w > 0.42 + long * 1.4 && w < 1.95 || w < 0.1 && k > 0 ? 1 : 0, ma = sin(t * 15);
+      K.buste((R.boire ? 0.03 : 0.07) * m - 0.05 * gorgee, 0, 0, o.assis ? K.hausse : 0.004 * sin(t * 2.1) - 0.004);
+      if (!o.assis) K.planter([0.02], [-0.02]);
+      K.tete.rotation.set(0.12 * entree * (1 - m) + (R.boire ? -0.05 : 0.1) * m - 0.2 * gorgee + 0.022 * ma * mache, 0.05 * sin(t * 1.3) * (1 - m), 0.03 * sin(t * 1.9) * mache);
+      // l'objet : de sa place contre soi à la bouche
+      const [px, py, pz, ax = 0, ay = 0, az = 0] = R.repos, c = R.bouchees[k], [bx, by, bz] = R.levre;
+      Q.setFromEuler(E.set(ax, ay, az)).slerp(Q2.setFromEuler(E.set(bx - (R.boire ? 0.32 + 0.14 * k : 0) * gorgee, by, bz)), m);
+      K.bouche(V, R.devant ?? 0.012);
+      V.sub(P.set(c[0], c[1], c[2]).applyQuaternion(Q));
+      V.lerp(P.set(px, py + 0.006 * sin(t * 2.4), pz), 1 - m);
+      V.y -= 0.08 * (1 - entree);
+      for (let i = 0; i < 2; i++) {
+        const g = R.prises[i], s = cote(i);
+        if (g) { P.set(g[0], g[1], g[2]).applyQuaternion(Q).add(V); const p = entre(REPOS(s), [P.x, P.y, P.z], entree); K.tendre(i, p[0], p[1], p[2]); }
+        else { const p = entre(REPOS(s), [s * 0.12, 0.5, 0.19], entree); K.main(i, p[0], p[1], p[2]); }
+      }
+      if (o.objet) { K.poserObjet(o.objet, V, Q); o.objet.scale.setScalar(max(0.001, entree)); }
+      visageRepas(o, m, mache, ma, R.boire, prises > 0 && (k < n - 1 || w > 0.5 + long));
+    },
+  },
+  // manger avec des baguettes : le bol dans la main gauche (ou resté sur la table), la droite y prend une bouchée, la porte à la bouche. o.repas : { bol, sticks, morceau, n, nouilles, table }
+  baguetter: {
+    duree: 0, effet: 0.45, tenu: true, assis: true,
+    poser(K, t, o) {
+      const R = o.repas, n = R.n, u = t - DEBUT_REPAS, k = max(0, min(n - 1, Math.floor(u / COUP))), w = u - k * COUP, fini = u > (n - 1) * COUP + 1.35, entree = rampe(0, 0.3, t);
+      // (0 → 0,3 : la pince plonge ; 0,3 → 0,72 : elle monte ; 0,78 : la bouchée ; 0,95 → 1,3 : elle redescend)
+      const m = u < 0 || fini ? 0 : rampe(0.32, 0.72, w) * (1 - rampe(1.0, 1.3, w)), plonge = u < 0 ? 0 : bosse(0, 0.5, w), prises = u < 0 ? 0 : k + (w >= 0.8 ? 1 : 0), aspire = rampe(0.76, 1.05, w);
+      if (prises > (R.pris ?? 0)) { R.pris = prises; R.quand?.(prises); }
+      const mache = prises > 0 && w < 2.2 && (w > 0.92 || w < 0.3) ? 1 : 0, ma = sin(t * 15);
+      K.buste(0.05 * entree + 0.07 * m, 0, 0, o.assis ? K.hausse : 0.004 * sin(t * 2.1) - 0.004);
+      if (!o.assis) K.planter([0.02], [-0.02]);
+      K.tete.rotation.set(0.2 * entree * (1 - m) + 0.08 * m + 0.02 * ma * mache, -0.05 * (1 - m), 0.03 * sin(t * 1.9) * mache);
+      const B = R.table || [0.075, 0.665, 0.285];
+      if (R.bol) { K.poserObjet(R.bol, V.set(B[0], B[1] - 0.06 * (1 - entree), B[2]), Q.setFromEuler(E.set(0.14, 0, -0.06))); R.bol.scale.setScalar(max(0.001, entree)); K.tendre(1, B[0] + 0.045, B[1] - 0.03, B[2] - 0.01); }
+      else { const p = entre(REPOS(1), [0.16, 0.56, 0.27], entree); K.main(1, p[0], p[1], p[2]); }
+      // le bout des baguettes : dans le bol, puis à la bouche ; elles pointent vers le bas, puis vers la bouche
+      K.bouche(P, 0.03);
+      const h = R.nouilles ? 0.012 : 0;
+      V.set(B[0] - 0.012, B[1] + (R.creux ?? 0.055) + 0.05 * (1 - entree) - 0.022 * plonge + 0.055 * (1 - plonge) * (1 - m), B[2] + 0.008).lerp(P.setY(P.y + h), m);
+      D.set(...(R.table ? [0.42, -0.84, 0.1] : [0.86, -0.5, 0.06])).normalize().lerp(P2.set(0.74, 0.22, -0.62), m).normalize();
+      Q.setFromUnitVectors(HAUT, D);
+      P.copy(V).addScaledVector(D, -0.2);
+      K.poserObjet(R.sticks, P, Q); R.sticks.scale.setScalar(max(0.001, entree));
+      K.tendre(0, P.x, P.y, P.z);
+      const prise = u > 0 && !fini && w > 0.24 && w < (R.nouilles ? 1.05 : 0.82);
+      R.morceau.visible = prise;
+      if (prise) { K.poserObjet(R.morceau, V, Q.setFromEuler(E.set(0, 0.5 * sin(t * 3) * (R.nouilles ? 0.3 : 0.1), 0.05 * sin(t * 6)))); R.morceau.scale.set(1, R.nouilles ? max(0.03, rampe(0.24, 0.5, w) * (1 - aspire)) : 1, 1); }
+      visageRepas(o, m, mache, ma, false, prises > 0);
+    },
+  },
+  // la pièce dans le tronc d'offrandes : la main droite la prend contre soi, puis la lance d'un petit geste ; elle vole, elle tombe dans le tronc
+  saisen: {
+    duree: 1.05, effet: 0.86,
+    poser(K, t, o) {
+      const e = rampe(0, 0.28, t) * (1 - rampe(0.8, 1.05, t)), j = rampe(0.38, 0.52, t) * (1 - rampe(0.78, 1.05, t)), vole = max(0, min(1, (t - 0.46) / 0.42));
+      K.buste(0.05 * e + 0.12 * j, 0, 0.14 * j, -0.008 * j); K.planter([0.04 * j + 0.01], [-0.03 * j - 0.01, 0.01 * j, 0.14 * j]);
+      const p = entre(REPOS(-1), entre([-0.06, 0.62, 0.24], [-0.05, 0.72, 0.36], j), e), q = entre(REPOS(1), [0.07, 0.58, 0.22], e); K.main(0, p[0], p[1], p[2]); K.main(1, q[0], q[1], q[2]);
+      K.tete.rotation.x = 0.2 * e;
+      if (o.objet) { o.objet.visible = vole < 1; o.objet.position.set(mele(-0.05, 0, vole), mele(0.76, 0.5, vole) + 0.7 * vole * (1 - vole), mele(0.38, 1.0, vole)); o.objet.rotation.set(vole * 11, 0.4, 0); o.objet.scale.setScalar(max(0.001, rampe(0.02, 0.2, t))); }
+    },
+  },
+  // se recueillir au temple : les mains jointes devant soi, les yeux fermés, un long salut (on n'y frappe pas dans ses mains) ; ensuite, il reste les mains jointes
+  recueillir: {
+    duree: 3.4, effet: 1.0, tenu: true, assis: true,
+    poser(K, t, o) {
+      const joint = rampe(0.1, 0.55, t), salut = rampe(0.8, 1.45, t) * (1 - rampe(2.3, 3.0, t)), souffle = 0.004 * sin(t * 1.8);
+      K.buste(0.05 * joint + 0.42 * salut, 0, 0, o.assis ? K.hausse : souffle - 0.004);
+      if (!o.assis) K.planter([0.004], [-0.004]);
+      for (let i = 0; i < 2; i++) { const s = cote(i), p = entre(REPOS(s), [s * 0.02, 0.71 + souffle, 0.215], joint); K.main(i, p[0], p[1], p[2]); }
+      K.tete.rotation.x = 0.16 * joint + 0.12 * salut;
+      o.visage?.(t > 0.5 ? 'paisible' : 'normal');
     },
   },
   // parler : un petit salut de la tête, les mains jointes devant soi ; il écoute, il approuve, une main s'ouvre de temps en temps
@@ -314,12 +430,13 @@ export const GESTES = {
   // prier au sanctuaire : deux saluts profonds, deux battements de mains, un dernier salut ; ensuite, les mains jointes
   prier: {
     duree: 4.3, effet: 2.2, tenu: true,
-    poser(K, t) {
+    poser(K, t, o = {}) {
+      o.visage?.(t > 2.95 ? 'paisible' : 'normal');
       const salut = [[0, 0.9], [1.0, 0.9], [3.3, 1.0]].reduce((v, [d, l]) => v + sin(min(1, max(0, (t - d) / l)) * PI), 0), joint = rampe(1.8, 2.05, t);
       const clap = max(1 - Math.abs(t - 2.22) / 0.14, 1 - Math.abs(t - 2.68) / 0.14, rampe(2.95, 3.2, t), 0);
       K.buste(0.62 * salut, 0, 0, -0.004 * salut);
       K.planter([0.004], [-0.004]);
-      for (let i = 0; i < 2; i++) { const s = cote(i), p = entre(REPOS(s), [s * mele(0.13, 0.022, clap), 0.7, 0.215], joint), sur = [s * 0.13, 0.4, 0.13]; const q = entre(p, sur, min(1, salut) * (1 - joint)); K.main(i, q[0], q[1], q[2]); }
+      for (let i = 0; i < 2; i++) { const s = cote(i), p = entre(REPOS(s), [s * mele(0.13, 0.03, clap), 0.775, 0.29], joint), sur = [s * 0.13, 0.4, 0.13]; const q = entre(p, sur, min(1, salut) * (1 - joint)); K.main(i, q[0], q[1], q[2]); }
       K.tete.rotation.x = 0.16 * salut + 0.12 * rampe(3.0, 3.3, t);
     },
   },

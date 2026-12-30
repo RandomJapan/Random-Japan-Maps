@@ -2030,7 +2030,7 @@ export function construire(ctx) {
         await jeu.dire(jeu.tx('obaa'), 'obaa');
         jeu.donner('waraji');
         jeu.son('papier');
-        await jeu.dire(jeu.tx('warajiDonne'), 'obaa');
+        await jeu.trouver('waraji', { dit: jeu.tx('warajiDonne'), qui: 'obaa' });
       },
     },
     {
@@ -2136,7 +2136,7 @@ export function construire(ctx) {
           if (!jeu.aTampon('hotoke') && !jeu.aDansSac('bougie') && !bougie.allumee) {
             await jeu.dire(jeu.tx('moine')(j, t), 'moine');
             jeu.donner('bougie');
-            await jeu.dire(jeu.tx('bougieDonnee'), 'moine');
+            await jeu.trouver('bougie', { dit: jeu.tx('bougieDonnee'), qui: 'moine' });
             return;
           }
           const r = await jeu.choisir(jeu.tx('moineSoir'), [jeu.t('oui'), jeu.t('non')], 'moine');
@@ -2170,10 +2170,8 @@ export function construire(ctx) {
         // (devant le tronc des offrandes, pas dedans : « je suis resté bloqué dans la boîte à offrande juste devant le moine »)
         jeu.placer(DO.x - 0.6, DO_AVANT + 1.25, PI);
         jeu.cadrer({ de: [DO.x - 0.6, Y_T + 2.2, DO_AVANT + 1.9], vers: [DO.x - 0.6, Y_T + 1.3, DO_ARRIERE + 0.2], champ: 60 });
-        jeu.geste('prier');
-        await jeu.attendre(1200);
+        await jeu.prier({ sorte: 'temple' });
         jeu.prendre('bougie');
-        jeu.geste(null);
         bougie.allumer();
         jeu.cadrer({ de: [B.x, B.y + 0.9, DO_AVANT - 0.2], vers: [B.x, B.y + 0.25, B.z], champ: 40 });
         await jeu.attendre(900);
@@ -2232,7 +2230,7 @@ export function construire(ctx) {
     { id: 'iwaya-bouddhas', x: GROTTE.x + 0.75, z: zS(3.35), rayon: 1.3, haut: 1.4, verbe: 'regarder', vers: [GROTTE.x + 2.0, zS(3.35)], si: () => grotteOuverte, action: (jeu) => jeu.dire(jeu.tx('iwayaBouddhas')) },
     { id: 'magaibutsu', x: NICHES[0].x + 1.0, z: zFace(NICHES[0].x, NICHES[0].y) + 2.0, rayon: 1.8, haut: 1.6, verbe: 'regarder', vers: [NICHES[0].x + 0.95, Z_PAROI], action: (jeu) => jeu.dire(jeu.txn('magaibutsu')) },
     { id: 'masque', x: DO.x - DO.l / 2 + 4 * (DO.l / 8) + 0.5, z: DO_AVANT + 1.1, rayon: 1.2, haut: 1.8, verbe: 'regarder', vers: [DO.x - DO.l / 2 + 4 * (DO.l / 8), DO_AVANT - 0.25], action: (jeu) => jeu.dire(jeu.txn('masque')) },
-    { id: 'jizo', x: RECOIN.x + 1.1, z: RECOIN.z - 0.3, rayon: 1.4, haut: 1.0, verbe: 'prier', vers: [RECOIN.x + 1.9, RECOIN.z - 1.0], async action(jeu) { jeu.geste('prier'); await jeu.attendre(2400); jeu.geste(null); await jeu.dire(jeu.txn('jizo')); } },
+    { id: 'jizo', x: RECOIN.x + 1.1, z: RECOIN.z - 0.3, rayon: 1.4, haut: 1.0, verbe: 'prier', vers: [RECOIN.x + 1.9, RECOIN.z - 1.0], action: (jeu) => jeu.prier({ sorte: 'temple', piece: false, dit: jeu.txn('jizo') }) },
     { id: 'kaki', x: KAKI.x + 1.3, z: KAKI.z + 0.9, rayon: 1.6, haut: 1.6, verbe: 'regarder', vers: [KAKI.x, KAKI.z], action: (jeu) => jeu.dire(jeu.txn('kaki')) },
     lire('nio'), lire('yuisho'), lire('sentier'),
     ...interactionsBancs(bancs),

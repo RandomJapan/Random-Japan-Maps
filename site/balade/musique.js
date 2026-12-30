@@ -774,6 +774,21 @@ export function partition(lieu, moment) {
   return { tempo: arr.tempo, intro: tri(intro), boucle: tri(boucle), tempsIntro: air.intro.length * 4, tempsBoucle: 2 * nA + nB };
 }
 
+// La petite musique d'une trouvaille (2026-12-30, le propriétaire : « une musique spécifique, comme dans Zelda » : un air à nous, composé pour la balade, qui ne reprend rien d'un jeu
+// existant). Une montée de koto sur la gamme yo (la si ré mi), pendant qu'il se tasse ; puis, quand l'objet se lève, la flûte de fête, le tambour et la clochette : si, la, et un ré tenu, l'accord
+// qui s'ouvre dessous, un scintillement de boîte à musique. [instrument, instant (s), durée (s), note MIDI, force]
+const LEVEE = 0.42;
+const TROUVAILLE = [
+  ['koto', 0, 0.3, 69, 0.8], ['koto', 0.1, 0.3, 71, 0.85], ['koto', 0.2, 0.3, 74, 0.95], ['koto', 0.3, 0.3, 76, 1.05],
+  ['taiko', LEVEE, 0.5, 0, 0.8], ['kane', LEVEE, 0.3, 0, 0.8], ['suzu', LEVEE, 0.4, 0, 1],
+  ['fue', LEVEE, 0.15, 71, 1], ['koto', LEVEE, 0.5, 67, 0.9], ['koto', LEVEE, 0.5, 79, 0.8],
+  ['fue', 0.6, 0.15, 69, 0.95], ['koto', 0.6, 0.4, 73, 0.7],
+  ['taiko', 0.78, 0.7, 0, 1], ['kane', 0.78, 0.5, 0, 1], ['suzu', 0.78, 0.7, 0, 1.1],
+  ['fue', 0.78, 1.15, 74, 1.1], ['shakuhachi', 0.78, 1.15, 66, 0.55],
+  ['koto', 0.78, 1.2, 50, 1.1], ['koto', 0.83, 1.2, 57, 0.9], ['koto', 0.88, 1.2, 62, 0.95], ['koto', 0.93, 1.2, 66, 0.9], ['koto', 0.98, 1.2, 69, 0.95], ['koto', 1.03, 1.2, 74, 1],
+  ['boite', 1.2, 0.5, 86, 0.75], ['boite', 1.32, 0.5, 90, 0.75], ['boite', 1.44, 0.5, 93, 0.75], ['boite', 1.6, 0.9, 98, 0.8],
+];
+
 // ---------------------------------------------------------------- Les instruments
 // la musique un peu sous le bruitage (mesuré : environ −29 LUFS le jour, −31 la nuit, quand on marche le bruitage
 // est vers −26) ; l'air de nuit, plus dépouillé, est plus fort d'autant
@@ -821,6 +836,7 @@ function pupitre(c, sortie) {
 
 export function creerMusique(lieu) {
   let ctx = null, sortie = null, direct = null, G = null; // (direct : le pupitre du vrai contexte ; G : celui où jouer() écrit)
+  let trouvee = null; // (la petite musique d'une trouvaille : une promesse de son enregistrement)
   let actif = true, coupe = false, moment = null, p = null, lecture = null, minuterie = null, attenue = 1, fete = false, air = null;
   try { actif = localStorage.getItem('baladeMusique') !== 'non'; } catch { /* navigation privée */ }
 
@@ -830,6 +846,18 @@ export function creerMusique(lieu) {
     sortie = ctx.createGain();
     sortie.gain.value = 0;
     sortie.connect(son.sortie());
+    setTimeout(preparerTrouvaille, 9000); // (d'avance, une fois l'arrivée passée : elle doit partir avec le geste)
+  }
+  /** La petite musique d'une trouvaille, fabriquée une fois (3,6 s de son : quelques dizaines de millisecondes, hors du temps réel). */
+  function preparerTrouvaille() {
+    if (trouvee || typeof OfflineAudioContext !== 'function') return trouvee;
+    const pret = son.pret();
+    if (!pret) return null;
+    const sr = DOIGT ? Math.min(32000, pret.sampleRate) : pret.sampleRate, c = new OfflineAudioContext(2, Math.ceil(3.6 * sr), sr), avant = G;
+    G = pupitre(c, c.destination);
+    for (const [i, t, d, m, v] of TROUVAILLE) jouer(i, t + 0.005, d, m, v);
+    G = avant;
+    return (trouvee = c.startRendering().catch(() => null));
   }
 
   /** La sortie d'un instrument (faite une fois) : sa place (gauche-droite), et une part vers la réverbération. */
@@ -1239,6 +1267,18 @@ export function creerMusique(lieu) {
       arreter(() => { if (!fete && !coupe && actif) commencer(moment === 'fete' || !moment ? 'jour' : moment, { intro: false }); });
       moment = 'jour';
       return null;
+    },
+    /** La petite musique d'une trouvaille : l'air du lieu se retire le temps qu'elle sonne. Elle joue aussi quand la musique est coupée (c'est un son du jeu), pas quand le son l'est. */
+    async trouvaille() {
+      const pret = son.pret();
+      if (!pret || coupe) return;
+      const b = await preparerTrouvaille();
+      if (!b || !son.pret()) return;
+      const s = pret.createBufferSource(), g = pret.createGain(), t = pret.currentTime;
+      s.buffer = b; g.gain.value = 0.46;
+      s.connect(g).connect(son.sortie());
+      s.start(t);
+      if (sortie && lecture && VOLUME[moment]) { const v = VOLUME[moment] * attenue; sortie.gain.cancelScheduledValues(t); sortie.gain.setTargetAtTime(v * 0.1, t, 0.05); sortie.gain.setTargetAtTime(v, t + 2.3, 0.5); }
     },
     /** Le silence pendant la vidéo (oui), puis la reprise au début de la boucle. */
     couper(oui) {

@@ -3226,8 +3226,9 @@ export function construire(ctx) {
       b.boite(1.4, 0.06, 0.7, '#7a5a3a', { x: xt, y: F + 0.56, z: T.z1 - 2.2, nuance: 0.03 });
       for (const s of [-1, 1]) b.boite(0.08, 0.54, 0.5, '#5a4030', { x: xt + s * 0.55, y: F + 0.27, z: T.z1 - 2.2 });
       monde.mur(xt - 0.72, T.z1 - 2.2, xt + 0.72, T.z1 - 2.2, 0.32);
-      // (une théière, deux tasses sur chaque table)
-      b.ovale(0.09, '#5a5a62', { x: xt - 0.1, y: F + 0.67, z: T.z1 - 2.2, sy: 0.85 }, 7).cylindre(0.05, 0.04, 0.07, 7, '#efe6d0', { x: xt + 0.32, y: F + 0.625, z: T.z1 - 2.32, trait: false });
+      // (une théière, une tasse ; à la première table, la tasse est celle qu'on boit, TASSE_CHAYA : il y en avait deux au même endroit)
+      b.ovale(0.09, '#5a5a62', { x: xt - 0.1, y: F + 0.67, z: T.z1 - 2.2, sy: 0.85 }, 7);
+      if (Math.abs(xt - T.x0 - 2.1) > 0.1) b.cylindre(0.05, 0.04, 0.07, 7, '#efe6d0', { x: xt + 0.32, y: F + 0.625, z: T.z1 - 2.32, trait: false });
     }
     // le comptoir (à l'est), la bouilloire de fonte sur son réchaud, les tasses ; derrière, l'étagère et ses paquets de thé
     {
@@ -3543,9 +3544,7 @@ export function construire(ctx) {
         jeu.geste('offrir');
         await jeu.attendre(1200);
         jeu.nuage(KORO.x, MILIEU.y + 1.4, KORO.z, 0.6);
-        jeu.geste('prier');
-        await jeu.attendre(1800);
-        jeu.geste(null);
+        await jeu.prier({ sorte: 'temple', piece: false });
         jeu.cadrer({ de: [KORO.x - 4, MILIEU.y + 2.2, KORO.z + 3], vers: [DAIBUTSU.x, MILIEU.y + 9, DAIBUTSU.z], champ: 55 });
         await jeu.attendre(800);
         await jeu.dire(jeu.txn('daibutsu'));
@@ -3557,11 +3556,7 @@ export function construire(ctx) {
     {
       id: 'yeux', x: HAKKAKU.x, z: RAIDO.z1 + 2.8, y: HAUT.y, rayon: 1.6, haut: 2.0, verbe: 'prier', vers: [HAKKAKU.x, RAIDO.z1], tampon: 'yeux', quoi: QUOI.yeux,
       async action(jeu) {
-        jeu.geste('prier');
-        jeu.son('waniguchi');
-        await jeu.attendre(3600);
-        jeu.geste(null);
-        await jeu.dire(jeu.txn('yeux'));
+        await jeu.prier({ sorte: 'temple', cloche: 'waniguchi', dit: jeu.txn('yeux') });
         if (!jeu.aTampon('yeux')) { await jeu.tampon('yeux'); await comp(jeu, 'yeuxCompagnon'); }
       },
     },
@@ -3641,7 +3636,7 @@ export function construire(ctx) {
         // (de côté : derrière le voyageur, entre le stupa et lui, la caméra était collée à son dos)
         const y = HAUT.y + GROTTE.sol;
         jeu.cadrer({ de: [STUPA.x - 1.7, y + 1.75, STUPA.z + 1.75], vers: [STUPA.x + 0.15, y + 1.2, SEKIDO.z + GROTTE.v1], champ: 58 });
-        jeu.geste('prier'); await jeu.attendre(1500); jeu.geste(null); await jeu.dire(jeu.tx('nokotsu'));
+        await jeu.prier({ sorte: 'temple', piece: false, dit: jeu.tx('nokotsu') });
         jeu.cadrer(null);
       },
     },
@@ -3943,10 +3938,7 @@ export function construire(ctx) {
           SW.fait = true;
           c.scene(async (jeu) => {
             jeu.placer(HAKKAKU.x, RAIDO.z1 + 2.8, PI, HAUT.y);
-            jeu.geste('prier');
-            jeu.son('waniguchi');
-            await jeu.attendre(1500);
-            jeu.geste(null);
+            await jeu.prier({ sorte: 'temple', piece: false, cloche: 'waniguchi' });
             jeu.eclat('#fff4d8', 0.8);
             await jeu.attendre(500);
             await jeu.dire(jeu.tx('sawaichiFin'));
@@ -4000,7 +3992,7 @@ export function construire(ctx) {
     // ---- 大講堂 : l'autel de Kōbō Daishi, l'écriteau du 大雛曼荼羅, l'intrus parmi les poupées
     {
       id: 'daishi', x: KODO_C.x, z: 2.38 - 1.4 - 3.6, y: KODO_SOL, rayon: 1.5, haut: 2.0, verbe: 'prier', vers: [KODO_C.x, 2.38 - 1.4],
-      async action(jeu) { jeu.geste('prier'); await jeu.attendre(1500); jeu.geste(null); await jeu.dire(jeu.tx('daishi')); },
+      action: (jeu) => jeu.prier({ sorte: 'temple', piece: false, dit: jeu.tx('daishi') }),
     },
     { id: 'hina', x: KODO_C.x + 3.6, z: KODO_C.z - KODO_P / 2 + 1.3, y: KODO_SOL, rayon: 1.2, haut: 1.9, verbe: 'lire', vers: [KODO_C.x + 3.6, KODO_C.z - KODO_P / 2], action: (jeu) => jeu.dire(jeu.tx('hina')) },
     {
@@ -4031,19 +4023,25 @@ export function construire(ctx) {
         await jeu.fondu(false);
         jeu.son('bol');
         await jeu.attendre(700);
-        // (la tasse passe de la table à la main, montée à la bouche : le geste « boire », la gorgée à mi-chemin ; puis elle revient sur la table)
-        TASSE_CHAYA.maille.visible = false;
-        TASSE_CHAYA.t = 0;
-        jeu.tenir(TASSE_CHAYA.main);
-        jeu.geste('boire');
-        await jeu.attendre(1100);
-        jeu.son('slurp');
-        await jeu.attendre(1900);
-        jeu.geste(null);
-        jeu.tenir(null);
-        TASSE_CHAYA.t = -1;
-        TASSE_CHAYA.maille.visible = true;
-        await jeu.dire(jeu.tx('theServi'));
+        if (jeu.doux) {
+          TASSE_CHAYA.maille.visible = false;
+          await jeu.manger('the', { dit: jeu.tx('theServi') });
+          TASSE_CHAYA.maille.visible = true;
+        } else {
+          // (la tasse passe de la table à la main, montée à la bouche : le geste « boire », la gorgée à mi-chemin ; puis elle revient sur la table)
+          TASSE_CHAYA.maille.visible = false;
+          TASSE_CHAYA.t = 0;
+          jeu.tenir(TASSE_CHAYA.main);
+          jeu.geste('boire');
+          await jeu.attendre(1100);
+          jeu.son('slurp');
+          await jeu.attendre(1900);
+          jeu.geste(null);
+          jeu.tenir(null);
+          TASSE_CHAYA.t = -1;
+          TASSE_CHAYA.maille.visible = true;
+          await jeu.dire(jeu.tx('theServi'));
+        }
         if (!TASSE_CHAYA.bu) { TASSE_CHAYA.bu = true; await comp(jeu, 'theCompagnon'); }
         await jeu.fondu(true);
         jeu.cadrer(null);
@@ -4158,6 +4156,7 @@ export function construire(ctx) {
         LUN_JIZO.visible = false;
         jeu.donner('lunettes');
         LUN.etat = 2;
+        await jeu.trouver();
         await comp(jeu, 'lunettesCompagnon');
         if (r0) await jeu.dire(jeu.tx('lunettesQui'));
       },
@@ -4171,9 +4170,7 @@ export function construire(ctx) {
         LUN_SOCLE.visible = true;
         jeu.son('caillou', { force: 0.4 });
         await jeu.attendre(400);
-        jeu.geste('prier');
-        await jeu.attendre(1500);
-        jeu.geste(null);
+        await jeu.prier({ sorte: 'temple', piece: false });
         LUN.etat = 4;
         await jeu.dire(jeu.tx('offrande'));
         await comp(jeu, 'offrandeCompagnon');
