@@ -17,6 +17,7 @@ plan.json (dans le dossier du lieu, hors de git), chemins relatifs à ce dossier
    "nom_taille": 0.6, "nom_y": -58, # la taille et la place que le propriétaire donne au nom (mesurées sur ses vidéos : 60 %, le haut
                                     # du bloc à 100 points du bord) ; ce sont les valeurs par défaut
    "hook_unir": [22, 64],           # facultatif : voir unir() ; "hook" est alors pieces/hook-uni.mp4
+   "hook_vers": [36, -11, 13],      # facultatif : la couleur de forêt voulue (Lab), quand celle de l'arrivée n'est pas naturelle
    "plans": [{"nom", "source", "t": début dans la source (s), "temps": durée en temps de la musique,
               "x": centre du cadre (0 à 1) ou [[seconde du plan, x], …] pour suivre un sujet, "zoom": [début, fin] (1 = toute la hauteur),
               "y": 0.5, "gamma": 1, "sat": 1.06, "contraste": 1.05, "blancs": [r, v, b]}, …]}
@@ -25,7 +26,7 @@ Une deuxième musique sur les mêmes plans : un autre fichier, {"base": "plan.js
 "musique": {…}, "temps": [un nombre par plan]} ; le nom et l'écran de fin restent ceux de la première.
 
 Une source à 24 images/s est jouée image pour image à 30 (1,25 fois plus vite) : aucune image doublée, donc aucune saccade, et
-des gestes un peu plus vifs. Une source à 30 ou 60 images/s garde sa vitesse. Une source 4K en paysage recadrée en 9:16 garde
+des gestes un peu plus vifs ; une source à 50, une image sur deux, donc 1,2 fois plus vite. Une source à 30 ou 60 images/s garde sa vitesse. Une source 4K en paysage recadrée en 9:16 garde
 1215 × 2160 points : plus que les 1080 × 1920 de la sortie.
 Les bruitages (une piste de /real-sfx, pieces/sfx.wav) sont ajoutés s'ils existent, aussi dans la version sans musique.
 """
@@ -103,7 +104,7 @@ def table(plan):
 def tourner(p, i, plan, n):
     src = p['_d'] / plan['source']
     w, h, fps, trc = sonde(src)
-    vf = [] if 23 < fps < 26 or abs(fps - FPS) < .1 else [f'fps={FPS}']
+    vf = [] if 23 < fps < 26 or abs(fps - FPS) < .1 else ['framestep=2'] if 47 < fps < 51 else [f'fps={FPS}']
     if trc == 'arib-std-b67':
         sys.exit(f"{src.name} est en HDR (HLG) : convertis-la d'abord en BT.709")
     vf.append('scale=in_color_matrix=bt709:out_color_matrix=bt709,format=rgb24')
@@ -140,7 +141,9 @@ def tourner(p, i, plan, n):
 def unir(p):
     """Le plongeon aux couleurs unies : les photos aériennes d'une région n'ont pas été prises le même jour, et certains lieux
     traversent des carrés jaunes, bruns ou violets (Jigokudani). Entre les images hook_unir[0] et [1], la couleur est rapprochée de
-    celle de la forêt d'arrivée et les grandes taches de lumière sont aplanies ; la mer, les villes et les routes restent."""
+    celle de la forêt d'arrivée et les grandes taches de lumière sont aplanies ; la mer, les villes et les routes restent.
+    Quand la photo d'arrivée elle-même tire au bleu (Shirakawa-gō), hook_vers donne la couleur de forêt voulue : les carrés vont vers
+    elle, puis toute l'arrivée est décalée d'autant, les ombres surtout (c'est là qu'est le voile bleu), jusqu'à la dernière image."""
     src, sortie, (d0, d1) = p['_d'] / 'pieces/hook.mp4', p['_d'] / 'pieces/hook-uni.mp4', p['hook_unir']
     b = subprocess.run(['ffmpeg', '-v', 'error', '-i', str(src), '-vf', 'scale=in_color_matrix=bt709', '-f', 'rawvideo', '-pix_fmt',
                         'rgb24', '-'], capture_output=True, check=True).stdout
@@ -148,22 +151,30 @@ def unir(p):
     s = lambda x, a, z: doux(np.clip((x - a) / (z - a), 0, 1))  # noqa: E731
     lab = lambda im: cv2.cvtColor((im / 255.).astype(np.float32), cv2.COLOR_RGB2LAB)  # noqa: E731
     ref = np.concatenate([lab(V[k]).reshape(-1, 3)[::7] for k in range(d1 - 8, d1 + 2, 3)])
-    cl, ca, cb = np.median(ref[(ref[:, 0] > 18) & (ref[:, 0] < 60)], axis=0)
+    cl, ca, cb = foret = np.median(ref[(ref[:, 0] > 18) & (ref[:, 0] < 60)], axis=0)
+    vers = p.get('hook_vers')
+    if vers:
+        cl, ca, cb = vers
     ecrire = subprocess.Popen(['ffmpeg', '-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', f'{L}x{H}', '-r', str(FPS), '-i',
                                '-', '-vf', 'scale=out_color_matrix=bt709:out_range=tv', *VIDEO, '-crf', '12', '-preset', 'fast',
                                str(sortie)], stdin=subprocess.PIPE)
     for k, im in enumerate(V):
         w = float(s(k, d0, d0 + 6) * (1 - s(k, d1 - 10, d1)))
+        if vers and k > d1 - 10:  # l'arrivée : le même décalage partout, donc les prés, les toits et la rivière gardent leurs écarts
+            l, a, b = cv2.split(lab(im))
+            c = float(s(k, d1 - 10, d1)) * (1 - .6 * s(l, 45, 78))
+            im = np.clip(cv2.cvtColor(cv2.merge([l + (cl - foret[0]) * .5 * c, a + (ca - foret[1]) * c, b + (cb - foret[2]) * c])
+                                      .astype(np.float32), cv2.COLOR_LAB2RGB), 0, 1) * 255
         if w > 0:
             l, a, b = cv2.split(lab(im))
             mer = cv2.GaussianBlur(((b < -18) & (l > 25) & (l < 62)).astype(np.float32), (0, 0), 6) if k < d0 + 10 else 0
-            g = cv2.GaussianBlur(cv2.resize(l, (L // 8, H // 8), interpolation=cv2.INTER_AREA), (0, 0), 14)
+            g = cv2.GaussianBlur(cv2.resize(l, (L // 8, H // 8), interpolation=cv2.INTER_AREA), (0, 0), 7 if vers else 14)
             g = cv2.resize(g, (L, H), interpolation=cv2.INTER_LINEAR)
             m = w * (1 - np.clip(mer * 1.6, 0, 1))
             c = .8 * m * (1 - .75 * s(l, 58, 78))  # les villes, les routes et les rochers gardent presque leur couleur
-            a, b, l = a + (ca - a) * c, b + (cb - b) * c, l + ((g.mean() + cl) / 2 - g) * .6 * m
+            a, b, l = a + (ca - a) * c, b + (cb - b) * c, l + ((g.mean() + cl) / 2 - g) * (.85 if vers else .6) * m
             im = (np.clip(cv2.cvtColor(cv2.merge([l, a, b]).astype(np.float32), cv2.COLOR_LAB2RGB), 0, 1) * 255 + .5).astype(np.uint8)
-        ecrire.stdin.write(im.tobytes())
+        ecrire.stdin.write((im + .5 * (im.dtype != np.uint8)).astype(np.uint8).tobytes())
     ecrire.stdin.close()
     ecrire.wait()
     print('le plongeon aux couleurs unies →', sortie)
