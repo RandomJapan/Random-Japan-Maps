@@ -8,7 +8,7 @@
 //
 //  L'automatique (la V4.1, 2026-12-28 ; avant, la refonte puis la V2) juge par tranches de deux secondes ; il en faut deux mauvaises de suite pour changer un réglage,
 //  un seul à la fois (sauf une vraie panne : tout de suite) ; une pause isolée ne change rien. Trois choses à régler :
-//  - les effets et les formes (les paliers) : ils ne font que descendre pendant une visite (rien qui apparaisse et disparaisse). Les formes lointaines partent avant la
+//  - les effets et les formes (les paliers) : ils descendent, et ne remontent qu'au palier FIN, d'un coup et rarement (rien qui apparaisse et disparaisse sans cesse). Les formes lointaines partent avant la
 //    finesse : avec les versions légères (niveaux.js), c'est ce qui se voit le moins ;
 //  - la finesse de l'image, au dernier palier : de 100 à 50 %, par crans de 5 points. Si cinq crans ne rendent rien, elle revient, l'appareil est freiné par autre chose (un
 //    Galaxy S20 FE, le 27/12 : moitié moins de points, pas une image de plus ; moitié moins de triangles, un tiers de plus). Elle remonte d'un cran après 16 s d'aisance,
@@ -20,7 +20,9 @@
 //  Tant que les ouvriers travaillent encore (les dizaines de secondes qui suivent la première ouverture d'un lieu), le téléphone paraît plus lent qu'il n'est. Ce qu'on a
 //  enlevé pendant ce temps au-delà de FIN est remis une fois, quand ils ont fini et que l'appareil a tenu 16 s à l'aise ; si cela ne tient pas, on l'enlève pour de bon
 //  (un Galaxy S21 passait toute sa visite au dernier palier, à 60 images par seconde, pour dix secondes d'encombrement ; 2026-12-29).
-//  La visite suivante repart de là où l'on s'est arrêté ; un peu plus haut si l'appareil avait de la marge, ou s'il a eu le temps de refroidir.
+//  La visite suivante repart de là où l'on s'est arrêté ; un peu plus haut si l'appareil avait de la marge, ou s'il a eu le temps de refroidir. S'il était tombé plus bas que
+//  FIN, on essaie FIN d'abord : si cela ne tient pas, il reprend sa place et l'on n'essaie plus avant REFROIDI. De même au milieu d'une visite, après LONG ms à l'aise sans la
+//  bride (le même S21, le même soir : resté dix minutes au plus bas, à 30 images par seconde, pour un mauvais moment de la visite d'avant).
 //  journal : chaque changement et sa cause (pour les essais).
 //
 //  Économie (la batterie) : 30 images par seconde visées, pas plus — la moitié du travail d'un écran à 60 —, moins d'ombres lointaines, de particules et de
@@ -47,10 +49,10 @@ export const PROFILS = { eleve: 0, equilibre: 2, eco: 4, leger: 6 };
 /** Ceux qui visent 30 images par seconde, pas plus. */
 const POSES = ['eco', 'leger'];
 /**
- * L'automatique : une tranche (ms) ; ce qu'on appelle souvent, au palier FIN : tant de tranches lentes en tant de ms ; sous combien d'images par seconde on passe à 30 régulières ; l'aisance avant de rendre un cran, avant de réessayer sans bride (ms) ;
+ * L'automatique : une tranche (ms) ; ce qu'on appelle souvent, au palier FIN : tant de tranches lentes en tant de ms ; sous combien d'images par seconde on passe à 30 régulières ; l'aisance avant de rendre un cran, avant d'essayer de remonter au palier FIN, avant de réessayer sans bride (ms) ;
  * combien de crans font un essai, et la part du temps d'une image qu'ils doivent rendre ; le temps de refroidir (ms).
  */
-const TRANCHE = 2000, RECENT = 30000, SOUVENT = 4, LIBRE = 42, AISE = 16000, ENVOL = 60000, ESSAI = 5, UTILE = 0.06, REFROIDI = 3 * 3600e3;
+const TRANCHE = 2000, RECENT = 30000, SOUVENT = 4, LIBRE = 42, AISE = 16000, LONG = 30000, ENVOL = 60000, ESSAI = 5, UTILE = 0.06, REFROIDI = 3 * 3600e3;
 
 export const TEXTES = {
   en: { titre: 'Graphics', auto: 'Auto', leger: 'Light', eco: 'Saver', equilibre: 'Balanced', eleve: 'High' },
@@ -60,7 +62,7 @@ export const TEXTES = {
 
 /**
  * memoire : { lire, ecrire } ; appliquer(palier, n) : balade.js pose le palier. Le choix est gardé d'une visite à l'autre (baladeQualite), et là où l'automatique s'est
- * arrêté (baladeAuto : { n, crans, pose, marge, quand }). tactile : un téléphone commence au palier 1 (moins de particules).
+ * arrêté (baladeAuto : { n, crans, pose, marge, quand, rate : le dernier essai de remonter qui n'a pas tenu }). tactile : un téléphone commence au palier 1 (moins de particules).
  * cadence : 30 ou 60, pour les essais, l'automatique toujours ou jamais bridé (?cadence=).
  */
 export function creerQualite({ memoire, appliquer, tactile, force = null, cadence = null }) {
@@ -81,6 +83,8 @@ export function creerQualite({ memoire, appliquer, tactile, force = null, cadenc
   let tenue = false, doute = false;
   // travaux : les ouvriers travaillent encore ; prete : on est descendu pendant ce temps ; remontee : ce qu'on a remis, à l'épreuve, { n, crans : d'où l'on vient, jusqu }
   let travaux = false, prete = false, remontee = null;
+  // rate : quand remonter n'a pas tenu (la date) ; reprise, hausse : pas avant cette heure, et l'attente d'après ; elan : combien de crans rendre d'un coup ; ote : ceux d'avant
+  let rate = 0, reprise = 0, hausse = 180000, elan = 1, ote = 0;
   const journal = [], heure = () => performance.now();
 
   const vider = () => { ecarts = []; duree = 0; aise = 0; suspect = false; };
@@ -91,7 +95,7 @@ export function creerQualite({ memoire, appliquer, tactile, force = null, cadenc
     appliquer(choix === 'auto' ? { ...PALIERS[n], pixels: 1 - CRAN * crans } : PALIERS[n], n);
   };
   const brider = (oui) => { pose = cadence ? cadence === 30 : oui; envol = 0; lentes = []; vider(); };
-  const garder = () => memoire.ecrire('baladeAuto', JSON.stringify({ n, crans, pose, marge, quand: Date.now() }));
+  const garder = () => memoire.ecrire('baladeAuto', JSON.stringify({ n, crans, pose, marge, quand: Date.now(), rate }));
   /** Après un réglage : le garder pour la prochaine visite, et laisser à l'image le temps de se recaler. */
   const noter = (cause) => {
     dernier = heure();
@@ -112,10 +116,15 @@ export function creerQualite({ memoire, appliquer, tactile, force = null, cadenc
     rendu = 0;
     tenue = doute = prete = false;
     remontee = null;
+    rate = suite?.rate || 0;
+    reprise = 0;
+    hausse = 180000;
+    elan = 1;
     brider(!!suite?.pose);
     crans = 0;
     if (choix !== 'auto') poser(PROFILS[choix]);
     else if (!suite) poser(HAUT);
+    else if (suite.n > FIN && !(Date.now() - rate < REFROIDI)) { poser(FIN, 0); remontee = { n: Math.min(BAS, suite.n), crans: Math.min(CRANS, suite.crans || 0), jusqu: debut + 20000 }; }
     else if (mieux && suite.crans > 0) poser(BAS, Math.max(0, Math.min(CRANS, suite.crans) - 2));
     else poser(Math.min(BAS, Math.max(HAUT, suite.n - (mieux ? 1 : 0))), Math.min(CRANS, suite.crans || 0));
   };
@@ -125,6 +134,8 @@ export function creerQualite({ memoire, appliquer, tactile, force = null, cadenc
    */
   const moins = (moyenne) => {
     const vite = moyenne > 45;
+    elan = 1;
+    if (n === FIN) { reprise = heure() + hausse; hausse *= 2; }
     if (moyenne > 70 && n < BAS) poser(BAS, 5);
     else if (n < BAS) poser(Math.min(n < FIN ? FIN : BAS, n + (vite ? 2 : 1)));
     else if (crans < CRANS && heure() > vaine) { epreuve ??= { moyenne, crans }; poser(BAS, Math.min(CRANS, crans + (vite ? 3 : 1))); }
@@ -196,8 +207,15 @@ export function creerQualite({ memoire, appliquer, tactile, force = null, cadenc
       const bonne = fin ? huit <= (pose ? 37 : 35) && moyenne < (pose ? 34.8 : 34.2) : mediane < 24 && lent < 40;
       if (mediane < 30) tenue = false;
       if (remontee) {
-        // (plus exigeant qu'au dernier palier : 42 images par seconde, comme pour les effets)
-        if (!(mediane < 24 && lent < 40)) { const { n: k, crans: c } = remontee; remontee = null; poser(k, c); noter('remis après les travaux : trop cher'); } else if (t > remontee.jusqu) remontee = null;
+        // (plus exigeant qu'au dernier palier : 42 images par seconde, comme pour les effets ; bridé, les 30 régulières)
+        if (!(pose ? huit <= 37 && moyenne < 34.8 : mediane < 24 && lent < 40)) {
+          const { n: k, crans: c } = remontee;
+          remontee = null;
+          // (les ouvriers travaillaient encore : ce n'était pas le moment, on réessaiera quand ils auront fini)
+          if (travaux) prete = true; else { rate = Date.now(); reprise = t + hausse; hausse *= 2; }
+          poser(k, c);
+          noter('remonté : trop cher, il redescend');
+        } else if (t > remontee.jusqu) { remontee = null; garder(); }
         return;
       }
       if (eprouver(moyenne)) return;
@@ -206,16 +224,17 @@ export function creerQualite({ memoire, appliquer, tactile, force = null, cadenc
         if (moyenne > 1000 / 50) { renoncer(); brider(true); noter('30 régulières : l’essai sans bride ne tient pas'); } else if (t > envol) { envol = 0; tient(); }
         return;
       }
-      if (rendu && !aisee) { renoncer(); poser(n, Math.min(CRANS, crans + 1)); noter('un cran rendu, puis repris : trop cher'); return; }
+      if (rendu && !aisee) { renoncer(); elan = 1; poser(n, ote); noter('un cran rendu, puis repris : trop cher'); return; }
       if (!bonne) return this.alleger({ t, moyenne, tenir, fin });
       doute = false;
       epreuve = null;
       if (rendu && t > rendu) { rendu = 0; tient(); }
       aise = aisee ? aise + passe : 0;
       if (aise >= AISE && !marge) { marge = true; garder(); }
-      if (prete && !travaux && marge && !pose && n > FIN) {
+      if (!travaux && marge && !pose && n > FIN && (prete || (!crans && aise >= LONG && t >= reprise))) {
+        const cause = prete ? 'les travaux finis : ce qu’ils avaient coûté revient' : 'à l’aise depuis longtemps : il remonte';
         prete = false; remontee = { n, crans, jusqu: t + 9000 }; rendu = 0;
-        poser(FIN, 0); noter('les travaux finis : ce qu’ils avaient coûté revient');
+        poser(FIN, 0); noter(cause);
         return;
       }
       // (entre 30 et LIBRE, tout allégé : si c'est souvent, 30 toutes rondes)
@@ -225,7 +244,8 @@ export function creerQualite({ memoire, appliquer, tactile, force = null, cadenc
       }
       suspect = false;
       if (!fin || tenue || t - dernier < 5000 || t < reessai) return;
-      if (crans && aise >= AISE) { poser(n, crans - 1); noter('un cran rendu : de la marge'); rendu = t + 6000; }
+      // (un cran, puis deux, puis quatre d'un coup, tant que cela tient)
+      if (crans && aise >= AISE) { ote = crans; poser(n, Math.max(0, crans - elan)); elan = Math.min(4, elan * 2); noter('un cran rendu : de la marge'); rendu = t + 6000; }
       else if (pose && !crans && !cadence && aise >= ENVOL) { brider(false); noter('essai sans bride : de la marge'); envol = t + 6000; }
     },
     /** Une mauvaise tranche : il en faut deux de suite, sauf sous 22 images par seconde ; dès le palier FIN, il faut que ce soit souvent, sauf sous 14 (une vraie panne). */

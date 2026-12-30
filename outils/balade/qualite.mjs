@@ -46,12 +46,15 @@ const L = [
   // (un Galaxy S21 à Beppu, le 30/12/2026 : dix minutes à refaire le même tour ; à l'entrée de la grande rue, trois secondes lentes par tour de 66 s. L'image finissait à moitié de ses points, pour rien)
   jouer('un passage lent, trois secondes par minute (S21, Beppu)', { fixe: 9, pixels: 4, effets: 4, formes: 14, souple: true, pause: (t) => (t > 130 && t % 66 < 3 ? 26 : 0), duree: 600 }, (r) => r.ips >= 29 && r.finesse === 1 && r.palier <= 5 && r.derniers <= 1),
   jouer('de même, qui dure dix secondes : là, on allège', { fixe: 9, pixels: 14, effets: 4, formes: 14, souple: true, pause: (t) => (t > 130 && t % 40 < 14 ? 24 : 0), duree: 600 }, (r) => r.ips >= 24 && r.palier === 6 && r.derniers <= 3),
+  // (le même, le 30/12 au soir : il repartait du plus bas, laissé là par la visite d'avant, et y restait dix minutes, à 30 images par seconde, alors qu'il en tient plus de 50 au palier 3)
+  jouer('reparti du plus bas, alors qu’il a de la marge (S21)', { fixe: 6, pixels: 3, effets: 3, formes: 8, souple: true, pause: (t) => (t % 66 < 3 ? 14 : 0), duree: 600, memoire: { baladeAuto: JSON.stringify({ n: 6, crans: 8, pose: true, marge: false, quand: Date.now() - 6e5 }) } }, (r) => r.ips > 50 && r.finesse === 1 && r.palier <= 3 && r.changements <= 8),
+  jouer('encombré à l’arrivée, reparti du plus bas (S21)', { fixe: 6, pixels: 3, effets: 3, formes: 8, souple: true, travaux: 15, duree: 300, memoire: { baladeAuto: JSON.stringify({ n: 6, crans: 4, pose: false, marge: true, quand: Date.now() - 6e5 }) } }, (r) => r.ips > 50 && r.finesse === 1 && r.palier <= 3 && r.derniers <= 1),
   jouer('l’écran éteint deux minutes, au milieu', { fixe: 4, pixels: 5, effets: 3, absence: [40, 160] }, (r) => r.changements === 0 && r.ips > 58),
   jouer('économie d’énergie : bridé à 30', { fixe: 4, pixels: 5, effets: 3, bride: 33.33 }, (r) => r.ips > 29 && r.palier <= 1 && r.finesse === 1),
   jouer('un bon téléphone, encombré vingt secondes à l’ouverture', { fixe: 5, pixels: 6, effets: 4, travaux: 20 }, (r) => r.palier <= 3 && r.finesse === 1 && r.ips > 55 && r.derniers === 0),
   jouer('très encombré, une seule tranche suffit à tout descendre', { fixe: 9, pixels: 6, effets: 6, travaux: 12, souple: true }, (r) => r.palier <= 3 && r.ips > 50),
   jouer('comme le S20 FE, encombré quarante secondes', { fixe: 9, pixels: 3, effets: 6, formes: 38, souple: true, travaux: 40 }, (r) => r.ips >= 29 && r.derniers <= 1),
-  jouer('à l’aise allégé, pas au palier 3 : remis une fois, pas deux', { fixe: 1, pixels: 1, effets: 10, formes: 20, travaux: 15 }, (r) => r.ips > 50 && r.derniers === 0 && r.palier === 6),
+  jouer('à l’aise allégé, pas au palier 3 : on réessaie, rarement', { fixe: 1, pixels: 1, effets: 10, formes: 20, travaux: 15, duree: 900 }, (r) => r.ips > 50 && r.derniers <= 2 && r.palier === 6 && r.finesse === 1 && r.changements <= 14),
   jouer('juste à la limite (va-et-vient ?)', { fixe: 11, pixels: 22, effets: 6 }, (r) => r.ips >= 29 && r.derniers <= 2),
   jouer('Économie sur un bon téléphone (60 Hz)', { fixe: 3, pixels: 4, effets: 2, choix: 'eco' }, (r) => r.ips > 29 && r.ips < 31),
   jouer('Économie, écran à 120 Hz', { fixe: 3, pixels: 4, effets: 2, hz: 120, choix: 'eco' }, (r) => r.ips > 29 && r.ips < 31),
@@ -64,6 +67,7 @@ const L = [
   const m = {}, lent = { fixe: 9, pixels: 3, effets: 6, formes: 48, souple: true, memoire: m };
   jouer('une première visite', lent, () => true);
   L.push(jouer('la visite suivante du même téléphone', lent, (r) => r.ips >= 29 && r.changements <= 6 && r.finesse >= 0.75));
+  L.push(jouer('une troisième visite : on ne réessaie pas plus haut', lent, (r) => r.ips >= 28 && r.changements <= 6 && r.pire >= 26));
   L.push(jouer('le même, devenu rapide (il a refroidi)', { ...lent, formes: 8 }, (r) => r.ips > 50 || r.changements > 0));
 }
 process.exit(L.every(Boolean) ? 0 : 1);

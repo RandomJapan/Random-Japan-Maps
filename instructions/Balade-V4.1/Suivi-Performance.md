@@ -99,6 +99,20 @@ Douze pages reçues, toutes du S21 : Beppu (ouverture, retour), le tour de quatr
 - **L'outil se trompait** : il comptait les rafraîchissements de l'écran, pas les images dessinées. Bridé à 30 régulières, il annonçait encore 58. Corrigé (`telephone.py`, `jalons.py`). Les 53,1 images/s de Tsubosaka (30/12, 0 h 45) restent justes : son journal ne montre aucune bride. Les 58,8 du 29/12 ne sont **pas sûres** : pas de journal. Les 57,8 de moyenne de ce passage non plus.
 - Non prouvé : ce qui coûte vraiment à l'entrée de Beppu (appels de dessin, habitants ou triangles). L'essai 3, « chercher ce qui freine », lancé à Beppu, mesure justement cet endroit.
 
+## 2 quinquies · Quatrième passage sur le S21 (30/12/2026, 18 h, version `dc5b6bf`, la sortie)
+
+Deux essais de dix minutes, à la suite, dos du téléphone tiède, **tous deux du S21** (puce Mali-G78). Le S20 FE (Adreno 650) n'a rien envoyé depuis le 27/12. Aucune erreur. Ce sont les premiers essais qui comptent les images vraiment dessinées.
+
+| Dix minutes | Images/s | Pauses de plus d'un dixième de seconde | Ce qui s'est passé |
+|---|---|---|---|
+| Beppu | 36,4 (30 bridées, sauf de 4 min 41 s à 7 min 7 s : 51 à 59) | 46 (V4, le 26/12 : 98) | image nette de 2 min 9 s à 9 min 15 s, puis floutée (345 × 642) |
+| Tsubosaka | 33,5 (30 bridées jusqu'à 8 min 53 s, puis 56) | 32 | partie floue (403 × 749), nette à partir de 7 min 51 s |
+
+- **30 images/s tenues dans les deux lieux**, mais ce téléphone fait mieux : 53 à Tsubosaka la nuit d'avant.
+- **La cause.** La visite de 17 h s'était finie au plus bas (palier 6, bridé, flou). Le réglage repartait de là, ne rendait la netteté que cran par cran (une minute et plus), et les effets et les formes jamais : palier 6 pendant vingt minutes, même à 59 images/s.
+- **Corrigé** (`qualite.js`) : 1) tombé plus bas que le palier 3, le jeu essaie le palier 3 au départ de la visite suivante ; si cela ne tient pas, il reprend sa place et n'essaie plus au départ avant trois heures ; 2) pareil en pleine visite, après trente secondes à l'aise sans la bride, puis de plus en plus rarement ; 3) la netteté revient par un, deux, puis quatre crans. Trois appareils simulés de plus ; tous passent (`qualite.mjs`). Dans le vrai jeu, sur le PC : départ net au palier 3 à Beppu, Tsubosaka et Nagoro, avec la mémoire laissée par le S21 ; remontée en pleine visite au bout de 33 s, sans image de plus de 11 ms. **Non testé sur téléphone.**
+- Non expliqué : le mauvais moment de Beppu entre 8 et 10 minutes (une pause de 0,6 s, 77 ms par image). La chaleur est possible, pas prouvée.
+
 ## 3 · Les lots, dans l'ordre
 
 Chaque ligne : révision · problème · ce qui a été fait · effet mesuré · image · décision.
@@ -127,7 +141,7 @@ Chaque ligne : révision · problème · ce qui a été fait · effet mesuré ·
 - Marche, triangles, processeur (`6af2ff9`, `2b9b22c`, `a1db846`) : bon résultat sur le S21 à Tsubosaka, mais au réglage le plus léger ; **à revalider** avec la qualité corrigée. Non testé ailleurs.
 - Ouverture en deux fois (`0e5acad`) : écartée d'après le S21, retirée du code le 30/12.
 - Arrivée à Beppu : retour **validé sur le S21** ; première visite améliorée, **à corriger** encore si le propriétaire voit la saccade.
-- Réglage automatique (`326755f`) : corrigé deux fois d'après le S21 (section 2 quater) ; la seconde correction est **non testée sur téléphone**.
+- Réglage automatique (`326755f`) : corrigé trois fois d'après le S21 (sections 2 quater et 2 quinquies) ; la troisième correction est **non testée sur téléphone**.
 - Tous les autres : **non testés** sur appareil.
 
 ### Essais abandonnés, et pourquoi
@@ -291,7 +305,7 @@ Adresse sur le même Wi-Fi que le PC : `http://192.168.1.98:8151/`. Batterie au-
 | Priorité | Appareil | Essai | Ce que ça décide |
 |---|---|---|---|
 | 1 | S20 FE | Tsubosaka, « dix minutes de marche », qualité automatique ; puis Beppu | est-ce que 30 images/s tiennent ? |
-| 1 bis | S21 | Beppu, « dix minutes de marche » | l'image reste-t-elle nette et à 60 ? (le flou corrigé le 30/12) |
+| 1 bis | S21 | Beppu, « dix minutes de marche » | l'image part-elle nette, et le reste-t-elle ? (corrigé le 30/12 au soir) |
 | 1 ter | S21 | Beppu, « chercher ce qui freine » | ce qui coûte à l'entrée de la grande rue |
 | 2 | S20 FE | Tsubosaka, V4.1, « chercher ce qui freine » | faut-il alléger encore, et quoi (triangles, lissage des bords) ? |
 | 3 | S21 ou S20 FE | V4.1, « le tour de quatre lieux », en écoutant | le son et la mémoire tiennent-ils dans la version qui partira en ligne ? (le tour du 29/12 était sur le lot séparé) |
@@ -316,3 +330,5 @@ Adresse sur le même Wi-Fi que le PC : `http://192.168.1.98:8151/`. Batterie au-
 - Prochaine étape : l'essai du propriétaire (Beppu sur le S21, puis Tsubosaka et Beppu sur le S20 FE), puis son accord ; le jour venu, remplacer `DATE-DE-SORTIE` et `JOUR-DE-SORTIE` partout, relancer `infos_lieux.mjs`, envoyer, et regarder le vrai site en simple visiteur.
 - 30/12/2026 · Où on en est : troisième passage sur le S21 lu (section 2 quater). Beppu est nettement mieux ; un réglage automatique trop nerveux floutait l'image, corrigé sur la branche `balade-sortie` ; l'outil de mesure corrigé aussi. Rien n'est en ligne.
 - Prochaine étape : le S20 FE (dix minutes à Tsubosaka, puis à Beppu), l'avis du propriétaire sur les secrets de Dōgo, Isaniwa et Nagoro, puis son accord.
+- 30/12/2026, soir · Où on en est : quatrième passage lu (section 2 quinquies), encore le S21. 30 images/s tenues, mais le jeu restait au plus bas à cause de la visite d'avant ; corrigé sur `balade-sortie`. Rien n'est en ligne.
+- Prochaine étape : le S20 FE (dix minutes à Tsubosaka, puis à Beppu), l'avis du propriétaire sur les trois secrets et sur l'arrivée à Beppu, puis son accord.
