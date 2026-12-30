@@ -47,6 +47,25 @@ Galaxy S21, style doux, qualité automatique, Tsubosaka. V4.1 à la révision `0
 
 Le tour de quatre lieux sur le lot son et mémoire (8152) s'est déroulé sans erreur ni plantage, mais en style doux, pas dans celui des visiteurs. **Le propriétaire confirme (29/12) : le son ne s'est pas coupé**, alors même que le jeu tombait à 14, 24 et 15 images/s à Tsubosaka, Beppu et Yakushima, là où il se coupait avant. Le code du son ne dépend pas du style.
 
+## 2 ter · Deuxième passage sur le S21 (30/12/2026, version corrigée `39108f1`) — travail en pause
+
+Dix-neuf essais reçus, tous du S21 (le S20 FE n'a rien envoyé). Style doux, la nuit (00 h 41 à 00 h 59).
+
+| Essai | V4 | V4.1, d'un coup | V4.1, en deux fois |
+|---|---|---|---|
+| Tsubosaka, premier pas (suite complète de 00 h 43) | 14,6 s | 14,2 s | 13,1 s |
+| les dix secondes d'après | 56,1 images/s, 0 pause | **53,9 images/s, 0 pause** (18,5 et 19 pauses le 29/12) | 27,4 images/s, 17 pauses |
+| retour | 3,3 s | **3,3 s** (12,1 s le 29/12) | 3,2 s |
+
+- **Livraison : d'un coup, c'est tranché.** Le code « en deux fois » peut partir (`completer`, `second`/`semis`/`reprise`, `chantier-depart.js`, `depart_chantier.py`, `deux_fois.py`).
+- **Dix minutes à Tsubosaka : 53,1 images/s, 4 pauses, aucune tranche lente, en belle qualité** (palier 1 puis 2, au lieu du plus léger le 29/12).
+- **Tour de quatre lieux, téléphone déjà chaud : Beppu accroche encore**, 23,1 images/s et 34 pauses dans les dix secondes d'après l'ouverture. Tsubosaka 32,9 ; Yakushima 49,9 ; Himeji 53. Aucune erreur. (Le cinquième, Tsubosaka refait à neuf : normal, on ne garde que trois lieux.)
+- La suite de 00 h 41 à 00 h 43 a été interrompue (page cachée, puis rouverte d'elle-même) : à ne pas compter.
+
+**Beppu, ce qui est établi.** Le défaut est ancien (34 à 40 pauses la première minute le 26/12, V4, dans les deux styles). Écartés, mesures à l'appui : les pauses du processeur (aucune sur deux cœurs lents), la nuit, la vapeur, l'eau, les petits tampons réécrits, la mémoire. Ce qui reste : à l'arrivée, Beppu dessine **1,14 million de triangles** (Tsubosaka 0,87, Yakushima 0,96) ; au-delà de 0,9 million environ, même la carte de ce PC passe de 0,3 à 0,8 ms par image. Les versions légères ramènent à 0,64 million, mais sur deux cœurs lents elles n'arrivent que 11, 18 et 26 s après le premier pas. *Le lien avec le S21 est probable, pas prouvé : seul un nouvel essai le dira.*
+
+**Ce qui était en train (rien n'est encore changé dans le code) :** livrer les versions légères par petits paquets, les plus utiles d'abord. À Beppu : forêts lointaines 1240 → 480 k triangles en 3,6 s de calcul, habitants 282 → 71 k en 0,6 s, sol 295 → 77 k en 0,4 s ; décor bâti presque rien. Ordre prévu : sol et habitants, forêts, puis la sauvegarde, puis le décor bâti ; à plusieurs ouvriers avant le premier pas si le téléphone a assez de cœurs, un seul ensuite. Fichiers : `alleger.js`, `chantier-ouvrier.js`, `index.html` (tours). Scripts de mesure gardés dans `outils/balade/essais-telephone/en-pause/` (hors de GitHub) : `dix4.py` (coût et triangles par seconde), `tours.py` (qui travaille quand), `sortes.py` (temps par famille).
+
 ## 3 · Les lots, dans l'ordre
 
 Chaque ligne : révision · problème · ce qui a été fait · effet mesuré · image · décision.
@@ -153,7 +172,7 @@ Part de la version vraiment publiée (`d0f5803`, l'assiette de Himeji comprise).
 - **Rien à assembler.** La V4.1 contient déjà les deux corrections du lot : la mémoire à l'identique (`canalBalade`, dans `index.html`), la musique dans une version plus aboutie (elle laisse souffler l'image pendant qu'elle se fabrique). Elle contient aussi l'assiette de Himeji.
 - **La version en ligne s'y ajoute sans conflit** (essai à blanc avec `origin/main` le 29/12) : seulement des vignettes et des données de la carte, rien dans `site/balade/`.
 - La branche `balade-son-memoire` ne sert plus que de secours : à fusionner dans la V4.1, elle entrerait en conflit dans `musique.js`, pour rien. **Ne pas la fusionner.**
-- **À trancher avant la mise en ligne :** ce que « tout » contient. Quatre réglages gardent encore des choses en mode développeur, tous dans `balade.js` : `GRAPHISMES_EN_ESSAI` (style doux), `VIVANT_EN_ESSAI` (heure, météo, rencontres ; ne marche qu'avec le style doux), `ROLE_EN_ESSAI` (sumo et concours du compagnon), `EN_ESSAI` (Dōgo, Isaniwa, Nagoro).
+- **Tranché le 30/12 : « Oui, tout, avec les trois nouveautés »** — le monde vivant, le rôle du compagnon, et Dōgo, Isaniwa, Nagoro partent aussi. Quatre réglages gardent encore des choses en mode développeur, tous dans `balade.js` : `GRAPHISMES_EN_ESSAI` (style doux), `VIVANT_EN_ESSAI` (heure, météo, rencontres ; ne marche qu'avec le style doux), `ROLE_EN_ESSAI` (sumo et concours du compagnon), `EN_ESSAI` (Dōgo, Isaniwa, Nagoro).
 
 ### Les deux avis donnés avant cette décision
 
@@ -254,3 +273,5 @@ Adresse sur le même Wi-Fi que le PC : `http://192.168.1.98:8151/`. Batterie au-
 - Prochaine étape : refaire l'ouverture et les dix minutes à Tsubosaka sur le S21, puis le S20 FE. Le son a tenu pendant le tour (réponse du propriétaire, le même jour) : le lot son et mémoire attend son accord pour la mise en ligne.
 - 29/12/2026 · Où on en est : le propriétaire décide que tout partira en ligne en même temps. Vérifié : la V4.1 contient déjà la correction du son et de la mémoire, et la version en ligne s'y ajoute sans conflit. Rien n'est en ligne.
 - Prochaine étape : les essais 1 à 3 de la section 9, tous sur `http://192.168.1.98:8151/`, puis son choix sur ce que « tout » contient, puis son accord.
+- 30/12/2026 · Où on en est : deuxième passage sur le S21 lu (section 2 ter). L'ouverture et la marche sont réglées à Tsubosaka ; Beppu accroche encore à l'arrivée, cause probable trouvée. **En pause à la demande du propriétaire.** Rien n'est en ligne.
+- Prochaine étape : versions légères par petits paquets, contrôles, essai de Beppu sur le S21 ; puis le S20 FE ; puis préparer la mise en ligne de tout (quatre réglages, `origin/main`), et demander l'accord final.
