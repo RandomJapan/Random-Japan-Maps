@@ -7,20 +7,49 @@
 //  (sans three.js en tête : les ouvriers n'en lisent que le cœur ; l'importer ici leur en faisait lire un second, de 1,8 Mo, à chacun)
 // ================================================================
 
-/** Au plus combien de triangles par carreau (au niveau de loin) ; un morceau qui en a moins d'une fois et demie reste entier. (3 500 : 10 % de triangles de moins, 40 à 70 appels de plus) */
-const PAR_CARREAU = 7000;
+/** Au plus combien de triangles par carreau (au niveau de loin) ; un morceau qui en a moins d'une fois et demie reste entier. (7 000 jusqu'au 2026-12-30 ; depuis que ce qui est caché ne se dessine plus (caches.js), des carreaux deux fois plus petits en laissent 14 % de moins à Beppu, pour 90 appels de plus ; 2 000 : encore 8 %, mais 140 appels) */
+const PAR_CARREAU = 3500;
 /** Le vent plie les feuillages : la boule d'un carreau est un peu plus large que lui (m). */
 const MARGE = 0.6;
 /** Une pièce plus petite que cela (m : une cime, un rocher, une maison) n'est pas coupée en deux carreaux : ses copies restent pareilles, et ne se simplifient qu'une fois (alleger.js, Formes). */
 const ENTIERE = 14;
 const NIVEAUX = ['pres', 'moyen', 'loin'];
+/** Une colonne de la maquette : au moins tant de mètres de côté ; et combien par côté, au plus. */
+const COLONNE = 3, PAR_COTE = 6;
+
+/** Un modèle du décor, prêt pour la page : ses carreaux (couper), et la maquette de chacun (colonnes), ou la sienne s'il est resté entier. */
+export function ranger(geo, max = PAR_CARREAU) {
+  couper(geo, max);
+  const I = geo.index?.array, P = geo.attributes.position?.array, { carreaux } = geo.userData;
+  if (!I?.length || geo.attributes.position.isInterleavedBufferAttribute) return;
+  if (carreaux) { for (const c of carreaux) c.colonnes = colonnes(I.subarray(c.de, c.de + c.n), P, c.boite); return; }
+  if (!geo.boundingBox) geo.computeBoundingBox();
+  geo.userData.colonnes = colonnes(I, P, [...geo.boundingBox.min, ...geo.boundingBox.max]);
+}
+
+/**
+ * La maquette d'un morceau : son plan en cases, chacune une colonne du plus bas au plus haut de ce qui la touche ; une seule boîte le ferait dépasser des toits d'à côté.
+ * I : ses triangles, P : les places de ses sommets ; boite : [x0, y0, z0, x1, y1, z1]. Renvoie [x0, y0, z0, x1, y1, z1] par colonne, à la suite.
+ */
+export function colonnes(I, P, [x0, , z0, x1, , z1]) {
+  const nx = Math.min(PAR_COTE, Math.max(1, Math.round((x1 - x0) / COLONNE))), nz = Math.min(PAR_COTE, Math.max(1, Math.round((z1 - z0) / COLONNE))), dx = (x1 - x0) / nx || 1, dz = (z1 - z0) / nz || 1;
+  const bas = new Float32Array(nx * nz).fill(Infinity), haut = new Float32Array(nx * nz).fill(-Infinity), L = [];
+  const rang = (v, d, n) => Math.min(n - 1, Math.max(0, Math.floor(v / d)));
+  for (let k = 0; k < I.length; k += 3) {
+    const a = I[k] * 3, b = I[k + 1] * 3, c = I[k + 2] * 3, y0 = Math.min(P[a + 1], P[b + 1], P[c + 1]), y1 = Math.max(P[a + 1], P[b + 1], P[c + 1]);
+    const i0 = rang(Math.min(P[a], P[b], P[c]) - x0, dx, nx), i1 = rang(Math.max(P[a], P[b], P[c]) - x0, dx, nx), j0 = rang(Math.min(P[a + 2], P[b + 2], P[c + 2]) - z0, dz, nz), j1 = rang(Math.max(P[a + 2], P[b + 2], P[c + 2]) - z0, dz, nz);
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const q = j * nx + i; if (y0 < bas[q]) bas[q] = y0; if (y1 > haut[q]) haut[q] = y1; }
+  }
+  for (let q = 0; q < nx * nz; q++) if (haut[q] >= bas[q]) { const i = q % nx, j = (q / nx) | 0; L.push(x0 + i * dx, bas[q], z0 + j * dz, x0 + (i + 1) * dx, haut[q], z0 + (j + 1) * dz); }
+  return new Float32Array(L);
+}
 
 /**
  * Range les triangles d'une géométrie carreau par carreau, et note les carreaux (userData.carreaux) ; ne fait rien si elle est déjà assez petite. On coupe en deux, par le
  * milieu des triangles (ou des pièces, ENTIERE), le long du plus grand côté, jusqu'à la bonne taille. L'ordre des triangles est gardé dans chaque carreau : ses tranches de niveau (userData.paliers :
  * 1, 3, toujours, 2, 4 ; modeles3d.js) restent d'un seul tenant, et chaque carreau a les siennes. Celles de l'ensemble n'ont plus de sens : voir tranches.
  */
-export function ranger(geo, max = PAR_CARREAU) {
+function couper(geo, max) {
   const I = geo.index?.array, P = geo.attributes.position?.array, paliers = geo.userData.paliers, nb = I ? I.length / 3 : 0;
   if (!nb || geo.attributes.position.isInterleavedBufferAttribute || (paliers ? paliers.loin[1] / 3 : nb) <= max * 1.5) return;
   const cx = new Float32Array(nb), cz = new Float32Array(nb), l0 = paliers ? paliers.loin[0] / 3 : 0, l1 = paliers ? l0 + paliers.loin[1] / 3 : nb;
@@ -97,6 +126,7 @@ export function enCarreaux(THREE, m) {
     g.boundingBox = new THREE.Box3(new THREE.Vector3(b[0], b[1], b[2]), new THREE.Vector3(b[3], b[4], b[5]));
     g.boundingSphere = new THREE.Sphere(new THREE.Vector3(s[0], s[1], s[2]), s[3]);
     if (c.paliers) g.userData.paliers = c.paliers;
+    g.userData.colonnes = c.colonnes;
     const q = new THREE.Mesh(g, m.material);
     q.name = m.name;
     q.castShadow = m.castShadow; q.receiveShadow = m.receiveShadow; q.customDepthMaterial = m.customDepthMaterial;

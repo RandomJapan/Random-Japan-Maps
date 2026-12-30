@@ -32,6 +32,7 @@ import { outiller, coquille, creerRegistre, outilsMaillage, fabriqueDe, batir, s
 import { creerNuages } from './nuages.js';
 import { enCarreaux, ranger } from './carreaux.js';
 import { creerNiveaux } from './niveaux.js';
+import { creerCaches, RANG } from './caches.js';
 import { creerMiniCarte } from './mini-carte.js';
 import { creerQualite, TEXTES as TEXTES_QUALITE } from './qualite.js';
 import { lireReprise, surveillerImage } from './reprise.js';
@@ -500,7 +501,9 @@ async function construire() {
   }
   // (le style doux : le sol et les grands morceaux du décor en carreaux, pour ne dessiner que ceux qui se voient ; carreaux.js. entiers : le décor d'avant ce découpage, pour qui le lit)
   const entiers = [];
-  for (const q of terres) for (const c of enCarreaux(THREE, q)) niveaux.fixe(c);
+  // (caches : ce qui est derrière une maison ou une colline ne se dessine pas ; caches.js. ?caches=non : sans, pour les essais)
+  const caches = M.caches = style.doux && !PHOTO && params.get('caches') !== 'non' ? creerCaches(rendu, groupe) : null;
+  for (const q of terres) for (const c of enCarreaux(THREE, q)) { niveaux.fixe(c); caches?.fixe(c); }
   for (const [o, m] of poses) {
     // (l'enduit du dedans d'une boutique : aucune ombre du dehors n'y tombe ; udo.js, doublure)
     if (o.recoit === false) m.traverse((q) => { q.receiveShadow = false; });
@@ -519,6 +522,7 @@ async function construire() {
     for (const c of enCarreaux(THREE, entier)) {
       decor.push(c);
       niveaux.fixe(c, { paliers: c.geometry.userData.paliers, boite });
+      caches?.fixe(c);
     }
     // (et sa boîte : la caméra dedans, au milieu de ce décor, on le dessine en premier, voir dessiner ; o.avant : un objet
     // toujours dessiné, lui aussi en premier la caméra dans sa boîte, les murs d'un étage où l'on entre)
@@ -585,7 +589,14 @@ async function construire() {
     groupe.traverse((q) => { if (q.isMesh && (q.material === mats.trait || q.material === mats.traitPerso)) q.layers.set(1); });
     for (const o of [touffes.groupe, ...courants, eau, effets.groupe, rais, vapeurs, chutes.groupe]) if (o) hors(o);
   }
-  if (style.doux && eau) enCarreaux(THREE, eau);
+  if (style.doux && eau) for (const c of enCarreaux(THREE, eau)) caches?.fixe(c, false);
+  if (caches) {
+    for (const c of courants) c.traverse((q) => { if (q.isMesh && !q.isInstancedMesh) caches.fixe(q, false); });
+    for (const p of passants) caches.vivant(p.perso.objet, p.etat);
+    for (const d of daims) caches.vivant(d.b.objet, d.b.objet.position, 1.7);
+    if (marchand) caches.vivant(marchand.perso.objet, marchand.perso.objet.position, 1.8, 3);
+    for (const c of betes?.toutes.chats || []) caches.vivant(c.racine, c.racine.position, 0.8, 1);
+  }
   if (miroir) vetir();
   // ce qui est à l'abri sous un toit : ni neige, ni feuilles mortes, ni flocons (styles.js, abrite)
   carteAbri(decor, lieu, mats.abri);
@@ -4459,7 +4470,7 @@ function dessiner(dt, temps) {
     // (la caméra dans sa boîte, au milieu de ce décor : il passe avant le reste, et ce qu'il cache derrière lui, les
     // murs, la ville, n'est plus peint pour rien. Au deuxième étage du donjon de Himeji, dessiné après le reste, il
     // coûtait 1 ms de carte graphique sur 3 ; 2026-10-25)
-    const avant = m.visible && boite.containsPoint(q) ? -1 : 0;
+    const dedans = m.visible && boite.containsPoint(q), avant = M.caches ? (dedans ? RANG.dedans : RANG.decor) : dedans ? -1 : 0;
     if (m.userData.avant !== avant) { m.userData.avant = avant; m.traverse((c) => { c.renderOrder = avant; }); }
   }
 
@@ -4535,7 +4546,9 @@ function dessiner(dt, temps) {
   else if (!(DOUX && M.cadre) && M.ombresAlternees && (M.tourOmbres = !M.tourOmbres) && M.soleil.shadow.map) {
     if (M.soleil.shadow.camera.position.distanceToSquared(M.soleil.position) < 1.5 ** 2) rendu.shadowMap.autoUpdate = false;
   }
+  M.caches?.avant(camera);
   M.finale.rendre(rendu, scene, camera);
+  M.caches?.apres();
   rendu.shadowMap.autoUpdate = true;
   scene.matrixWorldAutoUpdate = true;
 }

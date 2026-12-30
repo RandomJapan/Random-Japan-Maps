@@ -170,7 +170,7 @@ export function emballer(R) {
     cle, n: g.attributes.position?.count || 0, index: g.index && ranger(g.index.array),
     attributs: Object.entries(g.attributes).map(([nom, a]) => (a.isInterleavedBufferAttribute ? [nom, 'E', ranger(a.data.array, a.data.stride), a.itemSize, a.normalized, a.data.stride, a.offset]
       : [nom, a.isFloat16BufferAttribute ? 'D' : 'N', ranger(a.array, a.itemSize), a.itemSize, a.normalized])),
-    donnees: Object.fromEntries(['paliers', 'carreaux'].filter((k) => g.userData[k]).map((k) => [k, g.userData[k]])),
+    donnees: Object.fromEntries(['paliers', 'carreaux', 'colonnes'].filter((k) => g.userData[k]).map((k) => [k, g.userData[k]])),
     boite: g.boundingBox && [...g.boundingBox.min, ...g.boundingBox.max], boule: g.boundingSphere && [...g.boundingSphere.center, g.boundingSphere.radius],
   }));
   const tableaux = Object.fromEntries(Object.entries(R.tableaux).map(([nom, t]) => [nom, Object.fromEntries(Object.entries(t).filter(([, v]) => typeof v !== 'function').map(([k, v]) => [k, ArrayBuffer.isView(v) ? { vue: ranger(v) } : v]))]));

@@ -7,7 +7,7 @@ Style concerné : « doux », en mode développeur. Les visiteurs (style « encr
 
 État au 29/12/2026, après le premier essai sur un vrai téléphone (S21, Tsubosaka, section 2 bis) et la correction qu'il a demandée. **La version corrigée n'est pas encore repassée sur un téléphone.**
 
-- **Est-ce plus fluide ?** En marche, oui : dix minutes à 58,8 images/s sur le S21 (V4 : 53), trois fois moins de pauses. À nuancer : le réglage automatique était resté au plus léger. Au banc, la qualité légère demande 20 à 37 % de triangles en moins et chaque image 4 à 17 % de processeur en moins. Pour le S20 FE (29,5 images/s à Tsubosaka en V4), dépasser 30 reste *une hypothèse*.
+- **Est-ce plus fluide ?** En marche, oui : dix minutes à 58,8 images/s sur le S21 (V4 : 53), trois fois moins de pauses. À nuancer : le réglage automatique était resté au plus léger. Au banc, la qualité légère demande 20 à 37 % de triangles en moins et chaque image 4 à 17 % de processeur en moins. Le S20 FE a répondu le 30/12 au soir : 29,0 images/s à Tsubosaka, 23,5 à Beppu, **sous les 30 voulues**. Depuis, ce qui est caché n'est plus dessiné (section 2 sexies) : un tiers de triangles en moins sur le PC. Que cela suffise au S20 FE reste *une hypothèse*, à vérifier sur lui.
 - **Est-ce que ça s'ouvre plus vite ?** **Pas encore, si l'on veut aussi que ce soit régulier.** Un lieu livré d'un coup s'ouvre dans le même temps qu'en V4 ; livré en deux fois, il s'ouvre plus tôt, mais c'est cette façon qui faisait saccader le S21. Elle a été adoucie ; elle reste à l'essai (`?lots=2`), et le S21 choisira. Téléphone simulé, premier pas, deux passages :
 
 | Lieu | V4 | V4.1, d'un coup (par défaut) | V4.1, en deux fois (essayée, retirée le 30/12) | puis lieu complet | retour, partout |
@@ -113,6 +113,34 @@ Deux essais de dix minutes, à la suite, dos du téléphone tiède, **tous deux 
 - **Corrigé** (`qualite.js`) : 1) tombé plus bas que le palier 3, le jeu essaie le palier 3 au départ de la visite suivante ; si cela ne tient pas, il reprend sa place et n'essaie plus au départ avant trois heures ; 2) pareil en pleine visite, après trente secondes à l'aise sans la bride, puis de plus en plus rarement ; 3) la netteté revient par un, deux, puis quatre crans. Trois appareils simulés de plus ; tous passent (`qualite.mjs`). Dans le vrai jeu, sur le PC : départ net au palier 3 à Beppu, Tsubosaka et Nagoro, avec la mémoire laissée par le S21 ; remontée en pleine visite au bout de 33 s, sans image de plus de 11 ms. **Non testé sur téléphone.**
 - Non expliqué : le mauvais moment de Beppu entre 8 et 10 minutes (une pause de 0,6 s, 77 ms par image). La chaleur est possible, pas prouvée.
 
+## 2 sexies · Le S20 FE (30/12/2026, 18 h 30, version `0babfac`), et ce qui est caché n'est plus dessiné
+
+Deux essais de dix minutes, tous deux du S20 FE (puce Adreno 650), dos du téléphone tiède, aucune erreur, 273 Mo. Premiers résultats de la V4.1 sur ce téléphone.
+
+| Dix minutes | Images/s | Pauses de plus d'un dixième de seconde | Ouverture (première visite) | Verdict |
+|---|---|---|---|---|
+| Tsubosaka | 29,0 (25,7 la première minute, puis 28,4 à 29,8) | 50, dont 38 la première minute | **36,0 s** (V4, le 27/12 : 17,3) ; lieu complet à 71 s | presque |
+| Beppu | **23,5** (22,0 à 24,3 selon la minute) | 342 (4 373 images de plus de 50 ms) | 11,5 s ; lieu complet à 19,3 s | **à corriger** |
+
+Dans les deux cas le jeu était déjà au plus léger (palier 6, 328 × 620). Baisser encore la finesse n'aurait rien rendu : cette puce est freinée par les triangles (section 2).
+
+- **La cause, mesurée sur le PC** : une grande part des triangles donnés à la carte graphique appartient à des morceaux tout entiers derrière une maison, un mur, une colline. Le long du chemin du robot : 204 000 sur 405 000 à Beppu, 172 000 sur 287 000 à Tsubosaka.
+- **Fait** (`caches.js`, nouveau) : la carte graphique dit elle-même si un morceau se verrait (une maquette invisible de quelques colonnes, faite par les ouvriers avec les carreaux) ; trois « non » de suite, il n'est plus dessiné ; un « oui », il revient. Il garde son ombre. Les ombres qui ne peuvent pas tomber dans l'image ne sont plus calculées non plus. Les carreaux du décor sont deux fois plus petits (`carreaux.js`, 3 500 triangles), pour en cacher davantage.
+- **Effet (PC, qualité la plus légère, le robot qui marche et court)** :
+
+| Triangles par image | Beppu | Tsubosaka |
+|---|---|---|
+| l'image, avant → maintenant | 513 000 → 307 000 | 354 000 → 225 000 |
+| les ombres (une image sur deux), avant → maintenant | 170 000 → 114 000 | 113 000 → 79 000 |
+| les deux ensemble, en moyenne par image | 600 000 → 365 000 (−39 %) | 411 000 → 266 000 (−35 %) |
+| à l'arrivée, ombres comprises, 1re seconde | 1 029 000 → 786 000 | 777 000 → 629 000 |
+| à l'arrivée, ombres comprises, 5e seconde | 594 000 → 222 000 | 456 000 → 326 000 |
+
+  Processeur, freiné quatre fois, à Beppu : 4,3 → 3,4 ms par image. Ouverture, un seul passage sur deux cœurs lents : 12,7 → 12,9 s à Beppu, 11,7 → 12,0 s à Tsubosaka.
+- **Est-ce que cela se voit ?** `caches_image.py` compare la même image avec et sans, une image sur trois, dans les 17 lieux, avec trois ou quatre images de retard de plus dans les réponses, et des tours brusques de la caméra : au pire 0,14 % des points, à Motonosumi. Avec six images de retard de plus, Himeji monte à 1 % pendant un cinquième de seconde : c'est la limite connue. Trois défauts trouvés ainsi et corrigés : un morceau coupé par le bord de l'image arrivait en retard quand la caméra tourne ; un tronc traversé par la caméra faisait disparaître tout le fond un instant ; un passant qui tient un objet de plusieurs mètres disparaissait trop tôt.
+- **Estimation, pas une mesure** : environ 0,085 ms par millier de triangles sur cette puce. Beppu passerait de 42 à moins de 30 ms par image, donc 30 images/s. **Non testé sur téléphone.**
+- **Non expliqué** : les 36 secondes d'ouverture à Tsubosaka. C'était la première page ouverte par ce téléphone avec cette version ; Beppu, juste après, s'est ouvert en 11,5 s. Peut-être les matières, que la puce prépare la première fois. À revérifier avec « 1 · Ouverture ».
+
 ## 3 · Les lots, dans l'ordre
 
 Chaque ligne : révision · problème · ce qui a été fait · effet mesuré · image · décision.
@@ -135,10 +163,11 @@ Chaque ligne : révision · problème · ce qui a été fait · effet mesuré ·
 | `005f0d6` | l'étiquette de chargement restait vide environ cinq secondes sur un téléphone simulé | la page écrit « Chargement… » tout de suite, dans la langue du visiteur | – | l'écran d'attente, en mode développeur | gardé |
 | 29/12 (l'enregistrement qui contient cette ligne) | le S21 : dix secondes saccadées après l'ouverture, retour lent, qualité bloquée au plus léger | un ouvrier à la fois après l'ouverture ; le décor sauvegardé d'abord, les versions légères ensuite, à part, reprises à la visite suivante ; livraison d'un coup par défaut ; la qualité enlevée pendant les travaux revient une fois, quand ils sont finis | deux cœurs lents : retour après 3, 6 ou 10 s de visite, 1,3 à 2,6 s (avant : 8 à 11 s à Tsubosaka) ; aucune pause ; quatre téléphones encombrés simulés | identique (17/17 lieux, 42/42 vues des visiteurs) | gardé, à confirmer sur le S21 |
 | 30/12 (l'enregistrement qui contient cette ligne) | le S21 : Beppu accroche à l'arrivée (23 images/s, 34 pauses) | versions légères trois fois plus vite calculées, par petits paquets, ce qu'on a devant soi d'abord ; le lieu gardé avant le premier pas ; livraison en deux fois retirée | section 2 ter : Beppu allégé en 4 s au lieu de 10 ; ouverture inchangée | visiteurs : identique (42/42 vues) ; doux : mêmes écarts qu'avant (≤ 2,1 % des points à la qualité légère) | gardé, à confirmer sur le S21 |
+| 30/12, nuit (l'enregistrement qui contient cette ligne) | le S20 FE : 23,5 images/s à Beppu, 29,0 à Tsubosaka | ce qui est caché n'est plus dessiné, ni les ombres hors de l'image (`caches.js`) ; carreaux deux fois plus petits | section 2 sexies : un tiers de triangles en moins, et moins de processeur | la même (≤ 0,15 % des points) | gardé, à confirmer sur le S20 FE |
 
 **Où en est chaque lot** (au sens du plan) :
 
-- Marche, triangles, processeur (`6af2ff9`, `2b9b22c`, `a1db846`) : bon résultat sur le S21 à Tsubosaka, mais au réglage le plus léger ; **à revalider** avec la qualité corrigée. Non testé ailleurs.
+- Marche, triangles, processeur (`6af2ff9`, `2b9b22c`, `a1db846`, `caches.js`) : 30 images/s tenues sur le S21 (sections 2 quater et 2 quinquies) ; **à corriger** sur le S20 FE (section 2 sexies), correction faite et **non testée sur téléphone**.
 - Ouverture en deux fois (`0e5acad`) : écartée d'après le S21, retirée du code le 30/12.
 - Arrivée à Beppu : retour **validé sur le S21** ; première visite améliorée, **à corriger** encore si le propriétaire voit la saccade.
 - Réglage automatique (`326755f`) : corrigé trois fois d'après le S21 (sections 2 quater et 2 quinquies) ; la troisième correction est **non testée sur téléphone**.
@@ -235,6 +264,7 @@ Part de la version vraiment publiée (`d0f5803`, l'assiette de Himeji comprise).
 | Décider de la qualité | `qualite.js`, un seul escalier de 7 paliers | personne d'autre ne change la finesse, les ombres ou les distances ; un palier n'enlève jamais un personnage, un repère ou un obstacle |
 | Appliquer la qualité | `balade.js`, `appliquerQualite` | |
 | Choisir la version fine ou légère d'un morceau | `niveaux.js` | ne change que la liste des triangles ; les obstacles, les secrets et les personnages lisent toujours les vraies formes |
+| Ne pas dessiner ce qui est caché | `caches.js` ; la maquette de chaque morceau vient de `carreaux.js` | change `visible` le temps du dessin seulement ; dans le doute, on dessine ; seul ce qui ne bouge pas peut en cacher un autre |
 | Fabriquer les versions légères | `alleger.js`, dans les ouvriers, après l'ouverture | meshoptimizer 1.3.0 ne se charge que là |
 | Ouvrir un lieu | `chantier.js` (la page) et `chantier-ouvrier.js` (les ouvriers) | une livraison qui n'est pas du lieu demandé est jetée ; un ouvrier en panne est remplacé |
 | Après l'ouverture | `index.html` (`tours`) donne les tours, `chantier-ouvrier.js` (`aSonTour`) travaille | un seul ouvrier à la fois ; sauvegarder avant d'alléger |
@@ -304,10 +334,11 @@ Adresse sur le même Wi-Fi que le PC : `http://192.168.1.98:8151/`. Batterie au-
 
 | Priorité | Appareil | Essai | Ce que ça décide |
 |---|---|---|---|
-| 1 | S20 FE | Tsubosaka, « dix minutes de marche », qualité automatique ; puis Beppu | est-ce que 30 images/s tiennent ? |
+| 1 | S20 FE | Beppu, « dix minutes de marche », qualité automatique ; puis Tsubosaka (page rechargée d'abord) | est-ce que 30 images/s tiennent, maintenant que ce qui est caché n'est plus dessiné ? |
+| 1 A | S20 FE | Tsubosaka, « ouverture » | les 36 s du 30/12 reviennent-elles ? |
 | 1 bis | S21 | Beppu, « dix minutes de marche » | l'image part-elle nette, et le reste-t-elle ? (corrigé le 30/12 au soir) |
 | 1 ter | S21 | Beppu, « chercher ce qui freine » | ce qui coûte à l'entrée de la grande rue |
-| 2 | S20 FE | Tsubosaka, V4.1, « chercher ce qui freine » | faut-il alléger encore, et quoi (triangles, lissage des bords) ? |
+| 2 | S20 FE | Tsubosaka, V4.1, « chercher ce qui freine » | faut-il alléger encore, et quoi (triangles, lissage des bords) ? L'essai compare aussi « tout dessiné, même caché » |
 | 3 | S21 ou S20 FE | V4.1, « le tour de quatre lieux », en écoutant | le son et la mémoire tiennent-ils dans la version qui partira en ligne ? (le tour du 29/12 était sur le lot séparé) |
 | 4 | S25, ThinkBook | dix minutes à Beppu, la nuit et sous la pluie | rien n'a été perdu sur les bons appareils |
 | 5 | iPhone, s'il y en a un | Tsubosaka, rotation, verrouillage puis reprise | jamais essayé à ce jour |
@@ -332,3 +363,5 @@ Adresse sur le même Wi-Fi que le PC : `http://192.168.1.98:8151/`. Batterie au-
 - Prochaine étape : le S20 FE (dix minutes à Tsubosaka, puis à Beppu), l'avis du propriétaire sur les secrets de Dōgo, Isaniwa et Nagoro, puis son accord.
 - 30/12/2026, soir · Où on en est : quatrième passage lu (section 2 quinquies), encore le S21. 30 images/s tenues, mais le jeu restait au plus bas à cause de la visite d'avant ; corrigé sur `balade-sortie`. Rien n'est en ligne.
 - Prochaine étape : le S20 FE (dix minutes à Tsubosaka, puis à Beppu), l'avis du propriétaire sur les trois secrets et sur l'arrivée à Beppu, puis son accord.
+- 30/12/2026, nuit · Où on en est : le S20 FE a répondu (section 2 sexies) : 29,0 images/s à Tsubosaka, 23,5 à Beppu. Ce qui est caché n'est plus dessiné : un tiers de triangles en moins sur le PC, même image dans les 17 lieux. Rien n'est en ligne.
+- Prochaine étape : le S20 FE (dix minutes à Beppu, puis à Tsubosaka, et l'ouverture de Tsubosaka), l'avis du propriétaire sur les trois secrets et sur l'arrivée à Beppu, puis son accord.
