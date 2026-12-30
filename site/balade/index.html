@@ -35,7 +35,7 @@
       const lieu = new URLSearchParams(location.search).get('lieu');
       CODE.fichiers = [...CODE.moteur, ...(CODE.avec[lieu] || CODE.avec.itsukushima)];
       // (le style doux, balade.js, DOUX : ses formes sculptées et le monde vivant)
-      let doux = false; try { const s = new URLSearchParams(location.search).get('style'); doux = s === 'doux' || (s !== 'encre' && localStorage.getItem('modeDev') === 'oui'); } catch { /* sans mémoire : comme un visiteur */ }
+      const doux = new URLSearchParams(location.search).get('style') !== 'encre';
       CODE.enPlus = doux ? [...(CODE.doux[lieu] || CODE.doux.itsukushima), ...CODE.vivant] : [];
       window.CODE_LIEUX = CODE.avec;
     }
@@ -116,8 +116,8 @@
     };
     try {
       // (un navigateur sans WebGL 2 : rien à fabriquer ; la page le dit, echecBalade)
-      const P = new URLSearchParams(location.search), dev = localStorage.getItem('modeDev') === 'oui';
-      if (window.WebGL2RenderingContext) embaucher(P.get('lieu') || 'itsukushima', P.get('style') === 'doux' || (P.get('style') !== 'encre' && dev), dev);
+      const P = new URLSearchParams(location.search);
+      if (window.WebGL2RenderingContext) embaucher(P.get('lieu') || 'itsukushima', P.get('style') !== 'encre', true);
     } catch { /* le jeu fera sans */ }
     // (demandés après les ouvriers : leur petit fichier passait après tous ceux-ci, une seconde de perdue ; ils prennent ensuite les mêmes, déjà en route)
     for (const f of [...CODE.fichiers, ...CODE.enPlus]) document.head.append(Object.assign(document.createElement('link'), { rel: 'modulepreload', href: f, crossOrigin: f.startsWith('http') ? '' : null }));
@@ -205,8 +205,8 @@
       if (!T[langue]) langue = String(navigator.language || 'en').slice(0, 2).toLowerCase();
       return T[langue] || T.en;
     }
-    // (le mot de l'attente, tout de suite : il venait avec le code du jeu, et l'étiquette restait vide cinq secondes sur un téléphone ; V4.1, en essai)
-    try { if (localStorage.getItem('modeDev') === 'oui') document.querySelector('.chargement p').textContent = selonLaLangue({ en: 'Loading…', fr: 'Chargement…', ja: 'よみこみちゅう…' }); } catch { /* navigation privée */ }
+    // (le mot de l'attente, tout de suite : il venait avec le code du jeu, et l'étiquette restait vide cinq secondes sur un téléphone ; V4.1)
+    document.querySelector('.chargement p').textContent = selonLaLangue({ en: 'Loading…', fr: 'Chargement…', ja: 'よみこみちゅう…' });
     function echecBalade(reseau, reparer = reseau) {
       const ch = document.querySelector('.chargement');
       if (repare || ch.hidden || ch.classList.contains('echec')) return;

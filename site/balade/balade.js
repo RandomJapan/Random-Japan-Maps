@@ -80,8 +80,10 @@ import { INFOS } from './lieux-infos.js';
 // (Tsubosaka-dera, en essai depuis le 2026-11-05, sorti le 2026-11-12 : « Tu peux mettre en ligne pour tout le monde »)
 // (la fête de la neige d'Iiyama, en essai depuis le 2026-11-20 : « Ok maintenant tu peux commencer à faire Iiyama Snow Festival en Balade » ;
 // sortie le 2026-11-21 : « Tu peux mettre en ligne pour tout le monde »)
+// (Dōgo Onsen et le sanctuaire Isaniwa, en essai depuis le 2026-12-07)
 // (Nagoro, le village des épouvantails, en essai depuis le 2026-12-16 : « Tu peux faire une nouvelle balade qui sera Village des épouvantails de Nagoro »)
-const EN_ESSAI = ['dogo', 'isaniwa', 'nagoro'];
+// (ces trois-là, sortis le DATE-DE-SORTIE, avec le style doux, le Japon vivant et le rôle du compagnon : « On mettra tout en ligne en même temps »)
+const EN_ESSAI = [];
 // Sumi, le peintre d'Inkami, et ses tableaux (inkami.js) : en essai le 2026-11-19, en mode développeur seulement, comme le lien de la boutique posé
 // le même jour sur la carte (la boutique inkami.art était encore fermée par son mot de passe) ; sorti le soir même pour tout le monde, la boutique
 // ouverte et le peintre refait à l'image du propriétaire : « Ok, et dès que tu mettras en ligne, du coup, tu pourras mettre en ligne pour tout le
@@ -118,20 +120,20 @@ const REPRISE = lireReprise(LIEU);
 // Les graphismes « doux » (2026-12-01 ; le propriétaire, avec sept captures : « j'aimerais que les graphismes se rapprochent le plus possible du
 // jeu Pokémon Let's Go Pikachu… tout en gardant de bons FPS et une bonne fluidité ») : plus de trait d'encre, des formes lissées et peintes sans
 // facettes, une lumière plus chaude aux ombres bleutées, l'ombre au creux des choses, un halo doux (styles.js, creerStyle({ doux }) : tout y est dit).
-// En essai : en mode développeur seulement, comme un nouveau lieu ; un visiteur garde le style « encre » d'avant, au pixel près. ?style=doux ou
-// ?style=encre l'impose (pour comparer). Pour le sortir pour tout le monde : GRAPHISMES_EN_ESSAI à false.
-const GRAPHISMES_EN_ESSAI = true;
+// En mode développeur seulement jusqu'au DATE-DE-SORTIE ; pour tout le monde depuis. ?style=encre : l'ancien style, pour comparer. (true : il repasse en mode
+// développeur seulement ; index.html décide pareil de son côté, embaucher et CODE.enPlus : à changer ensemble)
+const GRAPHISMES_EN_ESSAI = false;
 // Le rôle du compagnon (role.js, 2026-12-13 ; le propriétaire : « une sorte de combat un peu à la Pokémon où tu utilises ton compagnon… », puis
 // « la 1 ou la 2 en fonction du lieu, ça alterne… et on peut aussi rajouter les talents en balade ») : le sumo des compagnons (sumo.js), le
-// concours de fête, les talents en balade. En essai : en mode développeur seulement, quel que soit le lieu ; un visiteur n'en voit ni le cercle,
-// ni le rival, ni la ligne du carnet. Pour le sortir pour tout le monde : ROLE_EN_ESSAI à false.
-const ROLE_EN_ESSAI = true;
+// concours de fête, les talents en balade. En mode développeur seulement jusqu'au DATE-DE-SORTIE ; pour tout le monde depuis (true : un visiteur n'en voit ni le
+// cercle, ni le rival, ni la ligne du carnet ; index.html, embaucher : à changer ensemble).
+const ROLE_EN_ESSAI = false;
 const ROLE = !ROLE_EN_ESSAI || modeDev();
 const DOUX = params.get('style') === 'doux' || (params.get('style') !== 'encre' && (!GRAPHISMES_EN_ESSAI || modeDev()));
 // Un Japon vivant (2026-12-23, la V2 du propriétaire, instructions/Monde-vivant-V2) : l'heure, la météo, le sol mouillé, les habitants qui s'abritent, le
-// compagnon attentif, une rencontre rare (vie.js). En essai : en mode développeur, dans le style doux, aux lieux de VIVANTS seulement ; ailleurs, rien n'en
-// est chargé ni dessiné. ?vie=non : sans (pour comparer) ; ?heure= &meteo= &vent= &rencontre= &graine= : pour les essais. Pour le sortir : VIVANT_EN_ESSAI à false.
-const VIVANT_EN_ESSAI = true;
+// compagnon attentif, une rencontre rare (vie.js). Dans le style doux, aux lieux de VIVANTS seulement ; ailleurs, rien n'en est chargé ni dessiné. En mode développeur
+// seulement jusqu'au DATE-DE-SORTIE. ?vie=non : sans (pour comparer) ; ?heure= &meteo= &vent= &rencontre= &graine= : pour les essais.
+const VIVANT_EN_ESSAI = false;
 const VIVANTS = ['itsukushima', 'aogashima', 'gokayama', 'himeji', 'takachiho', 'kinkakuji', 'beppu', 'motonosumi', 'sanjubutsu', 'udo', 'yakushima', 'tottori', 'tsubosaka', 'iiyama', 'dogo', 'isaniwa', 'nagoro'];
 const VIVANT = DOUX && VIVANTS.includes(LIEU) && (!VIVANT_EN_ESSAI || modeDev()) && params.get('vie') !== 'non' && (!PHOTO || params.has('heure') || params.has('meteo'));
 // Le chantier (chantier.js) : l'équipe d'ouvriers qui fabrique le décor de ce lieu, ou le relit ; index.html l'a déjà lancée. null : sans elle, tout se fait ici.
