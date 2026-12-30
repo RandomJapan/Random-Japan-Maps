@@ -143,7 +143,13 @@ def corps(version, chemin):
         if chemin == 'balade/index.html': b = glisser(b.decode('utf-8')).encode('utf-8')
         MEM[cle] = (gzip.compress(b, 6) if texte else b, texte, '"' + hashlib.md5(b).hexdigest() + '"', date)
     return MEM[cle][:3]
-def lire(): return sorted((json.loads(f.read_text(encoding='utf-8')) for f in SORTIE.glob('*.json')), key=lambda q: q['numero']) if SORTIE.is_dir() else []
+VERROU = threading.Lock()  # (un téléphone renvoie parfois deux fois de suite le même essai : deux écritures à la fois abîmaient le fichier, et la page ne s'ouvrait plus ; 2026-12-30)
+def lire():
+    L = []
+    for f in SORTIE.glob('*.json') if SORTIE.is_dir() else []:
+        try: L.append(json.loads(f.read_text(encoding='utf-8')))
+        except ValueError: print('illisible, laissé de côté :', f.name, flush=True)
+    return sorted(L, key=lambda q: q['numero'])
 def appareil(q):
     u = q['appareil']; return ('iPhone' if 'iPhone' in u else 'iPad' if 'iPad' in u else (re.search(r'Android [\d.]+(; [^);]+)?', u) or [u[:24]])[0])
 def ligne(q):
@@ -199,7 +205,8 @@ class S(BaseHTTPRequestHandler):
         if self.path != '/mesures' or not 0 < n < 200000: return self.rendre(400)
         try: q = json.loads(self.rfile.read(n)); q['numero'] = int(q['numero']); q['site'] = NOMS.get(q['version'], q['version']); q['revision'] = REVISIONS.get(q['version'], ''); ligne(q)
         except Exception: return self.rendre(400)
-        SORTIE.mkdir(exist_ok=True); nom = '-'.join(re.sub(r'\W', '', str(q[k])) for k in ('numero', 'site', 'lieu', 'style', 'genre')); (SORTIE / f'{nom[:90]}.json').write_text(json.dumps(q, ensure_ascii=False, indent=1), encoding='utf-8')
+        SORTIE.mkdir(exist_ok=True); nom = '-'.join(re.sub(r'\W', '', str(q[k])) for k in ('numero', 'site', 'lieu', 'style', 'genre')); f = SORTIE / f'{nom[:90]}.json'
+        with VERROU: f.with_suffix('.tmp').write_text(json.dumps(q, ensure_ascii=False, indent=1), encoding='utf-8'); f.with_suffix('.tmp').replace(f)
         self.rendre(204)
         if DITS.get(q['numero']) != ligne(q): DITS[q['numero']] = ligne(q); print('  '.join(ligne(q)), flush=True)
 def avis(r):
