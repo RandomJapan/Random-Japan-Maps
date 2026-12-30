@@ -440,6 +440,17 @@ Three single-place TikToks (Ine, Nachi waterfall, Shimonada Station; about 20 s 
 - /real-sfx event lists: a type unknown to `from_cues` (« foley ») is silently dropped and the next `sheet.py apply` fails; `sheet.py gain --role hit` fails when there is no hit.
 - `Son` (`Commun.tsx`) cuts every sound at 3 s unless its fourth number says otherwise: a 3.4 s sentence lost its last word. Transcribe the finished MP4, not only the voice take: that is what showed it.
 
+### Place videos made from found footage (`outils/video/lieu/`, 2026-12-30)
+
+The owner gives a place (or lets Claude choose), Claude makes the whole TikTok. First trial: the snow monkeys of Jigokudani (`videos/carte/Jigokudani/`, 31 s, 19 shots). Their rules (2026-12-30): **the satellite dive of their prep tool is the hook, and never more than 3 s on one shot**; music from their own folder.
+- `monter.py videos/carte/<Place>/plan.json [unir] [plans] [nom] [montage] [verif]` does everything after the dive (`hook/survol.py`, run first into `pieces/hook.mp4`); its docstring describes `plan.json`. It refuses a shot longer than 3 s. Shots are counted in beats, so every cut is on the music.
+- **Footage**: YouTube search with the filters Creative Commons + 4K (`&sp=EgQwAXAB`), then read each video's `license` with yt-dlp. A 4K landscape frame cropped to 9:16 keeps 1215 × 2160 pixels. Look at timecoded contact sheets of the 360p version first, then test the crops, then fetch the 4K file. The credit goes in the caption.
+- A 24 fps source is played frame for frame at 30 (1.25 × faster): no doubled frame, no judder.
+- Music: look for a near-silence of about 2.7 s just before a loud restart. The dive plays under the silence (raised by `intro_db`), and the first shot lands on the restart.
+- The name block of `captcha/fabriquer.py` hid the faces: short English name on one line, `nom_taille` 0.74. Check the name over the first and last frame of each shot (`raccords.jpg`).
+- Some regions cross yellow, brown or purple squares during the dive (aerial photos of different days): `unir` evens the colours of those frames.
+- `fabriquer.py` requests now accept `date` (the season of the end card's map) and `categorie` (the pin of a place not yet in the Sheet). The pin of the end card is always fully opaque: at the bottom of a valley, MapLibre was fading it to 35 %.
+
 ### The « ancien Japon » theme (`outils/video/musique/`, 2026-12-04)
 
 The owner asked for a new music for the videos, composed with PyTheory (the skills and `pip install pytheory`, installed the same day): « ancien Japon », calmer than the old one (the 120 BPM miyako-bushi theme of the game videos and Japan Daily), many instruments in harmony, catchy, « qui rentre dans la tête », and checked and fixed before delivery. Inspirations: « Yue Po » (Herons) and « Sakuya3 »; only their titles were read (YouTube oEmbed), the melody is original.

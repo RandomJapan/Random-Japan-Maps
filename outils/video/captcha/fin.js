@@ -18,7 +18,8 @@
       const u = t / (c.duree + 0.2);
       cles.push([t, c.lng, c.lat, 12.1 + 0.3 * u, 54, CAP0 + TOUR * t]);
     }
-    const css = `.repere:not(.cap-vu) { visibility: hidden !important; } .repere-nom { display: none !important; }`;
+    // l'épingle du lieu reste pleine même au fond d'une vallée (MapLibre l'efface à 35 % quand le relief la cache : Jigokudani)
+    const css = `.repere:not(.cap-vu) { visibility: hidden !important; } .repere.cap-vu { opacity: 1 !important; } .repere-nom { display: none !important; }`;
     const film = plan({ duree: c.duree + 0.2, cles, css, marge: { bottom: BAS }, avant: c.epingle ? dessinerEpingle : undefined });
     // l'épingle du lieu : le repère dont la position (le second translate que MapLibre lui donne) est celle du lieu à l'écran
     // (comme daily/plans.js) ; le relief la remonte un peu, d'où le poids plus faible de l'écart vertical
@@ -55,7 +56,7 @@
     el.className = 'repere cap-vu';
     el.style.setProperty('--c', c.epingle.couleur);
     el.innerHTML = `<span class="repere-tete">${iconeHTML(c.epingle.icone)}<span class="repere-coeur"></span><span class="repere-nouveau"></span><span class="repere-etape"></span><span class="repere-carrousel"></span></span><span class="repere-nom"></span>`;
-    new Marker({ element: el, anchor: 'bottom', opacityWhenCovered: '0.35' }).setLngLat([c.lng, c.lat]).addTo(map);
+    new Marker({ element: el, anchor: 'bottom', opacityWhenCovered: '1' }).setLngLat([c.lng, c.lat]).addTo(map);
     notreEpingle = el;
   }
 

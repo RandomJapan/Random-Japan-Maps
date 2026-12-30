@@ -128,10 +128,10 @@ def accroche_proposee(style, categorie, nom):
     return f'Rebuild this {puzzle} in Japan' if puzzle else GENERALE
 
 
-def epingle_proposee(nom):
-    """L'allure de l'épingle d'un lieu pas encore dans le Sheet ({couleur, icone} d'une catégorie de la carte), d'après les mots
-    de son nom ; sinon un appareil photo vermillon."""
-    cat = next((c for motif, c in MOTS if re.search(motif, nom, re.I)), None)
+def epingle_proposee(nom, categorie=''):
+    """L'allure de l'épingle d'un lieu pas encore dans le Sheet ({couleur, icone} d'une catégorie de la carte), d'après la
+    catégorie dite dans la demande, sinon les mots de son nom ; sinon un appareil photo vermillon."""
+    cat = categorie or next((c for motif, c in MOTS if re.search(motif, nom, re.I)), None)
     cat = {'Caves': 'Nature & Caves'}.get(cat, cat)
     try:
         with open(RACINE / 'site' / 'data' / 'secours-categories.csv', encoding='utf-8-sig') as f:
@@ -520,15 +520,16 @@ def filmer_fins_une_fois(lieux, essai):
                                      args=['--enable-gpu', '--use-angle=d3d11', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'])
             try:
                 for l in lieux:
+                    jour = l.get('date') or '2026-11-25'
                     cap = {'plan': 'fin-carte', 'lng': l['lng'], 'lat': l['lat'], 'duree': DUREE_FIN,
                            **({'epingle': l['epingle']} if l.get('epingle') else {})}
                     ips = max(30, round(float(l['fps'])))
                     # la même prise sert tant que le lieu, la cadence et fin.js ne changent pas (refaire une intro ne la refilme pas)
-                    marque = json.dumps([cap, ips, hashlib.sha1((ICI / 'fin.js').read_bytes()).hexdigest()])
+                    marque = json.dumps([cap, ips, hashlib.sha1((ICI / 'fin.js').read_bytes()).hexdigest(), *([l['date']] if l.get('date') else [])])
                     deja = l['atelier'] / 'fin-carte.txt'
                     if (l['atelier'] / 'fin-carte.mp4').exists() and deja.exists() and deja.read_text() == marque:
                         continue
-                    reglages = {'scripts': ['captcha/fin.js'], 'halloween': False, 'heure': '11:00', 'date': '2026-11-25',
+                    reglages = {'scripts': ['captcha/fin.js'], 'halloween': False, 'heure': '11:00', 'date': jour,
                                 'page': (432, 768), 'echelle': 2.5, 'sortie': verifier_sortie(l['atelier'])}
                     try:
                         rushes.tourner(Navigateur(nav, cap), 'fin-carte', reglages, vertical=True, ips=ips)
@@ -626,7 +627,7 @@ def completer(lieu, reglages, sheet):
     if not f and 'lat' in lieu:
         # pas encore dans le Sheet (le propriétaire l'y ajoute une fois la vidéo publiée, avec son lien TikTok) : ses
         # coordonnées viennent de sa liste, et la carte n'a pas encore son épingle : l'écran de fin la dessine (fin.js)
-        lieu['epingle'] = epingle_proposee(lieu['nom'])
+        lieu['epingle'] = epingle_proposee(lieu['nom'], lieu.get('categorie_dite', ''))
     if 'lat' in lieu and not lieu['prefecture']:
         code = prefecture(lieu['lng'], lieu['lat'])
         lieu['prefecture'], lieu['prefecture_jp'] = PREFECTURES[code], KANJI[code]
@@ -683,18 +684,20 @@ def demandes(fichier):
     de préparer) : une liste JSON de {plan (chemin), debut, nom, nom_jp, prefecture, lat, lng (écrits par le propriétaire dans
     sa liste : ils passent avant le Sheet ; les coordonnées donnent l'écran de fin d'un lieu pas encore dans le Sheet), sortie
     (le dossier où écrire), captcha (false par défaut depuis le 02/12/2026 : le nom, l'écran de fin et l'aperçu seulement),
-    style, accroche, cadrage (pour le captcha), fin, note (des lignes de plus pour infos.txt)}."""
+    style, accroche, cadrage (pour le captcha), fin, note (des lignes de plus pour infos.txt), date (AAAA-MM-JJ : la saison de la
+    carte à l'écran de fin, l'automne sinon), categorie (celle du Sheet : l'épingle d'un lieu qui n'y est pas encore)}."""
     reglages, liste = {'cadence': Fraction(30), 'fin': True}, []
     for k, d in enumerate(json.loads(Path(fichier).read_text(encoding='utf-8')), 1):
         liste.append({'ligne': k, 'texte': json.dumps({c: d.get(c) for c in ('plan', 'debut', 'nom', 'nom_jp', 'prefecture', 'lat', 'lng',
-                                                                          'captcha', 'style', 'accroche', 'cadrage', 'fin')},
+                                                                          'captcha', 'style', 'accroche', 'cadrage', 'fin')}
+                                                      | {c: d[c] for c in ('date', 'categorie') if d.get(c)},
                                                       ensure_ascii=False, sort_keys=True),
                       'captcha': bool(d.get('captcha')),
                       'plan': Path(d['plan']), 'debut': float(d.get('debut') or 0), 'nom': d.get('nom') or '',
                       'nom_jp': d.get('nom_jp') or '',
                       'prefecture': d.get('prefecture') or '', 'accroche': d.get('accroche') or '', 'style': (d.get('style') or '').lower(),
                       'cadrage': (d.get('cadrage') or '').lower(), 'sortie': d.get('sortie'), 'fin': d.get('fin', True),
-                      'note': d.get('note') or [],
+                      'note': d.get('note') or [], 'date': d.get('date') or '', 'categorie_dite': d.get('categorie') or '',
                       **({'lat': float(d['lat']), 'lng': float(d['lng'])} if d.get('lat') and d.get('lng') else {})})
     return reglages, liste
 
