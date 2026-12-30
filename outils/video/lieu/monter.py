@@ -14,11 +14,15 @@ plan.json (dans le dossier du lieu, hors de git), chemins relatifs à ce dossier
                "lufs": -20},
    "fin": 2.0,                      # l'écran de fin (s)
    "date", "categorie",             # l'écran de fin : la saison de la carte, l'épingle (fabriquer.py, demandes)
-   "nom_taille": 0.74, "nom_y": 45, # le nom plus petit : il ne doit cacher aucun visage
+   "nom_taille": 0.6, "nom_y": -58, # la taille et la place que le propriétaire donne au nom (mesurées sur ses vidéos : 60 %, le haut
+                                    # du bloc à 100 points du bord) ; ce sont les valeurs par défaut
    "hook_unir": [22, 64],           # facultatif : voir unir() ; "hook" est alors pieces/hook-uni.mp4
    "plans": [{"nom", "source", "t": début dans la source (s), "temps": durée en temps de la musique,
               "x": centre du cadre (0 à 1) ou [[seconde du plan, x], …] pour suivre un sujet, "zoom": [début, fin] (1 = toute la hauteur),
               "y": 0.5, "gamma": 1, "sat": 1.06, "contraste": 1.05, "blancs": [r, v, b]}, …]}
+
+Une deuxième musique sur les mêmes plans : un autre fichier, {"base": "plan.json", "suffixe": " (musique 2)", "pieces": "pieces-2",
+"musique": {…}, "temps": [un nombre par plan]} ; le nom et l'écran de fin restent ceux de la première.
 
 Une source à 24 images/s est jouée image pour image à 30 (1,25 fois plus vite) : aucune image doublée, donc aucune saccade, et
 des gestes un peu plus vifs. Une source à 30 ou 60 images/s garde sa vitesse. Une source 4K en paysage recadrée en 9:16 garde
@@ -99,13 +103,13 @@ def table(plan):
 def tourner(p, i, plan, n):
     src = p['_d'] / plan['source']
     w, h, fps, trc = sonde(src)
-    vf = [] if 23 < fps < 26 else [f'fps={FPS}']
+    vf = [] if 23 < fps < 26 or abs(fps - FPS) < .1 else [f'fps={FPS}']
     if trc == 'arib-std-b67':
         sys.exit(f"{src.name} est en HDR (HLG) : convertis-la d'abord en BT.709")
     vf.append('scale=in_color_matrix=bt709:out_color_matrix=bt709,format=rgb24')
     lire = subprocess.Popen(['ffmpeg', '-hide_banner', '-loglevel', 'error', '-ss', str(plan['t']), '-i', str(src), '-frames:v', str(n),
                              '-an', '-vf', ','.join(vf), '-f', 'rawvideo', '-'], stdout=subprocess.PIPE)
-    sortie = p['_d'] / 'pieces' / f'plan{i + 1:02d}.mp4'
+    sortie = p['_p'] / f'plan{i + 1:02d}.mp4'
     ecrire = subprocess.Popen(['ffmpeg', '-hide_banner', '-loglevel', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s',
                                f'{L}x{H}', '-r', str(FPS), '-i', '-', '-vf', 'scale=out_color_matrix=bt709:out_range=tv', *VIDEO,
                                '-crf', '12', '-preset', 'fast', str(sortie)], stdin=subprocess.PIPE)
@@ -189,7 +193,7 @@ def montage(p):
     d, m = p['_d'], p['musique']
     hook, G, fin, total = grille(p)
     trouver = lambda motif: next(f for f in (d / 'pieces').rglob(motif) if '_atelier' not in f.parts)  # noqa: E731
-    fichiers = [d / p['hook'], *[d / f'pieces/plan{i + 1:02d}.mp4' for i in range(len(G))], trouver('*- fin.mp4')]
+    fichiers = [d / p['hook'], *[p['_p'] / f'plan{i + 1:02d}.mp4' for i in range(len(G))], trouver('*- fin.mp4')]
     entrees = [y for f in fichiers for y in ('-i', f)]
     n = len(fichiers)
     entrees += ['-i', trouver('*- nom (transparent).mov'), '-loop', '1', '-framerate', FPS, '-i', trouver('*- nom (transparent).png')]
@@ -197,16 +201,16 @@ def montage(p):
     fc = ';'.join(f'[{i}:v]fps={FPS},scale={L}:{H},setsar=1,format=yuv420p,setpts=PTS-STARTPTS[v{i}]' for i in range(n))
     fc += ';' + ''.join(f'[v{i}]' for i in range(n)) + f'concat=n={n}:v=1:a=0[base]'
     a, z = hook / FPS, fin / FPS
-    k = p.get('nom_taille', 1)  # le nom plus petit, pour ne pas cacher les visages
+    k = p.get('nom_taille', .6)
     petit = f',scale={round(L * k / 2) * 2}:-2:flags=lanczos' if k != 1 else ''
-    place = f"(W-w)/2:{p.get('nom_y', 0)}"
+    place = f"(W-w)/2:{p.get('nom_y', -58)}"
     fc += (f';[{n}:v]setpts=PTS-STARTPTS+{a}/TB{petit}[nm];[base][nm]overlay={place}:eof_action=pass[b1]'
            f";[{n + 1}:v]null{petit}[np];[b1][np]overlay={place}:enable='gte(t,{a + duree_mov / FPS - .001:.4f})*lt(t,{z - .001:.4f})':shortest=1,"
            f'trim=end_frame={total},format=yuv420p[v]')
-    muet = d / 'pieces/_atelier/image.mp4'
+    muet = p['_p'] / '_atelier/image.mp4'
     ff(*entrees, '-filter_complex', fc, '-map', '[v]', *VIDEO, '-crf', '15', '-preset', 'medium', '-r', FPS, muet)
     # la musique : son départ tombe sur la première coupe ; elle est remontée pendant le plongeon, où elle est presque muette
-    T, son = total / FPS, d / 'pieces/_atelier/musique.wav'
+    T, son = total / FPS, p['_p'] / '_atelier/musique.wav'
     zik = str(Path(m['fichier']).expanduser())
     base = (f"volume='if(lt(t,{a - .06:.3f}),{10 ** (m.get('intro_db', 0) / 20):.4f},1)':eval=frame,"
             f'afade=t=in:d=0.15,afade=t=out:st={T - 1.1:.3f}:d=1.1')
@@ -216,7 +220,10 @@ def montage(p):
     gain = m.get('lufs', -20) - float(re.findall(r'I:\s+(-?[\d.]+) LUFS', mes)[-1])
     ff(*coupe, '-af', f'{base},volume={gain:.2f}dB', '-ar', 48000, '-ac', 2, son)
     sfx = d / 'pieces/sfx.wav'
-    for suffixe, pistes in (('', [son] + [sfx] * sfx.exists()), (' (sans musique)', [sfx] * sfx.exists())):
+    versions = [(p.get('suffixe', ''), [son] + [sfx] * sfx.exists())]
+    if not p.get('suffixe'):
+        versions.append((' (sans musique)', [sfx] * sfx.exists()))
+    for suffixe, pistes in versions:
         e = [y for f in pistes for y in ('-i', f)] or ['-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=stereo']
         k = max(1, len(pistes))
         ff('-i', muet, *e, '-filter_complex', ''.join(f'[{i + 1}:a]' for i in range(k)) +
@@ -227,7 +234,7 @@ def montage(p):
 
 def verif(p):
     hook, G, fin, total = grille(p)
-    f = p['_d'] / f"{p['nom']}.mp4"
+    f = p['_d'] / f"{p['nom']}{p.get('suffixe', '')}.mp4"
     r = subprocess.run(['ffmpeg', '-hide_banner', '-i', str(f), '-vf',
                         'blackdetect=d=0.03:pix_th=0.06,freezedetect=n=0.0005:d=0.2', '-af', 'ebur128=peak=true', '-f', 'null', '-'],
                        capture_output=True, text=True, encoding='utf-8').stderr
@@ -235,7 +242,7 @@ def verif(p):
     print('noires / figées :', re.findall(r'(black_start:\S+|freeze_start: \S+)', r) or 'aucune')
     print('son :', re.findall(r'I:\s+(-?[\d.]+) LUFS', r)[-1], 'LUFS, crête', re.findall(r'Peak:\s+(-?[\d.]+)', r)[-1], 'dB')
     im = [hook - 1] + [y for _, a, n in G for y in (a, a + n - 1)] + [fin, total - 1]
-    dossier = p['_d'] / 'pieces/_atelier'
+    dossier = p['_p'] / '_atelier'
     ff('-i', f, '-vf', "select='" + '+'.join(f'eq(n,{k})' for k in im) + f"',scale=216:-2,tile=11x{-(-len(im) // 11)}", '-frames:v', 1,
        '-fps_mode', 'passthrough', dossier / 'raccords.jpg')
     print('→', dossier / 'raccords.jpg')
@@ -245,8 +252,12 @@ if __name__ == '__main__':
     sys.stdout.reconfigure(encoding='utf-8')
     fiche = Path(sys.argv[1]).resolve()
     P = json.loads(fiche.read_text(encoding='utf-8'))
+    if P.get('base'):
+        P = {**json.loads((fiche.parent / P['base']).read_text(encoding='utf-8')), **P}
+        P['plans'] = [{**x, 'temps': n} for x, n in zip(P['plans'], P['temps'], strict=True)]
     P['_d'] = fiche.parent
-    (P['_d'] / 'pieces/_atelier').mkdir(parents=True, exist_ok=True)
+    P['_p'] = P['_d'] / P.get('pieces', 'pieces')
+    (P['_p'] / '_atelier').mkdir(parents=True, exist_ok=True)
     etapes = [a for a in sys.argv[2:] if not a.isdigit()] or ['plans', 'nom', 'montage', 'verif']
     if P.get('hook_unir') and len(sys.argv) == 2:
         etapes.insert(0, 'unir')
