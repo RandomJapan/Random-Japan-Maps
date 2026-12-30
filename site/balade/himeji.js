@@ -8,8 +8,8 @@
 //  donjon. On entre dans la salle basse du donjon (ses deux grands piliers) et l'on monte tout en haut, dans la pièce
 //  du dernier étage : le petit sanctuaire d'Osakabe, la vue sur la ville. Les distances sont resserrées.
 //  Son secret : l'assiette d'Okiku (播州皿屋敷). La nuit, au vieux puits, le fantôme d'Okiku compte les assiettes qu'on
-//  l'accusait d'avoir perdues : « une, deux… neuf », puis pleure. La dixième est cachée dans le château (l'impasse du
-//  labyrinthe) : la retrouver, la lui rapporter ; elle compte jusqu'à dix et s'en va en paix ; un koban (tresors.js).
+//  l'accusait d'avoir perdues : « une, deux… neuf », puis pleure. La dixième est tout en haut du donjon, sur l'autel
+//  d'Osakabe : la retrouver, la lui rapporter ; elle compte jusqu'à dix et s'en va en paix ; un koban (tresors.js).
 //  Bunbuku, le marchand, attend sous les cerisiers, à l'ouest de l'esplanade.
 //  Repère : x vers l'est, z vers le sud, y vers le haut, en mètres ; l'esplanade à y = 0, les terrasses à 3, 6 et 9,5 m,
 //  le dernier étage du donjon vers 33 m. ctx : { THREE, atelier, P (palette), peinture }.
@@ -62,7 +62,6 @@ const PORTES = [
 // l'impasse du labyrinthe (on croit que le chemin continue tout droit en haut de l'escalier ; il tourne à l'est), et
 // l'assiette d'Okiku qui y est cachée
 const IMPASSE = { x0: -35, x1: -31, z0: -35, z1: -30.5 };
-const ASSIETTE = { x: -34.2, z: -34.0 };
 // la cour du puits d'Okiku (お菊井戸), sur la deuxième terrasse
 const PUITS = { x: 12, z: -30.5 };
 const COUR = { x0: 6, x1: 18, z0: -35, z1: -27.5 };
@@ -79,6 +78,9 @@ const ETAGES = [
 const SALLE = { x0: -8, x1: 8, z0: -62.5, z1: -49.5, y: T3.h + 0.06, plafond: Y_SOCLE - 0.2 };
 const Y_HAUT = ETAGES[4].y0 + 0.15;
 const HAUT = { x0: -ETAGES[4].W / 2 + 0.2, x1: ETAGES[4].W / 2 - 0.2, z0: DONJON.z - ETAGES[4].D / 2 + 0.2, z1: DONJON.z + ETAGES[4].D / 2 - 0.2 };
+// la dixième assiette d'Okiku (2026-12-27, le propriétaire : « qu'elle apparaisse en haut du château » ; dans l'impasse, elle était
+// cachée dans le pied de la lanterne) : debout sur l'estrade du sanctuaire d'Osakabe, à gauche, entre le socle et les flacons
+const ASSIETTE = { x: DONJON.x - 0.71, y: Y_HAUT + 0.34, z: DONJON.z - ETAGES[4].D / 2 + 0.2 + 0.55 + 0.5, penche: 1.2 };
 const MONTEE = { x: 4.0, z: -58.6 }; // le pied de l'escalier de la salle basse (à côté du poteau de x = 5,5, pas dessus)
 const DESCENTE = { x: 2.6, z: -57.2 }; // la trappe de l'escalier, au dernier étage
 // le deuxième étage (2026-10-25), dans le deuxième étage blanc : son plancher, l'intérieur de ses murs ; la grande pièce du
@@ -1285,6 +1287,10 @@ export function construire(ctx) {
           adH.boite(0.16, 0.08, 0.13, HINOKI, { x: X + 0.62, y: yB + 0.04, z: zA + 0.52 })
             .dome(0.035, '#f6f4ee', { x: X + 0.6, y: yB + 0.08, z: zA + 0.52 })
             .cone(0.022, 0.05, 6, '#ffffff', { x: X + 0.66, y: yB + 0.105, z: zA + 0.52 });
+          // le petit support de bois de l'assiette d'Okiku (皿立て) : son pied, son dos penché, le rebord qui la retient
+          adH.boite(0.17, 0.02, 0.14, FONCE, { x: ASSIETTE.x, y: yB + 0.01, z: ASSIETTE.z - 0.02 })
+            .boite(0.05, 0.2, 0.016, FONCE, { x: ASSIETTE.x, y: yB + 0.11, z: ASSIETTE.z - 0.045, rx: ASSIETTE.penche - PI / 2, trait: false })
+            .boite(0.17, 0.026, 0.016, FONCE, { x: ASSIETTE.x, y: yB + 0.03, z: ASSIETTE.z + 0.042, trait: false });
           // le tronc à offrandes, ses barreaux et ses coins dorés, « 賽銭 » sur le devant
           const zO = zA + 1.02, BOITE = '#5a3e2a';
           adH.boite(0.74, 0.42, 0.4, BOITE, { x: X, y: yF + 0.21, z: zO });
@@ -2161,19 +2167,21 @@ export function construire(ctx) {
   // l'assiette : la porcelaine blanche et son décor bleu ; on la voit une fois le fantôme entendu, jusqu'à ce qu'on la
   // ramasse (une petite lueur bleue la nuit) ; elle réapparaît sur la margelle quand on la rend
   let assietteRamassee = false;
+  const assietteLa = () => indiceVu('okiku-nuit') && !assietteRamassee && !secretTrouve('okiku');
   const assiette = (() => {
     const objet = new THREE.Group();
     objet.name = 'assiette';
-    const forme = () => {
-      const a = atelier().cylindre(0.13, 0.09, 0.03, 18, '#f6f4ee', {});
-      a.piece(new THREE.RingGeometry(0.1, 0.125, 18), '#3b5ea8', { y: 0.019, rx: -PI / 2, trait: false })
-        .piece(new THREE.CircleGeometry(0.05, 12), '#5d7fc0', { y: 0.019, rx: -PI / 2, trait: false });
+    // (o : pour celle de l'autel, { sorte: 'lampe' } : elle luit un peu la nuit, la pièce est sombre)
+    const forme = (o = {}) => {
+      const a = atelier().cylindre(0.13, 0.09, 0.03, 18, '#f6f4ee', o);
+      a.piece(new THREE.RingGeometry(0.1, 0.125, 18), '#3b5ea8', { y: 0.019, rx: -PI / 2, trait: false, ...o })
+        .piece(new THREE.CircleGeometry(0.05, 12), '#5d7fc0', { y: 0.019, rx: -PI / 2, trait: false, ...o });
       return ctx.maillage(a.fin(0, false), true, true);
     };
-    const parTerre = forme(), lueur = points(1, 0.55, '#8fc8ff');
-    parTerre.position.set(ASSIETTE.x, T2.h + 0.02, ASSIETTE.z);
-    parTerre.rotation.set(0.12, 0.6, -0.08);
-    lueur.position.set(ASSIETTE.x, T2.h + 0.2, ASSIETTE.z);
+    const parTerre = forme({ sorte: 'lampe' }), lueur = points(1, 0.55, '#8fc8ff');
+    parTerre.position.set(ASSIETTE.x, ASSIETTE.y + 0.02 + 0.13 * Math.sin(ASSIETTE.penche), ASSIETTE.z - 0.01);
+    parTerre.rotation.set(ASSIETTE.penche, 0, 0);
+    lueur.position.set(ASSIETTE.x, ASSIETTE.y + 0.18, ASSIETTE.z - 0.1);
     // la pile de la margelle : neuf assiettes, puis dix
     const pile = new THREE.Group();
     for (let k = 0; k < 10; k++) { const p = forme(); p.position.set(0, k * 0.032, 0); p.rotation.y = k * 0.7; pile.add(p); }
@@ -2186,7 +2194,7 @@ export function construire(ctx) {
       /** Rendue : la dixième assiette sur la pile. */
       rendre() { rendue = true; },
       maj(dt, temps, c) {
-        const voit = indiceVu('okiku-nuit') && !assietteRamassee && !secretTrouve('okiku');
+        const voit = assietteLa();
         pile.visible = c.nuit > 0.4 || rendue;
         pile.children[9].visible = rendue;
         parTerre.visible = voit;
@@ -2339,6 +2347,14 @@ export function construire(ctx) {
     jeu.placer(...ARRIVEES[ou]);
     jeu.cadrer(null);
   };
+  // (tout en haut, tant que l'assiette d'Okiku y est : la caméra montre l'autel et ce qui y brille ; sur un téléphone, le voyageur la cachait)
+  const montrerAssiette = async (jeu) => {
+    if (!assietteLa()) return;
+    jeu.cadrer({ de: [ASSIETTE.x + 0.55, Y_HAUT + 1.3, ASSIETTE.z + 1.9], vers: [ASSIETTE.x + 0.12, ASSIETTE.y + 0.2, ASSIETTE.z], champ: 42 });
+    await jeu.attendre(700);
+    await jeu.dire(jeu.tx('assietteLueur'));
+    jeu.cadrer(null);
+  };
   const yN = terrain(NAPPE.x, NAPPE.z), zAutel = DONJON.z - ETAGES[4].D / 2 + 0.2 + 0.55;
   const interactions = [
     {
@@ -2486,9 +2502,9 @@ export function construire(ctx) {
       },
     },
     {
-      // la dixième assiette, dans l'impasse (on la voit une fois le fantôme entendu)
-      id: 'assiette', x: ASSIETTE.x, z: ASSIETTE.z, y: T2.h, rayon: 1.6, haut: 0.8, verbe: 'ramasser', objet: () => assiette.parTerre,
-      si: () => indiceVu('okiku-nuit') && !assietteRamassee && !secretTrouve('okiku'),
+      // la dixième assiette, sur l'autel d'Osakabe, tout en haut du donjon (on la voit une fois le fantôme entendu)
+      id: 'assiette', x: ASSIETTE.x, z: ASSIETTE.z, y: Y_HAUT, rayon: 2.1, haut: 0.95, verbe: 'ramasser', objet: () => assiette.parTerre,
+      si: assietteLa,
       async action(jeu) {
         jeu.geste('offrir');
         await jeu.attendre(600);
@@ -2512,6 +2528,7 @@ export function construire(ctx) {
         await arriver(jeu, r ? 'haut' : 'milieu', r ? 'monterTexte' : 'monter2Texte');
         await jeu.attendre(200);
         await jeu.dire(jeu.tx(r ? 'enHaut' : 'auMilieu'));
+        if (r) await montrerAssiette(jeu);
       },
     },
     {
@@ -2533,6 +2550,7 @@ export function construire(ctx) {
         await arriver(jeu, 'haut', 'monterHautTexte');
         await jeu.attendre(200);
         await jeu.dire(jeu.tx('enHaut'));
+        await montrerAssiette(jeu);
       },
     },
     {
@@ -2572,8 +2590,8 @@ export function construire(ctx) {
       },
     },
     {
-      // le petit sanctuaire d'Osakabe, la princesse qui protège le château
-      id: 'osakabe', x: DONJON.x, z: zAutel + 1.6, y: Y_HAUT, rayon: 1.3, haut: 1.6, verbe: 'prier',
+      // le petit sanctuaire d'Osakabe, la princesse qui protège le château (tant que l'assiette d'Okiku est sur l'autel, on la ramasse d'abord)
+      id: 'osakabe', x: DONJON.x, z: zAutel + 1.6, y: Y_HAUT, rayon: 1.3, haut: 1.6, verbe: 'prier', si: () => !assietteLa(),
       async action(jeu) {
         jeu.son('cloche');
         jeu.geste('prier');
@@ -2782,14 +2800,15 @@ const TEXTES = {
     compte: ['« Ichi-mai… ni-mai… san-mai… »', '« … yon-mai… go-mai… roku-mai… »', '« … nana-mai… hachi-mai… kyū-mai… »'],
     sanglot: ['« Une, deux, trois… neuf. »', 'Un sanglot monte du puits. « … Il en manque une. Où est la dixième ? »', 'La petite flamme bleue tremble au-dessus du puits.'],
     okikuCompagnon: {
-      kon: ['« Elle cherche la dixième assiette… Elle doit être quelque part dans le château. Cherchons partout, même là où le chemin ne mène nulle part. »'],
-      pon: ['« Brr ! Un fantôme ! … Mais elle a l’air si triste. On cherche l’assiette ? Les coins perdus, c’est mon rayon ! »'],
-      chapu: ['« Une assiette perdue ? Moi, je trouve tout ! Regardons dans les recoins du labyrinthe ! »'],
-      gao: ['« Gao… Je n’ai pas peur. Cherchons l’assiette, pour qu’elle puisse se reposer. »'],
-      fuwa: ['« Fuwa… Sa voix est triste comme la pluie. Trouvons la dixième ! »'],
-      saya: ['« Une âme qui ne peut pas partir… Elle attend la dixième assiette. Elle doit être cachée là où l’on se perd. »'],
+      kon: ['« Elle cherche la dixième assiette… Elle doit être quelque part dans le château. Et si on montait tout en haut du donjon ? »'],
+      pon: ['« Brr ! Un fantôme ! … Mais elle a l’air si triste. On cherche l’assiette ? Commençons par le donjon, tout en haut ! »'],
+      chapu: ['« Une assiette perdue ? Moi, je trouve tout ! Allons voir au dernier étage du donjon ! »'],
+      gao: ['« Gao… Je n’ai pas peur. Montons au donjon chercher l’assiette, pour qu’elle puisse se reposer. »'],
+      fuwa: ['« Fuwa… Sa voix est triste comme la pluie. Tout en haut du donjon, quelque chose brille un peu… Allons voir ! »'],
+      saya: ['« Une âme qui ne peut pas partir… Elle attend la dixième assiette. La princesse Osakabe, tout en haut du donjon, sait peut-être où elle est. »'],
     },
-    assietteTrouvee: ['Dans le coin de l’impasse, sous de vieilles feuilles, quelque chose brille faiblement…', 'Une assiette de porcelaine blanche au décor bleu. La dixième !'],
+    assietteLueur: ['Tiens ? Sur le petit autel, parmi les offrandes, quelque chose brille faiblement…'],
+    assietteTrouvee: ['Une assiette de porcelaine blanche au décor bleu, debout parmi les offrandes…', 'La dixième ! La princesse Osakabe la gardait peut-être, tout ce temps.'],
     assietteCompagnon: {
       kon: ['« Rapportons-la au puits, la nuit ! »'],
       pon: ['« Une assiette ! Il ne manque que le repas dessus… Allez, au puits ! »'],
@@ -2928,14 +2947,15 @@ const TEXTES = {
     compte: ['“Ichi-mai… ni-mai… san-mai…”', '“… yon-mai… go-mai… roku-mai…”', '“… nana-mai… hachi-mai… kyū-mai…”'],
     sanglot: ['“One, two, three… nine.”', 'A sob rises from the well. “… One is missing. Where is the tenth?”', 'The little blue flame trembles above the well.'],
     okikuCompagnon: {
-      kon: ['“She’s looking for the tenth plate… It must be somewhere in the castle. Let’s look everywhere, even where the path leads nowhere.”'],
-      pon: ['“Brr! A ghost! … But she looks so sad. Shall we look for the plate? Lost corners are my specialty!”'],
-      chapu: ['“A lost plate? I find everything! Let’s check the nooks of the maze!”'],
-      gao: ['“Gao… I’m not afraid. Let’s find the plate, so she can rest.”'],
-      fuwa: ['“Fuwa… Her voice is sad like the rain. Let’s find the tenth!”'],
-      saya: ['“A soul that cannot leave… She’s waiting for the tenth plate. It must be hidden where people get lost.”'],
+      kon: ['“She’s looking for the tenth plate… It must be somewhere in the castle. What if we climbed to the very top of the keep?”'],
+      pon: ['“Brr! A ghost! … But she looks so sad. Shall we look for the plate? Let’s start with the keep, at the very top!”'],
+      chapu: ['“A lost plate? I find everything! Let’s check the top floor of the keep!”'],
+      gao: ['“Gao… I’m not afraid. Let’s climb the keep and find the plate, so she can rest.”'],
+      fuwa: ['“Fuwa… Her voice is sad like the rain. Something is glowing a little, at the very top of the keep… Let’s go and see!”'],
+      saya: ['“A soul that cannot leave… She’s waiting for the tenth plate. Princess Osakabe, at the top of the keep, may know where it is.”'],
     },
-    assietteTrouvee: ['In the corner of the dead end, under old leaves, something glows faintly…', 'A white porcelain plate with a blue pattern. The tenth!'],
+    assietteLueur: ['Oh? On the little altar, among the offerings, something glows faintly…'],
+    assietteTrouvee: ['A white porcelain plate with a blue pattern, standing among the offerings…', 'The tenth! Maybe Princess Osakabe kept it safe all this time.'],
     assietteCompagnon: {
       kon: ['“Let’s bring it back to the well, at night!”'],
       pon: ['“A plate! It just needs a meal on it… Come on, to the well!”'],
@@ -3074,14 +3094,15 @@ const TEXTES = {
     compte: ['「いちまい……にまい……さんまい……」', '「……よんまい……ごまい……ろくまい……」', '「……ななまい……はちまい……くまい……」'],
     sanglot: ['「いち、に、さん……く。」', '井戸から　すすり泣きが　聞こえる。「……一まい　たりない。十まいめは　どこ？」', '青い　小さな　ほのおが、井戸の　上で　ふるえて　いる。'],
     okikuCompagnon: {
-      kon: ['「十まいめの　お皿を　さがして　いるんだ……お城の　どこかに　あるはず。道が　どこにも　つづかない　ところも　さがそう。」'],
-      pon: ['「ぶるる！　幽霊！……でも、とても　かなしそう。お皿を　さがそうか？　すみっこさがしは　とくい　だよ！」'],
-      chapu: ['「なくした　お皿？　ぼく、なんでも　見つけるよ！　迷路の　すみっこを　見て　みよう！」'],
-      gao: ['「ガオ……こわくない。やすめるように、お皿を　さがそう。」'],
-      fuwa: ['「フワ……雨みたいに　かなしい　声。十まいめを　見つけよう！」'],
-      saya: ['「いけない　たましい……十まいめを　まって　いる。まよう　場所に　かくれて　いるはず。」'],
+      kon: ['「十まいめの　お皿を　さがして　いるんだ……お城の　どこかに　あるはず。天守の　てっぺんに　のぼって　みない？」'],
+      pon: ['「ぶるる！　幽霊！……でも、とても　かなしそう。お皿を　さがそうか？　まずは　天守の　てっぺん　だ！」'],
+      chapu: ['「なくした　お皿？　ぼく、なんでも　見つけるよ！　天守の　いちばん　上を　見て　みよう！」'],
+      gao: ['「ガオ……こわくない。やすめるように、天守の　上で　お皿を　さがそう。」'],
+      fuwa: ['「フワ……雨みたいに　かなしい　声。天守の　てっぺんで、なにかが　光ってる……行って　みよう！」'],
+      saya: ['「いけない　たましい……十まいめを　まって　いる。天守の　てっぺんの　長壁ひめなら、知って　いるかも。」'],
     },
-    assietteTrouvee: ['行きどまりの　すみ、古い　はっぱの　下で、なにかが　かすかに　光って　いる……', '青い　もようの　白い　せとものの　お皿。十まいめだ！'],
+    assietteLueur: ['あれ？　小さな　おやしろの　おそなえの　中で、なにかが　かすかに　光って　いる……'],
+    assietteTrouvee: ['おそなえの　中に、青い　もようの　白い　せとものの　お皿……', '十まいめだ！　長壁ひめが　まもって　いて　くれたのかな。'],
     assietteCompagnon: {
       kon: ['「夜に、井戸へ　もって　いこう！」'],
       pon: ['「お皿だ！　あとは　ごはんを　のせるだけ……さあ、井戸へ！」'],
