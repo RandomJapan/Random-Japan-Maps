@@ -26,7 +26,9 @@ SITES = {'ici': ICI_SITE} | ({'avant': AUTRE} if (AUTRE / 'balade/index.html').i
 def git(site, *q): return subprocess.run(['git', '-C', str(site), *q], capture_output=True, text=True).stdout.strip()
 def nom(site):
     """« V4.1 » : d'après la branche (balade-v4.1), sinon le dossier (balade-v4-temoin : « V4 »)."""
-    d = git(site, 'branch', '--show-current') or site.resolve().parent.name; m = re.match(r'balade-v([\d.]+)', d); return 'V' + m[1] if m else site.resolve().parent.name
+    d = git(site, 'branch', '--show-current') or site.resolve().parent.name; m = re.match(r'balade-v([\d.]+)', d)
+    if d == 'balade-sortie': return 'la sortie'  # (tout ce qui partirait en ligne)
+    return 'V' + m[1] if m else site.resolve().parent.name
 REVISIONS = {k: git(v, 'rev-parse', '--short', 'HEAD') + ('+' if git(v, 'status', '--porcelain', '--', '.') else '') for k, v in SITES.items()}  # (+ : avec des changements pas encore enregistrés)
 NOMS = {'ici': nom(ICI_SITE), 'avant': nom(AUTRE), 'v31': 'V3.1', 'v3': 'V3'}; GENRES = {'ouverture': 'première visite', 'retour': 'retour', 'marche': 'marche seule', 'libre': 'marche libre', 'freins': 'ce qui freine', 'tour': 'tour des lieux'}
 morceau = lambda fichier, nom: re.search(nom + r' = """(.*?)"""', (ICI / fichier).read_text(encoding='utf-8'), re.S).group(1)
@@ -86,7 +88,7 @@ MESURE = r"""(() => {
   const decrire = async () => { try { const g = balade.rendu.getContext(), x = g.getExtension('WEBGL_debug_renderer_info'); J.puce = x ? g.getParameter(x.UNMASKED_RENDERER_WEBGL) : ''; } catch {} try { const b = await navigator.getBattery(); J.batterie = [Math.round(b.level * 100), b.charging]; } catch {}
     J.octets = Math.round(performance.getEntriesByType('resource').reduce((s, e) => s + (e.transferSize || 0), 0) / 1024); window.chantier?.tranquille?.then(() => { J.complet = Math.round(performance.now()); }); };
   const memoire = () => { const m = performance.memory; J.memoire = m ? Math.round(m.usedJSHeapSize / 1048576) : null; };
-  let avant = 0, debut = 0, T = [], tout = [], derniers = [], T0 = 0, vu = 0;
+  let avant = 0, debut = 0, attente = 0, dessinee = 0, T = [], tout = [], derniers = [], T0 = 0, vu = 0;
   const finir = () => {
     J.fini = true; J.total = resumer(tout); memoire(); envoyer(); arreter();
     const f = document.createElement('div'); f.style.cssText = 'position:fixed;z-index:99999;inset:0;background:#000d;color:#fff;font:17px/1.5 system-ui;display:grid;place-content:center;text-align:center;gap:12px;padding:20px';
@@ -118,10 +120,11 @@ MESURE = r"""(() => {
     if (!T0) { if (genre === 'marche') { if (!R.fini) return; if (!pts) { touche('keyup', 'ArrowUp'); pts = (CHEMIN)().pts; return; } } T0 = debut = avant = t; return; }
     const dt = t - avant; avant = t;
     if (document.hidden || dt > 3000) { debut += dt; T0 += dt; return; } // (l'écran éteint, une autre appli : cette attente ne compte pas)
-    T.push(dt); tout.push(dt); derniers.push(dt); if (derniers.length > 120) derniers.shift();
+    // (on compte les images que le jeu a vraiment dessinées : bridé à 30 régulières, il saute un rafraîchissement de l'écran sur deux, et l'outil disait encore 58 ; 2026-12-30)
+    attente += dt; const vue = balade.rendu.info.render.frame, neuve = vue !== dessinee; if (neuve) { dessinee = vue; T.push(attente); tout.push(attente); derniers.push(attente); attente = 0; if (derniers.length > 120) derniers.shift(); }
     const s = (t - T0) / 1000; if (genre === 'marche') guider(dt / 1000, s);
-    if (tout.length % 30 === 0) bande.textContent = mots(resumer(derniers)) + `\n${Math.floor(s / 60)} min ${String(Math.floor(s % 60)).padStart(2, '0')} sur ${minutes}`;
-    if (t - debut >= 60000) { J.tranches.push({ ...resumer(T), palier: palier() }); J.qualite_ = (balade.paliers?.journal || []).slice(0, 40); T = []; debut = t; envoyer(); if (J.tranches.length >= minutes) finir(); }
+    if (neuve && tout.length % 30 === 0) bande.textContent = mots(resumer(derniers)) + `\n${Math.floor(s / 60)} min ${String(Math.floor(s % 60)).padStart(2, '0')} sur ${minutes}`;
+    if (t - debut >= 60000) { J.tranches.push({ ...resumer(T), palier: palier(), bride: !!balade.paliers?.pose }); J.qualite_ = (balade.paliers?.journal || []).slice(0, 40); T = []; debut = t; envoyer(); if (J.tranches.length >= minutes) finir(); }
   };
   requestAnimationFrame(image);
 })();"""

@@ -43,6 +43,9 @@ const L = [
   jouer('entre 30 et 42 : 30 toutes rondes', { fixe: 14, pixels: 9, effets: 14, souple: true }, (r) => r.ips > 29 && r.ips < 31 && r.derniers <= 2),
   jouer('un seul ralentissement (une pause de 200 ms)', { fixe: 4, pixels: 5, effets: 3, pause: (t) => (t > 30 && t < 30.02 ? 200 : 0) }, (r) => r.changements === 0 && r.ips > 58),
   jouer('une pause de 120 ms toutes les 10 s', { fixe: 4, pixels: 5, effets: 3, pause: (t) => (t % 10 < 0.02 ? 120 : 0) }, (r) => r.changements === 0),
+  // (un Galaxy S21 à Beppu, le 30/12/2026 : dix minutes à refaire le même tour ; à l'entrée de la grande rue, trois secondes lentes par tour de 66 s. L'image finissait à moitié de ses points, pour rien)
+  jouer('un passage lent, trois secondes par minute (S21, Beppu)', { fixe: 9, pixels: 4, effets: 4, formes: 14, souple: true, pause: (t) => (t > 130 && t % 66 < 3 ? 26 : 0), duree: 600 }, (r) => r.ips >= 29 && r.finesse === 1 && r.palier <= 5 && r.derniers <= 1),
+  jouer('de même, qui dure dix secondes : là, on allège', { fixe: 9, pixels: 14, effets: 4, formes: 14, souple: true, pause: (t) => (t > 130 && t % 40 < 14 ? 24 : 0), duree: 600 }, (r) => r.ips >= 24 && r.palier === 6 && r.derniers <= 3),
   jouer('l’écran éteint deux minutes, au milieu', { fixe: 4, pixels: 5, effets: 3, absence: [40, 160] }, (r) => r.changements === 0 && r.ips > 58),
   jouer('économie d’énergie : bridé à 30', { fixe: 4, pixels: 5, effets: 3, bride: 33.33 }, (r) => r.ips > 29 && r.palier <= 1 && r.finesse === 1),
   jouer('un bon téléphone, encombré vingt secondes à l’ouverture', { fixe: 5, pixels: 6, effets: 4, travaux: 20 }, (r) => r.palier <= 3 && r.finesse === 1 && r.ips > 55 && r.derniers === 0),

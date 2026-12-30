@@ -83,7 +83,8 @@ ROBOT = """(() => {
   const touche = (t, code) => dispatchEvent(new KeyboardEvent(t, { code, key: code, bubbles: true, cancelable: true }));
   const voir = (t) => {
     requestAnimationFrame(voir);
-    if (J.marche) { if (t - J.marche < 10000) J.ecarts.push(t - avant); else J.fini = true; avant = t; }
+    // (une image : quand le jeu a vraiment dessiné ; bridé à 30, il saute un rafraîchissement de l'écran sur deux)
+    if (J.marche) { const vue = window.balade?.rendu.info.render.frame; if (t - J.marche >= 10000) J.fini = true; else if (vue !== J.vue) { J.vue = vue; J.ecarts.push(t - avant); avant = t; } }
     const b = window.balade, e = b?.etat; if (!e) return;
     n++;
     const boite = document.querySelector('.dialogue'), choix = document.querySelector('.dialogue-choix');

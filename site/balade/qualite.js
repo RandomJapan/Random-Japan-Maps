@@ -15,6 +15,8 @@
 //    annulé si la cadence retombe (et l'on n'y revient plus avant une minute, puis deux…) ;
 //  - la cadence : un appareil qui, tout allégé, tourne entre 30 et 42 images par seconde saute sans cesse d'une image tous les deux temps d'écran à une tous les trois, et
 //    cela se voit. Il passe à 30 toutes rondes ; après une minute d'aisance, on réessaie sans la bride.
+//  Une fois au palier FIN, il faut que ce soit lent souvent (SOUVENT tranches en RECENT ms) pour enlever encore quelque chose ou passer à 30 : un seul passage chargé, traversé
+//  en trois secondes, ne change plus rien (un Galaxy S21 à Beppu, le 30/12/2026 : l'entrée de la grande rue, une fois par tour, avait fini par flouter toute la visite).
 //  Tant que les ouvriers travaillent encore (les dizaines de secondes qui suivent la première ouverture d'un lieu), le téléphone paraît plus lent qu'il n'est. Ce qu'on a
 //  enlevé pendant ce temps au-delà de FIN est remis une fois, quand ils ont fini et que l'appareil a tenu 16 s à l'aise ; si cela ne tient pas, on l'enlève pour de bon
 //  (un Galaxy S21 passait toute sa visite au dernier palier, à 60 images par seconde, pour dix secondes d'encombrement ; 2026-12-29).
@@ -45,10 +47,10 @@ export const PROFILS = { eleve: 0, equilibre: 2, eco: 4, leger: 6 };
 /** Ceux qui visent 30 images par seconde, pas plus. */
 const POSES = ['eco', 'leger'];
 /**
- * L'automatique : une tranche (ms) ; sous combien d'images par seconde on passe à 30 régulières ; l'aisance avant de rendre un cran, avant de réessayer sans bride (ms) ;
+ * L'automatique : une tranche (ms) ; ce qu'on appelle souvent, au palier FIN : tant de tranches lentes en tant de ms ; sous combien d'images par seconde on passe à 30 régulières ; l'aisance avant de rendre un cran, avant de réessayer sans bride (ms) ;
  * combien de crans font un essai, et la part du temps d'une image qu'ils doivent rendre ; le temps de refroidir (ms).
  */
-const TRANCHE = 2000, LIBRE = 42, AISE = 16000, ENVOL = 60000, ESSAI = 5, UTILE = 0.06, REFROIDI = 3 * 3600e3;
+const TRANCHE = 2000, RECENT = 30000, SOUVENT = 4, LIBRE = 42, AISE = 16000, ENVOL = 60000, ESSAI = 5, UTILE = 0.06, REFROIDI = 3 * 3600e3;
 
 export const TEXTES = {
   en: { titre: 'Graphics', auto: 'Auto', leger: 'Light', eco: 'Saver', equilibre: 'Balanced', eleve: 'High' },
@@ -68,6 +70,9 @@ export function creerQualite({ memoire, appliquer, tactile, force = null, cadenc
   let n = 0, crans = 0, pose = false, marge = false;
   // la tranche en cours : ses écarts, sa durée ; suspect : la précédente était mauvaise ; aise : depuis combien de ms tout va bien
   let ecarts = [], duree = 0, suspect = false, aise = 0;
+  // les tranches lentes d'il y a peu : leurs heures
+  let lentes = [];
+  const souvent = (t) => { lentes = [...lentes.filter((q) => t - q < RECENT), t]; return lentes.length >= SOUVENT; };
   // la finesse à l'épreuve : { moyenne, crans }, d'où elle est partie ; si elle ne rend rien, jusqu'à quand on n'y revient pas, et l'attente d'après
   let epreuve = null, vaine = 0, oubli = 90000;
   // ce qu'on a rendu, à l'épreuve jusqu'à cette heure ; l'essai sans bride, de même ; la prochaine fois qu'on peut rendre, l'attente si cela ne tient pas ; le dernier réglage
@@ -85,7 +90,7 @@ export function creerQualite({ memoire, appliquer, tactile, force = null, cadenc
     vider();
     appliquer(choix === 'auto' ? { ...PALIERS[n], pixels: 1 - CRAN * crans } : PALIERS[n], n);
   };
-  const brider = (oui) => { pose = cadence ? cadence === 30 : oui; envol = 0; vider(); };
+  const brider = (oui) => { pose = cadence ? cadence === 30 : oui; envol = 0; lentes = []; vider(); };
   const garder = () => memoire.ecrire('baladeAuto', JSON.stringify({ n, crans, pose, marge, quand: Date.now() }));
   /** Après un réglage : le garder pour la prochaine visite, et laisser à l'image le temps de se recaler. */
   const noter = (cause) => {
@@ -213,9 +218,9 @@ export function creerQualite({ memoire, appliquer, tactile, force = null, cadenc
         poser(FIN, 0); noter('les travaux finis : ce qu’ils avaient coûté revient');
         return;
       }
-      // (entre 30 et LIBRE, tout allégé : deux tranches de suite, et 30 toutes rondes)
+      // (entre 30 et LIBRE, tout allégé : si c'est souvent, 30 toutes rondes)
       if (fin && !pose && !tenue && !tenir && moyenne > 1000 / LIBRE) {
-        if (suspect && cadence !== 60) { brider(true); noter('30 régulières : la cadence hésitait'); } else suspect = true;
+        if (souvent(t) && cadence !== 60) { brider(true); noter('30 régulières : la cadence hésitait'); }
         return;
       }
       suspect = false;
@@ -223,13 +228,13 @@ export function creerQualite({ memoire, appliquer, tactile, force = null, cadenc
       if (crans && aise >= AISE) { poser(n, crans - 1); noter('un cran rendu : de la marge'); rendu = t + 6000; }
       else if (pose && !crans && !cadence && aise >= ENVOL) { brider(false); noter('essai sans bride : de la marge'); envol = t + 6000; }
     },
-    /** Une mauvaise tranche : il en faut deux de suite, sauf sous 22 images par seconde. */
+    /** Une mauvaise tranche : il en faut deux de suite, sauf sous 22 images par seconde ; dès le palier FIN, il faut que ce soit souvent, sauf sous 14 (une vraie panne). */
     alleger({ t, moyenne, tenir, fin }) {
       const grave = moyenne > 45;
       aise = 0;
       if (tenir && tenue) return;
       if (tenir && doute) { tenue = true; doute = false; poser(n - 1); noter('tenu à 30 par le téléphone : la belle image revient'); return; }
-      if (!grave && !suspect) { suspect = true; return; }
+      if (fin) { if (!souvent(t) && moyenne < 70) return; } else if (!grave && !suspect) { suspect = true; return; }
       if (fin && !grave && t - dernier < 5000) return;
       doute = tenir && !fin;
       if (moins(moyenne)) noter(`trop lent : ${Math.round(moyenne)} ms par image`);
