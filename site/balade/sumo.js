@@ -435,8 +435,10 @@ export function installerSumo(lieu, ctx, env) {
         mot(`${MIROIR ? l : m} <span>·</span> ${MIROIR ? m : l}`);
       }
       const r = resoudre(ta, tb, A, B, D.tour);
+      env.M.joueur.expression('ardent', { duree: 3 });
       await jouerTour(ta, tb, r);
       majHud(D, T);
+      env.M.joueur.expression(!r.perdant ? 'effort' : r.perdant === 'B' ? 'joie' : 'inquiet', { duree: 2.6 });
       const P = r.perdant === 'A' ? A : B, ga = T.genres[ta.genre], gb = T.genres[tb.genre];
       mot(!r.perdant ? T.nul(ga) : r.meme ? T.plusFort(ga, P.nom, r.pas) : r.perdant === 'B' ? T.bat(ga, gb, B.nom, r.pas) : T.bat(gb, ga, A.nom, r.pas));
       await env.attendre(1500);
@@ -459,6 +461,7 @@ export function installerSumo(lieu, ctx, env) {
     mot('');
     await sortir(perdant);
     son(issue === 'gagne' ? 'oiseau/arrivee' : 'oiseau/rate');
+    env.M.joueur.expression(issue === 'gagne' ? 'rire' : 'triste', { duree: 5 });
     for (let i = 0; i < 2; i++) { env.M.bruitage.cri(gagnant.e, { pan: pan(gagnant) }); await bond(gagnant, 0.35, 0.4); }
     gagnant.v = 0;
     await env.dialogue.dire((issue === 'gagne' ? T.gagne : T.perdu)(nomMoi, nomLui));

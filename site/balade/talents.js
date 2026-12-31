@@ -272,6 +272,7 @@ export function installerTalents(lieu, ctx, env) {
     await ACTES[q.id](q, px, pz);
     son('oiseau/trouve', { force: 0.8 });
     await bond(0.3, 0.35);
+    env.M.joueur.expression('emerveille', { duree: 4 });
     await env.dialogue.dire([T.trouve(nom, T.trouves[q.id])]);
     Object.assign(ren, { x: F.x, z: F.z, y: monde.hauteur(F.x, F.z, q.y + 0.5), vitesse: 0 });
     env.M.kon.objet.scale.setScalar(1);

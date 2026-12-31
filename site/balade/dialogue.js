@@ -8,10 +8,10 @@
 const VITESSE = 48; // lettres par seconde
 
 /**
- * el : { boite, nom, texte, suite, choix } (éléments de la page) ; son : { bip(), choix() } ou null.
+ * el : { boite, nom, texte, suite, choix } (éléments de la page) ; son : { bip(), choix() } ou null ; auPage(texte) : une page commence (le voyageur y réagit : balade.js).
  * Renvoie { dire(pages, o), choisir(pages, options, o), appuyer(), deplacer(sens), cote(), ouvert() }.
  */
-export function creerDialogue(el, son = null) {
+export function creerDialogue(el, son = null, auPage = null) {
   let ouvert = false;
   let pages = [], page = 0, lettres = 0, total = 0, minuterie = null;
   let fin = null; // résout la conversation
@@ -20,6 +20,7 @@ export function creerDialogue(el, son = null) {
   function ecrire() {
     clearInterval(minuterie);
     const texte = pages[page];
+    auPage?.(texte);
     // Array.from : un caractère par lettre, même pour les kanji rares et les emojis
     const morceaux = Array.from(texte);
     total = morceaux.length;

@@ -12,6 +12,7 @@ import { formesDaim, daimSculpte, formesMarchand } from './animaux.js';
 import { amenerMain, amorti, BRAS, creerJupe, creerMarcheur, creerMembre, creerRessort, JAMBE } from './allures.js';
 import * as FD from './formes.js';
 import { creerFondu, creerPosture, GESTES } from './postures.js';
+import { creerHumeur, creerVisage } from './expressions.js';
 import { creerCorpsDoux, FORMES_DOUCES } from './compagnons.js';
 
 /** Un pivot (articulation) placé en x, y, z, avec ses morceaux. */
@@ -1440,7 +1441,7 @@ export function creerHeros(ctx, sorte = 'garcon') {
     for (const x of [-0.11, 0, 0.11]) t.cone(0.06, 0.13, 4, H, { x, y: CY - 0.09, z: -0.255, rx: PI + 0.55, sz: 0.6 });
   }
   }
-  const tete = pivot(ctx, 0, 0.82, 0, maillage(t.fin(0, false)));
+  const mTete = maillage(t.fin(0, false)), tete = pivot(ctx, 0, 0.82, 0, mTete);
   corps.add(tete);
 
   // la fille : les cheveux qui tombent dans le dos, les couettes nouées de rubans rouges, qui frisent au bout (à part : la capuche du loup les rentre, majCapuche)
@@ -1468,14 +1469,10 @@ export function creerHeros(ctx, sorte = 'garcon') {
   }
 
   // les yeux (à part : ils clignent) : des disques plats posés sur le visage
-  let yeuxContents = null, bouche = null, humeur = 'normal';
-  const yeux = [-1, 1].map((s) => {
-    if (D) {
-      const q = surVisage(s * FD.YEUX.x, FD.YEUX.y, 0.004), g = pivot(ctx, q.x, q.y, q.z, maillage(FD.oeil(atelier(), s).fin(0, false), false));
-      g.rotation.set(q.rx, q.ry, 0);
-      tete.add(g);
-      return g;
-    }
+  // (le style doux : un visage vivant, expressions.js : les yeux, les sourcils, la bouche et les joues d'un seul tenant)
+  const figure = D ? creerVisage(THREE, { fille, peau: PEAU, sourcils: fille ? '#5e3521' : P.sourcils, materiel: mTete.children[0].material }) : null;
+  if (figure) tete.add(figure.objet);
+  const yeux = D ? [] : [-1, 1].map((s) => {
     const a = atelier(), q = surVisage(s * 0.104, -0.022, 0.001), cercle = (r, c, o) => a.piece(new THREE.CircleGeometry(r, 18), c, { trait: false, ...o });
     cercle(0.05, fille ? P.irisFille : P.iris, { sx: 0.84, sy: 1.22 });
     cercle(0.034, fille ? P.irisFilleClair : P.irisClair, { y: -0.03, z: 0.001, sx: 0.95, sy: 0.5 });
@@ -1490,30 +1487,8 @@ export function creerHeros(ctx, sorte = 'garcon') {
     return g;
   });
   const cligner = cligneur(yeux);
-  if (D) {
-    yeuxContents = [-1, 1].map((s) => {
-      const q = surVisage(s * FD.YEUX.x, FD.YEUX.y, 0.006), g = pivot(ctx, q.x, q.y, q.z, maillage(FD.oeilContent(THREE, atelier()).fin(0, false), false));
-      g.rotation.set(q.rx, q.ry, 0);
-      g.visible = false;
-      tete.add(g);
-      return g;
-    });
-    const q = surVisage(0, -0.148, 0.005);
-    bouche = pivot(ctx, q.x, q.y, q.z, maillage(FD.bouche(THREE, atelier()).fin(0, false), false));
-    bouche.rotation.set(q.rx, 0, 0);
-    tete.add(bouche);
-  }
-  /** Son visage : 'normal', 'content' (les yeux fermés en arc, la bouche grande ouverte), ou 'paisible' (les yeux fermés, la bouche au repos : une prière). */
-  const visage = (nom) => {
-    if (!D || nom === humeur) return;
-    humeur = nom;
-    for (const g of yeux) g.visible = nom === 'normal';
-    for (const g of yeuxContents) { g.visible = nom !== 'normal'; g.scale.y = nom === 'paisible' ? -0.7 : 1; }
-    bouche.scale.setScalar(nom === 'content' ? 1.25 : nom === 'paisible' ? 0.7 : 1);
-  };
-  /** Sa bouche, le temps d'un geste (elle s'ouvre, elle mâche) : son échelle de côté et en hauteur. */
-  let boucheBouge = false;
-  const machoire = (l, h) => { boucheBouge = true; bouche.scale.set(l, h, 1); };
+  /** Le visage de son geste (expressions.js : 'normal', 'content', 'paisible'…), redit à chaque image ; et sa mâchoire, quand il mange : la bouche de repos, de côté et en hauteur. */
+  const visage = (nom) => figure?.geste(nom), machoire = (l, h) => figure?.machoire(l, h);
 
   // le couvre-chef, à part (incliné d'un bloc, en arrière) : la casquette (son devant blanc, le Fuji rouge, la
   // visière qui s'arrondit, le bouton) ; le chapeau de paille (bord et calotte tournés, en rangs de paille ; le
@@ -2387,11 +2362,12 @@ export function creerHeros(ctx, sorte = 'garcon') {
   // (où il regarde, au repos : il tourne la tête de temps en temps, jamais au même rythme)
   const regard = { x: 0, y: 0, vx: 0, vy: 0, attente: 2 };
   let rafaleVue = 0, versCuriosite = 0, etire = false;
+  const humeur = figure && creerHumeur(figure), yeuxVers = [0, 0], etatVisage = {};
   const mainChapeau = new THREE.Vector3(fille ? 0.335 : 0.29, fille ? 1.125 : 1.15, fille ? 0.09 : 0.13), brasTendu = { haut: null, bas: null, l1: 0, l2: 0 }; // (dans le repère du buste : le bord du chapeau de paille, la visière)
   function animerDoux(dt, vitesse, temps, o) {
     const fete = danse || geste === 'saut' || geste === 'victoire', B = bras[0], G = bras[1];
     fondu.avant(assis ? `assis${rame !== null ? ':rame' : ''}${aCheval ? ':cheval' : ''}${geste ? ':' + geste : ''}` : danse ? 'danse' : geste ? `geste:${geste}` : 'debout', assis || danse ? 0.28 : 0.2);
-    cligner(dt);
+    figure.geste(null);
     animerAiles(dt, vitesse, fete);
     animerCape(dt, vitesse, fete, o.vent ? Math.hypot(o.vent[0], o.vent[1]) : 0);
     animerQueue(dt, vitesse);
@@ -2526,18 +2502,14 @@ export function creerHeros(ctx, sorte = 'garcon') {
         tete.rotation.y = 0;
       }
     }
-    if (!geste && boucheBouge) { boucheBouge = false; bouche.scale.setScalar(1); humeur = ''; visage('normal'); }
-    if (!geste && humeur !== 'normal' && !o.sourire) visage('normal');
     // (le temps vivant : vie.js) une bourrasque : la tête se baisse et se tourne un peu, les yeux se plissent, une main tient le chapeau si elle est libre ;
     // quelque chose de drôle sur l'eau : il regarde, il sourit
     rafaleVue = amorti(rafaleVue, o.vent && libre && !assis ? Math.max(0, Math.min(1, (Math.hypot(o.vent[0], o.vent[1]) - 0.8) / 0.35)) : 0, 5, dt);
-    if (o.sourire && !geste && !danse) visage('content');
     versCuriosite = amorti(versCuriosite, o.regard == null || geste || danse || assis ? 0 : Math.max(-1.05, Math.min(1.05, o.regard)) * calme, 6, dt);
     if (Math.abs(versCuriosite) > 0.01) tete.rotation.y += versCuriosite - regard.y * Math.min(1, Math.abs(versCuriosite) * 3);
     if (rafaleVue > 0.01) {
       tete.rotation.x += 0.16 * rafaleVue;
       tete.rotation.z += 0.1 * rafaleVue * Math.sign(o.vent?.[1] || 1);
-      for (const g of yeux) g.scale.y = Math.min(g.scale.y, 1 - 0.55 * rafaleVue);
       if (coiffe.visible && !shamisenEnMain && !enMain) {
         const a = G.rotation.x, z = G.rotation.z;
         // (le bras est court et le bord du chapeau est haut : il s'étire un peu, comme dans un dessin animé, le temps du geste)
@@ -2547,6 +2519,11 @@ export function creerHeros(ctx, sorte = 'garcon') {
         G.rotation.x = a + (G.rotation.x - a) * k; G.rotation.z = z + (G.rotation.z - z) * k;
       }
     } else if (etire) { G.scale.y = 1; etire = false; }
+    // son visage (expressions.js) : les yeux partent avant la tête vers ce qu'il regarde ; ils suivent les lignes qu'il lit
+    const curieux = o.regard == null || geste || danse || assis ? null : o.regard, haut = GESTES[geste] && !GESTES[geste].assis ? -(optionsGeste.vise ?? 0) * 1.2 : -regard.vx * 3 * calme;
+    yeuxVers[0] = geste === 'lire' ? 0.8 * Math.sin(tGeste * 3.4) : o.objectif != null ? o.objectif * 1.1 : curieux === null ? (regard.vy - regard.y) * 2.4 * calme + regard.vy * 0.5 * calme : (curieux - versCuriosite) * 1.6 + curieux * 0.45;
+    yeuxVers[1] = haut;
+    humeur(dt, Object.assign(etatVisage, { vitesse, assis, cheval: aCheval, danse, tDanse, geste, tGeste, rame, lourd: o.lourd, rafale: rafaleVue, sourire: o.sourire, yeux: yeuxVers, air: o.air }));
     fondu.apres(dt);
     // ce qui suit en retard : les couettes, la jupe
     const vent = m.vitesse / 6.6;
@@ -2770,6 +2747,8 @@ export function creerHeros(ctx, sorte = 'garcon') {
         if (queue) queue.visible = id === 'renard' && !dosEncombre();
       } else {
         yeuxId = id;
+        // (le masque du grand tengu couvre tout son visage)
+        if (figure) figure.objet.visible = id !== 'tengu';
         majCapuche();
       }
       if (portees[place]) portees[place].visible = false;
@@ -2790,8 +2769,12 @@ export function creerHeros(ctx, sorte = 'garcon') {
       pieces[id].visible = true;
       portees[place] = pieces[id];
     },
-    /** Son visage ('normal', 'content') ; ce que son geste prend (un Object3D, dans son repère), et où (o : y, z, haut). */
-    visage,
+    /** Une expression (expressions.js), pendant duree secondes ; nom null : plus rien. Sans effet dans l'ancien style. */
+    expression(nom, o = {}) { if (!(o.douce && figure?.occupe)) figure?.jouer(nom, o.duree, o); },
+    /** L'expression d'une photo, tant qu'on n'en choisit pas une autre (null : la sienne). */
+    imposerVisage(nom) { figure?.imposer(nom); },
+    get visageDuMoment() { return figure?.nom ?? null; },
+    /** Ce que son geste prend (un Object3D, dans son repère), et où (o : y, z, haut). */
     prendre(objet, o = {}) { if (objetPris && objetPris !== objet) danseur.remove(objetPris); objetPris = objet; optionsGeste = o; if (objet) danseur.add(objet); },
     /** D'où en est son geste (secondes), et ce qu'on en sait (GESTES : duree, effet) ; null : pas de geste à durée. */
     get gesteEnCours() { return geste && GESTES[geste] ? { nom: geste, t: tGeste, effet: GESTES[geste].effet, duree: GESTES[geste].duree } : null; },

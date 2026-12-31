@@ -535,15 +535,15 @@ body.en-photo .joystick, body.en-photo .bouton-a, body.en-photo .aide, body.en-p
   border-radius: 50%; background: var(--rouge); color: #fff; border: 3px solid var(--encre); font-size: 22px; line-height: 1;
 }
 .photo-barre {
-  position: fixed; left: 50%; bottom: var(--bas); transform: translateX(-50%); box-sizing: border-box; width: min(760px, calc(100vw - 20px));
-  display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; align-items: center; padding: 10px 14px;
+  position: fixed; left: 50%; bottom: var(--bas); transform: translateX(-50%); box-sizing: border-box; width: max-content; max-width: min(1200px, calc(100vw - 20px));
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; align-items: center; padding: 10px 14px;
 }
 .photo-choix { display: flex; align-items: center; gap: 8px; grid-column: 1; min-width: 0; }
 .photo-choix > span { font-size: 13px; color: var(--encre-2); width: 46px; flex: none; }
 .photo-choix > div { display: flex; gap: 5px; overflow-x: auto; scrollbar-width: none; }
 .photo-choix button { flex: none; background: var(--papier); border: 2px solid var(--encre); border-radius: 7px; padding: 4px 9px; font-size: 14px; white-space: nowrap; }
 .photo-choix button.actif { background: var(--encre); color: var(--papier); }
-.photo-declencheur { grid-column: 2; grid-row: 1 / 3; width: 70px; height: 70px; border-radius: 50%; background: #fff; border: 4px solid var(--encre); padding: 6px; }
+.photo-declencheur { grid-column: 2; grid-row: 1 / 4; width: 70px; height: 70px; border-radius: 50%; background: #fff; border: 4px solid var(--encre); padding: 6px; }
 .photo-declencheur span { display: block; width: 100%; height: 100%; border-radius: 50%; background: var(--rouge); }
 .photo-declencheur:active span { transform: scale(0.9); }
 .photo-flash { position: fixed; inset: 0; background: #fff; opacity: 0; pointer-events: none; }
@@ -558,7 +558,7 @@ body.en-photo .joystick, body.en-photo .bouton-a, body.en-photo .aide, body.en-p
 @media (max-width: 560px) {
   .photo-barre { padding: 8px 10px; gap: 6px 8px; }
   .photo-declencheur { width: 60px; height: 60px; }
-  .photo-aide { white-space: normal; width: max-content; max-width: calc(100vw - 80px); text-align: center; font-size: 12.5px; border-radius: 14px; }
+  .photo-aide { white-space: normal; width: max-content; max-width: calc(100vw - 126px); box-sizing: border-box; text-align: center; font-size: 12.5px; border-radius: 14px; }
 }
 body.en-danse .joystick, body.en-danse .bouton-a, body.en-danse .bulle-action { display: none !important; }
 body.en-danse .aide { bottom: var(--bas); }

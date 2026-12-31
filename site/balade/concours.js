@@ -379,6 +379,7 @@ export function installerConcours(lieu, ctx, env) {
       majHud(T, notes);
       mot(T.noteJuge(nomJuge(k), n.note) + (n.bonus ? ` · ${T.bonus}` : ''));
       son(n.note >= 8 ? 'oiseau/arrivee' : 'claque', { force: 0.6 });
+      env.M.joueur.expression(n.note >= 8 ? 'joie' : 'gene', { duree: 2 });
       await env.attendre(2000);
     }
 
@@ -389,6 +390,7 @@ export function installerConcours(lieu, ctx, env) {
     const rang = liste.findIndex((q) => q.moi) + 1;
     affichage().innerHTML = `<div class="concours-titre">${T.titre}</div><ol class="concours-liste">${liste.map((q) => `<li class="${q.moi ? 'moi' : ''}"><span>${q.nom}</span><b>${T.points(q.points)}</b></li>`).join('')}</ol>`;
     son(rang === 1 ? 'oiseau/arrivee' : 'claque');
+    env.M.joueur.expression(rang === 1 ? 'rire' : rang <= 3 ? 'joie' : 'triste', { duree: 5 });
     if (rang <= 3) { env.jeu.eclat(rang === 1 ? '#ffe9a8' : '#ffffff', 0.5); for (let i = 0; i < 2; i++) { env.M.bruitage.cri(moi); await bond(0.4, 0.4); } } else await anim(0.6, (q) => { F.penche = 0.25 * Math.sin(PI * q); });
     await env.dialogue.dire(T.resultats[rang](nomMoi), { qui: nomJuge(0) });
 
