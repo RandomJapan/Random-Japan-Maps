@@ -96,7 +96,10 @@ const Panneau: React.FC = () => {
 };
 
 // ---- la fin
-const FICHE_ARRIVE = b(71), FICHE_ZOOM = b(71.6), DOIGT = b(72.55), TOUCHE = b(73.5), PORTE = TOUCHE + 0.07, QUESTION = b(74.15);
+const TOUCHE = b(73.5), QUESTION = b(74.15);
+/** La fiche d'un lieu et ses moments (s) : elle monte, on s'approche de son bouton, le doigt arrive, il touche. */
+export type Fin = { image: string; plan: typeof FICHE; arrive: number; zoom: number; pose: number; doigt: number; touche: number };
+const FIN: Fin = { image: "ui/tj-fiche.png", plan: FICHE, arrive: b(71), zoom: b(71.6), pose: b(73), doigt: b(72.55), touche: TOUCHE };
 const borne = { extrapolateLeft: "clamp", extrapolateRight: "clamp" } as const;
 const K = 2; // (la page de la carte : 540 × 960 px, à l'écran 1080 × 1920)
 
@@ -113,13 +116,13 @@ const Doigt: React.FC = () => (
   </svg>
 );
 
-const Fiche: React.FC = () => {
-  const f = useCurrentFrame(), t = f / FPS;
-  if (f < s(FICHE_ARRIVE) || t > PORTE + 0.4) return null;
+export const Fiche: React.FC<{ q?: Fin }> = ({ q = FIN }) => {
+  const f = useCurrentFrame(), t = f / FPS, FICHE = q.plan, TOUCHE = q.touche, PORTE = TOUCHE + 0.07;
+  if (f < s(q.arrive) || t > PORTE + 0.4) return null;
   const [bx, by, bl, bh] = FICHE.bouton as number[], [il, ih] = FICHE.image as number[];
-  const monte = expoSortie((f - s(FICHE_ARRIVE) + 1) / 16);
+  const monte = expoSortie((f - s(q.arrive) + 1) / 16);
   // de sa place dans la page jusqu'au bouton en grand, au milieu
-  const z = interpolate(t, [FICHE_ZOOM, b(73)], [0, 1], { ...borne, easing: Easing.inOut(Easing.cubic) });
+  const z = interpolate(t, [q.zoom, q.pose], [0, 1], { ...borne, easing: Easing.inOut(Easing.cubic) });
   const w = interpolate(t, [PORTE, PORTE + 0.3], [0, 1], { ...borne, easing: Easing.in(Easing.quad) });
   const appui = interpolate(t, [TOUCHE - 0.05, TOUCHE, PORTE], [0, 1, 1], borne);
   const e = Math.exp(Math.log(2.5) * z + Math.log(1.7) * w);
@@ -131,7 +134,7 @@ const Fiche: React.FC = () => {
   return (
     <AbsoluteFill>
       <AbsoluteFill style={g ? { clipPath: `path(evenodd, "M0 0H1080V1920H0Z M${F.x} ${F.y}h${F.l}v${F.h}h${-F.l}Z")` } : undefined}>
-        <Img src={staticFile("ui/tj-fiche.png")} style={{ position: "absolute", left: X, top: Y, width: il * K * e, height: ih * K * e }} />
+        <Img src={staticFile(q.image)} style={{ position: "absolute", left: X, top: Y, width: il * K * e, height: ih * K * e }} />
         {appui > 0 && !g ? <div style={{ position: "absolute", left: 540 - l / 2, top: 930 - h / 2, width: l, height: h, boxSizing: "border-box", border: `${4 + 8 * appui}px solid ${C.rouge}` }} /> : null}
       </AbsoluteFill>
       {g && u < 1 ? <div style={{ position: "absolute", left: F.x, top: F.y, width: F.l, height: F.h, boxSizing: "border-box", border: `12px solid ${C.rouge}` }} /> : null}
@@ -139,8 +142,8 @@ const Fiche: React.FC = () => {
   );
 };
 
-const Main: React.FC = () => {
-  const f = useCurrentFrame(), t = f / FPS;
+export const Main: React.FC<{ q?: Fin }> = ({ q = FIN }) => {
+  const f = useCurrentFrame(), t = f / FPS, DOIGT = q.doigt, TOUCHE = q.touche, PORTE = TOUCHE + 0.07;
   if (t < DOIGT || t > PORTE + 0.35) return null;
   const vient = expoSortie((f - s(DOIGT) + 1) / 20), part = interpolate(t, [PORTE + 0.04, PORTE + 0.32], [0, 1], { ...borne, easing: Easing.in(Easing.quad) });
   const appui = interpolate(t, [TOUCHE - 0.1, TOUCHE, PORTE + 0.02], [0, 1, 0], borne);

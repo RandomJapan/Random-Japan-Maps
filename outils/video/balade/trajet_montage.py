@@ -26,6 +26,8 @@ RSFX = r'D:/Business/Sons-RJP-Inkami/real-sfx/rsfx.py'
 NOM = 'balade-3d-17-lieux'
 CIBLE = -20
 B = 60 / 132
+# (explorer_montage.py se sert du même outil pour une autre vidéo : il change ces noms)
+COMPO, CODE, SIGLE, MUSIQUE, JEU = 'BaladeTrajet', 'trajet', 'tj', 'aventure-trajet.wav', []
 IMAGES_MINI = TRAVAIL / 'images/01-himeji/00110.jpg'  # (le château qui surgit)
 
 # La voix : [nom, fichier brut, de, à (s, dans le brut), début dans la vidéo, texte à l'écran, sorte, vitesse]
@@ -46,11 +48,14 @@ LIGNES = [
 def ffmpeg(): return shutil.which('ffmpeg') or __import__('imageio_ffmpeg').get_ffmpeg_exe()
 
 
+def brut(n): return TRAVAIL / f'voix/brut-{n}.wav'
+
+
 def voix():
     import soundfile as sf
     d = PUBLIC / 'voix/court'; d.mkdir(parents=True, exist_ok=True); lignes = []
     for nom, n, de, a, debut, texte, sorte, vite in LIGNES:
-        x, r = sf.read(TRAVAIL / f'voix/brut-{n}.wav'); x = x if x.ndim == 1 else x.mean(1); x = x[int(de * r):int(a * r)].copy()
+        x, r = sf.read(brut(n)); x = x if x.ndim == 1 else x.mean(1); x = x[int(de * r):int(a * r)].copy()
         k = int(0.008 * r); x[:k] *= np.linspace(0, 1, k); k = int(0.03 * r); x[-k:] *= np.linspace(1, 0, k)
         # chaque phrase à la même force (la valeur efficace de ce qui sonne)
         e = np.abs(x) > np.abs(x).max() * 0.05; x *= min(0.115 / np.sqrt((x[e] ** 2).mean()), 0.89 / np.abs(x).max())
@@ -61,7 +66,7 @@ def voix():
         lignes.append(dict(nom=nom, debut=round(debut, 3), fin=round(fin, 3), texte=texte, **({'sorte': sorte} if sorte else {}))); print(f'{nom} {debut:6.2f} → {fin:6.2f}  {texte!r}')
     for p, q in zip(lignes, lignes[1:]):
         if p['fin'] + 0.08 > q['debut']: print('  ! trop serré :', p['nom'], p['fin'], q['nom'], q['debut'])
-    (MONTAGE / 'src/trajet-voix.json').write_text(json.dumps({'lignes': lignes}, ensure_ascii=False, indent=1), encoding='utf-8')
+    (MONTAGE / f'src/{CODE}-voix.json').write_text(json.dumps({'lignes': lignes}, ensure_ascii=False, indent=1), encoding='utf-8')
 
 
 # Les bruitages : [t (s), sorte, force, numéro de la banque, durée] ; un souffle à chaque passage, jamais deux fois le même de suite
@@ -86,7 +91,7 @@ def rsfx(*a, cwd, verifier=True): subprocess.run([sys.executable, RSFX, *map(str
 
 def sons():
     d = TRAVAIL / 'sfx'; (d / 'work').mkdir(parents=True, exist_ok=True); L = evenements()
-    subprocess.run([ffmpeg(), '-v', 'error', '-y', '-i', str(TRAVAIL / 'fond.mp4'), '-i', str(PUBLIC / 'musique/aventure-trajet.wav'), '-vf', 'scale=540:960', '-c:v', 'libx264', '-crf', '26', '-preset', 'veryfast', '-c:a', 'aac', '-shortest', str(d / 'brouillon.mp4')], check=True)
+    subprocess.run([ffmpeg(), '-v', 'error', '-y', '-i', str(TRAVAIL / 'fond.mp4'), '-i', str(RACINE / 'videos/musique' / MUSIQUE), '-vf', 'scale=540:960', '-c:v', 'libx264', '-crf', '26', '-preset', 'veryfast', '-c:a', 'aac', '-shortest', str(d / 'brouillon.mp4')], check=True)
     fin = float(subprocess.run([shutil.which('ffprobe'), '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', str(d / 'brouillon.mp4')], capture_output=True, text=True).stdout)
     L = [e for e in L if e[0] < fin - 0.3]
     (d / 'evenements.json').write_text(json.dumps([{'t': e[0], 'type': e[1], 'g': e[2], **({'len': e[4]} if len(e) > 4 else {})} for e in L], indent=1), encoding='utf-8')
@@ -97,8 +102,8 @@ def sons():
     rsfx('sheet.py', 'gain', 'work/cues.json', '--db', '3', cwd=d)
     rsfx('mix.py', 'work/cues.json', '--out', 'result/trajet_sfx.mp4', '--duck', '--no-match-layer', cwd=d)
     rsfx('critique.py', 'result/trajet_sfx_resolved_cues.json', 'result/trajet_sfx_sfx_track.wav', cwd=d, verifier=False)
-    (PUBLIC / 'sfx').mkdir(exist_ok=True); shutil.copy(d / 'result/trajet_sfx_sfx_track.wav', PUBLIC / 'sfx/trajet-sfx.wav')
-    pluie(PUBLIC / 'sfx/trajet-sfx.wav')
+    (PUBLIC / 'sfx').mkdir(exist_ok=True); shutil.copy(d / 'result/trajet_sfx_sfx_track.wav', PUBLIC / f'sfx/{CODE}-sfx.wav')
+    tapis(PUBLIC / f'sfx/{CODE}-sfx.wav')
 
 
 # L'averse de Dōgo : une vraie pluie (n° 146 de la banque ; Openverse, CC0, choisie par le propriétaire le 2026-12-31). /real-sfx pose des bruits
@@ -120,6 +125,9 @@ def pluie(piste):
     i = int(t0 * r); x[i:i + n] += y if x.shape[1] == 2 else y.mean(1, keepdims=True); sf.write(piste, x, r); print(f'pluie : {t0:.2f} → {t1:.2f} s, pic de la piste {np.abs(x).max():.2f}')
 
 
+def tapis(piste): pluie(piste)  # (les ambiances, ajoutées à la piste des bruitages)
+
+
 def npx(*a):
     t = TRAVAIL / 'tmp'; t.mkdir(parents=True, exist_ok=True)
     subprocess.run([shutil.which('npx'), 'remotion', *map(str, a)], cwd=MONTAGE, check=True, shell=True, env={**os.environ, 'TMP': str(t), 'TEMP': str(t)})
@@ -128,10 +136,10 @@ def npx(*a):
 def paquet():
     """Le montage prêt à rendre, avec seulement ses fichiers à lui (le dossier public entier pèse des gigaoctets : il serait recopié)."""
     d = TRAVAIL / 'public'; shutil.rmtree(d, ignore_errors=True)
-    (PUBLIC / 'musique').mkdir(exist_ok=True); shutil.copy(RACINE / 'videos/musique/aventure-trajet.wav', PUBLIC / 'musique/aventure-trajet.wav')
-    for x in [PUBLIC / 'ui/tj-fiche.png', PUBLIC / 'musique/aventure-trajet.wav', PUBLIC / 'sfx/trajet-sfx.wav', *(PUBLIC / 'voix/court').glob('tj-*.wav')]:
+    (PUBLIC / 'musique').mkdir(exist_ok=True); shutil.copy(RACINE / 'videos/musique' / MUSIQUE, PUBLIC / 'musique' / MUSIQUE)
+    for x in [PUBLIC / f'ui/{SIGLE}-fiche.png', PUBLIC / 'musique' / MUSIQUE, PUBLIC / f'sfx/{CODE}-sfx.wav', *(PUBLIC / 'voix/court').glob(f'{SIGLE}-*.wav'), *(PUBLIC / 'sfx-jeu' / j for j in JEU)]:
         y = d / x.relative_to(PUBLIC); y.parent.mkdir(parents=True, exist_ok=True); shutil.copy(x, y)
-    npx('bundle', '--out-dir=out/paquet-trajet', f'--public-dir={d}', '--log=error')
+    npx('bundle', f'--out-dir=out/paquet-{CODE}', f'--public-dir={d}', '--log=error')
 
 
 def volume(f):
@@ -145,8 +153,8 @@ def rendre(images, versions, sorties, crf=16):
     out = TRAVAIL / 'rendu'; out.mkdir(exist_ok=True); textes = out / 'textes'; shutil.rmtree(textes, ignore_errors=True)
     paquet()
     def props(nom, **k): f = out / f'props-{nom}.json'; f.write_text(json.dumps(k), encoding='utf-8'); return f'--props={f}'
-    taches = [lambda: npx('render', 'out/paquet-trajet', 'BaladeTrajet', textes, '--sequence', '--image-format=png', '--muted', f'--frames=0-{images - 1}', props('textes', bgm=False, fond=False), '--concurrency=6', '--log=error')]
-    for bgm in versions: taches.append(lambda bgm=bgm: npx('render', 'out/paquet-trajet', 'BaladeTrajet', out / f'son-{int(bgm)}.wav', '--codec=wav', f'--frames=0-{images - 1}', props(f'son{int(bgm)}', bgm=bgm, fond=False), '--log=error'))
+    taches = [lambda: npx('render', f'out/paquet-{CODE}', COMPO, textes, '--sequence', '--image-format=png', '--muted', f'--frames=0-{images - 1}', props('textes', bgm=False, fond=False), '--concurrency=6', '--log=error')]
+    for bgm in versions: taches.append(lambda bgm=bgm: npx('render', f'out/paquet-{CODE}', COMPO, out / f'son-{int(bgm)}.wav', '--codec=wav', f'--frames=0-{images - 1}', props(f'son{int(bgm)}', bgm=bgm, fond=False), '--log=error'))
     with ThreadPoolExecutor(3) as ex: list(ex.map(lambda t: t(), taches))
     # (une image toute pleine, la fiche en grand, sort sans transparence : on la lui rend, sinon ffmpeg change de format en route)
     import cv2
@@ -166,7 +174,7 @@ def rendre(images, versions, sorties, crf=16):
 def son():
     """Seulement le son : rendu à part, puis remis sur l'image des vidéos finies et de leurs copies légères, sans la toucher."""
     out = TRAVAIL / 'rendu'; n = round(80 * B * 60); paquet()
-    def une(bgm): f = out / f'props-son{int(bgm)}.json'; f.write_text(json.dumps(dict(bgm=bgm, fond=False)), encoding='utf-8'); npx('render', 'out/paquet-trajet', 'BaladeTrajet', out / f'son-{int(bgm)}.wav', '--codec=wav', f'--frames=0-{n - 1}', f'--props={f}', '--log=error')
+    def une(bgm): f = out / f'props-son{int(bgm)}.json'; f.write_text(json.dumps(dict(bgm=bgm, fond=False)), encoding='utf-8'); npx('render', f'out/paquet-{CODE}', COMPO, out / f'son-{int(bgm)}.wav', '--codec=wav', f'--frames=0-{n - 1}', f'--props={f}', '--log=error')
     with ThreadPoolExecutor(2) as ex: list(ex.map(une, (True, False)))
     gain = CIBLE - volume(out / 'son-1.wav')
     for bgm, x in ((True, ''), (False, '-sans-musique')):
@@ -177,8 +185,8 @@ def son():
 
 
 def miniature():
-    d = TRAVAIL / 'public'; shutil.copy(IMAGES_MINI, d / 'miniature.jpg'); npx('bundle', '--out-dir=out/paquet-trajet', f'--public-dir={d}', '--log=error')
-    npx('still', 'out/paquet-trajet', 'BaladeTrajetMiniature', SORTIE / f'{NOM}-miniature.jpg', '--image-format=jpeg', '--jpeg-quality=92', '--log=error')
+    d = TRAVAIL / 'public'; shutil.copy(IMAGES_MINI, d / 'miniature.jpg'); npx('bundle', f'--out-dir=out/paquet-{CODE}', f'--public-dir={d}', '--log=error')
+    npx('still', f'out/paquet-{CODE}', f'{COMPO}Miniature', SORTIE / f'{NOM}-miniature.jpg', '--image-format=jpeg', '--jpeg-quality=92', '--log=error')
 
 
 def copies():

@@ -16,6 +16,7 @@ import { LONGUEUR as L3, Secrets } from "./Secrets";
 import { LONGUEUR as L2, Takachiho } from "./Takachiho";
 import { LONGUEUR as L1, Tour } from "./Tour";
 import { LONGUEUR as L14, Trajet, TrajetMiniature } from "./Trajet";
+import { Explorer, ExplorerMiniature, LONGUEUR as L15 } from "./Explorer";
 import { FPS, H, W } from "./theme";
 
 export const RemotionRoot: React.FC = () => (
@@ -35,5 +36,7 @@ export const RemotionRoot: React.FC = () => (
     <Composition id="BaladeEnVrai" component={EnVrai} durationInFrames={L10} fps={FPS} width={W} height={H} defaultProps={{ bgm: true }} />
     <Composition id="BaladeTrajet" component={Trajet} durationInFrames={L14} fps={FPS} width={W} height={H} defaultProps={{ bgm: true }} />
     <Composition id="BaladeTrajetMiniature" component={TrajetMiniature} durationInFrames={1} fps={FPS} width={W} height={H} />
+    <Composition id="BaladeExplorer" component={Explorer} durationInFrames={L15} fps={FPS} width={W} height={H} defaultProps={{ bgm: true }} />
+    <Composition id="BaladeExplorerMiniature" component={ExplorerMiniature} durationInFrames={1} fps={FPS} width={W} height={H} />
   </>
 );
