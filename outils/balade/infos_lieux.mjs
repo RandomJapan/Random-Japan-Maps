@@ -30,7 +30,7 @@ const court = (f) => path.relative(B, f).replaceAll('\\', '/'), moteurTous = app
 const trois = readFileSync(path.join(B, 'balade.js'), 'utf8').match(/from '(https:[^']*three\.module[^']*)'/)[1];
 const avec = Object.fromEntries(LIEUX.map((id) => [id, [...appels(path.join(B, id + '.js'))].filter((f) => !moteurTous.has(f)).map(court)]));
 // (le style doux : ce que Blender a sculpté pour ce lieu, que son code ne demandait qu'une fois lu — une demi-seconde d'attente sur un téléphone en 4G, 2026-12-26 — et le monde vivant)
-const sculptes = (id) => [...readFileSync(path.join(B, id + '.js'), 'utf8').matchAll(/import\('(\.\/(?:sculptures|arbres|lampes)[^']*)'\)/g)].map(([, q]) => path.resolve(B, q));
+const sculptes = (id) => [...readFileSync(path.join(B, id + '.js'), 'utf8').matchAll(/import\('(\.\/(?:sculptures|arbres|lampes|fontaines)[^']*)'\)/g)].map(([, q]) => path.resolve(B, q));
 const vivant = [...appels(path.join(B, 'vie.js'))].filter((f) => !moteurTous.has(f)).map(court);
 const doux = Object.fromEntries(LIEUX.map((id) => [id, [...new Set(sculptes(id).flatMap((f) => [...appels(f)]).filter((f) => !moteurTous.has(f)).map(court))].filter((f) => !avec[id].includes(f) && !vivant.includes(f))]));
 // (le cœur de three.js : three.module.min.js demande three.core.js, 1,4 Mo ; la page lui donne three.core.min.js, le même en réduit — vérifié pour la 0.186.1 : les 447 mêmes noms ; à

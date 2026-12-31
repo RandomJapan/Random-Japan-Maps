@@ -22,11 +22,14 @@ import { fabriquerCarpe, nager, onduler } from './carpes.js';
 import { piedPierre, pierresTaillees, rangsPignon, rangsTuiles } from './assemblages.js';
 
 let LAMPES = null; // les lampes du style doux (lampes.js, 2026-12-27) : lanterne() et chochin() les prennent d'elles-mêmes ; les autres (lampadaires, perche, bronze…) se demandent ici
+let FONTAINES = null; // les fontaines du style doux, sculptées dans Blender (fontaines.js, 2026-12-31) ; un raté du réseau : celles de l'atelier
 // Les arbres sculptés dans Blender (le style doux ; arbres.js). Un raté du réseau : ceux de l'atelier.
 export async function preparer() {
   const lampes = import('./lampes.js').catch(() => null);
+  const fontaines = import('./fontaines.js').then(({ puiser }) => puiser(import('./sculptures/fontaines.js'), import('./sculptures/fontaine-himeji.js'))).catch(() => null);
   await (await import('./arbres.js')).planter(import('./sculptures/cerisiers.js'), import('./sculptures/pins.js'), import('./sculptures/feuillus.js'), import('./sculptures/cedres.js'));
   LAMPES = await lampes;
+  FONTAINES = await fontaines;
 }
 
 const PI = Math.PI;
@@ -305,6 +308,7 @@ function chanfrein(THREE, l, h, p, b) {
 export function construire(ctx) {
   const { THREE, atelier, P, peinture } = ctx;
   const DX = !!ctx.perso?.doux;   // (la balade V3, 2026-12-24 : les assemblages de près, dans le style doux seulement)
+  const fontaine = DX && FONTAINES ? FONTAINES(THREE) : null; // (ses fontaines sculptées et leur eau : fontaines.js)
   DOUVES.eau = DX ? -1.35 : -2.0; // (V4 : l'eau plus haute dans les douves : vue du pont, elle dépasse des garde-corps)
   const objets = [];
   const monde = creerMonde({ terrain, cadre: dansLeCadre, profond: null, pente: 0.85 });
@@ -965,18 +969,26 @@ export function construire(ctx) {
       // au bout de l'allée de l'ouest : une vasque de pierre (tsukubai), l'eau qui coule d'un bambou, la louche posée en
       // travers, ses pierres autour
       const x = -43.5, z = 8.0, y = terrain(x, z);
-      a.piece(new THREE.CylinderGeometry(0.42, 0.48, 0.5, 10, 1, true), P.pierre, { x, y: y + 0.25, z, nuance: 0.08 })
-        .piece(new THREE.RingGeometry(0.26, 0.42, 10), P.pierre, { x, y: y + 0.5, z, rx: -PI / 2 })
-        .piece(new THREE.CylinderGeometry(0.26, 0.26, 0.12, 10, 1, true), P.pierreFonce, { x, y: y + 0.44, z, sx: -1 })
-        .piece(new THREE.CircleGeometry(0.26, 10), '#5f8f96', { x, y: y + 0.43, z, rx: -PI / 2, sorte: 'eau', trait: false })
-        .baton([x - 0.75, y - 0.05, z - 0.35], [x - 0.75, y + 0.78, z - 0.35], 0.045, '#7a9a4a', 7)
-        .baton([x - 0.75, y + 0.72, z - 0.35], [x - 0.18, y + 0.64, z - 0.12], 0.03, '#86a652', 7)
-        .cylindre(0.012, 0.012, 0.2, 5, '#cfe8f0', { x: x - 0.15, y: y + 0.53, z: z - 0.11, trait: false })
-        .baton([x + 0.05, y + 0.52, z - 0.3], [x + 0.18, y + 0.53, z + 0.32], 0.01, '#b8a070', 4, { trait: false })
-        .cylindre(0.045, 0.04, 0.06, 8, '#b8a070', { x: x + 0.19, y: y + 0.55, z: z + 0.36 });
-      for (const [dx, dz, r, sy] of [[0.78, 0.05, 0.32, 0.35], [0.05, 0.72, 0.24, 0.6], [0.0, -0.75, 0.26, 0.55]]) a.rocher(x + dx, y + 0.04, z + dz, r, P.pierreFonce, { sy });
-      monde.cercle(x, z, 0.62);
-      monde.cercle(x - 0.75, z - 0.35, 0.15);
+      if (fontaine) {
+        // (sculptée d'un seul tenant, 2026-12-31 : la pierre à eau et ses pierres de service dans la mousse ; le bec de bambou, la louche en travers du creux)
+        const f = fontaine.ici(x, y, z).poser(a, 'vasque', '#a39d92', '#7f9a4c').eau(0.425, 0.285, 0.255);
+        f.bec(a, -0.62, -0.29, Math.atan2(0.62, 0.29), 0.95, 0.425, { rond: 0.15 }).poser(a, 'louche', '#d9c08a', '#8f6c3c', { x: 0.13, y: 0.522, z: 0.02, ry: 0.9 });
+        monde.cercle(x, z, 0.75); monde.cercle(x + 0.02, z + 0.84, 0.5); monde.cercle(x - 0.62, z - 0.29, 0.32);
+        for (const [dx, dz, r] of [[-0.66, 0.36, 0.42], [0.72, 0.34, 0.42], [0.54, -0.5, 0.42], [-0.45, -0.55, 0.42]]) monde.cercle(x + dx, z + dz, r);
+      } else {
+        a.piece(new THREE.CylinderGeometry(0.42, 0.48, 0.5, 10, 1, true), P.pierre, { x, y: y + 0.25, z, nuance: 0.08 })
+          .piece(new THREE.RingGeometry(0.26, 0.42, 10), P.pierre, { x, y: y + 0.5, z, rx: -PI / 2 })
+          .piece(new THREE.CylinderGeometry(0.26, 0.26, 0.12, 10, 1, true), P.pierreFonce, { x, y: y + 0.44, z, sx: -1 })
+          .piece(new THREE.CircleGeometry(0.26, 10), '#5f8f96', { x, y: y + 0.43, z, rx: -PI / 2, sorte: 'eau', trait: false })
+          .baton([x - 0.75, y - 0.05, z - 0.35], [x - 0.75, y + 0.78, z - 0.35], 0.045, '#7a9a4a', 7)
+          .baton([x - 0.75, y + 0.72, z - 0.35], [x - 0.18, y + 0.64, z - 0.12], 0.03, '#86a652', 7)
+          .cylindre(0.012, 0.012, 0.2, 5, '#cfe8f0', { x: x - 0.15, y: y + 0.53, z: z - 0.11, trait: false })
+          .baton([x + 0.05, y + 0.52, z - 0.3], [x + 0.18, y + 0.53, z + 0.32], 0.01, '#b8a070', 4, { trait: false })
+          .cylindre(0.045, 0.04, 0.06, 8, '#b8a070', { x: x + 0.19, y: y + 0.55, z: z + 0.36 });
+        for (const [dx, dz, r, sy] of [[0.78, 0.05, 0.32, 0.35], [0.05, 0.72, 0.24, 0.6], [0.0, -0.75, 0.26, 0.55]]) a.rocher(x + dx, y + 0.04, z + dz, r, P.pierreFonce, { sy });
+        monde.cercle(x, z, 0.62);
+        monde.cercle(x - 0.75, z - 0.35, 0.15);
+      }
     }
     poser(a.fin(0, peinture), 0, 0, { y: 0 });
   }
@@ -3069,7 +3081,7 @@ export function construire(ctx) {
   const heros = { x: -2.2, z: 13.6 };
   return {
     ...infos, textes: TEXTES,
-    objets, monde, terrain, etiquettes, passants, daims: [], interactions, actionDaim: null, vapeurs, bancs, lumieres, actionBete, animes,
+    objets, monde, terrain, etiquettes, passants, fontaines: fontaine ? fontaine.eaux() : [], daims: [], interactions, actionDaim: null, vapeurs, bancs, lumieres, actionBete, animes,
     // (le secret, tresors.js ; le marchand, sous les cerisiers de l'esplanade ; les sons à fabriquer en plus ; les feux
     // d'artifice, tirés derrière le donjon)
     // (Sumi, le peintre d'Inkami, son étal et son tableau — inkami.js, 2026-11-19 : sur l'herbe à droite de l'allée, après la grande porte ; le second tableau (le portrait du voyageur) contre le rempart de la première terrasse)

@@ -35,12 +35,15 @@ import { secretTrouve, indiceVu } from './tresors.js';
 // Ses arbres, ses rochers et ses palmiers, sculptés dans Blender (le style doux ; arbres.js, sculptures.js). Un raté du réseau : ceux de l'atelier.
 let SCULPTURES = null;
 let LAMPES = null; // les lampes du style doux (lampes.js, 2026-12-27) : lanterne() et chochin() les prennent d'elles-mêmes ; les autres (lampadaires, perche, bronze…) se demandent ici
+let FONTAINES = null; // les fontaines du style doux, sculptées dans Blender (fontaines.js, 2026-12-31) ; un raté du réseau : celles de l'atelier
 export async function preparer() {
   const lampes = import('./lampes.js').catch(() => null);
+  const fontaines = import('./fontaines.js').then(({ puiser }) => puiser(import('./sculptures/fontaines.js'), import('./sculptures/fontaine-udo.js'))).catch(() => null);
   const arbres = import('./arbres.js').then(({ planter }) => planter(import('./sculptures/feuillus.js')));
   const [{ lireSculpture }, cote] = await Promise.all([import('./sculptures.js'), import('./sculptures/udo.js'), arbres]);
   SCULPTURES = lireSculpture(cote.default);
   LAMPES = await lampes;
+  FONTAINES = await fontaines;
 }
 
 const PI = Math.PI;
@@ -481,6 +484,7 @@ export function construire(ctx) {
   const { THREE, atelier, P } = ctx;
   if (DOUX !== !!ctx.perso?.doux) hGrille.clear(); // (le fond de la mer n'est pas le même d'un style à l'autre)
   const DX = DOUX = !!ctx.perso?.doux, SC = DX ? SCULPTURES : null; // (la V4 : ce que seul le style doux montre ; ses formes sculptées)
+  const fontaine = DX && FONTAINES ? FONTAINES(THREE) : null; // (ses fontaines sculptées et leur eau : fontaines.js)
   const objets = [], bancs = [], lumieres = [], animes = [], etiquettes = [], vapeurs = [];
   const monde = creerMonde({ terrain, cadre: dansLeCadre, profond: null, pente: null });
   const poser = (fin, x, z, o = {}) => objets.push({ fin, x, z, y: o.y ?? terrain(x, z), ry: o.ry || 0, ombre: o.ombre !== false, trait: o.trait !== false, dedans: o.dedans, avant: o.avant, recoit: o.recoit });
@@ -2391,12 +2395,19 @@ export function construire(ctx) {
       a.boite(2.2, 0.16, 0.16, ROUGE, R(0, y + 2.22, -0.75)).boite(2.2, 0.16, 0.16, ROUGE, R(0, y + 2.22, 0.75))
         .boite(0.15, 0.15, 1.5, ROUGE_F, R(-1.0, y + 2.22, 0)).boite(0.15, 0.15, 1.5, ROUGE_F, R(1.0, y + 2.22, 0));
       a.toitJapon(2.8, 2.3, 0.75, 0.3, { ...R(0, y + 2.3, 0), tuile: CUIVRE, tuile2: CUIVRE2, bord: CUIVRE_F, rangs: 10, releve: 0.1, murs: { l: 1.06, p: 0.81, y: 0, c: ROUGE } });
-      // (l'eau 1,2 cm au-dessus du bassin : 1 cm dessous, on ne la voyait pas)
-      a.boite(1.4, 0.65, 0.75, P.pierre, R(0, y + 0.33, 0, { nuance: 0.07 })).boite(1.2, 0.03, 0.55, '#5aa0a8', R(0, y + 0.652, 0, { trait: false, nuance: 0 }));
-      a.cylindre(0.012, 0.012, 1.3, 5, P.bois, R(0, y + 0.7, -0.32, { rz: PI / 2 }));
-      for (let k = 0; k < 4; k++) a.cylindre(0.03, 0.03, 0.06, 8, P.bois, R(-0.38 + k * 0.25, y + 0.74, -0.32));
+      if (fontaine) {
+        // (sculptée d'un seul tenant, 2026-12-31 : une pierre ronde et basse, deux rangs de vagues tout autour ; l'eau sourd en son milieu)
+        fontaine.ici(CHOZUYA.x, y, CHOZUYA.z, PI / 2).poser(a, 'vasque', '#aaa398', '#8a955f').eau(0.615, 0.71, 0.345, 2.6).ronds(-0.06, 0.615, -0.05, 0.24)
+          .louches(a, 0.69, 0.78, [0.09, 0.25], [[-0.40, 0.05], [-0.14, -0.06], [0.14, 0.05], [0.40, -0.05]]);
+      } else {
+        // (l'eau 1,2 cm au-dessus du bassin : 1 cm dessous, on ne la voyait pas)
+        a.boite(1.4, 0.65, 0.75, P.pierre, R(0, y + 0.33, 0, { nuance: 0.07 })).boite(1.2, 0.03, 0.55, '#5aa0a8', R(0, y + 0.652, 0, { trait: false, nuance: 0 }));
+        a.cylindre(0.012, 0.012, 1.3, 5, P.bois, R(0, y + 0.7, -0.32, { rz: PI / 2 }));
+        for (let k = 0; k < 4; k++) a.cylindre(0.03, 0.03, 0.06, 8, P.bois, R(-0.38 + k * 0.25, y + 0.74, -0.32));
+      }
       for (const [u, v] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const q = R(u * 1.0, 0, v * 0.75); monde.cercle(q.x, q.z, 0.36); }
-      murRect(R, 0.7, 0.38);
+      murRect(R, fontaine ? 0.84 : 0.7, fontaine ? 0.47 : 0.38);
+      if (fontaine) { const q1 = R(-0.65, 0, 0), q2 = R(0.65, 0, 0); monde.mur(q1.x, q1.z, q2.x, q2.z, 0.47); }
     }
     // deux bancs le long de la barrière nord, face à la mer et au port
     for (const xb of [PLACE.x0 + 4.5, -31.6]) {
@@ -3703,7 +3714,7 @@ export function construire(ctx) {
 
   return {
     ...infos, textes: TEXTES,
-    objets, monde, terrain, etiquettes, passants, daims: [], interactions, actionDaim: null, vapeurs, bancs, lumieres, actionBete, animes,
+    objets, monde, terrain, etiquettes, passants, fontaines: fontaine ? fontaine.eaux() : [], daims: [], interactions, actionDaim: null, vapeurs, bancs, lumieres, actionBete, animes,
     // (le secret, tresors.js : les plumes de cormoran ; le marchand, sous les camphriers au sud de l'allée ; les sons à fabriquer
     // en plus (le cri du cormoran : celui du héron de Gokayama, un « gwaa » rauque) ; les feux d'artifice au-dessus de la mer, à
     // l'est, devant la grotte)

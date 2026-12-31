@@ -25,12 +25,15 @@ import { secretTrouve } from './tresors.js';
 // outils/balade/blender/motonosumi.py). null : le style à l'encre, ou un raté du réseau ; le lieu garde alors ses rochers et ses buissons d'avant.
 let CAP = null, DOUX = false;
 let LAMPES = null; // les lampes du style doux (lampes.js, 2026-12-27) : lanterne() et chochin() les prennent d'elles-mêmes ; les autres (lampadaires, perche, bronze…) se demandent ici
+let FONTAINES = null; // les fontaines du style doux, sculptées dans Blender (fontaines.js, 2026-12-31) ; un raté du réseau : celles de l'atelier
 export async function preparer() {
   const lampes = import('./lampes.js').catch(() => null);
+  const fontaines = import('./fontaines.js').then(({ puiser }) => puiser(import('./sculptures/fontaines.js'), import('./sculptures/fontaine-motonosumi.js'))).catch(() => null);
   const arbres = import('./arbres.js').then(({ planter }) => planter(import('./sculptures/feuillus.js'), import('./sculptures/pins.js')));
   const [{ lireSculpture, poserSculpture }, cap] = await Promise.all([import('./sculptures.js'), import('./sculptures/motonosumi.js'), arbres]);
   CAP = { poser: poserSculpture, ...lireSculpture(cap.default) };
   LAMPES = await lampes;
+  FONTAINES = await fontaines;
 }
 
 const PI = Math.PI;
@@ -436,6 +439,7 @@ export function construire(ctx) {
   const { THREE, atelier, P } = ctx;
   if (DOUX !== !!ctx.perso?.doux) hGrille.clear(); // (le fond de la mer n'est pas le même d'un style à l'autre)
   const DX = DOUX = !!ctx.perso?.doux, SCULPTE = DX && !!CAP;
+  const fontaine = DX && FONTAINES ? FONTAINES(THREE) : null; // (ses fontaines sculptées et leur eau : fontaines.js)
   const objets = [], bancs = [], lumieres = [], animes = [], etiquettes = [], vapeurs = [];
   const monde = creerMonde({ terrain, cadre: dansLeCadre, profond: null, pente: null });
   const poser = (fin, x, z, o = {}) => objets.push({ fin, x, z, y: o.y ?? terrain(x, z), ry: o.ry || 0, ombre: o.ombre !== false, trait: o.trait !== false, dedans: o.dedans, avant: o.avant });
@@ -975,13 +979,19 @@ export function construire(ctx) {
       for (const v of [-1, 1]) a.boite(2.04, 0.14, 0.12, P.boisFonce, R(0, y + 2.13, v * 0.7));
       for (const u of [-1, 1]) a.boite(0.12, 0.13, 1.52, P.boisFonce, R(u * 0.95, y + 2.135, 0));
       a.toitJapon(2.6, 2.1, 0.7, 0.3, { ...R(0, y + 2.2, 0), tuile: P.tuileShiro, tuile2: P.tuileShiroClaire, bord: '#4a4a4e', rangs: 9, murs: { l: 0.99, p: 0.74, y: 0, c: P.boisFonce } });
-      a.boite(1.3, 0.62, 0.7, P.pierre, R(0, y + 0.31, 0, { nuance: 0.08 })).boite(1.1, 0.03, 0.5, '#5aa0a8', R(0, y + 0.6, 0, { trait: false }));
-      a.cylindre(0.012, 0.012, 1.2, 5, P.bois, R(0, y + 0.66, -0.3, { rz: PI / 2 }));
-      for (let k = 0; k < 4; k++) a.cylindre(0.03, 0.03, 0.06, 8, P.bois, R(-0.36 + k * 0.24, y + 0.7, -0.3));
+      if (fontaine) {
+        // (sculptée d'un seul tenant, 2026-12-31 : une longue pierre de la côte, usée, creusée d'un ovale)
+        const f = fontaine.ici(3.6, y, 27.4, PI).poser(a, 'vasque', '#a8a298', '#8a955f').eau(0.60, 0.52, 0.27, 2, 0.03, 0.02);
+        f.bec(a, -0.86, -0.05, PI / 2 + 0.1, 0.92, 0.60, { rond: 0.16 }).louches(a, 0.67, 0.62, [0.07, 0.19], [[0.02, -0.08], [0.24, 0.06], [0.44, 0.16]]);
+      } else {
+        a.boite(1.3, 0.62, 0.7, P.pierre, R(0, y + 0.31, 0, { nuance: 0.08 })).boite(1.1, 0.03, 0.5, '#5aa0a8', R(0, y + 0.6, 0, { trait: false }));
+        a.cylindre(0.012, 0.012, 1.2, 5, P.bois, R(0, y + 0.66, -0.3, { rz: PI / 2 }));
+        for (let k = 0; k < 4; k++) a.cylindre(0.03, 0.03, 0.06, 8, P.bois, R(-0.36 + k * 0.24, y + 0.7, -0.3));
+      }
       // (les poteaux et le bassin, pas un mur tout autour : on vient se tenir devant le bassin, sous le toit ; le mur d'avant
       // frôlait les poteaux, et plus large, il laissait un mur invisible entre eux)
       for (const [u, v] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const q = R(u * 0.95, 0, v * 0.7); monde.cercle(q.x, q.z, 0.36); }
-      murRect(R, 0.65, 0.35);
+      if (fontaine) { murRect(R, 0.74, 0.42); const q = R(-0.86, 0, -0.05), q1 = R(-0.6, 0, 0), q2 = R(0.6, 0, 0); monde.cercle(q.x, q.z, 0.2); monde.mur(q1.x, q1.z, q2.x, q2.z, 0.42); } else murRect(R, 0.65, 0.35);
     }
     for (const [x, z] of [[-3.4, 17.6], [3.4, 17.6], [-4.6, 28.2], [4.6, 28.2]]) lanterne(a, x, z, y);
     poser(a.fin(), 0, 0, { y: 0 });
@@ -2286,7 +2296,7 @@ export function construire(ctx) {
 
   return {
     ...infos, textes: TEXTES,
-    objets, monde, terrain, etiquettes, passants, daims: [], interactions, actionDaim: null, vapeurs, bancs, lumieres, actionBete, animes,
+    objets, monde, terrain, etiquettes, passants, fontaines: fontaine ? fontaine.eaux() : [], daims: [], interactions, actionDaim: null, vapeurs, bancs, lumieres, actionBete, animes,
     // (le secret, tresors.js ; le marchand ; les sons à fabriquer en plus ; les feux d'artifice, au-dessus de la mer, au nord)
     // (Sumi, le peintre d'Inkami, son étal et son tableau — inkami.js, 2026-11-19 : dans le coin sud-est de l'esplanade, entre le bureau des amulettes et la haie)
     // (le style doux part du coin nord-est du parvis : l'étal y est aussi, à la place d'un banc, pour être vu en arrivant)

@@ -343,6 +343,8 @@ async function construire() {
   const eau = lieu.eau ? creerEau(lieu, P, mats.lampes, ciel) : null;
   // l'eau qui coule (un ruisseau : lieu.courants, des rubans le long de son lit) ; l'eau calme (les rizières)
   const courants = (lieu.courants || []).map((g) => creerEauCourante(g, P, mats.lampes, lieu, ciel));
+  // (l'eau des fontaines sculptées : une seule forme pour tout le lieu, fontaines.js, 2026-12-31)
+  for (const g of lieu.fontaines || []) courants.push(creerEauFontaines(g, P, mats.lampes, lieu, ciel));
   // (le miroir d'une eau calme : le vrai reflet du décor, lieu.miroir, le Pavillon d'or)
   const miroir = lieu.miroir && lieu.eauxCalmes?.length ? creerMiroir(lieu.miroir) : null;
   if (lieu.eauxCalmes?.length) courants.push(creerEauxCalmes(lieu, mats.lampes, ciel, miroir));
@@ -1203,6 +1205,78 @@ function creerEauCourante(geo, P, lampes, lieu, ciel) {
         ${VIE ? 'c = eauVivante(c, vMonde);' : ''}
         c += lampe * 1.2;
         gl_FragColor = vec4(c, mix(mix(0.8, 0.97, fres), 0.95, e));
+        #include <colorspace_fragment>
+        #include <fog_fragment>
+      }`,
+  });
+  Object.assign(mat.uniforms, lampes, uniformesEau(lieu, ciel));
+  const m = new THREE.Mesh(geo, mat);
+  m.renderOrder = 1;
+  return m;
+}
+
+/**
+ * L'eau des fontaines (fontaines.js, 2026-12-31) : tous les bassins, les filets et les ronds d'un lieu, d'une seule forme. genre : 0, un bassin (uv.x : du milieu, 0, à son bord, 1) ;
+ * 1, un filet qui tombe (uv : les mètres le long, le tour) ; 2, les ronds là où il tombe (uv : de -1 à 1).
+ */
+function creerEauFontaines(geo, P, lampes, lieu, ciel) {
+  const mat = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, fog: true, side: THREE.DoubleSide,
+    uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { ecume: { value: new THREE.Color(P.ecume) }, temps: { value: 0 }, nuit: { value: 0 } }]),
+    vertexShader: `
+      attribute float genre;
+      varying vec2 vUv;
+      varying float vGenre;
+      varying vec3 vMonde;
+      #include <fog_pars_vertex>
+      void main() {
+        vUv = uv;
+        vGenre = genre;
+        vec4 monde = modelMatrix * vec4(position, 1.0);
+        vMonde = monde.xyz;
+        vec4 mvPosition = viewMatrix * monde;
+        gl_Position = projectionMatrix * mvPosition;
+        #include <fog_vertex>
+      }`,
+    fragmentShader: `
+      uniform vec3 ecume;
+      uniform float temps, nuit;
+      varying vec2 vUv;
+      varying float vGenre;
+      varying vec3 vMonde;
+      #include <fog_pars_fragment>
+      ${LAMPES_GLSL}
+      ${EAU_GLSL}
+      void main() {
+        vec3 c, sombre = mix(vec3(1.0), vec3(0.2, 0.27, 0.42), nuit);
+        float o;
+        if (vGenre < 0.5) {
+          // le bassin : une eau claire et turquoise, plus profonde au milieu, un réseau de rubans clairs qui ondule, une lisière blanche contre la pierre
+          vec2 q = vMonde.xz * 3.4 + vec2(temps * 0.16, -temps * 0.11);
+          q += 0.6 * vec2(bruitE(q * 1.3 + 4.0).x - 0.5, bruitE(q * 1.4 + 9.0).x - 0.5);
+          float a = 1.0 - abs(2.0 * bruitE(q).x - 1.0), l = fwidth(q.x) + fwidth(q.y);
+          c = mix(vec3(0.04, 0.33, 0.42), vec3(0.16, 0.56, 0.62), smoothstep(0.25, 1.0, vUv.x)) * sombre;
+          c = mix(c, vec3(0.42, 0.84, 0.88) * sombre, smoothstep(0.80, 0.86 + l, a) * 0.6 * (1.0 - smoothstep(0.3, 1.2, l)));
+          float fres;
+          c = eclairerEau(c, vMonde, normaleEau(vMonde.xz * 4.0, temps * 0.9, 0.10), nuit, 0.7, fres);
+          c = mix(c, ecume * sombre, smoothstep(0.90, 0.955, vUv.x + 0.02 * sin(temps * 1.4 + vMonde.x * 9.0 + vMonde.z * 7.0)) * 0.55);
+          o = mix(0.80, 0.97, fres);
+        } else if (vGenre < 1.5) {
+          // le filet : clair, des traînées blanches qui filent, plus blanc sur ses bords
+          float f = bruitE(vec2(vUv.x * 9.0 - temps * 7.0, vUv.y * 6.0)).x * 0.6 + bruitE(vec2(vUv.x * 21.0 - temps * 11.0, vUv.y * 11.0 + 3.0)).x * 0.4;
+          c = mix(vec3(0.42, 0.78, 0.86), ecume, smoothstep(0.34, 0.66, f)) * sombre;
+          o = 0.72 + 0.24 * smoothstep(0.3, 0.6, f);
+        } else {
+          // les ronds : ils s'élargissent et s'effacent ; au milieu, l'écume qui bouillonne
+          float d = length(vUv), r = sin(d * 21.0 - temps * 7.5 + 0.8 * sin(3.0 * atan(vUv.y, vUv.x) + temps));
+          float e = smoothstep(0.34, 0.10, d + 0.22 * (bruitE(vUv * 7.0 + temps * 2.3).x - 0.5));
+          o = max(smoothstep(0.55, 0.92, r) * 0.55 * (1.0 - smoothstep(0.35, 1.0, d)), e * 0.9);
+          if (o < 0.02) discard;
+          c = ecume * sombre;
+        }
+        c *= mix(1.0, 0.58, nuit); // (la nuit, un bassin sans lampe ne luit pas tout seul)
+        c += c * lumiereLampes(vMonde, vec3(0.0, 1.0, 0.0)) * 2.0;
+        gl_FragColor = vec4(c, o);
         #include <colorspace_fragment>
         #include <fog_fragment>
       }`,

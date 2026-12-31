@@ -31,12 +31,15 @@ import { nio } from './sanjubutsu.js';
 // Ses arbres et ses statues, sculptés dans Blender (le style doux ; arbres.js, sculptures.js ; outils/balade/blender/tsubosaka.py). Un raté du réseau : ceux de l'atelier.
 let SCULPTURES = null;
 let LAMPES = null; // les lampes du style doux (lampes.js, 2026-12-27) : lanterne() et chochin() les prennent d'elles-mêmes ; les autres (lampadaires, perche, bronze…) se demandent ici
+let FONTAINES = null; // les fontaines du style doux, sculptées dans Blender (fontaines.js, 2026-12-31) ; un raté du réseau : celles de l'atelier
 export async function preparer() {
   const lampes = import('./lampes.js').catch(() => null);
+  const fontaines = import('./fontaines.js').then(({ puiser }) => puiser(import('./sculptures/fontaines.js'), import('./sculptures/fontaine-tsubosaka.js'))).catch(() => null);
   const arbres = import('./arbres.js').then(({ planter }) => planter(import('./sculptures/cerisiers.js'), import('./sculptures/feuillus.js'), import('./sculptures/pins.js'), import('./sculptures/cedres.js')));
   const [{ lireSculpture, poserSculpture }, statues, gardiens] = await Promise.all([import('./sculptures.js'), import('./sculptures/tsubosaka.js'), import('./sculptures/sanjubutsu.js'), arbres]);
   SCULPTURES = { ...lireSculpture(gardiens.default), ...lireSculpture(statues.default), poser: poserSculpture };
   LAMPES = await lampes;
+  FONTAINES = await fontaines;
 }
 // (vrai seulement quand construire(ctx) l'a demandé, et que les sculptures sont là : les visiteurs, à l'encre, gardent tout comme avant)
 let DOUX = false;
@@ -871,6 +874,7 @@ function tri(pos, A, B, C, n) {
 export function construire(ctx) {
   const { THREE, atelier, P } = ctx;
   const DX = !!ctx.perso?.doux; // (le style doux)
+  const fontaine = DX && FONTAINES ? FONTAINES(THREE) : null; // (ses fontaines sculptées et leur eau : fontaines.js)
   DOUX = DX && !!SCULPTURES;
   rakanTrouves.clear();
   const objets = [], bancs = [], lumieres = [], animes = [], etiquettes = [], vapeurs = [];
@@ -2922,30 +2926,36 @@ export function construire(ctx) {
     a.toitJapon(c + 1.4, c + 1.4, 1.2, 0.2, { ...TUILES, rangs: 11, releve: 0.14, epaisseur: 0.1, ...R(0, y + h + 0.12, 0), murs: { l: c / 2 + 0.12, p: c / 2 + 0.12, y: -0.2, c: '#7a3a26' } });
     // la vasque : le bloc, son rebord en quatre pièces, et dedans, l'eau 8 cm sous le bord
     const yv = y + 0.1, HV = 0.56, L = 1.6, Pf = 1.0, reb = 0.14;
-    a.boite(L, HV, Pf, '#8a877e', R(0, yv + HV / 2, 0, { nuance: 0.05, teinte: tachee(5, 0.06) }));
-    for (const s of [-1, 1]) a.boite(L, 0.12, reb, '#8a877e', R(0, yv + HV + 0.06, s * (Pf / 2 - reb / 2), { nuance: 0.05, teinte: tachee(6, 0.06) })).boite(reb, 0.12, Pf - 2 * reb, '#8a877e', R(s * (L / 2 - reb / 2), yv + HV + 0.06, 0, { nuance: 0.05, teinte: tachee(7, 0.06) }));
-    a.boite(L - 2 * reb, 0.03, Pf - 2 * reb, '#7fb4c8', R(0, yv + HV + 0.025, 0, { sorte: 'eau', trait: false }));
-    // le support de bambou en travers du bord, quatre louches couchées dessus : le godet vers le dragon, le manche vers qui se lave
-    const yr = yv + HV + 0.12;
-    for (const lz of [-0.16, 0.22]) a.cylindre(0.018, 0.018, L + 0.1, 6, BAMBOU, R(0, yr + 0.018, lz, { rz: PI / 2 }));
-    for (const dx of [-0.52, -0.2, 0.14, 0.44]) {
-      a.cylindre(0.045, 0.042, 0.07, 8, '#dccc9a', R(dx, yr + 0.036 + 0.035, -0.16));
-      a.baton(pt(R, dx, yr + 0.036 + 0.05, -0.12), pt(R, dx + 0.03, yr + 0.036 + 0.02, 0.56), 0.009, BAMBOU, 5);
+    if (fontaine) {
+      // (sculptés d'un seul tenant, 2026-12-31 : la vasque aux pétales de lotus et son rocher, le dragon qui s'y enroule, les pattes sur le bord ; l'eau tombe de sa gueule)
+      const f = fontaine.ici(T.x, yv, T.z, PI).poser(a, 'vasque', '#a29d90', '#87945c').poser(a, 'dragon', '#33594c', '#7fb09a').poser(a, 'yeux', '#f0cf6a', '#f0cf6a').eau(0.60, 0.675, 0.375, 3.4);
+      f.filet([[0.01, 1.42, -0.42], [0.01, 1.35, -0.32], [0.01, 1.06, -0.21], [0.01, 0.60, -0.14]], 0.026, 0.018, 0.2).louches(a, 0.68, 0.74, [0.12, 0.30], [[-0.42, 0.06], [-0.16, -0.05], [0.18, 0.05], [0.44, -0.08]]);
+    } else {
+      a.boite(L, HV, Pf, '#8a877e', R(0, yv + HV / 2, 0, { nuance: 0.05, teinte: tachee(5, 0.06) }));
+      for (const s of [-1, 1]) a.boite(L, 0.12, reb, '#8a877e', R(0, yv + HV + 0.06, s * (Pf / 2 - reb / 2), { nuance: 0.05, teinte: tachee(6, 0.06) })).boite(reb, 0.12, Pf - 2 * reb, '#8a877e', R(s * (L / 2 - reb / 2), yv + HV + 0.06, 0, { nuance: 0.05, teinte: tachee(7, 0.06) }));
+      a.boite(L - 2 * reb, 0.03, Pf - 2 * reb, '#7fb4c8', R(0, yv + HV + 0.025, 0, { sorte: 'eau', trait: false }));
+      // le support de bambou en travers du bord, quatre louches couchées dessus : le godet vers le dragon, le manche vers qui se lave
+      const yr = yv + HV + 0.12;
+      for (const lz of [-0.16, 0.22]) a.cylindre(0.018, 0.018, L + 0.1, 6, BAMBOU, R(0, yr + 0.018, lz, { rz: PI / 2 }));
+      for (const dx of [-0.52, -0.2, 0.14, 0.44]) {
+        a.cylindre(0.045, 0.042, 0.07, 8, '#dccc9a', R(dx, yr + 0.036 + 0.035, -0.16));
+        a.baton(pt(R, dx, yr + 0.036 + 0.05, -0.12), pt(R, dx + 0.03, yr + 0.036 + 0.02, 0.56), 0.009, BAMBOU, 5);
+      }
+      // le dragon (龍) de bronze dressé sur sa pierre, derrière la vasque : le cou qui se dresse, la tête, les cornes, les yeux, les moustaches, la crinière, la gueule d'où l'eau coule
+      a.ovale(0.3, '#7c7970', { ...R(0, y + 0.55, -0.78), sx: 0.9, sy: 1.5, sz: 0.75, nuance: 0.05 }, 8);
+      a.tube([pt(R, 0, y + 0.95, -0.78), pt(R, 0.02, y + 1.2, -0.72), pt(R, 0, y + 1.3, -0.58), pt(R, 0, y + 1.28, -0.44)], 0.05, BRZ, { cotes: 7, pas: 10 });
+      a.ovale(0.085, BRZ, { ...R(0, y + 1.28, -0.4), sx: 0.9, sy: 0.85, sz: 1.2 }, 8);
+      a.boite(0.1, 0.045, 0.16, BRZ, R(0, y + 1.3, -0.26, { rx: -0.3 })).boite(0.09, 0.03, 0.14, BRZ_F, R(0, y + 1.235, -0.27, { rx: 0.25 }));
+      for (const s of [-1, 1]) {
+        a.cone(0.018, 0.1, 4, BRZ_F, R(s * 0.045, y + 1.38, -0.45, { rx: -0.7 }));
+        a.boule(0.014, '#e8d8a0', R(s * 0.052, y + 1.31, -0.33), 0);
+        a.baton(pt(R, s * 0.05, y + 1.26, -0.28), pt(R, s * 0.16, y + 1.2, -0.2), 0.006, BRZ_F, 4, { trait: false });
+        a.cone(0.02, 0.09, 4, BRZ_F, R(s * 0.03, y + 1.3, -0.52, { rx: 1.9 }));
+      }
+      // le filet d'eau, de la gueule au bassin ; les ronds dans l'eau
+      a.tube([pt(R, 0, y + 1.235, -0.2), pt(R, 0, y + 1.0, -0.1), pt(R, 0, yv + HV + 0.03, -0.02)], 0.012, '#bfe0ec', { cotes: 5, pas: 8, trait: false });
+      for (const r of [0.07, 0.13]) a.piece(new THREE.TorusGeometry(r, 0.006, 3, 14), '#e4f2f8', { ...R(0, yv + HV + 0.045, -0.02), rx: PI / 2, trait: false });
     }
-    // le dragon (龍) de bronze dressé sur sa pierre, derrière la vasque : le cou qui se dresse, la tête, les cornes, les yeux, les moustaches, la crinière, la gueule d'où l'eau coule
-    a.ovale(0.3, '#7c7970', { ...R(0, y + 0.55, -0.78), sx: 0.9, sy: 1.5, sz: 0.75, nuance: 0.05 }, 8);
-    a.tube([pt(R, 0, y + 0.95, -0.78), pt(R, 0.02, y + 1.2, -0.72), pt(R, 0, y + 1.3, -0.58), pt(R, 0, y + 1.28, -0.44)], 0.05, BRZ, { cotes: 7, pas: 10 });
-    a.ovale(0.085, BRZ, { ...R(0, y + 1.28, -0.4), sx: 0.9, sy: 0.85, sz: 1.2 }, 8);
-    a.boite(0.1, 0.045, 0.16, BRZ, R(0, y + 1.3, -0.26, { rx: -0.3 })).boite(0.09, 0.03, 0.14, BRZ_F, R(0, y + 1.235, -0.27, { rx: 0.25 }));
-    for (const s of [-1, 1]) {
-      a.cone(0.018, 0.1, 4, BRZ_F, R(s * 0.045, y + 1.38, -0.45, { rx: -0.7 }));
-      a.boule(0.014, '#e8d8a0', R(s * 0.052, y + 1.31, -0.33), 0);
-      a.baton(pt(R, s * 0.05, y + 1.26, -0.28), pt(R, s * 0.16, y + 1.2, -0.2), 0.006, BRZ_F, 4, { trait: false });
-      a.cone(0.02, 0.09, 4, BRZ_F, R(s * 0.03, y + 1.3, -0.52, { rx: 1.9 }));
-    }
-    // le filet d'eau, de la gueule au bassin ; les ronds dans l'eau
-    a.tube([pt(R, 0, y + 1.235, -0.2), pt(R, 0, y + 1.0, -0.1), pt(R, 0, yv + HV + 0.03, -0.02)], 0.012, '#bfe0ec', { cotes: 5, pas: 8, trait: false });
-    for (const r of [0.07, 0.13]) a.piece(new THREE.TorusGeometry(r, 0.006, 3, 14), '#e4f2f8', { ...R(0, yv + HV + 0.045, -0.02), rx: PI / 2, trait: false });
     poser(a.fin(), 0, 0, { y: 0 });
     plein(T.x - L / 2 - 0.02, T.x + L / 2 + 0.02, T.z - Pf / 2 - 0.02, T.z + 1.1, y, 1.6);
     monde.bloc(T.x - c / 2 - 0.7, T.x + c / 2 + 0.7, T.z - c / 2 - 0.7, T.z + c / 2 + 0.7, y + h, y + h + 1.4);
@@ -4200,7 +4210,7 @@ export function construire(ctx) {
   for (const [k, a] of morceaux) poser(a.fin(), 0, 0, { y: 0, ...(Number(k.split(':')[0]) >= 60 ? { trait: false, ombre: false } : {}) });
   return {
     ...infos, textes: TEXTES,
-    objets, monde, terrain, etiquettes, passants, daims: [], interactions, actionDaim: null, vapeurs, bancs, lumieres, actionBete, animes,
+    objets, monde, terrain, etiquettes, passants, fontaines: fontaine ? fontaine.eaux() : [], daims: [], interactions, actionDaim: null, vapeurs, bancs, lumieres, actionBete, animes,
     // (le secret, tresors.js ; le marchand ; les sons à fabriquer en plus ; les feux d'artifice, au-dessus de la plaine de Nara, au nord-ouest)
     // (Sumi, le peintre d'Inkami, son étal et son tableau — inkami.js, 2026-11-19 : sur le côté gauche de la grande allée, devant le départ, la toile
     // tournée vers celui qui arrive : on le voit dès l'arrivée, sur ordinateur et sur téléphone. Avant, au bord de l'esplanade, derrière à droite :

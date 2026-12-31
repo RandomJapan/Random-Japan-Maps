@@ -28,12 +28,15 @@ import { facadeImmeuble, flancImmeuble, flancsLibres } from './assemblages.js';
 // Le 2026-12-26 aussi : les pierres et les coussins de mousse du Pavillon d'or ; le héron blanc et la statue de Shiki, d'un seul tenant (outils/balade/blender/dogo.py).
 let SCULPTURES = null;
 let LAMPES = null; // les lampes du style doux (lampes.js, 2026-12-27) : lanterne() et chochin() les prennent d'elles-mêmes ; les autres (lampadaires, perche, bronze…) se demandent ici
+let FONTAINES = null; // les fontaines du style doux, sculptées dans Blender (fontaines.js, 2026-12-31) ; un raté du réseau : celles de l'atelier
 export async function preparer() {
   const lampes = import('./lampes.js').catch(() => null);
+  const fontaines = import('./fontaines.js').then(({ puiser }) => puiser(import('./sculptures/fontaines.js'), import('./sculptures/fontaine-dogo.js'))).catch(() => null);
   const arbres = import('./arbres.js').then(({ planter }) => planter(import('./sculptures/feuillus.js'), import('./sculptures/pins.js'), import('./sculptures/cedres.js')));
   const [{ lireSculpture }, pierres, statues] = await Promise.all([import('./sculptures.js'), import('./sculptures/kinkakuji.js'), import('./sculptures/dogo.js'), arbres]);
   SCULPTURES = { ...lireSculpture(pierres.default), ...lireSculpture(statues.default) };
   LAMPES = await lampes;
+  FONTAINES = await fontaines;
 }
 /** Une statue sculptée, de près et de loin ; teinter(x, y, z, ton) → la couleur d'un point, d'après sa place dans la sculpture. */
 function poserStatue(THREE, a, nom, teinter, q) {
@@ -249,6 +252,7 @@ const VITRES_CHAUDES = ['#ffecc4', '#fff6e2', '#ffdc9e'];
 export function construire(ctx) {
   const { THREE, atelier, P } = ctx;
   const DX = !!ctx.perso?.doux;   // (la V4, 2026-12-26 : ce qui n'existe que dans le style doux ; les visiteurs, à l'encre, gardent le lieu d'avant)
+  const fontaine = DX && FONTAINES ? FONTAINES(THREE) : null; // (ses fontaines sculptées et leur eau : fontaines.js)
   DOUX = DX;
   const objets = [], bancs = [], lumieres = [], animes = [], etiquettes = [], vapeurs = [];
   const monde = creerMonde({ terrain, cadre: dansLeCadre, profond: null, pente: null });
@@ -524,17 +528,25 @@ export function construire(ctx) {
   /** Le bain de pieds de la place : la margelle ronde d'un seul tenant, l'eau claire sur ses galets moussus, la cuve 湯釜 tournée d'une pièce, un panache de vapeur sous le toit. */
   function bainDePieds(a, X, Z) {
     const bord = contour(X, Z, 2.46, 1.62, 5, 0), n = 36, larg = (x) => { const u = Math.min(1, Math.abs(x) / 2.26); return 2 * 1.42 * Math.pow(1 - Math.pow(u, 5), 0.2); };
-    tendre(a, bord, n, [[0, 0.02], [0, 0.36], [0.05, 0.42], [0.2, 0.42], [0.25, 0.36], [0.26, 0.05]], GRANIT_F, { parSommet: (x, y, z) => ['#8f9078', '#cbc6b8', Math.min(1, Math.max(0, y * 2.6 + 0.4 * bruitDoux(x * 3, z * 3, 1.1) - 0.1))] });
+    if (fontaine) fontaine.ici(X, 0, Z).poser(a, 'bordPlace', '#b7b1a2', '#8a9266').poser(a, 'yugama', '#b3ac9c', '#868c62'); // (sculptés d'un seul tenant, 2026-12-31 : la margelle de pierres rondes jointives, la cuve 湯釜)
+    else tendre(a, bord, n, [[0, 0.02], [0, 0.36], [0.05, 0.42], [0.2, 0.42], [0.25, 0.36], [0.26, 0.05]], GRANIT_F, { parSommet: (x, y, z) => ['#8f9078', '#cbc6b8', Math.min(1, Math.max(0, y * 2.6 + 0.4 * bruitDoux(x * 3, z * 3, 1.1) - 0.1))] });
     tendre(a, bord, n, [[0.25, 0.09], [1.6, 0.09]], '#8f8a78');
     for (let i = 0; i < 22; i++) { const an = i * 2.399, d = 0.5 + 0.42 * hasard(i, 3), [xg, zg] = bord((an / 6.2832) % 1, 0.45 + (1 - d) * 1.5); pierre(a, 'couche', xg, 0.06, zg, 0.12 + 0.11 * hasard(i, 5), { mousse: i % 3 ? 0.3 : 0.7 }); }
-    // (la cuve : le fût, sa couronne et sa boule 宝珠, un seul profil tourné)
-    const profil = [[0.60, 0.1], [0.57, 0.4], [0.50, 0.9], [0.50, 1.02], [0.63, 1.10], [0.64, 1.2], [0.52, 1.28], [0.42, 1.42], [0.36, 1.5], [0.20, 1.53], [0.27, 1.64], [0.28, 1.76], [0.19, 1.92], [0.05, 2.03], [0, 2.06]];
-    a.piece(new THREE.LatheGeometry(profil.map(([r, y]) => new THREE.Vector2(r, y)), 20), PIERRE, { x: X, y: 0, z: Z, arrondi: 0.001, volume: [X, 1, Z, 4], parSommet: (x, y, z) => ['#7d8067', '#bdb7a8', Math.min(1, Math.max(0, 0.12 + y * 0.75 + 0.5 * (bruitDoux(x * 4 + y * 2, z * 4, 1.2) - 0.5)))] });
-    for (let i = 0; i < 4; i++) {
-      const t = i * PI / 2 + 0.4, c = Math.cos(t), s = Math.sin(t);
-      a.tube([[X + c * 0.46, 0.93, Z + s * 0.46], [X + c * 0.62, 0.95, Z + s * 0.62], [X + c * 0.7, 0.93, Z + s * 0.7]], 0.04, '#8f8a80', { cotes: 6, pas: 4, trait: false }).tube([[X + c * 0.7, 0.94, Z + s * 0.7], [X + c * 0.84, 0.78, Z + s * 0.84], [X + c * 0.9, 0.3, Z + s * 0.9]], 0.026, '#dff4f4', { cotes: 5, pas: 6, trait: false });
+    if (!fontaine) {
+      // (la cuve : le fût, sa couronne et sa boule 宝珠, un seul profil tourné)
+      const profil = [[0.60, 0.1], [0.57, 0.4], [0.50, 0.9], [0.50, 1.02], [0.63, 1.10], [0.64, 1.2], [0.52, 1.28], [0.42, 1.42], [0.36, 1.5], [0.20, 1.53], [0.27, 1.64], [0.28, 1.76], [0.19, 1.92], [0.05, 2.03], [0, 2.06]];
+      a.piece(new THREE.LatheGeometry(profil.map(([r, y]) => new THREE.Vector2(r, y)), 20), PIERRE, { x: X, y: 0, z: Z, arrondi: 0.001, volume: [X, 1, Z, 4], parSommet: (x, y, z) => ['#7d8067', '#bdb7a8', Math.min(1, Math.max(0, 0.12 + y * 0.75 + 0.5 * (bruitDoux(x * 4 + y * 2, z * 4, 1.2) - 0.5)))] });
+      for (let i = 0; i < 4; i++) {
+        const t = i * PI / 2 + 0.4, c = Math.cos(t), s = Math.sin(t);
+        a.tube([[X + c * 0.46, 0.93, Z + s * 0.46], [X + c * 0.62, 0.95, Z + s * 0.62], [X + c * 0.7, 0.93, Z + s * 0.7]], 0.04, '#8f8a80', { cotes: 6, pas: 4, trait: false }).tube([[X + c * 0.7, 0.94, Z + s * 0.7], [X + c * 0.84, 0.78, Z + s * 0.84], [X + c * 0.9, 0.3, Z + s * 0.9]], 0.026, '#dff4f4', { cotes: 5, pas: 6, trait: false });
+      }
     }
-    rubanEau('place', Array.from({ length: 19 }, (_, i) => [X - 2.24 + (i * 4.48) / 18, 0.31, Z]), (i) => larg(-2.24 + (i * 4.48) / 18), { couleur: '#4fb0b4', largeur: 2.8, dessin: 1 });
+    if (!fontaine) rubanEau('place', Array.from({ length: 19 }, (_, i) => [X - 2.24 + (i * 4.48) / 18, 0.31, Z]), (i) => larg(-2.24 + (i * 4.48) / 18), { couleur: '#4fb0b4', largeur: 2.8, dessin: 1 });
+    if (fontaine) {
+      // (les quatre filets de la cuve, et leurs ronds dans le bassin)
+      const f = fontaine.ici(X, 0, Z).eau(0.31, 2.24, 1.4, 5);
+      for (let i = 0; i < 4; i++) { const t = i * PI / 2 + 0.4, c = Math.cos(t), s = Math.sin(t), P = (d, y) => [c * d, y, s * d]; f.filet([P(0.74, 0.905), P(0.84, 0.86), P(0.925, 0.65), P(0.96, 0.316)], 0.034, 0.022, 0.26); }
+    }
 for (const [dx, dz, y, l, h, f] of [[-0.6, 0.6, 0.3, 5.4, 1.9, 0.95], [0.9, -0.6, 0.3, 5.0, 2.2, 0.8], [-2.0, -2.6, 2.2, 6.5, 4.2, 0.6]]) nappe(X + dx, Z + dz, y, l, h, f); // (la dernière déborde du toit : on la voit de la gare)
     vapeurs.push({ x: X, z: Z, y: 0.4, n: 6, haut: 1.6, large: 1.6, taille: 0.7, opacite: 0 }); // (pour son bruit)
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) lampion(a, X + sx * 2.2, 2.62, Z + sz * 2.95, 7, sx * sz > 0 ? '#c8402c' : '#f0dcae');
@@ -1647,10 +1659,16 @@ for (const [dx, dz, y, l, h, f] of [[-0.6, 0.6, 0.3, 5.4, 1.9, 0.95], [0.9, -0.6
     if (DX) ruisseauDoux(a);
     else for (const [x, z] of [RUISSEAU[1], RUISSEAU[3], RUISSEAU[5]]) vapeurs.push({ x, z, y: 0.15, n: 4, haut: 1.3, large: 0.5, taille: 0.6, opacite: 0.3 });
     // (la source : une pierre percée d'où l'eau sort, sa louche ; au bout du ruisseau, la grille)
-    if (DX) { pierre(a, 'dresse', SOURCE.x, 0.02, SOURCE.z - 0.1, 0.72, { ry: 0.4, sy: 0.85, mousse: 0.6 }); pierre(a, 'couche', SOURCE.x - 0.55, 0.02, SOURCE.z + 0.2, 0.42, { ry: 1.2, mousse: 0.7 }); pierre(a, 'couche', SOURCE.x + 0.6, 0.02, SOURCE.z + 0.1, 0.36, { ry: 2.2, mousse: 0.5 }); }
-    else a.rocher(SOURCE.x, 0.35, SOURCE.z, 0.7, PIERRE_F, { sy: 0.85, graine: 11 });
-    a.cylindre(0.05, 0.05, 0.5, 6, '#9aa55c', { x: SOURCE.x, y: 0.5, z: SOURCE.z + 0.62, rx: PI / 2 - 0.3 });
-    a.boite(0.2, 0.3, 0.04, '#8fd0d0', { x: SOURCE.x, y: 0.28, z: SOURCE.z + 0.86, trait: false });
+    if (fontaine) {
+      // (la pierre percée, sculptée d'un seul tenant, 2026-12-31 : l'eau chaude file dans sa rigole et tombe dans le ruisseau)
+      fontaine.ici(SOURCE.x, 0, SOURCE.z + 0.28, 0, 1.3).poser(a, 'becRoche', '#a39d90', '#7f9455').filet([[0, 0.535, 0.40], [0, 0.51, 0.47], [0, 0.36, 0.535], [0, 0.082, 0.57]], 0.040, 0.026, 0.24);
+      pierre(a, 'couche', SOURCE.x - 0.55, 0.02, SOURCE.z + 0.2, 0.42, { ry: 1.2, mousse: 0.7 }); pierre(a, 'couche', SOURCE.x + 0.6, 0.02, SOURCE.z + 0.1, 0.36, { ry: 2.2, mousse: 0.5 });
+    } else {
+      if (DX) { pierre(a, 'dresse', SOURCE.x, 0.02, SOURCE.z - 0.1, 0.72, { ry: 0.4, sy: 0.85, mousse: 0.6 }); pierre(a, 'couche', SOURCE.x - 0.55, 0.02, SOURCE.z + 0.2, 0.42, { ry: 1.2, mousse: 0.7 }); pierre(a, 'couche', SOURCE.x + 0.6, 0.02, SOURCE.z + 0.1, 0.36, { ry: 2.2, mousse: 0.5 }); }
+      else a.rocher(SOURCE.x, 0.35, SOURCE.z, 0.7, PIERRE_F, { sy: 0.85, graine: 11 });
+      a.cylindre(0.05, 0.05, 0.5, 6, '#9aa55c', { x: SOURCE.x, y: 0.5, z: SOURCE.z + 0.62, rx: PI / 2 - 0.3 });
+      a.boite(0.2, 0.3, 0.04, '#8fd0d0', { x: SOURCE.x, y: 0.28, z: SOURCE.z + 0.86, trait: false });
+    }
     monde.cercle(SOURCE.x, SOURCE.z, 0.85);
     a.boite(1.5, 0.08, 0.5, '#5a5e64', { x: RUISSEAU[6][0], y: 0.02, z: RUISSEAU[6][1] + 0.3 });
     for (let j = -3; j <= 3; j++) a.boite(0.04, 0.1, 0.46, '#2f3238', { x: RUISSEAU[6][0] + j * 0.2, y: 0.03, z: RUISSEAU[6][1] + 0.3, trait: false });
@@ -1745,11 +1763,18 @@ for (const [dx, dz, y, l, h, f] of [[-0.6, 0.6, 0.3, 5.4, 1.9, 0.95], [0.9, -0.6
     rambarde(a, tx0 - 0.3, tz0 - 0.3, tx0 - 0.3, tz1 + 0.3, Y); rambarde(a, tx0 - 0.3, tz1 + 0.3, tx1 - 0.52, tz1 + 0.3, Y);
     {
       const X = 30, Z = 46.1, l = 9.0;
-      a.boite(l, 0.42, 0.16, GRANIT_F, { x: X, y: Y + 0.21, z: Z - 0.72, nuance: 0.04 }).boite(l, 0.42, 0.16, GRANIT_F, { x: X, y: Y + 0.21, z: Z + 0.72, nuance: 0.04 });
-      a.boite(0.16, 0.424, 1.6, GRANIT_F, { x: X - l / 2 + 0.08, y: Y + 0.212, z: Z, nuance: 0.04 }).boite(0.16, 0.424, 1.6, GRANIT_F, { x: X + l / 2 - 0.08, y: Y + 0.212, z: Z, nuance: 0.04 });
-      a.boite(l - 0.3, 0.06, 1.3, PIERRE_F, { x: X, y: Y + 0.08, z: Z }).boite(l - 0.3, 0.04, 1.3, '#7cc0c8', { x: X, y: Y + 0.3, z: Z, trait: false });
-      // (l'eau arrive par un bec de pierre, au bout de l'est)
-      a.rocher(X + l / 2 - 0.5, Y + 0.45, Z, 0.36, PIERRE, { sy: 1.1, graine: 4 }).boite(0.1, 0.05, 0.4, '#9aa55c', { x: X + l / 2 - 0.95, y: Y + 0.56, z: Z, ry: PI / 2 });
+      if (fontaine) {
+        // (sculptés, 2026-12-31 : la bordure de pierres rondes, d'un seul tenant ; au bout de l'est, le rocher et sa rigole, d'où l'eau chaude tombe)
+        fontaine.ici(X, Y, Z).poser(a, 'bordCiel', '#b7b1a2', '#8a9266').eau(0.32, 4.34, 0.64, 14);
+        fontaine.ici(X + l / 2 - 0.55, Y, Z, -PI / 2).poser(a, 'becRoche', '#a39d90', '#7f9455').filet([[0, 0.535, 0.40], [0, 0.515, 0.47], [0, 0.44, 0.52], [0, 0.322, 0.55]], 0.040, 0.028, 0.24);
+        a.boite(l - 0.3, 0.06, 1.3, PIERRE_F, { x: X, y: Y + 0.08, z: Z });
+      } else {
+        a.boite(l, 0.42, 0.16, GRANIT_F, { x: X, y: Y + 0.21, z: Z - 0.72, nuance: 0.04 }).boite(l, 0.42, 0.16, GRANIT_F, { x: X, y: Y + 0.21, z: Z + 0.72, nuance: 0.04 });
+        a.boite(0.16, 0.424, 1.6, GRANIT_F, { x: X - l / 2 + 0.08, y: Y + 0.212, z: Z, nuance: 0.04 }).boite(0.16, 0.424, 1.6, GRANIT_F, { x: X + l / 2 - 0.08, y: Y + 0.212, z: Z, nuance: 0.04 });
+        a.boite(l - 0.3, 0.06, 1.3, PIERRE_F, { x: X, y: Y + 0.08, z: Z }).boite(l - 0.3, 0.04, 1.3, '#7cc0c8', { x: X, y: Y + 0.3, z: Z, trait: false });
+        // (l'eau arrive par un bec de pierre, au bout de l'est)
+        a.rocher(X + l / 2 - 0.5, Y + 0.45, Z, 0.36, PIERRE, { sy: 1.1, graine: 4 }).boite(0.1, 0.05, 0.4, '#9aa55c', { x: X + l / 2 - 0.95, y: Y + 0.56, z: Z, ry: PI / 2 });
+      }
       vapeurs.push({ x: X, z: Z, y: Y + 0.4, n: 6, haut: 1.3, large: 3.6, taille: 0.6, opacite: 0.3 });
       const zb = Z + 0.8 + 0.21;
       a.boite(l - 0.4, 0.07, 0.4, BOIS_CLAIR, { x: X, y: Y + 0.445, z: zb });
@@ -1887,8 +1912,13 @@ for (const [dx, dz, y, l, h, f] of [[-0.6, 0.6, 0.3, 5.4, 1.9, 0.95], [0.9, -0.6
     // ---- le bassin des ablutions (手水舎), au nord ; l'office (社務所) et ses amulettes, au sud-ouest ; le petit sanctuaire 中嶋神社, au sud
     {
       const X = 50.5, Z = 46.3;
-      a.boite(1.7, 0.7, 0.9, PIERRE, { x: X, y: Y + 0.35, z: Z, nuance: 0.04 }).boite(1.4, 0.04, 0.6, '#7cc0c8', { x: X, y: Y + 0.69, z: Z, trait: false }).boite(1.5, 0.05, 0.05, '#c9a55c', { x: X, y: Y + 0.8, z: Z, trait: false });
-      for (const d of [-0.4, 0.3]) a.cylindre(0.045, 0.04, 0.08, 8, '#c9a55c', { x: X + d, y: Y + 0.86, z: Z, trait: false }).baton([X + d, Y + 0.86, Z], [X + d + 0.05, Y + 0.84, Z + 0.4], 0.012, '#c9a55c', 4, { trait: false });
+      if (fontaine) {
+        // (sculpté d'un seul tenant, 2026-12-31 : un bassin d'apparat sur ses quatre pieds, un cadre en creux sur ses faces ; l'eau sourd au milieu)
+        fontaine.ici(X, Y, Z).poser(a, 'bac', '#b7b1a2', '#8a9266').eau(0.665, 0.735, 0.345, 8).ronds(-0.05, 0.665, -0.08, 0.22).louches(a, 0.74, 0.8, [0.08, 0.24], [[-0.36, 0.05], [-0.1, -0.06], [0.2, 0.05], [0.44, -0.05]]);
+      } else {
+        a.boite(1.7, 0.7, 0.9, PIERRE, { x: X, y: Y + 0.35, z: Z, nuance: 0.04 }).boite(1.4, 0.04, 0.6, '#7cc0c8', { x: X, y: Y + 0.69, z: Z, trait: false }).boite(1.5, 0.05, 0.05, '#c9a55c', { x: X, y: Y + 0.8, z: Z, trait: false });
+        for (const d of [-0.4, 0.3]) a.cylindre(0.045, 0.04, 0.08, 8, '#c9a55c', { x: X + d, y: Y + 0.86, z: Z, trait: false }).baton([X + d, Y + 0.86, Z], [X + d + 0.05, Y + 0.84, Z + 0.4], 0.012, '#c9a55c', 4, { trait: false });
+      }
       for (const sx of [-1, 1]) for (const sz of [-1, 1]) a.boite(0.16, 2.4, 0.16, BOIS, { x: X + sx * 1.15, y: Y + 1.2, z: Z + sz * 0.75 });
       a.toitJapon(3.6, 2.8, 0.8, 0.25, { x: X, y: Y + 2.4 + 0.3, z: Z, tuile: TUILE, tuile2: TUILE2, bord: TUILE_B, rangs: 8, releve: 0.14, epaisseur: 0.07, murs: { l: 1.23, p: 0.83, y: -0.3, c: BOIS, plafond: true, cp: BOIS_CLAIR, e: 0.18 } });
       murRect(X, Z, 1.25, 0.85, 0.15);
@@ -2013,10 +2043,16 @@ for (const [dx, dz, y, l, h, f] of [[-0.6, 0.6, 0.3, 5.4, 1.9, 0.95], [0.9, -0.6
     a.boite(px1 - px0, 0.06, pz1 - pz0, '#8fd0cf', { x: (px0 + px1) / 2, y: B.eau - 0.03, z: (pz0 + pz1) / 2, trait: false });
     {
       const x = -7.3, z = -1.15;
-      a.cylindre(0.42, 0.5, 1.75, 12, GRANIT_F, { x, y: B.sol + 0.875, z, nuance: 0.03 }).cylindre(0.72, 0.48, 0.45, 14, GRANIT, { x, y: B.sol + 1.97, z, nuance: 0.03 });
-      a.cylindre(0.76, 0.76, 0.1, 14, GRANIT_F, { x, y: B.sol + 2.24, z }).boule(0.5, GRANIT, { x, y: B.sol + 2.4, z, sy: 0.7 }, 2).boule(0.13, GRANIT_F, { x, y: B.sol + 2.82, z }, 1);
-      for (let i = 0; i < 8; i++) { const t = (i / 8) * 2 * PI; a.boite(0.05, 0.9, 0.03, '#a8a49a', { x: x + Math.sin(t) * 0.455, y: B.sol + 1.0, z: z + Math.cos(t) * 0.455, ry: t, trait: false }); }
-      for (const s of [-1, 1]) a.baton([x + s * 0.5, B.sol + 1.86, z + 0.45], [x + s * 0.62, B.eau, z + 0.95], 0.035, '#c4ecec', 6, { trait: false });
+      if (fontaine) {
+        // (la cuve sculptée, 2026-12-31 : la même que sur la place, plus grande ; ses quatre filets)
+        const f = fontaine.ici(x, B.sol, z, 0, 1.2).poser(a, 'yugama', '#c3bdb0', '#a8a290', { ry: 0.4 - PI / 4 });
+        for (let i = 0; i < 4; i++) { const t = i * PI / 2 + PI / 4, c = Math.cos(t), s = Math.sin(t), P = (d, y) => [c * d, y, s * d]; f.filet([P(0.74, 0.905), P(0.80, 0.86), P(0.84, 0.70), P(0.86, (B.eau - B.sol) / 1.2 + 0.004)], 0.034, 0.024, 0.22); }
+      } else {
+        a.cylindre(0.42, 0.5, 1.75, 12, GRANIT_F, { x, y: B.sol + 0.875, z, nuance: 0.03 }).cylindre(0.72, 0.48, 0.45, 14, GRANIT, { x, y: B.sol + 1.97, z, nuance: 0.03 });
+        a.cylindre(0.76, 0.76, 0.1, 14, GRANIT_F, { x, y: B.sol + 2.24, z }).boule(0.5, GRANIT, { x, y: B.sol + 2.4, z, sy: 0.7 }, 2).boule(0.13, GRANIT_F, { x, y: B.sol + 2.82, z }, 1);
+        for (let i = 0; i < 8; i++) { const t = (i / 8) * 2 * PI; a.boite(0.05, 0.9, 0.03, '#a8a49a', { x: x + Math.sin(t) * 0.455, y: B.sol + 1.0, z: z + Math.cos(t) * 0.455, ry: t, trait: false }); }
+        for (const s of [-1, 1]) a.baton([x + s * 0.5, B.sol + 1.86, z + 0.45], [x + s * 0.62, B.eau, z + 0.95], 0.035, '#c4ecec', 6, { trait: false });
+      }
       vapeurs.push({ x, z: z + 1.0, y: B.eau + 0.1, n: 7, haut: 1.9, large: 3.6, taille: 0.75, opacite: 0.34 });
     }
     // (au bord, à l'ouest : les seaux de bois en pile, un tabouret ; au plafond, la lampe)
@@ -2369,7 +2405,7 @@ for (const [dx, dz, y, l, h, f] of [[-0.6, 0.6, 0.3, 5.4, 1.9, 0.95], [0.9, -0.6
   const depart = DX ? { ...DEPART_DOUX } : { x: -110, z: 92, cap: PI * 0.75 };
   return {
     ...infos, textes: TEXTES,
-    objets, monde, terrain, etiquettes, passants, daims: [], interactions, actionDaim: null, vapeurs, bancs, lumieres, actionBete, animes,
+    objets, monde, terrain, etiquettes, passants, fontaines: fontaine ? fontaine.eaux() : [], daims: [], interactions, actionDaim: null, vapeurs, bancs, lumieres, actionBete, animes,
     secret: 'botchan', marchand: MARCHAND, tour: TOUR,
     // (les talents en balade, talents.js : le mandarinier de Pon sur la place, le baquet de Chapu dans la cour des deux bains, la lanterne de
     // Saya dans la cour de Yu Jinja ; des endroits inventés pour le jeu)

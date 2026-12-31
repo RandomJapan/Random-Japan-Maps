@@ -25,12 +25,15 @@ import { faceDe, colombage, balcon, auvent, karahafu, irimoya, immeuble, pousseP
 // Le 2026-12-26 aussi : les pierres et les coussins de mousse du Pavillon d'or.
 let SCULPTURES = null;
 let LAMPES = null; // les lampes du style doux (lampes.js, 2026-12-27) : lanterne() et chochin() les prennent d'elles-mêmes ; les autres (lampadaires, perche, bronze…) se demandent ici
+let FONTAINES = null; // les fontaines du style doux, sculptées dans Blender (fontaines.js, 2026-12-31) ; un raté du réseau : celles de l'atelier
 export async function preparer() {
   const lampes = import('./lampes.js').catch(() => null);
+  const fontaines = import('./fontaines.js').then(({ puiser }) => puiser(import('./sculptures/fontaines.js'), import('./sculptures/fontaine-isaniwa.js'))).catch(() => null);
   const arbres = import('./arbres.js').then(({ planter }) => planter(import('./sculptures/feuillus.js'), import('./sculptures/cedres.js')));
   const [{ lireSculpture }, pierres] = await Promise.all([import('./sculptures.js'), import('./sculptures/kinkakuji.js'), arbres]);
   SCULPTURES = lireSculpture(pierres.default);
   LAMPES = await lampes;
+  FONTAINES = await fontaines;
 }
 // Le style doux (la V4, 2026-12-26) : vrai seulement quand construire(ctx) l'a demandé ; le sol des visiteurs (à l'encre) ne bouge pas.
 let DOUX = false;
@@ -225,6 +228,7 @@ export function construire(ctx) {
   const { THREE, atelier, P } = ctx;
   const objets = [], bancs = [], lumieres = [], animes = [], etiquettes = [];
   const DX = !!ctx.perso?.doux;   // (la V4, 2026-12-26 : ce qui n'existe que dans le style doux ; les visiteurs, à l'encre, gardent le lieu d'avant)
+  const fontaine = DX && FONTAINES ? FONTAINES(THREE) : null; // (ses fontaines sculptées et leur eau : fontaines.js)
   DOUX = DX;
   const D = DX ? outilsDoux(THREE, SCULPTURES) : null;
   const ARBRE = { x: -76, z: 5.1, h: 14.6, large: 1.0, ry: 3.7 };   // (le style doux : le grand camphrier de la rue)
@@ -628,12 +632,20 @@ export function construire(ctx) {
       a.toitJapon(4.8, 4.0, 1.1, 0.3, { x, y: Y + 2.6 + 0.3, z, tuile: TUILE, tuile2: TUILE2, bord: TUILE_B, rangs: 10, releve: 0.14, epaisseur: 0.07, murs: { l: 1.7, p: 1.3, y: -0.3, c: BOIS_SOMBRE, plafond: true, cp: BOIS_BRUT, e: 0.2 } });
       monde.toit(x - 2.4, x + 2.4, z - 2.0, z + 2.0, Y + 2.6, Y + 4.2);
       // (la pierre creusée, sa mousse au pied, l'eau ; le bambou vertical et son bec, d'où l'eau coule ; la barre de bambou et ses trois louches)
-      a.boite(2.0, 0.72, 0.9, PIERRE, { x, y: Y + 0.36, z, nuance: 0.05 }).boite(2.06, 0.14, 0.96, MOUSSE, { x, y: Y + 0.07, z, nuance: 0.05, trait: false }).boite(1.7, 0.03, 0.62, '#7cc0c8', { x, y: Y + 0.715, z, trait: false });
-      a.boite(1.76, 0.08, 0.06, PIERRE_F, { x, y: Y + 0.74, z: z - 0.34, trait: false }).boite(1.76, 0.08, 0.06, PIERRE_F, { x, y: Y + 0.74, z: z + 0.34, trait: false });
-      a.cylindre(0.045, 0.05, 1.25, 7, '#9aa55c', { x: x + 1.15, y: Y + 0.62, z }).baton([x + 1.2, Y + 1.12, z], [x + 0.55, Y + 0.98, z], 0.035, '#a9b46a', 7).baton([x + 0.57, Y + 0.97, z], [x + 0.55, Y + 0.74, z], 0.012, '#bfe4ea', 5, { trait: false });
-      a.baton([x - 0.85, Y + 0.8, z - 0.1], [x + 0.4, Y + 0.8, z - 0.1], 0.02, '#a9b46a', 6);
-      for (const [u, r] of [[-0.6, 0.3], [-0.2, -0.2], [0.2, 0.25]]) a.cylindre(0.055, 0.05, 0.08, 8, BOIS_BRUT, { x: x + u, y: Y + 0.85, z: z - 0.1 + 0.02 }).baton([x + u, Y + 0.85, z - 0.08], [x + u + Math.sin(r) * 0.36, Y + 0.86, z + 0.28], 0.009, BOIS_BRUT, 5, { trait: false });
-      murRect(x, z, 1.0, 0.45);
+      if (fontaine) {
+        // (sculptée d'un seul tenant, 2026-12-31 : la vieille pierre longue, la mousse à son pied ; le bec de bambou à l'est, trois louches du côté où l'on arrive.
+        //  L'eau à la hauteur d'avant : un des ronds du secret y flotte, OU_RONDS.eau)
+        const f = fontaine.ici(x, Y, z, PI).poser(a, 'vasque', '#a39d90', '#6f8f48').eau(0.732, 0.875, 0.34, 4.6);
+        f.bec(a, -1.2, -0.02, PI / 2, 1.08, 0.732, { rond: 0.19 }).louches(a, 0.775, 0.93, [0.13, 0.28], [[-0.22, 0.06], [0.08, -0.05], [0.62, 0.07]]);
+        monde.cercle(x + 1.2, z, 0.24);
+      } else {
+        a.boite(2.0, 0.72, 0.9, PIERRE, { x, y: Y + 0.36, z, nuance: 0.05 }).boite(2.06, 0.14, 0.96, MOUSSE, { x, y: Y + 0.07, z, nuance: 0.05, trait: false }).boite(1.7, 0.03, 0.62, '#7cc0c8', { x, y: Y + 0.715, z, trait: false });
+        a.boite(1.76, 0.08, 0.06, PIERRE_F, { x, y: Y + 0.74, z: z - 0.34, trait: false }).boite(1.76, 0.08, 0.06, PIERRE_F, { x, y: Y + 0.74, z: z + 0.34, trait: false });
+        a.cylindre(0.045, 0.05, 1.25, 7, '#9aa55c', { x: x + 1.15, y: Y + 0.62, z }).baton([x + 1.2, Y + 1.12, z], [x + 0.55, Y + 0.98, z], 0.035, '#a9b46a', 7).baton([x + 0.57, Y + 0.97, z], [x + 0.55, Y + 0.74, z], 0.012, '#bfe4ea', 5, { trait: false });
+        a.baton([x - 0.85, Y + 0.8, z - 0.1], [x + 0.4, Y + 0.8, z - 0.1], 0.02, '#a9b46a', 6);
+        for (const [u, r] of [[-0.6, 0.3], [-0.2, -0.2], [0.2, 0.25]]) a.cylindre(0.055, 0.05, 0.08, 8, BOIS_BRUT, { x: x + u, y: Y + 0.85, z: z - 0.1 + 0.02 }).baton([x + u, Y + 0.85, z - 0.08], [x + u + Math.sin(r) * 0.36, Y + 0.86, z + 0.28], 0.009, BOIS_BRUT, 5, { trait: false });
+      }
+      murRect(x, z, fontaine ? 1.06 : 1.0, fontaine ? 0.5 : 0.45);
       a.boite(0.07, 1.0, 0.07, BOIS_SOMBRE, { x: x - 2.1, y: Y + 0.5, z: z - 1.55 }).boite(0.5, 0.3, 0.05, BOIS_BRUT, { x: x - 2.1, y: Y + 0.95, z: z - 1.6 });
       ecrire('手水舎', x - 2.1, Y + 0.95, z - 1.63, PI, 0.44, 0.24, { fond: '#e8dcc0' });
       monde.cercle(x - 2.1, z - 1.55, 0.36);
@@ -1469,7 +1481,7 @@ export function construire(ctx) {
   const depart = DX ? { x: -84.5, z: 0.2, cap: PI / 2 } : { x: -82, z: 0.6, cap: PI / 2 };
   return {
     ...infos, textes: TEXTES,
-    objets, monde, terrain, etiquettes, passants, daims: [], interactions, actionDaim: null, vapeurs: [], bancs, lumieres, actionBete, animes,
+    objets, monde, terrain, etiquettes, passants, fontaines: fontaine ? fontaine.eaux() : [], daims: [], interactions, actionDaim: null, vapeurs: [], bancs, lumieres, actionBete, animes,
     secret: 'tomoe', marchand: MARCHAND, course: COURSE,
     // (les talents en balade, talents.js : le tas de terre de Kon sur l'esplanade, la jarre de Gao dans la cour, le nichoir de Fuwa près de la
     // balustrade ; des endroits inventés pour le jeu)

@@ -10,7 +10,9 @@ BLENDER = os.environ.get('BLENDER', 'D:/Applis/Blender/blender.exe')
 def une(q):
     nom, cle = q; m = importlib.import_module(nom).G[cle]['m']; return cle, (importlib.import_module('sculpture').calculer(*m) if callable(m[0]) else m)
 if __name__ == '__main__':
-    nom, D = sys.argv[1:3]; O = importlib.import_module(nom); os.makedirs(D, exist_ok=True); D = os.path.abspath(D).replace(os.sep, '/')
+    nom, D = sys.argv[1:3]; nom, _, partie = nom.partition(':'); fichier = f'{nom[:-1]}-{partie}' if partie not in ('', 'commun') else nom
+    if partie: os.environ['PARTIE'] = partie  # (fontaines:udo : une partie d'une description, dans son propre fichier, sculptures/fontaine-udo.js)
+    O = importlib.import_module(nom); os.makedirs(D, exist_ok=True); D = os.path.abspath(D).replace(os.sep, '/')
     with ProcessPoolExecutor(5) as ex: P = dict(ex.map(une, [(nom, k) for k in O.G]))
     fin = f'SIEGE = {O.SIEGE}\n' + inspect.getsource(O.finesse) if hasattr(O, 'finesse') else None; propre = lambda k: k.rstrip('_')
     F = {propre(k): dict(v=P[k][0], t=P[k][1], n=g['n'], miettes=O.MIETTES.get(k, 0), lisser=O.LISSER.get(k, 1), finesse=fin if k == 'peau' else None, couleur=O.COULEURS[k], decale=getattr(O, 'DECALE', {}).get(k, 0)) for k, g in O.G.items()}
@@ -22,4 +24,4 @@ if __name__ == '__main__':
         I = [Image.open(f'{D}/r_{v[0]}.png').convert('RGB') for v in O.VUES]; w, h = I[0].size; p = Image.new('RGB', (3 * w, -(-len(I) // 3) * h))
         for i, im in enumerate(I): p.paste(im, (i % 3 * w, i // 3 * h))
         p.save(D + '/planche.jpg', quality=90)
-    subprocess.run([sys.executable, '-X', 'utf8', ICI + '/exporter.py', nom, D, os.path.join(ICI, '../../../site/balade/sculptures', nom + '.js') if '--jeu' in sys.argv else D + '/' + nom + '.js'], check=True)
+    subprocess.run([sys.executable, '-X', 'utf8', ICI + '/exporter.py', nom, D, os.path.join(ICI, '../../../site/balade/sculptures', fichier + '.js') if '--jeu' in sys.argv else D + '/' + fichier + '.js'], check=True)

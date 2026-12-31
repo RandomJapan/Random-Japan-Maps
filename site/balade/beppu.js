@@ -29,12 +29,15 @@ import { secretTrouve, indiceVu } from './tresors.js';
 // Les sculptures faites dans Blender (le style doux ; sculptures.js) : le grand démon rouge. null : le style à l'encre, ou un raté du réseau, garde l'ancien.
 let SCULPTURES = null;
 let LAMPES = null; // les lampes du style doux (lampes.js, 2026-12-27) : lanterne() et chochin() les prennent d'elles-mêmes ; les autres (lampadaires, perche, bronze…) se demandent ici
+let FONTAINES = null; // les fontaines du style doux, sculptées dans Blender (fontaines.js, 2026-12-31) ; un raté du réseau : celles de l'atelier
 export async function preparer() {
   const lampes = import('./lampes.js').catch(() => null);
+  const fontaines = import('./fontaines.js').then(({ puiser }) => puiser(import('./sculptures/fontaines.js'), import('./sculptures/fontaine-beppu.js'))).catch(() => null);
   const arbres = import('./arbres.js').then(({ planter }) => planter(import('./sculptures/cerisiers.js'), import('./sculptures/feuillus.js'), import('./sculptures/cedres.js')));
   const [{ lireSculpture, poserSculpture }, oni] = await Promise.all([import('./sculptures.js'), import('./sculptures/oni.js'), arbres]);
   SCULPTURES = { poser: poserSculpture, oni: lireSculpture(oni.default) };
   LAMPES = await lampes;
+  FONTAINES = await fontaines;
 }
 
 const PI = Math.PI;
@@ -460,6 +463,7 @@ export function construire(ctx) {
   };
   /** Un repère tourné : la pose (x, y, z, ry) d'une pièce donnée dans le repère d'un objet posé en x0, z0, tourné de ry0. */
   const DX = !!ctx.perso?.doux; // (le style doux : les bâtiments de près, 2026-12-24)
+  const fontaine = DX && FONTAINES ? FONTAINES(THREE) : null; // (ses fontaines sculptées et leur eau : fontaines.js)
   const repere = (x0, z0, ry0) => {
     const c = Math.cos(ry0), s = Math.sin(ry0);
     return (lx, y, lz, o = {}) => ({ ...o, x: x0 + lx * c + lz * s, y, z: z0 - lx * s + lz * c, ry: ry0 + (o.ry || 0) });
@@ -905,9 +909,12 @@ export function construire(ctx) {
     // palissade du fond : on en fait le tour, on s'assoit sur l'un ou l'autre banc, en face de la grand-mère et du petit-fils.
     // Le bassin : une margelle de pierre autour de l'eau, plus bas qu'elle ; avant, un bloc plein, l'eau dedans.)
     const a = atelier(), A = ASHIYU, y = hauteurAllee(A.x, A.z) - 0.04, R = repere(A.x, A.z, 0);
-    for (const v of [-1, 1]) a.boite(4.4, 0.47, 0.2, P.pierre, R(0, y + 0.115, v * 0.7, { nuance: 0.07 }));
-    for (const u of [-1, 1]) a.boite(0.2, 0.47 + 0.004, 1.2, P.pierreFonce, R(u * 2.1, y + 0.115, 0, { nuance: 0.07 }));
-    a.boite(4.0, 0.05, 1.2, '#7ab8b0', R(0, y + 0.2, 0, { trait: false }));
+    if (fontaine) fontaine.ici(A.x, y, A.z).poser(a, 'bordRue', '#a9a296', '#8d9a6a').eau(0.225, 2.02, 0.62, 12).ronds(-1.2, 0.225, 0.12, 0.3).ronds(0.9, 0.225, -0.15, 0.3);
+    else {
+      for (const v of [-1, 1]) a.boite(4.4, 0.47, 0.2, P.pierre, R(0, y + 0.115, v * 0.7, { nuance: 0.07 }));
+      for (const u of [-1, 1]) a.boite(0.2, 0.47 + 0.004, 1.2, P.pierreFonce, R(u * 2.1, y + 0.115, 0, { nuance: 0.07 }));
+      a.boite(4.0, 0.05, 1.2, '#7ab8b0', R(0, y + 0.2, 0, { trait: false }));
+    }
     // (la planche sous les bancs un peu plus courte qu'eux : leurs bouts dans le même plan scintillaient, 2026-10-28)
     for (const v of [-1, 1]) a.boite(4.6, 0.08, 0.42, P.bois, R(0, y + 0.44, v * 1.05)).boite(4.5, 0.4, 0.1, P.boisFonce, R(0, y + 0.22, v * 1.22));
     for (const u of [-1, 1]) for (const v of [-1, 1]) a.boite(0.14, 2.6, 0.14, P.boisNoir, R(u * 2.3, y + 1.3, v * 1.45));
@@ -933,20 +940,27 @@ export function construire(ctx) {
     // faite » — un cylindre de pierre, un bâton vert posé de travers, un piquet)
     {
       const { x: fx, z: fz } = FONTAINE, fy = terrain(fx, fz), Rf = repere(fx, fz, -PI / 2 - 0.3), V = '#8fb04a', VF = '#6e8a3a';
-      const vasque = [[0.01, -0.1], [0.36, -0.1], [0.37, 0.0], [0.35, 0.5], [0.33, 0.56], [0.27, 0.56], [0.26, 0.51], [0.01, 0.51]].map(([r, h]) => new THREE.Vector2(r, h));
-      a.piece(new THREE.LatheGeometry(vasque, 12), P.pierre, { x: fx, y: fy, z: fz, nuance: 0.08 })
-        .cylindre(0.265, 0.265, 0.02, 12, '#9ad0c8', { x: fx, y: fy + 0.525, z: fz, trait: false });
-      // le bambou debout et ses nœuds ; le bambou couché, du haut du premier jusqu'au-dessus du milieu de la vasque ; le filet d'eau
-      const pied = Rf(0, 0, -0.5), bout = Rf(0, 0, -0.04), yk = fy + 0.98;
-      a.cylindre(0.05, 0.055, yk + 0.06 - fy + 0.1, 7, V, { x: pied.x, y: (yk + 0.06 + fy - 0.1) / 2, z: pied.z });
-      for (const h of [0.3, 0.62]) a.cylindre(0.058, 0.058, 0.03, 7, VF, { x: pied.x, y: fy + h, z: pied.z, trait: false });
-      a.baton([pied.x, yk, pied.z], [bout.x, yk - 0.05, bout.z], 0.035, V, 7).baton([bout.x, yk - 0.07, bout.z], [bout.x, fy + 0.53, bout.z], 0.011, '#d6eef0', 5, { trait: false });
-      // les deux louches (hishaku) en travers du bord
-      for (const [u, du] of [[0.13, 0.06], [-0.11, -0.1]]) {
-        const c0 = Rf(u, 0, 0.17), c1 = Rf(u + du, 0, 0.5);
-        a.cylindre(0.042, 0.038, 0.07, 8, '#c8b46a', { x: c0.x, y: fy + 0.6, z: c0.z }).baton([c0.x, fy + 0.6, c0.z], [c1.x, fy + 0.585, c1.z], 0.009, '#c8b46a', 4);
+      if (fontaine) {
+        // (sculptée d'un seul tenant, 2026-12-31 : la vasque que l'eau des sources a couverte de dépôts clairs, les pierres de son pied ; le bec de bambou, deux louches posées en travers)
+        const f = fontaine.ici(fx, fy, fz, -PI / 2 - 0.3).poser(a, 'nomiyu', '#a59c8e', '#efe4cc').eau(0.53, 0.30, 0.30);
+        f.bec(a, 0, -0.6, 0, 0.98, 0.53, { rond: 0.14 });
+        for (const [u, r] of [[0.17, 0.35], [-0.18, -0.3]]) f.poser(a, 'louche', '#d9c08a', '#8f6c3c', { x: u, y: 0.622, z: 0.12, ry: r });
+      } else {
+        const vasque = [[0.01, -0.1], [0.36, -0.1], [0.37, 0.0], [0.35, 0.5], [0.33, 0.56], [0.27, 0.56], [0.26, 0.51], [0.01, 0.51]].map(([r, h]) => new THREE.Vector2(r, h));
+        a.piece(new THREE.LatheGeometry(vasque, 12), P.pierre, { x: fx, y: fy, z: fz, nuance: 0.08 })
+          .cylindre(0.265, 0.265, 0.02, 12, '#9ad0c8', { x: fx, y: fy + 0.525, z: fz, trait: false });
+        // le bambou debout et ses nœuds ; le bambou couché, du haut du premier jusqu'au-dessus du milieu de la vasque ; le filet d'eau
+        const pied = Rf(0, 0, -0.5), bout = Rf(0, 0, -0.04), yk = fy + 0.98;
+        a.cylindre(0.05, 0.055, yk + 0.06 - fy + 0.1, 7, V, { x: pied.x, y: (yk + 0.06 + fy - 0.1) / 2, z: pied.z });
+        for (const h of [0.3, 0.62]) a.cylindre(0.058, 0.058, 0.03, 7, VF, { x: pied.x, y: fy + h, z: pied.z, trait: false });
+        a.baton([pied.x, yk, pied.z], [bout.x, yk - 0.05, bout.z], 0.035, V, 7).baton([bout.x, yk - 0.07, bout.z], [bout.x, fy + 0.53, bout.z], 0.011, '#d6eef0', 5, { trait: false });
+        // les deux louches (hishaku) en travers du bord
+        for (const [u, du] of [[0.13, 0.06], [-0.11, -0.1]]) {
+          const c0 = Rf(u, 0, 0.17), c1 = Rf(u + du, 0, 0.5);
+          a.cylindre(0.042, 0.038, 0.07, 8, '#c8b46a', { x: c0.x, y: fy + 0.6, z: c0.z }).baton([c0.x, fy + 0.6, c0.z], [c1.x, fy + 0.585, c1.z], 0.009, '#c8b46a', 4);
+        }
+        for (let k = 0; k < 5; k++) { const t = k * 1.3 + 0.4, r = 0.13 + 0.07 * hasard(k, fx); a.rocher(fx + Math.cos(t) * 0.48, fy + 0.02, fz + Math.sin(t) * 0.48, r, k % 2 ? P.pierreFonce : '#8f8578', { sy: 0.5 }); }
       }
-      for (let k = 0; k < 5; k++) { const t = k * 1.3 + 0.4, r = 0.13 + 0.07 * hasard(k, fx); a.rocher(fx + Math.cos(t) * 0.48, fy + 0.02, fz + Math.sin(t) * 0.48, r, k % 2 ? P.pierreFonce : '#8f8578', { sy: 0.5 }); }
       // l'écriteau 飲泉 (« l'eau de la source, qui se boit »)
       const e = Rf(0.5, 0, -0.42);
       a.boite(0.05, 0.85, 0.05, P.bois, { x: e.x, y: fy + 0.4, z: e.z }).boite(0.32, 0.2, 0.03, '#4a3628', { ...Rf(0.5, fy + 0.75, -0.39) });
@@ -1706,9 +1720,12 @@ export function construire(ctx) {
     // sous son dessus : on ne la voyait pas). Une margelle de pierre autour de l'eau, plus bas qu'elle ; un banc posé sur
     // trois pieds.
     const x = 15.8, z = 36.2, y = hauteurAllee(x, z) - 0.04;
-    for (const v of [-1, 1]) a.boite(3.2, 0.5, 0.16, P.pierre, { x, y: y + 0.02, z: z + v * 0.42, nuance: 0.07 });
-    for (const u of [-1, 1]) a.boite(0.16, 0.504, 0.68, P.pierreFonce, { x: x + u * 1.52, y: y + 0.022, z, nuance: 0.07 });
-    a.boite(2.86, 0.06, 0.66, P.pierreFonce, { x, y: y - 0.08, z }).boite(2.86, 0.04, 0.66, '#6ab8d0', { x, y: y + 0.17, z, trait: false });
+    if (fontaine) fontaine.ici(x, y, z).poser(a, 'bordKamado', '#a9a296', '#8d9a6a').eau(0.19, 1.46, 0.36, 12).ronds(0.5, 0.19, 0, 0.26);
+    else {
+      for (const v of [-1, 1]) a.boite(3.2, 0.5, 0.16, P.pierre, { x, y: y + 0.02, z: z + v * 0.42, nuance: 0.07 });
+      for (const u of [-1, 1]) a.boite(0.16, 0.504, 0.68, P.pierreFonce, { x: x + u * 1.52, y: y + 0.022, z, nuance: 0.07 });
+      a.boite(2.86, 0.06, 0.66, P.pierreFonce, { x, y: y - 0.08, z }).boite(2.86, 0.04, 0.66, '#6ab8d0', { x, y: y + 0.17, z, trait: false });
+    }
     a.boite(3.3, 0.07, 0.38, P.bois, { x, y: y + 0.445, z: z - 0.72 });
     for (const u of [-1, 0, 1]) a.boite(0.12, 0.41, 0.3, P.boisFonce, { x: x + u * 1.4, y: y + 0.205, z: z - 0.72 });
     bancs.push({ de: [x - 1.4, z - 0.72], a: [x + 1.4, z - 0.72], y: y + 0.48, cap: 0, vue: 0.4, ashiyu: true });
@@ -2759,7 +2776,7 @@ export function construire(ctx) {
   const depart = DX ? { x: 70.4, z: 2.5, cap: -PI / 2 - 0.42 } : { x: DEPART.x, z: DEPART.z, cap: -PI / 2 - 0.05 };
   return {
     ...infos, textes: TEXTES,
-    objets, monde, terrain, etiquettes, passants, daims: [], interactions, actionDaim: null, vapeurs, bancs, lumieres, actionBete, animes, eauxCalmes,
+    objets, monde, terrain, etiquettes, passants, fontaines: fontaine ? fontaine.eaux() : [], daims: [], interactions, actionDaim: null, vapeurs, bancs, lumieres, actionBete, animes, eauxCalmes,
     // (chaque bassin sa couleur : celles du lieu ne servent qu'à dire que l'eau en a une)
     eauCalme: { clair: '#7fd8e0', profond: '#1f8fb4', clarte: 0.08 },
     // (le secret, tresors.js ; le marchand, dans le bambou du sentier de Shibaseki ; les sons à fabriquer en plus ; les feux

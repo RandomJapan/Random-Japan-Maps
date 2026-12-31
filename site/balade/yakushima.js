@@ -40,12 +40,15 @@ import { formesEsprits, creerGrandCerf, PELAGE_CERF } from './esprits.js';
 // Ses arbres, sculptés dans Blender (le style doux ; arbres.js), et ses géants, à elle seule (sculptures/yakushima.js : les cèdres millénaires, le banian du port, la mousse).
 let SCULPTURES = null;
 let LAMPES = null; // les lampes du style doux (lampes.js, 2026-12-27) : lanterne() et chochin() les prennent d'elles-mêmes ; les autres (lampadaires, perche, bronze…) se demandent ici
+let FONTAINES = null; // les fontaines du style doux, sculptées dans Blender (fontaines.js, 2026-12-31) ; un raté du réseau : celles de l'atelier
 export async function preparer() {
   const lampes = import('./lampes.js').catch(() => null);
+  const fontaines = import('./fontaines.js').then(({ puiser }) => puiser(import('./sculptures/fontaines.js'), import('./sculptures/fontaine-yakushima.js'))).catch(() => null);
   const arbres = import('./arbres.js').then(({ planter }) => planter(import('./sculptures/feuillus.js'), import('./sculptures/cedres.js')));
   const [{ lireSculpture }, formes] = await Promise.all([import('./sculptures.js'), import('./sculptures/yakushima.js'), arbres]);
   SCULPTURES = lireSculpture(formes.default);
   LAMPES = await lampes;
+  FONTAINES = await fontaines;
 }
 let DOUX = false; // (vrai quand construire(ctx) est dans le style doux : le relief et les couleurs du sol, plus bas, le demandent)
 
@@ -674,6 +677,7 @@ export function construire(ctx) {
 
   // ---------------------------------------------------------------- Les sculptures (le style doux, V4)
   const DX = DOUX = !!ctx.perso?.doux && !!SCULPTURES, SC = SCULPTURES;
+  const fontaine = DX && FONTAINES ? FONTAINES(THREE) : null; // (ses fontaines sculptées et leur eau : fontaines.js)
   const melanger = (a, b, t) => a + (b - a) * t;
   /**
    * Pose une forme de sculptures/yakushima.js : placer(px, py, pz) → [x, y, z], sa place dans le lieu ; couleur(t, x, y, z) → [c1, c2, mélange], t : la teinte de la
@@ -1651,14 +1655,21 @@ export function construire(ctx) {
     {
       // la fontaine des ablutions (手水舎), au sud de l'allée : la vasque de pierre, ses louches, le toit sur quatre poteaux et ses poutres
       const R = repere(3.4, -44.4, 0), yb = y;
-      a.boite(1.3, 0.62, 0.7, PIERRE, R(0, yb + 0.31, 0, { nuance: 0.04 })).boite(1.1, 0.02, 0.5, '#4f8ab0', R(0, yb + 0.6, 0, { trait: false }));
-      for (let k = 0; k < 3; k++) a.baton([R(-0.3 + k * 0.3, 0, 0.22).x, yb + 0.64, R(-0.3 + k * 0.3, 0, 0.22).z], [R(-0.3 + k * 0.3, 0, 0.42).x, yb + 0.66, R(-0.3 + k * 0.3, 0, 0.42).z], 0.008, '#c9a878', 4, { trait: false });
+      if (fontaine) {
+        // (sculptée d'un seul tenant, 2026-12-31 : un rocher de granite de l'île, moussu, creusé en son dessus, une pierre plate pour poser le pied)
+        const f = fontaine.ici(3.4, yb, -44.4, PI, 0.9).poser(a, 'vasque', '#a7a49a', '#6f9a4a').eau(0.55, 0.44, 0.262, 2, 0.10, 0.02);
+        f.bec(a, 0.10, -0.62, 0, 0.92, 0.55, { rond: 0.16 }).louches(a, 0.62, 0.50, [0.10, 0.22], [[-0.08, 0.08], [0.32, -0.05]], 0.10);
+      } else {
+        a.boite(1.3, 0.62, 0.7, PIERRE, R(0, yb + 0.31, 0, { nuance: 0.04 })).boite(1.1, 0.02, 0.5, '#4f8ab0', R(0, yb + 0.6, 0, { trait: false }));
+        for (let k = 0; k < 3; k++) a.baton([R(-0.3 + k * 0.3, 0, 0.22).x, yb + 0.64, R(-0.3 + k * 0.3, 0, 0.22).z], [R(-0.3 + k * 0.3, 0, 0.42).x, yb + 0.66, R(-0.3 + k * 0.3, 0, 0.42).z], 0.008, '#c9a878', 4, { trait: false });
+      }
       for (const [u, v] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) a.boite(0.14, 2.2, 0.14, BOIS, R(u * 0.9, yb + 1.1, v * 0.62));
       for (const v of [-1, 1]) a.boite(2.0, 0.14, 0.14, BOIS, R(0, yb + 2.17, v * 0.62));
       for (const u of [-1, 1]) a.boite(0.14, 0.14, 1.38, BOIS, R(u * 0.9, yb + 2.17, 0));
       a.toitJapon(2.6, 2.0, 0.8, 0.1, { ...R(0, yb + 2.24, 0), tuile: CUIVRE, tuile2: CUIVRE2, bord: CUIVRE_F, rangs: 9, releve: 0.1, murs: { l: 0.97, p: 0.69, y: 0, c: BOIS } });
       for (const [u, v] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) monde.cercle(R(u * 0.9, 0, v * 0.62).x, R(u * 0.9, 0, v * 0.62).z, 0.3);
-      murRect(R, 0.65, 0.35);
+      murRect(R, fontaine ? 0.95 : 0.65, fontaine ? 0.45 : 0.35);
+      if (fontaine) { const q1 = R(-0.6, 0, 0), q2 = R(0.6, 0, 0); monde.mur(q1.x, q1.z, q2.x, q2.z, 0.45); }
     }
     // ---- le râtelier des plaques de vœux (絵馬掛け) : deux barres sous un petit toit, tourné vers l'allée
     {
@@ -4495,7 +4506,7 @@ export function construire(ctx) {
 
   return {
     ...infos, textes: TEXTES,
-    objets, monde, terrain, etiquettes, passants, daims, interactions, actionDaim, verbeDaim: 'regarder', vapeurs, bancs, lumieres, animes,
+    objets, monde, terrain, etiquettes, passants, fontaines: fontaine ? fontaine.eaux() : [], daims, interactions, actionDaim, verbeDaim: 'regarder', vapeurs, bancs, lumieres, animes,
     actionBete: async (jeu, b) => { await jeu.dire(jeu.txn(b.sorte)); },
     cadre: DX ? { champ: 71, distance: 5.5, tangage: 0.11, haut: 1.12, large: { champ: 56, distance: 6.2, tangage: 0.1, haut: 1.0 } } : null, // (la caméra d’un téléphone droit : basse et large, un cèdre s’y voit du pied à la cime)
     fleurDouce: DX ? 1 : 0,

@@ -23,8 +23,10 @@ import { chevronsPans, fenetreCreuse, piedPierre, soubassement } from './assembl
 // Ses arbres, ses poupées, ses pierres, sculptés dans Blender (le style doux ; arbres.js, sculptures.js). Un raté du réseau : ceux de l'atelier.
 let SCULPTURES = null;
 let LAMPES = null; // les lampes du style doux (lampes.js, 2026-12-27) : lanterne() et chochin() les prennent d'elles-mêmes ; les autres (lampadaires, perche, bronze…) se demandent ici
+let FONTAINES = null; // les fontaines du style doux, sculptées dans Blender (fontaines.js, 2026-12-31) ; un raté du réseau : celles de l'atelier
 export async function preparer() {
   const lampes = import('./lampes.js').catch(() => null);
+  const fontaines = import('./fontaines.js').then(({ puiser }) => puiser(import('./sculptures/fontaines.js'), import('./sculptures/fontaine-nagoro.js'))).catch(() => null);
   const arbres = import('./arbres.js').then((m) => m.planter(import('./sculptures/cerisiers.js'), import('./sculptures/feuillus.js'), import('./sculptures/cedres.js')));
   try {
     const [{ lireSculpture }, formes, pierres] = await Promise.all([import('./sculptures.js'), import('./sculptures/nagoro.js'), import('./sculptures/kinkakuji.js')]);
@@ -32,6 +34,7 @@ export async function preparer() {
   } catch { SCULPTURES = null; }
   await arbres;
   LAMPES = await lampes;
+  FONTAINES = await fontaines;
 }
 
 const PI = Math.PI;
@@ -293,6 +296,7 @@ export const sortesNuit = (P) => ({ [P.shoji]: 'lumiere', [P.shojiCadre]: 'treil
 export function construire(ctx) {
   const { THREE, atelier, P } = ctx;
   DOUX = !!ctx.perso?.doux;
+  const fontaine = DOUX && FONTAINES ? FONTAINES(THREE) : null; // (ses fontaines sculptées et leur eau : fontaines.js)
   const objets = [], bancs = [], lumieres = [], animes = [], etiquettes = [], courants = [], rochersPont = [];
   const monde = creerMonde({ terrain, cadre: dansLeCadre, profond: null, pente: null });
   const poser = (fin, x, z, o = {}) => objets.push({ fin, x, z, y: o.y ?? terrain(x, z), ry: o.ry || 0, ombre: o.ombre !== false, trait: o.trait !== false, dedans: o.dedans, avant: o.avant, recoit: o.recoit });
@@ -1347,7 +1351,11 @@ export function construire(ctx) {
     { const q = repere(SOCLE.x, SOCLE.z, SOCLE.cap)(0.78, 0.5, 0.25); a.boite(0.05, 0.6, 0.05, BOIS_F, { x: q.x, y: 0.3, z: q.z }).boite(0.6, 0.26, 0.04, BOIS, { ordre: 'YXZ', x: q.x, y: 0.62, z: q.z, ry: SOCLE.cap }); ecrire('あなたのかかし', q.x + Math.sin(SOCLE.cap) * 0.025, 0.62, q.z + Math.cos(SOCLE.cap) * 0.025, SOCLE.cap, 0.54, 0.16, { fond: null, encre: '#f6efe0' }); monde.cercle(q.x, q.z, 0.4); }
     monde.cercle(SOCLE.x, SOCLE.z, 0.76);
     // l'évier de pierre et son robinet, le tuyau, deux seaux, contre le mur de l'est
-    a.boite(0.6, 0.62, 1.1, BETON2, { x: ROBINET.x + 1.75, y: 0.3, z: ROBINET.z, nuance: 0.04 }).boite(0.44, 0.06, 0.9, '#6f9aa4', { x: ROBINET.x + 1.75, y: 0.6, z: ROBINET.z, trait: false }).boite(0.1, 1.1, 0.1, BETON, { x: ROBINET.x + 2.05, y: 0.55, z: ROBINET.z }).cylindre(0.022, 0.022, 0.2, 6, FER, { x: ROBINET.x + 1.94, y: 0.96, z: ROBINET.z, rz: PI / 2 });
+    if (fontaine) {
+      // (sculptés, 2026-12-31 : le bac de pierre et sa planche à laver, la borne et son robinet de cuivre, qui goutte)
+      const f = fontaine.ici(ROBINET.x + 1.68, 0, ROBINET.z, -PI / 2).poser(a, 'bac', BETON2, '#7d8a5a').poser(a, 'borne', BETON, '#7d8a5a', { z: -0.36, x: -0.1 }).poser(a, 'robinet', '#b8873a', '#e0b868', { z: -0.36, x: -0.1 });
+      f.eau(0.50, 0.48, 0.235, 7).ronds(-0.1, 0.50, -0.12, 0.13);
+    } else a.boite(0.6, 0.62, 1.1, BETON2, { x: ROBINET.x + 1.75, y: 0.3, z: ROBINET.z, nuance: 0.04 }).boite(0.44, 0.06, 0.9, '#6f9aa4', { x: ROBINET.x + 1.75, y: 0.6, z: ROBINET.z, trait: false }).boite(0.1, 1.1, 0.1, BETON, { x: ROBINET.x + 2.05, y: 0.55, z: ROBINET.z }).cylindre(0.022, 0.022, 0.2, 6, FER, { x: ROBINET.x + 1.94, y: 0.96, z: ROBINET.z, rz: PI / 2 });
     for (const dz of [0.85, 1.25]) a.cylindre(0.17, 0.13, 0.28, 12, dz > 1 ? '#3a7ac0' : '#8f979a', { x: ROBINET.x + 1.8, y: 0.14, z: ROBINET.z + dz });
     murRect(ROBINET.x + 1.75, ROBINET.z + 0.3, 0.32, 1.2);
     // ---- deux habitants de plus : un livreur et son vélo, un enfant qui montre le chemin de l'école
@@ -2109,7 +2117,7 @@ export function construire(ctx) {
   const D0 = surLigne(ROUTE, S_NORD + 6, 0.2), depart = DX ? { x: -15.3, z: -80, cap: 0.125 } : { x: D0.x, z: D0.z, cap: D0.cap };
   const lieu = {
     ...infos, textes: TEXTES,
-    objets, monde, terrain, etiquettes, passants, daims: [], interactions, actionDaim: null, vapeurs: [], bancs, lumieres, actionBete, animes, courants,
+    objets, monde, terrain, etiquettes, passants, fontaines: fontaine ? fontaine.eaux() : [], daims: [], interactions, actionDaim: null, vapeurs: [], bancs, lumieres, actionBete, animes, courants,
     // (la saison du lieu : le printemps, les cerisiers en fleur, comme dans la vidéo du propriétaire ; le calendrier magique la change le temps de la visite, 2026-12-30)
     saison: 'printemps',
     secret: 'absente', marchand: MARCHAND,

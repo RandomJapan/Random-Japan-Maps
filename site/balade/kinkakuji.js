@@ -25,12 +25,15 @@ import { fabriquerCarpe, nager, onduler } from './carpes.js';
 // Ses arbres et ses pierres, sculptés dans Blender (le style doux ; arbres.js, sculptures.js). Un raté du réseau : ceux de l'atelier.
 let SCULPTURES = null;
 let LAMPES = null; // les lampes du style doux (lampes.js, 2026-12-27) : lanterne() et chochin() les prennent d'elles-mêmes ; les autres (lampadaires, perche, bronze…) se demandent ici
+let FONTAINES = null; // les fontaines du style doux, sculptées dans Blender (fontaines.js, 2026-12-31) ; un raté du réseau : celles de l'atelier
 export async function preparer() {
   const lampes = import('./lampes.js').catch(() => null);
+  const fontaines = import('./fontaines.js').then(({ puiser }) => puiser(import('./sculptures/fontaines.js'), import('./sculptures/fontaine-kinkakuji.js'))).catch(() => null);
   const arbres = import('./arbres.js').then(({ planter }) => planter(import('./sculptures/feuillus.js'), import('./sculptures/pins.js'), import('./sculptures/cedres.js')));
   const [{ lireSculpture }, pierres] = await Promise.all([import('./sculptures.js'), import('./sculptures/kinkakuji.js'), arbres]);
   SCULPTURES = lireSculpture(pierres.default);
   LAMPES = await lampes;
+  FONTAINES = await fontaines;
 }
 
 const PI = Math.PI;
@@ -413,6 +416,7 @@ const quad = (pos, cols, A, B, C, D, c, n) => { tri(pos, cols, A, B, C, c, n); t
 export function construire(ctx) {
   const { THREE, atelier, P } = ctx;
   const DX = DOUX = !!ctx.perso?.doux; // (la V4, 2026-12-26 : ce que seul le style doux montre)
+  const fontaine = DX && FONTAINES ? FONTAINES(THREE) : null; // (ses fontaines sculptées et leur eau : fontaines.js)
   // les escaliers de pierre : leur ligne [x, z, y] (une pente régulière, de la hauteur d'une allée à l'autre)
   MARCHES.length = 0;
   for (const ch of CHEMINS) {
@@ -1734,7 +1738,8 @@ export function construire(ctx) {
   {
     const a = atelier(), S = SOURCE, y = SOL_SOURCE, e = 0.26;
     const bords = [[-S.lx - e, S.lx, -S.lz - e, -S.lz, 0.13], [S.lx, S.lx + e, -S.lz - e, S.lz, 0.11], [-S.lx, S.lx + e, S.lz, S.lz + e, 0.12], [-S.lx - e, -S.lx, -S.lz, S.lz + e, 0.1]];
-    bords.forEach(([x0, x1, z0, z1, h], k) => a.boite(x1 - x0, h + 0.55, z1 - z0, ['#9a9283', '#a39b8b', '#948c7d', '#9f9789'][k], { x: S.x + (x0 + x1) / 2, y: y + (h - 0.55) / 2, z: S.z + (z0 + z1) / 2, nuance: 0.08 }));
+    if (fontaine) fontaine.ici(S.x, y, S.z).poser(a, 'margelle', '#a39b8b', '#7f9455'); // (les quatre pierres longues, d'un seul tenant)
+    else bords.forEach(([x0, x1, z0, z1, h], k) => a.boite(x1 - x0, h + 0.55, z1 - z0, ['#9a9283', '#a39b8b', '#948c7d', '#9f9789'][k], { x: S.x + (x0 + x1) / 2, y: y + (h - 0.55) / 2, z: S.z + (z0 + z1) / 2, nuance: 0.08 }));
     // les parois sombres et mouillées du bassin, jusqu'au fond
     for (const [lx, lz, x, z] of [[2 * S.lx, 0.04, 0, -S.lz + 0.02], [2 * S.lx, 0.04, 0, S.lz - 0.02], [0.04, 2 * S.lz, -S.lx + 0.02, 0], [0.04, 2 * S.lz, S.lx - 0.02, 0]]) {
       a.boite(lx, 1.3, lz, '#3c3a33', { x: S.x + x, y: S.eau - 0.62, z: S.z + z, trait: false });
@@ -1765,10 +1770,16 @@ export function construire(ctx) {
   // le rocher de la source des mains (巌下水) : un rocher qui suinte, son filet d'eau dans un petit bassin de pierre
   {
     const a = atelier(), G = GANKASUI, y = terrain(G.x, G.z);
-    a.piece(new THREE.IcosahedronGeometry(1, 1), '#7f786c', { x: G.x, y: y + 0.6, z: G.z - 0.9, sx: 1.5, sy: 1.0, sz: 0.9, nuance: 0.1, deformer: (x, yy, z) => { const k = 0.8 + 0.35 * hasard(x * 5 + 2, yy * 5, z * 5); return [x * k, yy * k, z * k]; }, teinte: (x, yy) => (yy > y + 0.9 ? '#6f8a4e' : '#7f786c') });
-    a.cylindre(0.38, 0.32, 0.35, 10, '#9a9283', { x: G.x, y: y + 0.15, z: G.z + 0.1 }).cylindre(0.3, 0.3, 0.02, 10, '#4f6a66', { x: G.x, y: y + 0.3, z: G.z + 0.1, trait: false });
+    if (fontaine) {
+      // (un seul rocher sculpté, 2026-12-31 : la niche moussue d'où l'eau sourd, sa lèvre, le creux qui la reçoit)
+      fontaine.ici(G.x, y, G.z).poser(a, 'rocher', '#958d80', '#6f9148').eau(0.315, 0.35, 0.25, 2, 0, 0.16).filet([[0, 0.835, -0.28], [0, 0.815, -0.2], [0, 0.68, -0.1], [0, 0.315, 0.0]], 0.034, 0.018, 0.17);
+      for (const s of [-1, 1]) monde.cercle(G.x + s * 0.9, G.z - 0.65, 0.8);
+    } else {
+      a.piece(new THREE.IcosahedronGeometry(1, 1), '#7f786c', { x: G.x, y: y + 0.6, z: G.z - 0.9, sx: 1.5, sy: 1.0, sz: 0.9, nuance: 0.1, deformer: (x, yy, z) => { const k = 0.8 + 0.35 * hasard(x * 5 + 2, yy * 5, z * 5); return [x * k, yy * k, z * k]; }, teinte: (x, yy) => (yy > y + 0.9 ? '#6f8a4e' : '#7f786c') });
+      a.cylindre(0.38, 0.32, 0.35, 10, '#9a9283', { x: G.x, y: y + 0.15, z: G.z + 0.1 }).cylindre(0.3, 0.3, 0.02, 10, '#4f6a66', { x: G.x, y: y + 0.3, z: G.z + 0.1, trait: false });
+    }
     poser(a.fin(), 0, 0, { y: 0 });
-    courantsVifs.push([[G.x, y + 0.75, G.z - 0.12], [G.x, y + 0.5, G.z - 0.02], [G.x, y + 0.33, G.z + 0.06]]);
+    if (!fontaine) courantsVifs.push([[G.x, y + 0.75, G.z - 0.12], [G.x, y + 0.5, G.z - 0.02], [G.x, y + 0.33, G.z + 0.06]]);
     monde.cercle(G.x, G.z - 0.5, 1.2);
   }
 
@@ -3158,7 +3169,7 @@ export function construire(ctx) {
   function goshuin() { return goshuinSVG(GOSHUIN_DATE); }
   return {
     ...infos, textes: TEXTES,
-    objets, monde, terrain, etiquettes, passants, daims: [], interactions, actionDaim: null, vapeurs, bancs, lumieres, actionBete, animes, courants, cascades, eauxCalmes,
+    objets, monde, terrain, etiquettes, passants, fontaines: fontaine ? fontaine.eaux() : [], daims: [], interactions, actionDaim: null, vapeurs, bancs, lumieres, actionBete, animes, courants, cascades, eauxCalmes,
     // le vrai reflet de l'étang-miroir (balade.js, creerMiroir)
     miroir: { y: EAU, x0: -53, x1: 43, z0: -19, z1: 61 },
     eauCalme: { clair: '#55673e', profond: '#2c3a25', clarte: 0.36, teinteReflet: '#eef2e0', refletMin: 0.5 },

@@ -27,12 +27,15 @@ import { creerPersonnage } from './personnages.js';
 // (le style doux, V4 : ses pins et ses chameaux, sculptés dans Blender — arbres.js, sculptures.js, outils/balade/blender/tottori.py. null : le style à l'encre, ou un raté du réseau ; les chameaux d'avant)
 let CHAMEAU = null;
 let LAMPES = null; // les lampes du style doux (lampes.js, 2026-12-27) : lanterne() et chochin() les prennent d'elles-mêmes ; les autres (lampadaires, perche, bronze…) se demandent ici
+let FONTAINES = null; // les fontaines du style doux, sculptées dans Blender (fontaines.js, 2026-12-31) ; un raté du réseau : celles de l'atelier
 export async function preparer() {
   const lampes = import('./lampes.js').catch(() => null);
+  const fontaines = import('./fontaines.js').then(({ puiser }) => puiser(import('./sculptures/fontaines.js'), import('./sculptures/fontaine-tottori.js'))).catch(() => null);
   const pins = import('./arbres.js').then(({ planter }) => planter(import('./sculptures/pins.js')));
   const [{ lireSculpture, poserSculpture }, s] = await Promise.all([import('./sculptures.js'), import('./sculptures/tottori.js'), pins]);
   CHAMEAU = { poser: poserSculpture, formes: lireSculpture(s.default) };
   LAMPES = await lampes;
+  FONTAINES = await fontaines;
 }
 
 let DOUX = false; // (le lieu est construit dans le style doux : son sable peint, sa mer moins profonde)
@@ -538,6 +541,7 @@ function allure(x, z, dx, dz) {
 
 export function construire(ctx) {
   const { THREE, atelier, P } = ctx, DX = !!ctx.perso?.doux;
+  const fontaine = DX && FONTAINES ? FONTAINES(THREE) : null; // (ses fontaines sculptées et leur eau : fontaines.js)
   if (DOUX !== DX) { DOUX = DX; H = null; LAVIS.t = null; }
   const objets = [], bancs = [], lumieres = [], animes = [], etiquettes = [], vapeurs = [];
   const monde = creerMonde({ terrain, cadre: dansLeCadre, profond: -0.55, pente: null });
@@ -1055,7 +1059,7 @@ export function construire(ctx) {
     a.baton([xl, yM, zl], [xl, yM + 0.56, zl], 0.04, '#5e4028', 6);
   };
   // (dessinées seulement la caméra dans le musée ou devant sa porte, dans la cour : elles ne coûtent rien de dehors)
-  const SUITE_SCULPTURES = sculptures(THREE, atelier, { yM, SABLE1, SABLE2, SABLE3, SABLE4, SABLE5, garde, poser, ecrire, Mu, hasard, PI, DEDANS: [216, 276, 78, 128] });
+  const SUITE_SCULPTURES = sculptures(THREE, atelier, { fontaine, yM, SABLE1, SABLE2, SABLE3, SABLE4, SABLE5, garde, poser, ecrire, Mu, hasard, PI, DEDANS: [216, 276, 78, 128] });
 
   monde.cercle(SUITE_SCULPTURES.chantier.x, SUITE_SCULPTURES.chantier.z, SUITE_SCULPTURES.chantier.r);
   monde.cercle(SUITE_SCULPTURES.poteau.x, SUITE_SCULPTURES.poteau.z, 0.34);
@@ -2261,7 +2265,7 @@ export function construire(ctx) {
   finirDecor();
   return {
     ...infos, textes: TEXTES,
-    objets, monde, terrain, etiquettes, passants, daims: [], interactions, actionDaim: null, vapeurs, bancs, lumieres, actionBete, animes,
+    objets, monde, terrain, etiquettes, passants, fontaines: fontaine ? fontaine.eaux() : [], daims: [], interactions, actionDaim: null, vapeurs, bancs, lumieres, actionBete, animes,
     // (le secret, tresors.js ; le marchand ; les sons à fabriquer en plus ; les feux d'artifice : interdits sur le vrai sable, ils partent d'un bateau
     // juste après les vagues ; de grosses bombes, assez haut pour passer la crête vues de chez Bunbuku, à 380 m : de petites gerbes n'y faisaient que quelques
     // points ; jamais à moins de 300 m : depuis la crête ou la plage, elles sortiraient du haut de l'image)
@@ -3911,7 +3915,7 @@ function chameauSculpte(ctx, { sable, harnais, grelot, pelage, matiere }) {
  * animaux aux vraies pattes ; le sable a son grain (la matière du sable, styles.js) et ses couches, comme les vraies, tassées couche par couche. Tout est dans un seul objet, dessiné seulement la caméra à l'intérieur
  * ou devant la porte (DEDANS) : il ne coûte rien du dehors.
  */
-function sculptures(THREE, atelier, { yM, SABLE1, SABLE2, SABLE3, SABLE4, SABLE5, garde, poser, ecrire, Mu, hasard, PI, DEDANS }) {
+function sculptures(THREE, atelier, { fontaine, yM, SABLE1, SABLE2, SABLE3, SABLE4, SABLE5, garde, poser, ecrire, Mu, hasard, PI, DEDANS }) {
   // (le sable taillé : la surface tremble un peu, jamais tout à fait droite)
   const taille = (k = 0.03) => (x, y, z) => [x + k * Math.sin(y * 7.1 + z * 5.3), y, z + k * Math.sin(x * 6.7 + y * 4.9)];
   const a = atelier();
@@ -4054,22 +4058,28 @@ function sculptures(THREE, atelier, { yM, SABLE1, SABLE2, SABLE3, SABLE4, SABLE5
   // la fontaine : son bassin à douze pans, sa vasque sur son pied ; ses douze lions, le museau vers le dehors
   {
     const zc = zA + 3.15, xc = xA;
-    a.cylindre(1.42, 1.5, 0.3, 12, SABLE2, { x: xc, y: yA + 0.15, z: zc, nuance: 0.02 });
-    a.cylindre(0.62, 0.62, 0.05, 12, SABLE4, { x: xc, y: yA + 0.31, z: zc, trait: false });
-    a.cylindre(0.13, 0.2, 0.9, 10, SABLE3, { x: xc, y: yA + 0.75, z: zc, nuance: 0.02 });
-    a.cylindre(0.82, 0.3, 0.26, 12, SABLE3, { x: xc, y: yA + 1.26, z: zc, nuance: 0.02 });
-    a.cylindre(0.1, 0.13, 0.4, 8, SABLE3, { x: xc, y: yA + 1.56, z: zc, trait: false }).ovale(0.15, SABLE3, { x: xc, y: yA + 1.8, z: zc }, 8);
-    for (let k = 0; k < 12; k++) {
-      const t = (k / 12) * 2 * PI, ux = Math.cos(t), uz = Math.sin(t), xl = xc + ux * 1.16, zl = zc + uz * 1.16, y = yA + 0.3;
-      const q = (d, h, s = 0, o = {}) => ({ x: xl + ux * d - uz * s, y: y + h, z: zl + uz * d + ux * s, ry: -t + PI / 2, ...o });
-      // (le corps, en bloc, tourné vers le dehors ; ses quatre pattes droites ; la crinière courte, le mufle carré, les yeux, les petites oreilles)
-      a.boite(0.2, 0.17, 0.42, SABLE1, q(-0.06, 0.26, 0, { nuance: 0.02 }));
-      for (const [d, s] of [[0.1, -1], [0.1, 1], [-0.22, -1], [-0.22, 1]]) a.boite(0.06, 0.2, 0.08, SABLE1, q(d, 0.1, s * 0.07, { trait: false }));
-      a.ovale(0.135, SABLE3, q(0.15, 0.37, 0, { sx: 1.05, sy: 1.0, sz: 0.74, nuance: 0.03 }), 8);
-      a.boite(0.13, 0.13, 0.12, SABLE1, q(0.24, 0.36, 0, { trait: false }));
-      a.boite(0.09, 0.07, 0.09, SABLE3, q(0.31, 0.33, 0, { trait: false }));
-      a.boite(0.05, 0.015, 0.02, SABLE5, q(0.356, 0.31, 0, { trait: false }));
-      for (const s of [-1, 1]) a.ovale(0.016, SABLE5, q(0.3, 0.39, s * 0.035, { trait: false }), 5).ovale(0.03, SABLE1, q(0.2, 0.46, s * 0.075, { trait: false }), 5);
+    if (fontaine) {
+      // (sculptés chacun d'un seul tenant, 2026-12-31 : le bassin à douze pans, sa vasque et sa colonnette ; un vrai petit lion, douze fois)
+      const f = fontaine.ici(xc, yA, zc).poser(a, 'bassin', SABLE3, SABLE1);
+      for (let k = 0; k < 12; k++) { const t = ((k + 0.5) / 12) * 2 * PI, q = { x: Math.sin(t) * 0.95, y: 0.285, z: Math.cos(t) * 0.95, ry: t, s: 1.12 }; f.poser(a, 'lion', SABLE4, SABLE3, q).poser(a, 'lion_traits', '#5c4a30', '#5c4a30', q); }
+    } else {
+      a.cylindre(1.42, 1.5, 0.3, 12, SABLE2, { x: xc, y: yA + 0.15, z: zc, nuance: 0.02 });
+      a.cylindre(0.62, 0.62, 0.05, 12, SABLE4, { x: xc, y: yA + 0.31, z: zc, trait: false });
+      a.cylindre(0.13, 0.2, 0.9, 10, SABLE3, { x: xc, y: yA + 0.75, z: zc, nuance: 0.02 });
+      a.cylindre(0.82, 0.3, 0.26, 12, SABLE3, { x: xc, y: yA + 1.26, z: zc, nuance: 0.02 });
+      a.cylindre(0.1, 0.13, 0.4, 8, SABLE3, { x: xc, y: yA + 1.56, z: zc, trait: false }).ovale(0.15, SABLE3, { x: xc, y: yA + 1.8, z: zc }, 8);
+      for (let k = 0; k < 12; k++) {
+        const t = (k / 12) * 2 * PI, ux = Math.cos(t), uz = Math.sin(t), xl = xc + ux * 1.16, zl = zc + uz * 1.16, y = yA + 0.3;
+        const q = (d, h, s = 0, o = {}) => ({ x: xl + ux * d - uz * s, y: y + h, z: zl + uz * d + ux * s, ry: -t + PI / 2, ...o });
+        // (le corps, en bloc, tourné vers le dehors ; ses quatre pattes droites ; la crinière courte, le mufle carré, les yeux, les petites oreilles)
+        a.boite(0.2, 0.17, 0.42, SABLE1, q(-0.06, 0.26, 0, { nuance: 0.02 }));
+        for (const [d, s] of [[0.1, -1], [0.1, 1], [-0.22, -1], [-0.22, 1]]) a.boite(0.06, 0.2, 0.08, SABLE1, q(d, 0.1, s * 0.07, { trait: false }));
+        a.ovale(0.135, SABLE3, q(0.15, 0.37, 0, { sx: 1.05, sy: 1.0, sz: 0.74, nuance: 0.03 }), 8);
+        a.boite(0.13, 0.13, 0.12, SABLE1, q(0.24, 0.36, 0, { trait: false }));
+        a.boite(0.09, 0.07, 0.09, SABLE3, q(0.31, 0.33, 0, { trait: false }));
+        a.boite(0.05, 0.015, 0.02, SABLE5, q(0.356, 0.31, 0, { trait: false }));
+        for (const s of [-1, 1]) a.ovale(0.016, SABLE5, q(0.3, 0.39, s * 0.035, { trait: false }), 5).ovale(0.03, SABLE1, q(0.2, 0.46, s * 0.075, { trait: false }), 5);
+      }
     }
   }
 
