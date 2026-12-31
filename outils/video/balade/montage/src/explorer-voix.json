@@ -1,0 +1,88 @@
+{
+ "lignes": [
+  {
+   "nom": "ex-01",
+   "debut": 0.04,
+   "fin": 1.72,
+   "texte": "Explore Japan with this game"
+  },
+  {
+   "nom": "ex-02",
+   "debut": 3.1,
+   "fin": 4.12,
+   "texte": "Pick a travel buddy"
+  },
+  {
+   "nom": "ex-03",
+   "debut": 6.1,
+   "fin": 7.14,
+   "texte": "Walk wherever you want"
+  },
+  {
+   "nom": "ex-04",
+   "debut": 9.12,
+   "fin": 10.32,
+   "texte": "Row under a waterfall"
+  },
+  {
+   "nom": "ex-05",
+   "debut": 12.1,
+   "fin": 13.28,
+   "texte": "Sandboard down a dune"
+  },
+  {
+   "nom": "ex-06",
+   "debut": 14.33,
+   "fin": 15.79,
+   "texte": "Eat hot pot in a snow hut"
+  },
+  {
+   "nom": "ex-07",
+   "debut": 16.6,
+   "fin": 17.94,
+   "texte": "Your buddy even does sumo"
+  },
+  {
+   "nom": "ex-08",
+   "debut": 18.8,
+   "fin": 19.58,
+   "texte": "Collect stamps"
+  },
+  {
+   "nom": "ex-09",
+   "debut": 19.7,
+   "fin": 20.39,
+   "texte": "Win outfits"
+  },
+  {
+   "nom": "ex-10",
+   "debut": 21.1,
+   "fin": 22.45,
+   "texte": "Stay for the fireworks"
+  },
+  {
+   "nom": "ex-11",
+   "debut": 24.08,
+   "fin": 25.29,
+   "texte": "17 real places"
+  },
+  {
+   "nom": "ex-12",
+   "debut": 25.42,
+   "fin": 26.93,
+   "texte": "Free, no download"
+  },
+  {
+   "nom": "ex-13",
+   "debut": 27.35,
+   "fin": 28.02,
+   "texte": "Link in bio"
+  },
+  {
+   "nom": "ex-14",
+   "debut": 28.22,
+   "fin": 29.44,
+   "texte": "Where would you go first?"
+  }
+ ]
+}
