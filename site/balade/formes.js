@@ -106,7 +106,7 @@ export function chevelure(THREE, a, { meches, haut, raie = 0, volume = 0.021, co
 /** Les coiffures : les mèches de chacune (chevelure) ; la fille du planche 03, le garçon, et celles des passants. */
 const FRONT = (h) => (th) => (Math.abs(th) > 1.28 && Math.abs(th) < 1.8 ? 0.0 : h);
 export const COIFFURES = {
-  fille: { raie: 0.42, haut: FRONT(0.13), meches: [[0.04, 0.5, 0.05, 0.1], [-0.46, 0.44, 0.02], [-0.86, 0.34, -0.03], [-1.13, 0.2, -0.085], [0.8, 0.36, 0.0, 0.13], [1.12, 0.2, -0.085], [1.96, 0.3, -0.19], [2.5, 0.4, -0.235], [-1.96, 0.3, -0.19], [-2.5, 0.4, -0.235], [PI, 0.4, -0.245]] },
+  fille: { raie: 0.42, haut: FRONT(0.13), meches: [[0.04, 0.5, 0.05, 0.1], [-0.46, 0.44, 0.036], [-0.86, 0.34, -0.022], [-1.13, 0.2, -0.085], [0.8, 0.36, 0.0, 0.13], [1.12, 0.2, -0.085], [1.96, 0.3, -0.19], [2.5, 0.4, -0.235], [-1.96, 0.3, -0.19], [-2.5, 0.4, -0.235], [PI, 0.4, -0.245]] },
   // (les passants : trois coupes d'homme, la coupe d'une femme les cheveux attachés, un carré)
   court1: { raie: -0.5, haut: FRONT(0.12), meches: [[-1.0, 0.26, -0.02], [-0.62, 0.34, 0.06], [0.0, 0.5, 0.075, 0.08], [0.55, 0.42, 0.045], [1.05, 0.28, -0.03], [1.98, 0.32, -0.1], [2.5, 0.34, -0.14], [-1.98, 0.32, -0.1], [-2.5, 0.34, -0.14], [PI, 0.36, -0.15]] },
   court2: { raie: 0.0, haut: FRONT(0.14), meches: [[-1.08, 0.24, -0.04], [-0.72, 0.3, 0.03], [-0.36, 0.26, 0.07], [0.0, 0.26, 0.055], [0.36, 0.26, 0.075], [0.72, 0.3, 0.035], [1.08, 0.24, -0.04], [2.05, 0.3, -0.11], [2.6, 0.32, -0.155], [-2.05, 0.3, -0.11], [-2.6, 0.32, -0.155], [PI, 0.3, -0.165]] },
@@ -115,7 +115,7 @@ export const COIFFURES = {
 };
 
 /** La peau de la tête : ronde, un peu plus large que haute, des joues pleines, un menton doux ; les oreilles ; le nez. */
-export function visage(THREE, a, { peau, nez, joue, oreilles = true, k = 1 }) {
+export function visage(THREE, a, { peau, nez, joue, oreilles = true, joues = true, k = 1 }) {
   a.ovale(R, peau, {
     y: CY, deformer: (x, y, z) => {
       const h = y / R, joues = Math.exp(-(((h + 0.36) / 0.3) ** 2)), menton = doux01(0.55, 1, -h);
@@ -124,7 +124,8 @@ export function visage(THREE, a, { peau, nez, joue, oreilles = true, k = 1 }) {
   }, 26);
   for (const s of [-1, 1]) {
     if (oreilles) a.ovale(0.066, peau, { x: s * 0.316, y: CY - 0.075, z: 0.008, sx: 0.62, sz: 0.8 }, 12).ovale(0.036, joue, { x: s * 0.346, y: CY - 0.078, z: 0.02, sx: 0.32, sz: 0.72, trait: false }, 8);
-    // les joues : deux ronds roses fondus dans la peau
+    // les joues : deux ronds roses fondus dans la peau (celles du voyageur bougent : expressions.js)
+    if (!joues) continue;
     const q = surVisage(s * 0.178, -0.135, 0.004);
     a.ovale(0.05, joue, { ...q, sx: 1.12, sy: 0.74, sz: 0.2, trait: false, parSommet: (x, y) => [joue, peau, doux01(0.35, 1, Math.hypot((x - q.x) / 0.053, (y - q.y) / 0.036)) * 0.75] }, 12);
   }
@@ -281,8 +282,7 @@ export function formesVoyageur({ THREE, atelier, P }, fille) {
       });
     },
     tete() {
-      const a = visage(THREE, atelier(), { peau: PEAU, nez: P.nez, joue: '#ff9f98' });
-      if (!fille) for (const s of [-1, 1]) a.piece(new THREE.TorusGeometry(0.036, 0.0062, 4, 9, PI * 0.6), P.sourcils, { ...surVisage(s * 0.114, 0.022, 0.003), rz: PI * 0.2, trait: false });
+      const a = visage(THREE, atelier(), { peau: PEAU, nez: P.nez, joue: '#ff9f98', joues: false });
       return chevelure(THREE, a, { ...COIFFURES[fille ? 'fille' : 'garcon'], c: H, clair: HC });
     },
     /** Le chapeau de paille (la calotte ronde, le bord épais un peu ondulé, le ruban, le nœud, la fleur) ou la casquette (ronde, sa visière épaisse). */
@@ -305,7 +305,7 @@ export function formesVoyageur({ THREE, atelier, P }, fille) {
       // la casquette : une calotte ronde (son bord roulé, ses coutures), le devant blanc et son Fuji rouge, la visière bombée au bord clair
       const V = new THREE.LatheGeometry([[0.0004, -0.012], [0.2, -0.013], [0.226, -0.011], [0.236, -0.003], [0.237, 0.006], [0.229, 0.013], [0.206, 0.014], [0.0004, 0.014]].map(([r, y]) => new THREE.Vector2(r, y)), 30, -PI / 2, PI);
       c.piece(profil(THREE, [[-0.012, 0.318], [-0.012, 0.333], [0.004, 0.338], [0.02, 0.334], [0.08, 0.324], [0.14, 0.302], [0.195, 0.266], [0.238, 0.214], [0.268, 0.148], [0.284, 0.076], [0.289, 0.0004]], 32), P.casquette, { parSommet: (x, y, z) => ['#2f9aa0', '#5cc4c4', 0.55 * doux01(0.1, 0.27, y) * Math.max(0, Math.cos(Math.atan2(x, z) + 0.7)), 1 - 0.16 * (Math.abs(Math.sin(3 * Math.atan2(x, z))) < 0.08 ? 1 : 0)] })
-        .piece(V, P.visiere, { y: 0.014, z: 0.215, rx: 0.1, deformer: (x, y, z) => [x, y - 0.05 * (x / 0.235) ** 2, z * 0.98], teinte: (x, y, z) => (Math.hypot(x, (z - 0.215) / 0.98) > 0.206 ? '#f7fbf6' : '#2a8a90') })
+        .piece(V, P.visiere, { y: 0.014, z: 0.215, rx: 0.1, deformer: (x, y, z) => [x, y - 0.05 * (x / 0.235) ** 2, z * 0.98], teinte: (x, y, z) => (Math.hypot(x, (z - 0.215) / 0.98) > 0.212 ? '#f7fbf6' : '#2a8a90') })
         .ovale(0.026, P.visiere, { y: 0.29, sy: 0.6 }, 10)
         .ovale(0.058, P.casquetteFace, { y: 0.152, z: 0.2905, rx: -0.56, sz: 0.12, trait: false }, 16);
       return c.piece(new THREE.CircleGeometry(0.034, 3), P.basket, { y: 0.153, z: 0.2995, rz: PI / 2, rx: -0.56, sy: 0.85, trait: false });

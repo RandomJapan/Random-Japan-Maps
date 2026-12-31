@@ -168,11 +168,10 @@ const accroupi = (K, k, penche, avance = -0.05) => { K.buste(penche, 0, 0, -0.22
 export const DEBUT_REPAS = 0.62, BOUCHEE = 1.45, COUP = 1.62;
 // (de quoi calculer, partagé par ces gestes : creerPosture les fait, three.js lui est donné)
 let V, P, P2, D, HAUT, Q, Q2, E;
-/** La bouche qui s'ouvre à l'approche (m : 0 à 1), qui mâche (petite, elle va et vient), et le sourire une fois la bouchée prise. */
-const visageRepas = (o, m, mache, ma, boire, content) => {
-  // (les yeux fermés de plaisir tant qu'il mâche ; la dernière bouchée avalée, il garde le sourire)
-  o.visage?.(content && m < 0.2 ? 'content' : 'normal');
-  if (content && !mache && m < 0.2) o.machoire?.(1.25, 1.25); else if (mache) o.machoire?.(0.8 + 0.12 * ma, 0.42 + 0.16 * ma); else o.machoire?.(boire ? 1 - 0.45 * m : 1 + 0.12 * m, boire ? 1 - 0.55 * m : 1 + 0.75 * m);
+/** Son visage à table (expressions.js) : gourmand devant la bouchée, la bouche grande ouverte à l'approche (m : 0 à 1), les joues pleines tant qu'il mâche, puis les yeux fermés de plaisir. */
+const visageRepas = (o, m, mache, w, boire, content) => {
+  if (m > 0.25 && !mache) { o.visage?.(boire ? 'boit' : 'mord'); if (!boire) o.machoire?.(0.7 + 0.3 * m, m); }
+  else o.visage?.(mache ? (boire || w > 1.35 || w < 0.3 ? 'savoure' : 'mache') : content ? 'savoure' : 'joie');
 };
 
 export const GESTES = {
@@ -189,7 +188,7 @@ export const GESTES = {
       // les mains : au sol de part et d'autre de l'objet, puis contre le ventre
       for (let i = 0; i < 2; i++) { const s = cote(i), p = entre(entre(REPOS(s), [s * 0.075, y + 0.03, z], tend), [s * 0.08, 0.62, 0.26], releve); K.mainAuSol(i, p[0], p[1], p[2]); }
       if (o.objet) o.objet.position.set(0, mele(y, 0.62, releve) + petit, mele(z, 0.3, releve));
-      o.visage?.(t > 1.15 ? 'content' : 'normal');
+      o.visage?.(t < 0.45 ? 'curieux' : t < 0.95 ? 'concentre' : 'joie');
     },
   },
   // brandir une trouvaille (2026-12-30) : l'objet contre soi, un temps ; il se tasse, puis le lève bien haut dans sa main, sur la pointe des pieds, tout content. o.range : l'instant où
@@ -211,8 +210,8 @@ export const GESTES = {
         K.poserObjet(o.objet, V.set(mele(p[0], 0.1, s), mele(p[1], 0.62, s), mele(p[2], 0.05, s)), Q.setFromEuler(E.set(0.12 * l, mele(0, 0.45 * sin(t * 1.5) - 0.1, l), 0)));
         o.objet.scale.setScalar((o.echelle ?? 1) * max(0.001, 1 - rampe(0.3, 1, s)));
       }
-      o.visage?.(t > 0.34 ? 'content' : 'normal');
-      o.machoire?.(t > 0.34 ? 1.25 + 0.2 * l : 1, t > 0.34 ? 1.25 + 0.35 * l : 1);
+      // (il n'en revient pas, les yeux brillants, puis il éclate de rire)
+      o.visage?.(t < 0.1 ? 'curieux' : t < 0.42 ? 'surprise' : t < 1.5 ? 'emerveille' : t % 5 < 3.4 ? 'rire' : 'joie');
     },
   },
   // manger, boire (2026-12-30, le propriétaire : « manger avec le vrai objet dans la main ») : l'objet monte du ventre à la bouche, on croque (ou l'on boit une gorgée), on mâche, et l'on
@@ -243,7 +242,7 @@ export const GESTES = {
         else { const p = entre(REPOS(s), [s * 0.12, 0.5, 0.19], entree); K.main(i, p[0], p[1], p[2]); }
       }
       if (o.objet) { K.poserObjet(o.objet, V, Q); o.objet.scale.setScalar(max(0.001, entree)); }
-      visageRepas(o, m, mache, ma, R.boire, prises > 0 && (k < n - 1 || w > 0.5 + long));
+      visageRepas(o, m, mache, w, R.boire, prises > 0 && (k < n - 1 || w > 0.5 + long));
     },
   },
   // manger avec des baguettes : le bol dans la main gauche (ou resté sur la table), la droite y prend une bouchée, la porte à la bouche. o.repas : { bol, sticks, morceau, n, nouilles, table }
@@ -273,7 +272,7 @@ export const GESTES = {
       const prise = u > 0 && !fini && w > 0.24 && w < (R.nouilles ? 1.05 : 0.82);
       R.morceau.visible = prise;
       if (prise) { K.poserObjet(R.morceau, V, Q.setFromEuler(E.set(0, 0.5 * sin(t * 3) * (R.nouilles ? 0.3 : 0.1), 0.05 * sin(t * 6)))); R.morceau.scale.set(1, R.nouilles ? max(0.03, rampe(0.24, 0.5, w) * (1 - aspire)) : 1, 1); }
-      visageRepas(o, m, mache, ma, false, prises > 0);
+      visageRepas(o, m, mache, w, false, prises > 0);
     },
   },
   // la pièce dans le tronc d'offrandes : la main droite la prend contre soi, puis la lance d'un petit geste ; elle vole, elle tombe dans le tronc
@@ -296,7 +295,7 @@ export const GESTES = {
       if (!o.assis) K.planter([0.004], [-0.004]);
       for (let i = 0; i < 2; i++) { const s = cote(i), p = entre(REPOS(s), [s * 0.02, 0.71 + souffle, 0.215], joint); K.main(i, p[0], p[1], p[2]); }
       K.tete.rotation.x = 0.16 * joint + 0.12 * salut;
-      o.visage?.(t > 0.5 ? 'paisible' : 'normal');
+      o.visage?.(t > 0.4 ? 'paisible' : 'serein');
     },
   },
   // parler : un petit salut de la tête, les mains jointes devant soi ; il écoute, il approuve, une main s'ouvre de temps en temps
@@ -377,7 +376,7 @@ export const GESTES = {
       const p = entre(REPOS(-1), [-0.05, y + 0.012 * Math.cos(t * 10.4), z + 0.045 * va], k); K.mainAuSol(0, p[0], p[1], p[2]);
       const q = entre(REPOS(1), [0.13, 0.4, 0.2], k); K.main(1, q[0], q[1] + 0.08 * (1 - p0), q[2]);
       K.tete.rotation.set(k * mele(0.12, -0.12, p0), 0.04 * va * k, 0.07 * sin(t * 1.4) * k);
-      o.visage?.(t > 0.5 ? 'content' : 'normal');
+      o.visage?.(t < 0.45 ? 'curieux' : 'tendre');
     },
   },
   // prendre : à hauteur de main, des deux mains, puis contre soi, pour le regarder
@@ -390,7 +389,7 @@ export const GESTES = {
       for (let i = 0; i < 2; i++) { const s = cote(i), p = entre(entre(REPOS(s), [s * 0.07, y, z], tend), [s * 0.075, 0.66, 0.25], revient); K.mainAuSol(i, p[0], p[1], p[2]); }
       if (o.objet) o.objet.position.set(0, mele(y, 0.68, revient) + petit, mele(z, 0.29, revient));
       K.tete.rotation.set(mele(0.12 * tend, 0.24, revient), 0, 0.04 * sin(t * 1.7) * revient);
-      o.visage?.(t > 1.15 ? 'content' : 'normal');
+      o.visage?.(t < 0.6 ? 'curieux' : t < 1.05 ? 'attentif' : 'joie');
     },
   },
   // lancer : le bras part en arrière, le corps tourne, puis la main fouette vers l'avant
@@ -431,13 +430,14 @@ export const GESTES = {
   prier: {
     duree: 4.3, effet: 2.2, tenu: true,
     poser(K, t, o = {}) {
-      o.visage?.(t > 2.95 ? 'paisible' : 'normal');
       const salut = [[0, 0.9], [1.0, 0.9], [3.3, 1.0]].reduce((v, [d, l]) => v + sin(min(1, max(0, (t - d) / l)) * PI), 0), joint = rampe(1.8, 2.05, t);
       const clap = max(1 - Math.abs(t - 2.22) / 0.14, 1 - Math.abs(t - 2.68) / 0.14, rampe(2.95, 3.2, t), 0);
       K.buste(0.62 * salut, 0, 0, -0.004 * salut);
       K.planter([0.004], [-0.004]);
       for (let i = 0; i < 2; i++) { const s = cote(i), p = entre(REPOS(s), [s * mele(0.13, 0.03, clap), 0.775, 0.29], joint), sur = [s * 0.13, 0.4, 0.13]; const q = entre(p, sur, min(1, salut) * (1 - joint)); K.main(i, q[0], q[1], q[2]); }
       K.tete.rotation.x = 0.16 * salut + 0.12 * rampe(3.0, 3.3, t);
+      // (il salue les yeux fermés ; il les rouvre pour frapper dans ses mains, puis fait son vœu)
+      o.visage?.(salut > 0.3 || t > 2.9 ? 'paisible' : 'serein');
     },
   },
   // sonner : attraper la corde (ou la poutre) à deux mains, la tirer à soi, puis la pousser
@@ -460,7 +460,7 @@ export const GESTES = {
       K.planter([0.02], [-0.02]);
       for (let i = 0; i < 2; i++) { const s = cote(i), p = entre(REPOS(s), [s * mele(0.1, 0.022, f), 0.6 + s * u, 0.33], e); K.main(i, p[0], p[1], p[2]); }
       K.tete.rotation.set(0.12 * e, 0, 0.04 * sin(t * 1.3));
-      o.visage?.(t > 0.6 ? 'content' : 'normal');
+      o.visage?.(t < 0.5 ? 'froid' : 'tendre');
     },
   },
   // appeler : les mains en porte-voix, il prend son souffle, puis il crie

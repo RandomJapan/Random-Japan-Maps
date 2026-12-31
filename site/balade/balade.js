@@ -63,6 +63,7 @@ import { SECRETS, SECRETS_EN_PLUS, ARTICLES, article, secretTrouve, trouverSecre
 import { creerFeux } from './feux.js';
 import { creerChutes, SAISONS } from './calendrier.js';
 import { creerPhoto } from './photo.js';
+import { POUR_PHOTO } from './expressions.js';
 import { carteTraversee, carteCourse, animerTraversee } from './traversee.js';
 import { installerInkami, poserToiles, montrerTableau, quandSceau, TEXTES as TEXTES_INKAMI } from './inkami.js';
 import { INFOS } from './lieux-infos.js';
@@ -2059,7 +2060,16 @@ const texteTampon = (L, tp) => {
   return { nom, indice };
 };
 
-const dialogue = creerDialogue({ boite: $('.dialogue'), nom: $('.dialogue-nom'), texte: $('.dialogue-texte'), suite: $('.dialogue-suite'), choix: $('.dialogue-choix') }, son);
+/** Le voyageur réagit (expressions.js) : une expression, quelques secondes ; douce : sauf s'il en a déjà une. Sans effet dans l'ancien style. */
+const reagir = (nom, duree = 1.8, o) => M?.joueur?.expression(nom, { duree, ...o });
+/** Ce que dit une page se lit sur son visage : elle s'exclame, elle demande, elle laisse en suspens (les mêmes signes dans les trois langues). */
+function ecouter(texte) {
+  const fin = String(texte).replace(/[\s»”"')）」』]+$/u, '').slice(-1);
+  if (fin === '!' || fin === '！') reagir('joie', 2.2, { douce: true });
+  else if (fin === '?' || fin === '？') reagir('curieux', 2.4, { douce: true });
+  else if (fin === '…') reagir('attentif', 2.4, { douce: true });
+}
+const dialogue = creerDialogue({ boite: $('.dialogue'), nom: $('.dialogue-nom'), texte: $('.dialogue-texte'), suite: $('.dialogue-suite'), choix: $('.dialogue-choix') }, son, ecouter);
 // le carnet montre tous les lieux, dans l'ordre de LIEUX (leurs infos suffisent : pas besoin de les construire)
 const carnet = creerCarnet({ fond: $('.fond-carnet'), page: $('.carnet') }, {
   lieux: () => Object.values(LIEUX).map(({ infos: L }) => ({ id: L.id, nom: nomDe(L), nomJa: L.nomJa, tampons: L.tampons, textes: L.textes, role: L.role })),
@@ -2435,6 +2445,7 @@ function porterPiece(p) {
   } else {
     M.joueur.porter(p.place, p.id);
     M.joueur.saluer();
+    reagir('joie', 2.2);
   }
 }
 
@@ -2451,6 +2462,7 @@ async function offrirRecompenses() {
     el.innerHTML = `<div class="tampon-papier piece-gagnee"><span class="ruban">${T.titre}</span><div class="tampon-presse">${icone(p.id, sorte, 150)}</div></div>`;
     el.hidden = false;
     son.cadeau();
+    reagir('emerveille', 3);
     await attendre(900);
     // (une pièce d'hiver : un cadeau du calendrier de l'Avent de la carte)
     await dialogue.dire(p.noel ? T.gainNoel(nom) : T.gain(phraseDe(LIEUX[p.lieu].infos), nom));
@@ -2464,6 +2476,7 @@ async function offrirRecompenses() {
       M.bruitage.pouf();
       await attendre(120);
       porterPiece(p);
+      reagir('rire', 3);
       await attendre(700);
       await dialogue.dire(T.porte);
       if (deFace) { M.cadre = null; etat.cap = cap; camera.userData.place = false; }
@@ -2912,6 +2925,13 @@ function regardeAvant(o) {
   if (Math.abs(ecart) < 2) o.regard = ecart;
   return o;
 }
+/** En photo, dans la garde-robe : ses yeux suivent l'objectif (objectif : de quel côté il est, vu de lui). */
+function versObjectif(o) {
+  if (!DOUX || (etat.mode !== 'photo' && etat.mode !== 'tenue')) return o;
+  const a = Math.atan2(camera.position.x - etat.x, camera.position.z - etat.z) - vuDe.cap, ecart = Math.atan2(Math.sin(a), Math.cos(a));
+  if (Math.abs(ecart) < 1.3) o.objectif = ecart;
+  return o;
+}
 async function agir() {
   const c = cible;
   if (!c || etat.mode !== 'jeu') return;
@@ -2995,7 +3015,9 @@ async function tampon(id, puis) {
   el.hidden = false;
   setTimeout(() => son.pression(), 380);
   setTimeout(() => son.tampon(), 520);
+  setTimeout(() => reagir('emerveille', 1.4), 560);
   await attendre(950);
+  setTimeout(() => reagir((lireTampons()[L.id] || []).length === L.tampons.length ? 'rire' : 'joie', 3), 1000);
   majCompteur();
   await dialogue.dire([t('tamponObtenu')(texteTampon(L, tp).nom)]);
   el.hidden = true;
@@ -3175,6 +3197,8 @@ const jeu = {
     if (en?.nom === n) M.joueur.geste(null);
     M.joueur.geste(n);
   },
+  /** Une expression du voyageur (expressions.js : 'surprise', 'peur', 'rire'…), pendant duree secondes. */
+  expression: (nom, duree) => reagir(nom, duree),
   /** (le style doux) Prendre ce qui est devant soi ; se résout quand les mains le touchent. Dans l'autre style : tout de suite. */
   saisir: async () => { if (doux() && enAction) await jouerGeste(enAction.verbe === 'prendre' ? 'prendre' : 'ramasser'); },
   /** Un objet dans la main droite du voyageur (personnages.js, tenir), ou null ; opt.leve : le bras reste levé (une torche). */
@@ -3373,6 +3397,7 @@ async function decouvrirSecret(id) {
     el.innerHTML = `<div class="tampon-papier piece-gagnee koban-gagne"><span class="ruban">${T.secrets[id]}</span><div class="tampon-presse koban-tourne">${dessinKoban(120, 'obtenu')}</div></div>`;
     el.hidden = false;
     son.koban();
+    reagir('emerveille', 3.5);
     await attendre(1100);
     await dialogue.dire(T.trouve(phraseDe(M.lieu)));
     el.hidden = true;
@@ -3391,6 +3416,7 @@ async function gagnerKoban(id, ruban, phrase) {
   el.innerHTML = `<div class="tampon-papier piece-gagnee koban-gagne"><span class="ruban">${ruban}</span><div class="tampon-presse koban-tourne">${dessinKoban(120, 'obtenu')}</div></div>`;
   el.hidden = false;
   son.koban();
+  reagir('emerveille', 3.5);
   await attendre(1100);
   await dialogue.dire(phrase);
   el.hidden = true;
@@ -3672,13 +3698,18 @@ const photo = creerPhoto($('.photo'), {
     return c;
   },
   infos() {
+    // (foyer : où est le milieu du voyageur dans l'image, de 0 à 1 ; la carte postale se recadre sur lui)
+    const v = new THREE.Vector3(etat.x, etat.y + 0.8, etat.z).project(camera);
     const L = M.lieu, pris = lireTampons()[L.id] || [];
     return {
-      id: L.id, lieu: nomDe(L), phrase: phraseDe(L), lieuJa: L.nomJa, salut: t('tresors').photo.salut(phraseDe(L)), compagnon: tc('nom'),
+      foyer: [(v.x + 1) / 2, (1 - v.y) / 2], id: L.id, lieu: nomDe(L), phrase: phraseDe(L), lieuJa: L.nomJa, salut: t('tresors').photo.salut(phraseDe(L)), compagnon: tc('nom'),
       date: new Date().toLocaleDateString(langue === 'en' ? 'en-GB' : langue, { year: 'numeric', month: 'long', day: 'numeric' }),
       tampons: L.tampons.filter((tp) => pris.includes(tp.id)).map((tp) => dessinTampon(tp, L.nomJa, 200)),
     };
   },
+  // (les expressions : dans le style doux seulement)
+  visages: () => (doux() ? POUR_PHOTO : null),
+  visage(v) { M.joueur.imposerVisage(v); },
   pose(g) { M.joueur.geste(g); if (g) { M.kon.sauter(); M.bruitage.cri(espece, { force: 0.6 }); } },
   fermer: () => fermerPhoto(),
 });
@@ -3697,6 +3728,7 @@ function ouvrirPhoto() {
 function fermerPhoto() {
   photo.fermer();
   M.joueur.geste(null);
+  M.joueur.imposerVisage(null);
   if (avantPhoto) Object.assign(cam, avantPhoto);
   camera.userData.place = false;
   document.body.classList.remove('en-photo');
@@ -4530,7 +4562,7 @@ function dessiner(dt, temps) {
   joueur.objet.rotation.y = vuDe.cap;
   // (siege.roulis : le siège se balance, le voyageur avec lui : un chameau au pas)
   joueur.objet.rotation.z = siege?.roulis || 0;
-  const pasJoueur = joueur.animer(dt, etat.vitesse, temps, M.vie ? regardeAvant({ cap: etat.cap, ...M.vie.heros(temps, vuDe.cap) }) : regardeAvant({ cap: etat.cap }));
+  const pasJoueur = joueur.animer(dt, etat.vitesse, temps, versObjectif(M.vie ? regardeAvant({ cap: etat.cap, ...M.vie.heros(temps, vuDe.cap) }) : regardeAvant({ cap: etat.cap })));
   // (le shamisen de Sawaichi, Tsubosaka : à l'arrêt, le voyageur en joue, une note à chaque coup de plectre ; ses sons faits la première fois)
   joueur.permettreShamisen(etat.mode === 'jeu' || etat.mode === 'tenue');
   if (joueur.aShamisen) {
@@ -4697,7 +4729,7 @@ function dessiner(dt, temps) {
   vue.y = saut || vue.y == null ? etat.y : vue.y + (etat.y - vue.y) * (1 - Math.exp(-dt * 12));
   const vise = deux ? new THREE.Vector3((etat.x + ap.x) / 2, vue.y + 1.05, (etat.z + ap.z) / 2) : new THREE.Vector3(etat.x, vue.y + 1.15, etat.z);
   const abri = monde.abri(etat.x, etat.z, vise.y);
-  const droit = innerWidth < innerHeight, NC = deux || M.nuit.camera ? null : droit ? cadrePortrait : cadrePortrait?.large ?? null;
+  const droit = innerWidth < innerHeight, NC = deux || M.nuit.camera || etat.mode === 'photo' ? null : droit ? cadrePortrait : cadrePortrait?.large ?? null;
   let distance = cam.distance * (deux && droit ? 1.55 : NC ? NC.distance / 6.4 : 1), tangage = NC ? Math.max(-0.05, cam.tangage + NC.tangage - 0.24) : cam.tangage;
   if (abri < Infinity) {
     distance = Math.min(distance, 4.8);
@@ -4902,11 +4934,14 @@ async function depart() {
   }
   if (!sorte) {
     // la première fois, comme dans les jeux : es-tu un garçon ou une fille ? (les deux voyageurs face à l'objectif)
-    const r = await dialogue.choisir(t('bienvenue')(lieu), [t('garcon'), t('fille')], { obligatoire: true });
+    // (celui dont on marque le nom sourit)
+    const r = await dialogue.choisir(t('bienvenue')(lieu), [t('garcon'), t('fille')], { obligatoire: true, survol: (i) => { M.voyageurs.garcon.expression(i ? null : 'joie', { duree: 60 }); M.voyageurs.fille.expression(i ? 'joie' : null, { duree: 60 }); } });
+    for (const v of Object.values(M.voyageurs)) v.expression(null);
     sorte = r === 1 ? 'fille' : 'garcon';
     memoire.ecrire('baladePerso', sorte);
     choisirVoyageur(sorte);
     M.joueur.saluer();
+    reagir('rire', 2);
     await attendre(600);
   } else await dialogue.dire(t('revoila')(lieu));
   if (COMPAGNON_IMPOSE) {

@@ -262,7 +262,7 @@ export function installerVie(M, env) {
     if (actif && (garder += dt) > 10) { garder = 0; memoire.ecrire('baladeHeure', JSON.stringify(T.memoire())); }
   }
 
-  const H2 = { vent: null, sourire: false, regard: null }, RIEN = [0, 0];
+  const H2 = { vent: null, sourire: false, regard: null, air: { pluie: 0, neige: 0, froid: false, nuit: 0 } }, RIEN = [0, 0];
   const vie = {
     T, E, R, flaques, refuges, parapluies, faune, abris, couvert, pluie, tirage: TIRAGE, regard, maj, appliquer, dureeFlaques, dureeAbris, capVent,
     /** La rencontre rare du lieu (ses étapes, pour les essais). */
@@ -296,10 +296,12 @@ export function installerVie(M, env) {
     pluieIci: (x, z, y, dialogue) => ({ pluie: E.pluie, toit: Math.max(1 - flaques.ouvert(x, z), L.monde.abri(x, z, y + 1) < Infinity ? 1 : 0), parole: dialogue ? 1 : 0 }),
     /** Ce que fait le voyageur de tout cela (personnages.js, animerDoux) : le vent dans ses cheveux et ses habits, un sourire, un coup d'œil vers la rivière. */
     heros(temps, cap) {
-      const dedans = E.vent > 0 && (flaques.ouvert(etat.x, etat.z) < 0.4 || L.monde.abri(etat.x, etat.z, etat.y + 1) < Infinity);
+      const dedans = flaques.ouvert(etat.x, etat.z) < 0.4 || L.monde.abri(etat.x, etat.z, etat.y + 1) < Infinity;
       H2.vent = dedans ? RIEN : vie.ventSur(cap, etat.x, etat.z, temps);
       H2.sourire = sourire > 0;
       H2.regard = sourire > 0 ? Math.atan2(Math.sin(Math.atan2(regard.x - etat.x, regard.z - etat.z) - cap), Math.cos(Math.atan2(regard.x - etat.x, regard.z - etat.z) - cap)) : null;
+      // (le temps qu'il fait sur son visage : expressions.js, creerHumeur)
+      Object.assign(H2.air, { pluie: dedans ? 0 : E.pluie, neige: dedans ? 0 : E.neige, froid: !dedans && E.saison === 'hiver', nuit: R.nuit });
       return H2;
     },
     densite(k) { pluie.densite(k); },

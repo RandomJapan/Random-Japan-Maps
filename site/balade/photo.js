@@ -5,7 +5,8 @@
 //  instantané à la bordure blanche, une page de carnet avec les tampons du lieu), le nom du lieu, la date et
 //  l'adresse de la carte. On l'enregistre, ou on la partage (le menu du téléphone).
 //  creerPhoto(el, o) → { ouvrir(), fermer(), ouvert() } ; o : { t (les textes : tresors.photo), capturer() → canvas
-//  (l'image du jeu, sans l'interface), infos() → { lieu, phrase (le nom dans une phrase), lieuJa, salut, tampons [svg], compagnon, date }, pose(nom), fermer(), son }.
+//  (l'image du jeu, sans l'interface), infos() → { foyer, lieu, phrase (le nom dans une phrase), lieuJa, salut, tampons [svg], compagnon, date }, pose(nom), visages() → [les expressions qu'on
+//  peut choisir : expressions.js] ou null, visage(nom), fermer(), son }.
 // ================================================================
 import { partagerFichier, telecharger } from '../commun.js';
 
@@ -20,11 +21,18 @@ const imageSvg = (svg) => new Promise((ok) => {
   img.onerror = () => ok(null);
   img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg.replace(/<svg /, '<svg xmlns="http://www.w3.org/2000/svg" font-family="sans-serif" '))}`;
 });
-/** Le morceau du milieu de l'image source qui a la forme (l / h) voulue. */
-function recadrer(src, l, h) {
+/** Le morceau de l'image source qui a la forme (l / h) voulue, autour du voyageur (foyer : où il est, de 0 à 1) : sur un téléphone, l'image est haute, le milieu lui coupait le visage. */
+function recadrer(src, l, h, [fx, fy] = [0.5, 0.5]) {
   const r = l / h, sr = src.width / src.height;
   const w = sr > r ? src.height * r : src.width, hh = sr > r ? src.height : src.width / r;
-  return [(src.width - w) / 2, (src.height - hh) / 2, w, hh];
+  const pres = (f, tout, part) => Math.min(tout - part, Math.max(0, f * tout - part / 2));
+  return [pres(fx, src.width, w), pres(fy, src.height, hh), w, hh];
+}
+/** Règle la police pour que texte tienne en largeur : taille au plus, moins s'il le faut (« Bons baisers du village des épouvantails de Nagoro »). */
+function ecrireA(c, graisse, taille, texte, largeur) {
+  c.font = `${graisse} ${taille}px ${POLICE}`;
+  const l = c.measureText(texte).width;
+  if (l > largeur) c.font = `${graisse} ${(taille * largeur) / l}px ${POLICE}`;
 }
 /** Du papier : la couleur, un grain léger. */
 function papier(c, W, H, couleur, grain = 0.05) {
@@ -73,14 +81,14 @@ async function composer(src, cadre, info) {
   const k = document.createElement('canvas');
   k.width = W; k.height = H;
   const c = k.getContext('2d');
-  const photo = (x, y, l, h, filtre = 'none') => { c.save(); c.filter = filtre; c.drawImage(src, ...recadrer(src, l, h), x, y, l, h); c.restore(); };
+  const photo = (x, y, l, h, filtre = 'none') => { c.save(); c.filter = filtre; c.drawImage(src, ...recadrer(src, l, h, info.foyer), x, y, l, h); c.restore(); };
   c.textAlign = 'left';
   if (cadre === 'carte') {
     // la photo en grand, bordée de blanc ; en bas à gauche « Bonjour de … » ; en haut à droite le timbre dentelé et le cachet
     papier(c, W, H, '#fbf8f0', 0.03);
     photo(36, 36, W - 72, H - 72);
     c.fillStyle = 'rgba(0,0,0,0.28)';
-    c.font = `800 74px ${POLICE}`;
+    ecrireA(c, 800, 74, info.salut, W - 180);
     c.fillText(info.salut, 92, H - 112);
     c.fillStyle = '#ffffff';
     c.fillText(info.salut, 86, H - 118);
@@ -92,7 +100,7 @@ async function composer(src, cadre, info) {
     c.fillRect(tx + 14, ty + 14, 142, 170);
     if (info.tampons[0]) c.drawImage(info.tampons[0], tx + 22, ty + 26, 126, 126);
     c.fillStyle = '#c8302c';
-    c.font = `800 26px ${POLICE}`;
+    ecrireA(c, 800, 26, info.lieuJa, 150);
     c.textAlign = 'center';
     c.fillText(info.lieuJa, tx + 85, ty + 214);
     c.strokeStyle = 'rgba(40,40,60,0.75)';
@@ -100,9 +108,9 @@ async function composer(src, cadre, info) {
     c.beginPath(); c.arc(tx - 40, ty + 190, 70, 0, 2 * Math.PI); c.stroke();
     for (const dy of [-18, 0, 18]) { c.beginPath(); c.moveTo(tx + 40, ty + 190 + dy); c.bezierCurveTo(tx + 90, ty + 170 + dy, tx + 140, ty + 210 + dy, tx + 200, ty + 190 + dy); c.stroke(); }
     c.fillStyle = 'rgba(40,40,60,0.8)';
-    c.font = `700 22px ${POLICE}`;
+    ecrireA(c, 700, 22, info.date, 126);
     c.fillText(info.date, tx - 40, ty + 184);
-    c.font = `800 17px ${POLICE}`;
+    ecrireA(c, 800, 17, info.lieu.toUpperCase(), 118);
     c.fillText(info.lieu.toUpperCase(), tx - 40, ty + 212);
   } else if (cadre === 'estampe') {
     // l'estampe : un large bord crème à double filet ; la photo aux couleurs chaudes ; le cartouche rouge vertical (le nom
@@ -139,7 +147,7 @@ async function composer(src, cadre, info) {
     papier(c, W, H, '#fdfcf8', 0.02);
     photo(50, 50, W - 100, W - 100, 'contrast(1.05) saturate(1.05)');
     c.fillStyle = '#2a2a3a';
-    c.font = `800 62px ${POLICE}`;
+    ecrireA(c, 800, 62, info.lieu, W - 110);
     c.textAlign = 'center';
     c.fillText(info.lieu, W / 2, W + 52);
     c.font = `700 36px ${POLICE}`;
@@ -158,14 +166,14 @@ async function composer(src, cadre, info) {
     c.fillRect(-440, -330, 900, 680);
     c.fillStyle = '#ffffff';
     c.fillRect(-450, -340, 900, 680);
-    c.drawImage(src, ...recadrer(src, 860, 640), -430, -320, 860, 640);
+    c.drawImage(src, ...recadrer(src, 860, 640, info.foyer), -430, -320, 860, 640);
     c.fillStyle = 'rgba(232,200,120,0.75)';
     c.save(); c.translate(-380, -335); c.rotate(-0.5); c.fillRect(-70, -20, 140, 40); c.restore();
     c.save(); c.translate(380, -335); c.rotate(0.45); c.fillRect(-70, -20, 140, 40); c.restore();
     c.restore();
     info.tampons.slice(0, 3).forEach((img, i) => { if (img) { c.save(); c.translate(180 + i * 250, 1030); c.rotate((i - 1) * 0.12); c.drawImage(img, -95, -95, 190, 190); c.restore(); } });
     c.fillStyle = '#3a2a1a';
-    c.font = `800 60px ${POLICE}`;
+    ecrireA(c, 800, 60, info.lieu, W - 300);
     c.fillText(info.lieu, 70, 1240);
     c.font = `700 32px ${POLICE}`;
     c.fillText(`${info.date} · ${info.compagnon}`, 70, 1290);
@@ -180,7 +188,7 @@ async function composer(src, cadre, info) {
 }
 
 export function creerPhoto(el, o) {
-  let cadre = 'carte', pose = 'naturel', ouvert = false, url = null, fichier = null;
+  let cadre = 'carte', pose = 'naturel', visage = 'naturel', ouvert = false, url = null, fichier = null;
   const T = () => o.t();
   function dessinerUI() {
     const t = T();
@@ -190,6 +198,7 @@ export function creerPhoto(el, o) {
       <div class="photo-barre cadre">
         <div class="photo-choix"><span>${t.cadre}</span><div>${CADRES.map((k) => `<button type="button" data-cadre="${k}" class="${k === cadre ? 'actif' : ''}">${t.cadres[k]}</button>`).join('')}</div></div>
         <div class="photo-choix"><span>${t.pose}</span><div>${POSES.map((k) => `<button type="button" data-pose="${k}" class="${k === pose ? 'actif' : ''}">${t.poses[k]}</button>`).join('')}</div></div>
+        ${o.visages?.() ? `<div class="photo-choix"><span>${t.visage}</span><div>${['naturel', ...o.visages()].map((k) => `<button type="button" data-visage="${k}" class="${k === visage ? 'actif' : ''}">${t.visages[k]}</button>`).join('')}</div></div>` : ''}
         <button type="button" class="photo-declencheur" aria-label="${t.titre}"><span></span></button>
       </div>
       <div class="photo-flash"></div>
@@ -197,6 +206,8 @@ export function creerPhoto(el, o) {
         <button type="button" class="photo-partager">${t.partager}</button><button type="button" class="photo-enregistrer">${t.enregistrer}</button><button type="button" class="photo-reprendre">${t.reprendre}</button>
       </div></div></div>`;
   }
+  /** Redessine, puis montre dans chaque rangée le bouton choisi (une rangée plus large que l'écran défile). */
+  function redessiner() { dessinerUI(); for (const b of el.querySelectorAll('.photo-choix .actif')) { const r = b.parentElement, a = b.getBoundingClientRect(), q = r.getBoundingClientRect(); r.scrollLeft += a.left + a.width / 2 - q.left - q.width / 2; } }
   async function declencher() {
     o.son?.declic();
     el.querySelector('.photo-flash').classList.remove('eclair');
@@ -217,8 +228,9 @@ export function creerPhoto(el, o) {
   el.addEventListener('click', async (e) => {
     const b = e.target.closest('button');
     if (!b) return;
-    if (b.dataset.cadre) { cadre = b.dataset.cadre; dessinerUI(); o.son?.choix(); return; }
-    if (b.dataset.pose) { pose = b.dataset.pose; o.pose(pose === 'naturel' ? null : pose); dessinerUI(); o.son?.choix(); return; }
+    if (b.dataset.cadre) { cadre = b.dataset.cadre; redessiner(); o.son?.choix(); return; }
+    if (b.dataset.pose) { pose = b.dataset.pose; o.pose(pose === 'naturel' ? null : pose); redessiner(); o.son?.choix(); return; }
+    if (b.dataset.visage) { visage = b.dataset.visage; o.visage(visage === 'naturel' ? null : visage); redessiner(); o.son?.choix(); return; }
     if (b.classList.contains('photo-declencheur')) { await declencher(); return; }
     if (b.classList.contains('photo-reprendre')) { el.querySelector('.photo-resultat').hidden = true; return; }
     if (b.classList.contains('photo-enregistrer')) { if (fichier) telecharger(fichier); return; }
@@ -229,7 +241,7 @@ export function creerPhoto(el, o) {
   el.addEventListener('pointerdown', (e) => { if (e.target.closest('button, .photo-barre, .photo-resultat')) e.stopPropagation(); });
   return {
     ouvert: () => ouvert,
-    ouvrir() { ouvert = true; pose = 'naturel'; dessinerUI(); el.hidden = false; },
+    ouvrir() { ouvert = true; pose = visage = 'naturel'; dessinerUI(); el.hidden = false; },
     fermer() { ouvert = false; el.hidden = true; el.innerHTML = ''; if (url) { URL.revokeObjectURL(url); url = null; } },
     /** Le résultat est-il affiché ? (Échap le ferme d'abord) */
     resultat: () => !el.querySelector('.photo-resultat')?.hidden,
