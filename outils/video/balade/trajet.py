@@ -10,7 +10,8 @@
 Les plans sont dans trajet_plans.py. Chacun dit ses clés (comme l'atelier : temps, œil, vers quoi, champ de haut en bas de
 l'image), avec le temps compté depuis la coupe où il commence ; les clés d'avant 0 et d'après la fin donnent son élan.
 Une PORTE (l'ouverture par où l'on sort : les coins d'un panneau, en mètres dans le lieu) laisse voir le lieu suivant avant de
-la traverser. L'image est dessinée deux fois, le panneau noir puis blanc : la différence dit, pixel par pixel, ce qui est
+la traverser : seulement quand on n'y voit que du ciel ou de la nuit. Une SORTIE (trajet_passages.py) fait le contraire : la matière du lieu
+remplit l'image, puis s'écarte sur le suivant. L'image d'un plan à porte est dessinée deux fois, le panneau noir puis blanc : la différence dit, pixel par pixel, ce qui est
 derrière lui (l'eau d'une cascade, un rideau, une lanterne restent devant), et le lieu suivant y est posé. Sans porte, on
 coupe net : sur une matière qui remplit l'image, ou sur le même mouvement.
 Une scène jouée (scene : du JavaScript, joué avant la première image ; temps : la vitesse du monde, pas celle de la caméra) : les attentes
@@ -26,6 +27,7 @@ ICI = Path(__file__).resolve().parent
 RACINE = ICI.parents[2]
 sys.path.insert(0, str(ICI))
 import travelling as T  # noqa: E402
+import trajet_passages as Passages  # noqa: E402
 
 IMAGES = RACINE / 'videos' / 'balade' / 'trajet' / 'images'
 FPS = 60
@@ -108,7 +110,7 @@ def contenu(p):
     cles = [[round(t - t0, 4), list(map(float, o)), list(map(float, v)), float(p.get('champ', 85) if len(r) == 0 else r[0])] for t, o, v, *r in p['cles']]
     # (les chocs voulus : l'élan jamais montré, et le passage de la porte ; tout le reste doit être libre)
     vu = max(0, p['de'] - p.get('avant', 0) - p.get('origine', p['de']) - t0); sort = p['a'] - p.get('origine', p['de']) - t0
-    c = dict(version=2, lieu=p['lieu'], sujet=False, allure='cles', cible=None, voulus=[[0, round(vu, 3)], [round(sort - (0.14 if p.get('porte') or p.get('couvre') else 0), 3), cles[-1][0]]], conditions={**T.CONDITIONS, **p.get('conditions', {})}, cles=cles, portrait=cles)
+    c = dict(version=2, lieu=p['lieu'], sujet=False, allure='cles', cible=None, voulus=[[0, round(vu, 3)], [round(sort - (0.14 if p.get('porte') or p.get('couvre') else p['sortie'].get('avance', 6) / 60 + 0.12 if p.get('sortie') else 0), 3), cles[-1][0]]], conditions={**T.CONDITIONS, **p.get('conditions', {})}, cles=cles, portrait=cles)
     return c, t0
 
 
@@ -155,6 +157,7 @@ def filmer(p, brouillon=False, pas=1):
     d = IMAGES.parent / 'images-brouillon' / p['nom'] if brouillon else IMAGES / p['nom']
     shutil.rmtree(d, ignore_errors=True); d.mkdir(parents=True)
     f0, de, a = bornes(p); debut = time.time()
+    if p.get('sortie'): a = Passages.fenetre(p)[0]  # (ensuite, c'est sa dernière image qui s'écarte)
     if p.get('prise'):  # (une prise de la carte, déjà filmée : trajet_carte.py)
         ff = shutil.which('ffmpeg') or __import__('imageio_ffmpeg').get_ffmpeg_exe()
         subprocess.run([ff, '-v', 'error', '-y', '-i', str(IMAGES.parents[1] / 'public/rushes' / p['prise']), '-vf', 'scale=in_color_matrix=bt709:in_range=tv:out_color_matrix=bt601:out_range=pc,format=yuvj444p', '-frames:v', str(a - f0), '-q:v', '1', '-start_number', str(f0), str(d / '%05d.jpg')], check=True)
@@ -181,12 +184,15 @@ def ouvre_image(d, f, pas=1):
 
 
 def composer(P, f, base):
-    """L'image f de la vidéo : le plan en cours, et le suivant derrière sa porte."""
+    """L'image f de la vidéo : le plan en cours, le suivant derrière sa porte, ou le passage de l'un à l'autre."""
     i = next((k for k, p in enumerate(P) if bornes(p)[1] <= f < bornes(p)[2]), None)
     if i is None: return None
+    def image(k, g):
+        A = ouvre_image(base / P[k]['nom'], g)
+        if A is None: raise SystemExit(f"Image {g} absente ({P[k]['nom']}).")
+        return A
     def rendre(k):
-        p = P[k]; d = base / p['nom']; A = ouvre_image(d, f)
-        if A is None: raise SystemExit(f"Image {f} absente ({p['nom']}).")
+        p = P[k]; A = image(k, f); d = base / p['nom']
         nb = d / f'{f:05d}-b.jpg'
         if not nb.exists(): nb = d / f'{f - 1:05d}-b.jpg'
         if nb.exists() and k + 1 < len(P) and bornes(P[k + 1])[0] <= f:
@@ -195,6 +201,10 @@ def composer(P, f, base):
             m = np.clip((m - 0.05) / 0.9, 0, 1)
             return np.clip(A + m * N, 0, 255).astype(np.uint8)
         return A
+    for k in (i, i - 1):
+        F = Passages.fenetre(P[k]) if 0 <= k < len(P) - 1 else None
+        if F and F[0] <= f < F[1]: return Passages.passer(P[k], image(k, F[0] - 1), f, rendre(k + 1))
+        if F and F[0] - Passages.montee(P[k]) <= f < F[0]: return Passages.couvrir(P[k], rendre(k), f)
     return rendre(i)
 
 

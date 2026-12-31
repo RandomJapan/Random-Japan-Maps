@@ -6,7 +6,9 @@
 
 **L'objet du film.** Un panneau de gare en papier, toujours au même endroit : il porte l'accroche, puis le numéro et le nom de chaque arrêt (il tourne comme un afficheur), sa ligne aux 17 arrêts se remplit, et il pose la question de la fin.
 
-**La musique.** « Grande aventure », version `aventure_trajet.py` : 132 battements (1 temps = 0,4545 s), une vraie fin. Chaque porte se passe juste après un temps (`RETARD`, 0,07 s).
+**La musique.** « Grande aventure », version `aventure_trajet.py` : 132 battements (1 temps = 0,4545 s), une vraie fin. Chaque passage est à moitié ouvert sur un temps (la coupe est 0,07 s après : `RETARD`).
+
+**Les passages** (version 2, le propriétaire : « elles apparaissent trop tôt »). Le lieu suivant ne se voit jamais avant d'être passé : la caméra fonce sur une matière du lieu, qui remplit l'image, puis s'écarte (`trajet_passages.py`). Himeji : le mur de bois du donjon s'ouvre en deux ; Itsukushima et Motonosumi : un pilier rouge ; Takachiho : la cascade ; Beppu : la vapeur ; Aogashima : le noir du tunnel, puis le jour ; Gokayama : le noren de l'auberge ; Trente Bouddhas : un gardien de pierre ; Tsubosaka : la pierre du Bouddha sur la roche d'Udo ; Udo : le noir du sanctuaire ; Yakushima : le ciel dans le cœur ; Tottori : la crête de la dune ; Iiyama : la lumière de l'igloo ; Pavillon d'or : un shōji ; Dōgo et Isaniwa : leurs rideaux ; Nagoro : l'enseigne de l'école ; l'averse : le drapeau de la galerie ; le sumo : la porte cloutée.
 
 **La voix.** Flora, « Sulafat », mode rapide (la voix de toutes les vidéos), une génération par partie (`videos/balade/trajet/voix/brut-*.wav`), coupée phrase par phrase (`LIGNES`).
 
