@@ -1,0 +1,95 @@
+{
+ "lignes": [
+  {
+   "nom": "tr-01",
+   "debut": 0.12,
+   "fin": 3.04,
+   "texte": "Imagine one night train across all of Japan.",
+   "v": 1.42
+  },
+  {
+   "nom": "tr-02",
+   "debut": 3.2,
+   "fin": 4.84,
+   "texte": "Next stop, Gokayama.",
+   "v": 1.42
+  },
+  {
+   "nom": "tr-03",
+   "debut": 7.26,
+   "fin": 8.4,
+   "texte": "The Golden Pavilion.",
+   "v": 1.14
+  },
+  {
+   "nom": "tr-04",
+   "debut": 9.66,
+   "fin": 10.52,
+   "texte": "Himeji Castle.",
+   "v": 1.21
+  },
+  {
+   "nom": "tr-05",
+   "debut": 12.06,
+   "fin": 13.18,
+   "texte": "The Tottori dunes.",
+   "v": 1.13
+  },
+  {
+   "nom": "tr-06",
+   "debut": 14.46,
+   "fin": 15.16,
+   "texte": "Itsukushima.",
+   "v": 1.66
+  },
+  {
+   "nom": "tr-07",
+   "debut": 16.86,
+   "fin": 17.76,
+   "texte": "Dogo hot springs.",
+   "v": 0.95
+  },
+  {
+   "nom": "tr-08",
+   "debut": 19.26,
+   "fin": 19.88,
+   "texte": "Beppu.",
+   "v": 1.74
+  },
+  {
+   "nom": "tr-09",
+   "debut": 21.66,
+   "fin": 23.6,
+   "texte": "And sunrise, at Udo Shrine.",
+   "v": 1.51
+  },
+  {
+   "nom": "tr-10",
+   "debut": 24.0,
+   "fin": 25.64,
+   "texte": "This train doesn't exist.",
+   "v": 1.06
+  },
+  {
+   "nom": "tr-11",
+   "debut": 25.74,
+   "fin": 27.42,
+   "texte": "But every stop is real.",
+   "v": 1.47
+  },
+  {
+   "nom": "tr-12",
+   "debut": 27.5,
+   "fin": 29.24,
+   "texte": "Walk through them, free, in my game.",
+   "v": 1.02
+  },
+  {
+   "nom": "tr-13",
+   "debut": 29.36,
+   "fin": 30.64,
+   "texte": "Where would you get off?",
+   "v": 1.16
+  }
+ ]
+}

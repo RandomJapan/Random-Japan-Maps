@@ -1,0 +1,88 @@
+{
+ "lignes": [
+  {
+   "nom": "rn-01",
+   "debut": 0.05,
+   "fin": 1.33,
+   "texte": "Where's this fox running?",
+   "v": 1.25
+  },
+  {
+   "nom": "rn-02",
+   "debut": 1.55,
+   "fin": 4.57,
+   "texte": "Every time he jumps, he lands in another place in Japan.",
+   "v": 1.52
+  },
+  {
+   "nom": "rn-03",
+   "debut": 4.75,
+   "fin": 5.93,
+   "texte": "They are all real.",
+   "v": 1.46
+  },
+  {
+   "nom": "rn-04",
+   "debut": 9.05,
+   "fin": 9.75,
+   "texte": "Do you know this one?",
+   "v": 1.79
+  },
+  {
+   "nom": "rn-05",
+   "debut": 12.08,
+   "fin": 12.88,
+   "texte": "And this one?",
+   "v": 1.81
+  },
+  {
+   "nom": "rn-06",
+   "debut": 16.62,
+   "fin": 17.92,
+   "texte": "He's almost home.",
+   "v": 1.9
+  },
+  {
+   "nom": "rn-07",
+   "debut": 21.12,
+   "fin": 22.08,
+   "texte": "Motonosumi Shrine.",
+   "v": 1.9
+  },
+  {
+   "nom": "rn-08",
+   "debut": 22.2,
+   "fin": 24.95,
+   "texte": "It was built because a white fox asked for it in a dream.",
+   "v": 1.42
+  },
+  {
+   "nom": "rn-09",
+   "debut": 25.12,
+   "fin": 26.02,
+   "texte": "Twelve places.",
+   "v": 1.39
+  },
+  {
+   "nom": "rn-10",
+   "debut": 26.12,
+   "fin": 27.28,
+   "texte": "How many did you recognize?",
+   "v": 1.05
+  },
+  {
+   "nom": "rn-11",
+   "debut": 27.38,
+   "fin": 28.56,
+   "texte": "Follow him in my game.",
+   "v": 1.18
+  },
+  {
+   "nom": "rn-12",
+   "debut": 28.7,
+   "fin": 29.48,
+   "texte": "Link in bio.",
+   "v": 1.29
+  }
+ ]
+}

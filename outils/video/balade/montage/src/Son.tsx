@@ -23,6 +23,7 @@ export type Bande = {
   // [début (s), fichier (sfx/… ou sfx-jeu/…, avec l'extension), volume, durée (s) : pour une ambiance, qui s'efface au bout]
   sfx: [number, string, number, number?][];
   durees: Record<string, number>; // la durée de chaque réplique (s)
+  baisse?: number; // de combien la musique baisse sous la voix (BAISSE_SOUS_VOIX sinon)
 };
 
 /** Le rendu s'arrête si deux répliques se superposent, si l'une n'a pas sa durée ou si elle finit après la vidéo. */
@@ -55,7 +56,7 @@ export const Son: React.FC<{ bande: Bande; bgm: boolean }> = ({ bande, bgm }) =>
             <Audio src={staticFile(`musique/${m.fichier}`)} trimBefore={Math.max(0, s(m.debut) + AVANCE - de + Math.max(0, de - AVANCE))}
               volume={(f) => {
                 const F = f + de;
-                return m.volume * (1 - BAISSE_SOUS_VOIX * sousVoix(F)) * interpolate(F, [de, de + 3, a - fondu, a], [0, 1, 1, 0], borne);
+                return m.volume * (1 - (bande.baisse ?? BAISSE_SOUS_VOIX) * sousVoix(F)) * interpolate(F, [de, de + 3, a - fondu, a], [0, 1, 1, 0], borne);
               }} />
           </Sequence>
         );
