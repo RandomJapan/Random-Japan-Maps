@@ -337,7 +337,7 @@ python -X utf8 "D:/Business/Claude Code/Maps Japon/.claude/worktrees/balade-v4/o
 
 Depuis le 30/12/2026 au soir, le propriétaire a arrêté les essais : cette liste est pour plus tard et ne retient plus la sortie.
 
-Adresse sur le même Wi-Fi que le PC : `http://192.168.1.98:8151/`. Batterie au-dessus de 50 %, pas en charge, téléphone froid. La page fait choisir la version, le lieu, le style (déjà réglé sur « le nouveau, doux ») et l'essai ; le résultat revient seul.
+Adresse sur le même Wi-Fi que le PC : `http://ADRESSE-DU-PC:8151/`. Batterie au-dessus de 50 %, pas en charge, téléphone froid. La page fait choisir la version, le lieu, le style (déjà réglé sur « le nouveau, doux ») et l'essai ; le résultat revient seul.
 
 | Priorité | Appareil | Essai | Ce que ça décide |
 |---|---|---|---|
@@ -359,7 +359,7 @@ Adresse sur le même Wi-Fi que le PC : `http://192.168.1.98:8151/`. Batterie au-
 - 29/12/2026 · Où on en est : premier essai sur téléphone (S21). La marche est très bonne ; l'ouverture saccadait et le retour était lent. Cause trouvée, corrigée et contrôlée sur le PC, en local. Rien n'est en ligne.
 - Prochaine étape : refaire l'ouverture et les dix minutes à Tsubosaka sur le S21, puis le S20 FE. Le son a tenu pendant le tour (réponse du propriétaire, le même jour) : le lot son et mémoire attend son accord pour la mise en ligne.
 - 29/12/2026 · Où on en est : le propriétaire décide que tout partira en ligne en même temps. Vérifié : la V4.1 contient déjà la correction du son et de la mémoire, et la version en ligne s'y ajoute sans conflit. Rien n'est en ligne.
-- Prochaine étape : les essais 1 à 3 de la section 9, tous sur `http://192.168.1.98:8151/`, puis son choix sur ce que « tout » contient, puis son accord.
+- Prochaine étape : les essais 1 à 3 de la section 9, tous sur `http://ADRESSE-DU-PC:8151/`, puis son choix sur ce que « tout » contient, puis son accord.
 - 30/12/2026 · Où on en est : deuxième passage sur le S21 lu (section 2 ter). L'ouverture et la marche sont réglées à Tsubosaka ; Beppu accroche encore à l'arrivée, cause probable trouvée. **En pause à la demande du propriétaire.** Rien n'est en ligne.
 - Prochaine étape : versions légères par petits paquets, contrôles, essai de Beppu sur le S21 ; puis le S20 FE ; puis préparer la mise en ligne de tout (quatre réglages, `origin/main`), et demander l'accord final.
 - 30/12/2026 · Où on en est : travail repris. L'arrivée à Beppu est allégée en 4 secondes au lieu de 10, sans allonger l'ouverture ; la livraison en deux fois est retirée ; contrôles passés sur le PC. Rien n'est en ligne.

@@ -2429,7 +2429,7 @@ const BALADES = { 'nagoro-scarecrow-village': 'nagoro', 'isaniwa-jinja': 'isaniw
 // (Tsubosaka-dera, en essai depuis le 2026-11-05, sorti le 2026-11-12)
 // (la fête de la neige d'Iiyama, en essai depuis le 2026-11-20, sortie le 2026-11-21)
 // (Dōgo Onsen, en essai depuis le 2026-12-07, et sa seconde partie le même jour : le sanctuaire Isaniwa)
-// (Nagoro, le village des épouvantails, en essai depuis le 2026-12-16 ; tous les trois sortis le DATE-DE-SORTIE)
+// (Nagoro, le village des épouvantails, en essai depuis le 2026-12-16 ; tous les trois sortis le 2026-12-31)
 const BALADES_ESSAI = new Set([]);
 /**
  * Les balades où l'on n'arrive qu'en bateau : Yakushima, depuis Udo (le propriétaire, 2026-10-30 : son « Visiter en 3D » n'apparaît
