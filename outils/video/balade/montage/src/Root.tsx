@@ -15,6 +15,7 @@ import { LONGUEUR as L4, Pavillon } from "./Pavillon";
 import { LONGUEUR as L3, Secrets } from "./Secrets";
 import { LONGUEUR as L2, Takachiho } from "./Takachiho";
 import { LONGUEUR as L1, Tour } from "./Tour";
+import { LONGUEUR as L14, Trajet, TrajetMiniature } from "./Trajet";
 import { FPS, H, W } from "./theme";
 
 export const RemotionRoot: React.FC = () => (
@@ -32,5 +33,7 @@ export const RemotionRoot: React.FC = () => (
     <Composition id="BaladeSumi" component={Peintre} durationInFrames={L12} fps={FPS} width={W} height={H} defaultProps={{ bgm: true }} />
     <Composition id="BaladeIiyama" component={Neige} durationInFrames={L13} fps={FPS} width={W} height={H} defaultProps={{ bgm: true }} />
     <Composition id="BaladeEnVrai" component={EnVrai} durationInFrames={L10} fps={FPS} width={W} height={H} defaultProps={{ bgm: true }} />
+    <Composition id="BaladeTrajet" component={Trajet} durationInFrames={L14} fps={FPS} width={W} height={H} defaultProps={{ bgm: true }} />
+    <Composition id="BaladeTrajetMiniature" component={TrajetMiniature} durationInFrames={1} fps={FPS} width={W} height={H} />
   </>
 );

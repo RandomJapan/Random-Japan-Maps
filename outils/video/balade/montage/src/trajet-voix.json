@@ -1,0 +1,119 @@
+{
+ "lignes": [
+  {
+   "nom": "tj-1a",
+   "debut": 0.0,
+   "fin": 1.97,
+   "texte": "17 real places in Japan",
+   "sorte": "panneau"
+  },
+  {
+   "nom": "tj-1b",
+   "debut": 2.06,
+   "fin": 2.79,
+   "texte": "One ride.",
+   "sorte": "panneau"
+  },
+  {
+   "nom": "tj-2a",
+   "debut": 4.55,
+   "fin": 6.73,
+   "texte": "You can walk through\nevery one of them."
+  },
+  {
+   "nom": "tj-2b",
+   "debut": 8.2,
+   "fin": 9.18,
+   "texte": "On your phone."
+  },
+  {
+   "nom": "tj-2c",
+   "debut": 12.3,
+   "fin": 13.15,
+   "texte": "For free."
+  },
+  {
+   "nom": "tj-3a",
+   "debut": 14.635,
+   "fin": 15.295,
+   "texte": "Spring",
+   "sorte": "saison"
+  },
+  {
+   "nom": "tj-3b",
+   "debut": 15.525,
+   "fin": 16.025,
+   "texte": "Summer",
+   "sorte": "saison"
+  },
+  {
+   "nom": "tj-3c",
+   "debut": 16.434,
+   "fin": 16.834,
+   "texte": "Autumn",
+   "sorte": "saison"
+  },
+  {
+   "nom": "tj-3d",
+   "debut": 17.323,
+   "fin": 17.793,
+   "texte": "Winter",
+   "sorte": "saison"
+  },
+  {
+   "nom": "tj-4a",
+   "debut": 17.88,
+   "fin": 19.061,
+   "texte": "Three are brand new."
+  },
+  {
+   "nom": "tj-4b",
+   "debut": 19.15,
+   "fin": 20.076,
+   "texte": "A hot spring town."
+  },
+  {
+   "nom": "tj-4c",
+   "debut": 20.17,
+   "fin": 21.833,
+   "texte": "A shrine\nup 135 steps."
+  },
+  {
+   "nom": "tj-4d",
+   "debut": 21.92,
+   "fin": 23.678,
+   "texte": "And a village\nfull of scarecrows."
+  },
+  {
+   "nom": "tj-5a",
+   "debut": 24.0,
+   "fin": 26.12,
+   "texte": "When it rains,\npeople run for cover."
+  },
+  {
+   "nom": "tj-5b",
+   "debut": 26.45,
+   "fin": 28.63,
+   "texte": "Your companion\ncan wrestle sumo."
+  },
+  {
+   "nom": "tj-5c",
+   "debut": 28.8,
+   "fin": 30.52,
+   "texte": "And every place\nhides a secret."
+  },
+  {
+   "nom": "tj-6a",
+   "debut": 30.66,
+   "fin": 32.37,
+   "texte": "Free, link in bio."
+  },
+  {
+   "nom": "tj-6b",
+   "debut": 33.82,
+   "fin": 35.11,
+   "texte": "Where would you go first?",
+   "sorte": "panneau"
+  }
+ ]
+}
