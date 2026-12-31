@@ -3,6 +3,7 @@
     python outils/video/balade/trajet_montage.py sons        # les bruitages, par /real-sfx (la banque RJP / Inkami) : public/sfx/trajet-sfx.wav
     python outils/video/balade/trajet_montage.py brouillon [15]   # les premières secondes, à montrer au propriétaire
     python outils/video/balade/trajet_montage.py fond        # assemble les plans de trajet.py : trajet/fond.mp4
+    python outils/video/balade/trajet_montage.py son         # l'image ne change pas : seulement le son, remis sur les vidéos déjà rendues
     python outils/video/balade/trajet_montage.py final       # la vidéo, la version sans musique, la miniature, la copie légère
 L'image du jeu ne passe pas par Remotion : il dessine les textes sur fond transparent, posés ici sur les images de trajet.py (un seul
 encodage, donc net). Son : −20 LUFS, comme les autres vidéos.
@@ -97,6 +98,26 @@ def sons():
     rsfx('mix.py', 'work/cues.json', '--out', 'result/trajet_sfx.mp4', '--duck', '--no-match-layer', cwd=d)
     rsfx('critique.py', 'result/trajet_sfx_resolved_cues.json', 'result/trajet_sfx_sfx_track.wav', cwd=d, verifier=False)
     (PUBLIC / 'sfx').mkdir(exist_ok=True); shutil.copy(d / 'result/trajet_sfx_sfx_track.wav', PUBLIC / 'sfx/trajet-sfx.wav')
+    pluie(PUBLIC / 'sfx/trajet-sfx.wav')
+
+
+# L'averse de Dōgo : une vraie pluie (n° 146 de la banque ; Openverse, CC0, choisie par le propriétaire le 2026-12-31). /real-sfx pose des bruits
+# courts : ce tapis-là, qui suit la scène, est ajouté ici. Forte à l'arrivée, plus basse sous la voix, étouffée sous la verrière de la galerie.
+PLUIE = 'D:/Business/Sons-RJP-Inkami/Openverse/water-rain/heavy-rain-clear_dersinnsspace_435221.mp3'
+
+
+def pluie(piste):
+    import soundfile as sf
+    from scipy.signal import butter, sosfilt
+    x, r = sf.read(piste, always_2d=True); t0, t1 = 52 * B - 0.05, 58 * B + 0.03; n = int((t1 - t0) * r)
+    brut = subprocess.run([ffmpeg(), '-v', 'error', '-ss', '6', '-t', str(t1 - t0 + 0.5), '-i', PLUIE, '-f', 'f32le', '-ac', '2', '-ar', str(r), '-'], capture_output=True, check=True).stdout
+    y = np.frombuffer(brut, np.float32).reshape(-1, 2)[:n].astype(float); y /= np.sqrt((y ** 2).mean()); t = t0 + np.arange(n) / r
+    db = lambda v: 10 ** (v / 20); a = lambda *P: np.interp(t, [p[0] for p in P], [p[1] for p in P])[:, None]
+    dehors = sosfilt(butter(2, 250, 'high', fs=r, output='sos'), y, axis=0); dedans = sosfilt(butter(2, 1500, 'low', fs=r, output='sos'), y, axis=0)
+    # (les niveaux, en dB dans la vidéo finie ; la piste des bruitages y est doublée, puis baissée d'environ 1,5 dB)
+    fort = db(a((23.9, -16.5), (24.05, -22), (25.0, -22), (25.45, -55))); sourd = db(a((25.0, -55), (25.4, -26), (26.12, -26), (26.25, -23)))
+    y = (dehors * fort + dedans * sourd) * a((t0, 0), (t0 + 0.12, 1), (t1 - 0.14, 1), (t1, 0)) / 2 / db(-1.5)
+    i = int(t0 * r); x[i:i + n] += y if x.shape[1] == 2 else y.mean(1, keepdims=True); sf.write(piste, x, r); print(f'pluie : {t0:.2f} → {t1:.2f} s, pic de la piste {np.abs(x).max():.2f}')
 
 
 def npx(*a):
@@ -142,6 +163,19 @@ def rendre(images, versions, sorties, crf=16):
         print('→', f, f'(gain {gain:+.1f} dB)', flush=True)
 
 
+def son():
+    """Seulement le son : rendu à part, puis remis sur l'image des vidéos finies et de leurs copies légères, sans la toucher."""
+    out = TRAVAIL / 'rendu'; n = round(80 * B * 60); paquet()
+    def une(bgm): f = out / f'props-son{int(bgm)}.json'; f.write_text(json.dumps(dict(bgm=bgm, fond=False)), encoding='utf-8'); npx('render', 'out/paquet-trajet', 'BaladeTrajet', out / f'son-{int(bgm)}.wav', '--codec=wav', f'--frames=0-{n - 1}', f'--props={f}', '--log=error')
+    with ThreadPoolExecutor(2) as ex: list(ex.map(une, (True, False)))
+    gain = CIBLE - volume(out / 'son-1.wav')
+    for bgm, x in ((True, ''), (False, '-sans-musique')):
+        for f in (SORTIE / f'{NOM}{x}.mp4', SORTIE / 'apercus' / f'{NOM}{x}-leger.mp4'):
+            g = f.with_suffix('.neuf.mp4')
+            subprocess.run([ffmpeg(), '-v', 'error', '-y', '-i', str(f), '-i', str(out / f'son-{int(bgm)}.wav'), '-map', '0:v', '-map', '1:a', '-c:v', 'copy', '-af', f'volume={gain:.2f}dB,alimiter=limit=0.8:level=false', '-c:a', 'aac', '-b:a', '192k', '-ar', '48000', '-shortest', '-movflags', '+faststart', str(g)], check=True)
+            g.replace(f); print('→', f.name, f'(gain {gain:+.1f} dB)', flush=True)
+
+
 def miniature():
     d = TRAVAIL / 'public'; shutil.copy(IMAGES_MINI, d / 'miniature.jpg'); npx('bundle', '--out-dir=out/paquet-trajet', f'--public-dir={d}', '--log=error')
     npx('still', 'out/paquet-trajet', 'BaladeTrajetMiniature', SORTIE / f'{NOM}-miniature.jpg', '--image-format=jpeg', '--jpeg-quality=92', '--log=error')
@@ -161,6 +195,7 @@ def main():
     if a[0] == 'voix': voix()
     elif a[0] == 'fond': fond(*a[1:])
     elif a[0] == 'sons': sons()
+    elif a[0] == 'son': son()
     elif a[0] == 'brouillon':
         n = round(float(a[1] if len(a) > 1 else 15) * 60); (SORTIE / 'apercus').mkdir(exist_ok=True); rendre(n, [True], [SORTIE / 'apercus' / f'{NOM}-brouillon.mp4'], 19)
     elif a[0] == 'final':

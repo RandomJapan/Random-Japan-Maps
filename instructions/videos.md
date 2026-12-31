@@ -171,7 +171,7 @@ The owner, about to make the 3D walk public, asked for three TikTok motion desig
   - **Season change**: the same camera keys four times (14a to 14d), only the page address changes (season, hour, weather); the picture changes at once, but the camera never stops, because its speed is the same on both sides.
   - **The end loops**: the button « Visit in 3D » opens like a window on Himeji, and the last frame is the pose of the first.
   - **Remotion draws only the texts** (transparent PNG frames and the sound), ffmpeg lays them on `fond.mp4`; the bundle uses a small public folder (`paquet()`), because copying the real one (several GB) times out.
-  - **Mix** (measured, not listened to): −20.1 LUFS with music, −21.0 without, peak −5.6 dB; the bank has no real rain, so the shower stays quiet.
+  - **Mix** (measured, not listened to): −20.1 LUFS with music, −21.0 without, peak −5.6 dB; the shower is a real rain (bank n° 146, `Openverse/water-rain/`, CC0, chosen by the owner), added to the effects track by `pluie()` in `trajet_montage.py`: loud on arrival, lower under the voice, muffled under the arcade roof. `trajet_montage.py son` redoes only the sound and puts it back on the finished videos without touching the picture.
 - **Output** (`finir.py`): `videos/balade/balade-3d-les-5-lieux.mp4`, `balade-3d-takachiho.mp4`, `balade-3d-secrets.mp4`, `balade-3d-kinkakuji.mp4`, `balade-3d-beppu.mp4`, `balade-3d-motonosumi.mp4`, `balade-3d-trente-bouddhas.mp4`, `balade-3d-udo-yakushima.mp4`, `balade-3d-tottori.mp4`, `balade-3d-tsubosaka.mp4`, `balade-3d-sumi.mp4`, `balade-3d-iiyama.mp4`, each also `-sans-musique.mp4`; −14 LUFS, BT.709 TV range.
 
 ### The shatter video (`outils/video/eclat/`, 2026-10-27)
