@@ -4,7 +4,7 @@
  "sujet": false,
  "allure": "reguliere",
  "cible": null,
- "voulus": [],
+ "voulus": [[4.2, 5.3]],
  "conditions": {"heure": 16.5, "meteo": "clair", "graine": 7, "saison": "printemps", "vent": 0.3, "qualite": "eleve"},
  "cles": [
   [0, [-50, 14.8, 9.4], [-38, 15.4, 10.4], 50],

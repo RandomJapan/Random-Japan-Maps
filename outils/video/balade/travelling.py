@@ -11,6 +11,14 @@ Le site doit tourner en local (python -m http.server 8123 --directory site ; --p
 
 Enregistrer dans l'atelier écrit un nouveau fichier dans plans-travelling/ (jamais par-dessus un autre ; ce dossier et les films restent hors de git).
 Le film se fait image par image et peut être lent : sa cadence n'est pas celle du jeu. À la fin, les sauts et les scintillements sont comptés.
+
+Pour une vidéo rapide (essayé le 31/12/2026) :
+- les plans tout prêts durent 8 s, à allure régulière. Un plan nerveux de 2 à 3 s s'écrit avec "allure": "cles" et un champ large (60 à 70) :
+  le modèle est travellings/himeji-rapide.json (sous la porte, puis le donjon ; aucun saut, 1,6 % de points qui scintillent) ;
+- le même trajet sous une autre saison, une autre heure ou une autre météo donne des images qui se superposent (--saison automne --heure 17.2 ;
+  --saison hiver --meteo neige ; --heure 20.5) : on peut couper de l'une à l'autre sur un temps. Le Pavillon d'or s'y prête bien ;
+- les escaliers filmés vite clignotent (Tottori, Isaniwa) : y ralentir, ou regarder plus haut que les marches ;
+- une seule fenêtre à la fois sur « python -m http.server » : à deux, il refuse des fichiers et la page ne finit jamais de charger.
 """
 from pathlib import Path
 from urllib.parse import urlencode
