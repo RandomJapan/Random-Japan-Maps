@@ -92,27 +92,46 @@ def _ambiance(f, cible=-37.0):
     return round(float(2 * 10 ** (cible / 20) / np.sqrt((y ** 2).mean())), 3)
 
 
-# ---- les ambiances faites avec la vraie pluie de la banque, posées sur la piste des bruitages
+# ---- les ambiances faites avec la vraie pluie de la banque (et un vrai train, plus bas), posées sur la piste des bruitages
 def _pluie(r, n, de, bande):
     from scipy.signal import butter, sosfilt
     y = np.frombuffer(subprocess.run([T.ffmpeg(), '-v', 'error', '-ss', str(de), '-t', str(n / r + 0.5), '-i', T.PLUIE, '-f', 'f32le', '-ac', '2', '-ar', str(r), '-'], capture_output=True, check=True).stdout, np.float32).reshape(-1, 2).astype(float)
     y = np.resize(y, (n, 2)); y = sosfilt(butter(2, bande, 'band', fs=r, output='sos'), y, axis=0); return y / np.sqrt((y ** 2).mean())
 
 
+# Le roulement du wagon : un vrai trajet en train enregistré de l'intérieur (n° 147 de la banque ; Openverse, CC0, téléchargé avec l'accord du
+# propriétaire le 2027-01-01). Il est presque tout dans le grave : ses médiums sont remontés, sinon un téléphone n'en rend rien.
+TRAIN = 'D:/Business/Sons-RJP-Inkami/Openverse/wheels-train/train-interior-ride_gecop_525058.mp3'
+
+
+def _wagon(r, n, bande, de=8.0, egal=0.6):
+    """Une bande du vrai roulement, à 0 dB ; egal : ses montées de moteur sont gardées, mais adoucies (sinon elles passent sur la voix)."""
+    from scipy.signal import butter, sosfilt, sosfiltfilt
+    y = np.frombuffer(subprocess.run([T.ffmpeg(), '-v', 'error', '-ss', str(de), '-t', str(n / r + 0.5), '-i', TRAIN, '-f', 'f32le', '-ac', '2', '-ar', str(r), '-'], capture_output=True, check=True).stdout, np.float32).reshape(-1, 2)[:n].astype(float)
+    assert len(y) == n, 'enregistrement trop court'
+    y = sosfilt(butter(4, bande, 'band', fs=r, output='sos'), y, axis=0); y /= np.sqrt((y ** 2).mean(0))
+    if bande[1] < 300: y = np.repeat(y.mean(1, keepdims=True), 2, 1)  # (le grave au milieu : ses deux côtés sont en désaccord, un téléphone les annulerait)
+    force = np.sqrt(sosfiltfilt(butter(1, 0.5, fs=r, output='sos'), (y ** 2).mean(1)).clip(1e-3)); y /= force[:, None] ** egal
+    return y / np.sqrt((y ** 2).mean())
+
+
 def tapis(piste):
     import soundfile as sf
-    x, r = sf.read(piste, always_2d=True); db = lambda v: 10 ** (np.asarray(v, float) / 20) / 2  # (la piste est doublée au montage)
+    x, r = sf.read(piste, always_2d=True); db = lambda v: 10 ** (np.asarray(v, float) / 20) / 2  # (le chiffre écrit est 6 dB au-dessus du niveau dans la vidéo)
     n = int(DUREE * r)
     if len(x) < n: x = np.vstack([x, np.zeros((n - len(x), x.shape[1]))])
     def pose(t0, t1, y): i = int(t0 * r); y = y[:min(len(y), len(x) - i)]; x[i:i + len(y)] += y if x.shape[1] == 2 else y.mean(1, keepdims=True)
     if FILM == 'annee':  # la chute de Manai en mai, la bruine de Yakushima en juin
         for k, bande, v in ((5, [90, 2600], -27), (6, [400, 9000], -29)):
             q = int(M * r); t = np.arange(q) / r; pose(m(k), m(k + 1), _pluie(r, q, 18 + 4 * k, bande) * db(np.interp(t, [0, 0.08, M - 0.1, M], [-60, v, v, -60]))[:, None])
-    if FILM == 'train':  # le roulement : un grondement continu, plus fort et plus clair dans les tunnels ; les joints des rails, « ta-tan », deux fois par mesure
+    if FILM == 'train':  # le vrai roulement, plus fort et plus clair dans les tunnels ; les joints des rails, « ta-tan », deux fois par mesure (un choc de la banque : cet enregistrement n'en a pas de réguliers)
         q = n; t = np.arange(q) / r; tunnel = np.zeros(q)
         for k in [*range(2, 10), 13]: tunnel = np.maximum(tunnel, np.interp(t, [m(k) - 0.34, m(k) - 0.2, m(k), m(k) + 0.16], [0, 1, 1, 0]))
         bords = np.interp(t, [0, 0.25, DUREE - 0.5, DUREE], [0, 1, 1, 0])
-        pose(0, DUREE, (_pluie(r, q, 12, [35, 190]) * db(-29 + 5 * tunnel)[:, None] + _pluie(r, q, 14, [250, 1300]) * db(-42 + 15 * tunnel)[:, None]) * bords[:, None])
+        parle = np.zeros(q)  # (sous la voix, 16 dB plus bas qu'elle : à 13, « Beppu » se comprenait moins ; entre deux phrases, le train revient)
+        for l in json.loads((T.MONTAGE / f'src/{CODE}-voix.json').read_text(encoding='utf-8'))['lignes']: parle = np.maximum(parle, np.interp(t, [l['debut'] - 0.2, l['debut'], l['fin'], l['fin'] + 0.35], [0, 1, 1, 0]))
+        libre = 8 * (1 - parle) * (1 - tunnel)
+        pose(0, DUREE, sum(_wagon(r, q, bande) * db(v + libre + dv * tunnel)[:, None] for bande, v, dv in (([35, 190], -30, 7), ([190, 500], -32, 8), ([500, 1600], -35, 11))) * bords[:, None])
         choc, r2 = sf.read(CHOC, always_2d=True); choc = choc[:int(0.3 * r2)].mean(1)
         if r2 != r: choc = np.interp(np.arange(int(len(choc) * r / r2)) * r2 / r, np.arange(len(choc)), choc)
         from scipy.signal import butter, sosfilt
