@@ -8,7 +8,7 @@
 const VITESSE = 48; // lettres par seconde
 
 /**
- * el : { boite, nom, texte, suite, choix } (éléments de la page) ; son : { bip(), choix() } ou null ; auPage(texte) : une page commence (le voyageur y réagit : balade.js).
+ * el : { boite, nom, texte, suite, choix } (éléments de la page) ; son : { bip(), choix() } ou null ; auPage(texte, qui) : une page commence (le voyageur et celui qui parle y réagissent : balade.js).
  * Renvoie { dire(pages, o), choisir(pages, options, o), appuyer(), deplacer(sens), cote(), ouvert() }.
  */
 export function creerDialogue(el, son = null, auPage = null) {
@@ -20,7 +20,7 @@ export function creerDialogue(el, son = null, auPage = null) {
   function ecrire() {
     clearInterval(minuterie);
     const texte = pages[page];
-    auPage?.(texte);
+    auPage?.(texte, el.nom.textContent);
     // Array.from : un caractère par lettre, même pour les kanji rares et les emojis
     const morceaux = Array.from(texte);
     total = morceaux.length;
@@ -119,6 +119,8 @@ export function creerDialogue(el, son = null, auPage = null) {
 
   return {
     ouvert: () => ouvert,
+    /** Où en est la page qui s'écrit : combien de lettres, Infinity quand elle est toute là, -1 sans dialogue (la bouche et les émotions de celui qui parle : visages.js). */
+    ecrit: () => (!ouvert ? -1 : lettres < total ? lettres : Infinity),
     appuyer,
     /** Haut / bas dans un choix (sens : -1 ou 1). En deux colonnes (grille : 2, plus de trois options) : la ligne du dessus, du dessous. */
     deplacer(sens) {

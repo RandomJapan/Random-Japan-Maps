@@ -3590,28 +3590,30 @@ export function creerPersonnage(ctx, T) {
   if (T.barbe) barbeCourte(THREE, t, T.barbe, { R, CY, machoire, surVisage });
   const tete = pivot(ctx, 0, 0.82, 0, D ? null : maillage(t.fin(0, false)));
   corps.add(tete);
-  let K = null, fondu = null, marcheur = null, visageBouche = null, visageYeux = null;
+  let K = null, fondu = null, marcheur = null, visageBouche = null, visageYeux = null, visageTraits = null, vivant = null, peau = null;
   if (D) {
     const y1 = CY + FD.YEUX.y, y2 = CY - 0.148;
-    visageYeux = pivot(ctx, 0, y1, 0); visageBouche = pivot(ctx, 0, y2, 0);
-    tete.add(visageYeux, visageBouche);
+    visageYeux = pivot(ctx, 0, y1, 0); visageBouche = pivot(ctx, 0, y2, 0); visageTraits = pivot(ctx, 0, CY, 0);
+    tete.add(visageYeux, visageBouche, visageTraits);
     morceaux.push({ geo: t.fin(0, false).geometrie, matrice: placer(0, YT, 0), os: OS.tete });
     if (!T.masque) {
       const q = FD.surVisage(0, -0.148, 0.006);
       morceaux.push({ geo: D.yeux(atelier()).fin(0, false).geometrie, matrice: placer(0, YT, 0), os: OS.yeux },
         { geo: D.bouche(atelier()).fin(0, false).geometrie, matrice: placer(q.x, YT + q.y, q.z).multiply(new THREE.Matrix4().makeRotationX(q.rx)), os: OS.bouche });
     }
-    const os = [corps, tete, visageYeux, visageBouche, ...membres.bras.flatMap((m) => [m.haut, m.bas, m.bout]), ...membres.jambes.flatMap((m) => [m.haut, m.bas, m.bout]), ...(evase ? [evase.haut, ...evase.pans] : []), ...(balai ? [balai] : [])];
+    const os = [corps, tete, visageYeux, visageBouche, ...membres.bras.flatMap((m) => [m.haut, m.bas, m.bout]), ...membres.jambes.flatMap((m) => [m.haut, m.bas, m.bout]), ...(evase ? [evase.haut, ...evase.pans] : []), ...(balai ? [balai] : []), visageTraits];
+    if (!T.masque) morceaux.push({ geo: D.traits(atelier()).fin(0, false).geometrie, matrice: placer(0, YT, 0), os: os.length - 1 });
     if (balai) {
       const a = atelier().baton([0, 0, 0], [0, -0.62, 0], 0.0125, '#c9a765', 8);
       for (let k = 0; k < 13; k++) { const t = (k / 13) * 2 * Math.PI, w = 0.55 + 0.45 * ((k * 7) % 5) / 4; a.baton([0.012 * Math.sin(t), -0.55, 0.012 * Math.cos(t)], [0.105 * Math.sin(t) * w, -BALAI + 0.014 * ((k * 3) % 4), 0.05 * Math.cos(t) * w], 0.011, k % 3 ? '#b98f4e' : '#a27a40', 5, { trait: false }); }
       for (const y of [-0.575, -0.62]) a.cylindre(0.024, 0.027, 0.018, 10, '#7a5636', { y, trait: false });
-      morceaux.push({ geo: a.fin(0, false).geometrie, matrice: null, os: os.length - 1 });
+      morceaux.push({ geo: a.fin(0, false).geometrie, matrice: null, os: os.length - 2 });
     }
     // (leur place au repos, dans le repère du personnage : son inverse, pour la peau)
     const repos = [[0, 0, 0], [0, YT, 0], [0, YT + y1, 0], [0, YT + y2, 0], ...[-1, 1].flatMap((s) => [0.75, 0.75 - BRAS.haut, 0.75 - BRAS.haut - BRAS.bas].map((y) => [s * 0.205, y, 0])),
-      ...[-1, 1].flatMap((s) => [JAMBE.hanche, JAMBE.hanche - JAMBE.cuisse, JAMBE.cheville].map((y) => [s * 0.085, y, 0])), ...(evase ? [[0, 0.55, 0], ...evase.pans.map((p) => [0, 0.55, p.position.z])] : []), ...(balai ? [[0, 0, 0]] : [])];
-    echelle.add(ctx.maillageUni(morceaux, os, repos.map(([x, y, z]) => placer(-x, -y, -z)), racine));
+      ...[-1, 1].flatMap((s) => [JAMBE.hanche, JAMBE.hanche - JAMBE.cuisse, JAMBE.cheville].map((y) => [s * 0.085, y, 0])), ...(evase ? [[0, 0.55, 0], ...evase.pans.map((p) => [0, 0.55, p.position.z])] : []), ...(balai ? [[0, 0, 0]] : []), [0, YT + CY, 0]];
+    peau = ctx.maillageUni(morceaux, os, repos.map(([x, y, z]) => placer(-x, -y, -z)), racine);
+    echelle.add(peau);
     K = creerPosture(THREE, { danseur, corps, jambes, bras, tete, membres });
     marcheur = creerMarcheur();
     fondu = creerFondu(THREE, [danseur, corps, tete, ...jambes, ...bras, ...membres.jambes.flatMap((m) => [m.bas, m.bout]), ...membres.bras.flatMap((m) => [m.bas, m.bout])]);
@@ -3651,6 +3653,8 @@ export function creerPersonnage(ctx, T) {
     vie.parle = amorti(vie.parle, o.parle ? 1 : 0, 7, dt);
     const dit = vie.parle > 0.02 ? vie.parle : 0, u = temps * 2.4 + decalage, bas0 = D.sourit ? 1 : 0.001, h = 0.35 + 0.75 * Math.abs(Math.sin(temps * 9 + 1.7 * Math.sin(temps * 3.1)));
     visageBouche.scale.set(bas0 + (1 - bas0) * dit, bas0 + (h - bas0) * dit, 1);
+    if (vivant) { visageYeux.scale.setScalar(1e-4); visageBouche.scale.setScalar(1e-4); } else if (visage) visageYeux.scale.x = visageYeux.scale.z = 1;
+    if (visage) Object.assign(visage.etat, { vitesse, parle: !!o.parle && !o.cause, cause: !!o.cause, avec: !!o.avec, fuit: !!o.fuit, abrite: averse.k > 0.5, regard: o.regard ?? null, vers: vie.vy * calme, tourne: vie.regardY, leve: vie.regardX });
     if (!seiza && !assis && !T.pose) {
       if (D.attente && calme > 0) for (let i = 0; i < 2; i++) if (!(T.canne && i === 1)) mainsAttente(i, calme * (1 - 0.9 * dit));
       if (dit) {
@@ -3684,8 +3688,23 @@ export function creerPersonnage(ctx, T) {
   const averse = D ? { k: 0, i: 0, x: 0, y: 0, z: 0, q: new THREE.Quaternion(), r: new THREE.Quaternion() } : null;
   let rangee = null;
 
+  // Le visage vivant qu'on lui prête quand il est tout près (visages.js) : où il se pose, à quoi il ressemble, ce que fait l'habitant à cette image.
+  // mettre : ce visage prend la place du sien (ses yeux, sa bouche, ses joues, ses sourcils se referment dans sa tête), ou, null, le lui rend
+  const visage = D && !T.masque ? {
+    objet: racine, tete, ancien: D.vieux, clos: !D.sourit, enfant: (T.taille || 1) < 0.85, pose: T.instrument === 'fue' ? 'fue' : T.pose,
+    etat: { vitesse: 0, parle: false, cause: false, avec: false, fuit: false, abrite: false, regard: null, vers: 0, tourne: 0, leve: 0 },
+    habit: { peau: T.peau, sourcils: D.sourcils, levres: D.sourit ? null : '#a8433e', ancien: D.vieux, bouche: T.barbe ? 0.66 : 0.85, // (la barbe : sa bouche tient dans le rond de la moustache)
+      trait: T.sourcils === 'epais' ? { haut: 0.047, long: 0.048, ep: 0.0135, leve: 0.6, arche: 0.15, pente: 0.08 } : { haut: 0.043, long: 0.0295, ep: 0.0062, leve: 0.7, arche: 1, pente: 0 } },
+    mettre(objet) {
+      vivant = objet;
+      visageTraits.scale.setScalar(objet ? 1e-4 : 1);
+      if (objet) { echelle.add(objet); objet.skeleton = peau.skeleton; objet.bindMatrix.makeTranslation(0, YT, 0); }
+    },
+  } : null;
+  if (visage) ctx.visages?.push(visage);
+
   const perso = {
-    objet: racine,
+    objet: racine, visage,
     ...(D && {
       /** Ce qu'il tient au-dessus de lui (parapluies.js) : objet, dans le repère du buste ; i : la main (0 : la droite), qui va en x, y, z. */
       porter(objet, i, x, y, z) { corps.add(objet); Object.assign(averse, { i, x, y, z }); },

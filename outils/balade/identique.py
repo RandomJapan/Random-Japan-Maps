@@ -71,5 +71,8 @@ with sync_playwright() as pw:
             d = np.abs(a - b).max(axis=2); n = int((d > 0).sum()); pire = max(pire, n); vues += 1; nulles += n == 0
             print(f'{lieu:12s} vue {k} : {n:7d} pixels différents (écart le plus grand {int(d.max())})', flush=True)
             if n: Image.fromarray(np.clip(d * 20, 0, 255).astype(np.uint8)).save(D / f'{lieu}_{k}_ecart.png')
+            if n:  # (et l'endroit, avant à gauche, après à droite, agrandi quatre fois)
+                ys, xs = np.nonzero(d > 0); y, x = int(np.median(ys)), int(np.median(xs)); bout = [Image.fromarray(q[max(0, y - 60):y + 60, max(0, x - 80):x + 80].astype(np.uint8)) for q in (a, b)]
+                W = Image.new('RGB', (bout[0].width * 8 + 8, bout[0].height * 4)); [W.paste(q.resize((q.width * 4, q.height * 4), Image.NEAREST), (i * (q.width * 4 + 8), 0)) for i, q in enumerate(bout)]; W.save(D / f'{lieu}_{k}_zoom.png')
     nav.close()
     print(f'{nulles} vues sur {vues} sans aucun pixel différent ; la pire : {pire} pixels')

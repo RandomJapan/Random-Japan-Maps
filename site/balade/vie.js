@@ -262,6 +262,8 @@ export function installerVie(M, env) {
     if (actif && (garder += dt) > 10) { garder = 0; memoire.ecrire('baladeHeure', JSON.stringify(T.memoire())); }
   }
 
+  const alAbri = (x, z, y) => flaques.ouvert(x, z) < 0.4 || L.monde.abri(x, z, y + 1) < Infinity;
+  const airDe = (o, dedans) => Object.assign(o, { pluie: dedans ? 0 : E.pluie, neige: dedans ? 0 : E.neige, froid: !dedans && E.saison === 'hiver', nuit: R.nuit });
   const H2 = { vent: null, sourire: false, regard: null, air: { pluie: 0, neige: 0, froid: false, nuit: 0 } }, RIEN = [0, 0];
   const vie = {
     T, E, R, flaques, refuges, parapluies, faune, abris, couvert, pluie, tirage: TIRAGE, regard, maj, appliquer, dureeFlaques, dureeAbris, capVent,
@@ -296,14 +298,16 @@ export function installerVie(M, env) {
     pluieIci: (x, z, y, dialogue) => ({ pluie: E.pluie, toit: Math.max(1 - flaques.ouvert(x, z), L.monde.abri(x, z, y + 1) < Infinity ? 1 : 0), parole: dialogue ? 1 : 0 }),
     /** Ce que fait le voyageur de tout cela (personnages.js, animerDoux) : le vent dans ses cheveux et ses habits, un sourire, un coup d'œil vers la rivière. */
     heros(temps, cap) {
-      const dedans = flaques.ouvert(etat.x, etat.z) < 0.4 || L.monde.abri(etat.x, etat.z, etat.y + 1) < Infinity;
+      const dedans = alAbri(etat.x, etat.z, etat.y);
       H2.vent = dedans ? RIEN : vie.ventSur(cap, etat.x, etat.z, temps);
       H2.sourire = sourire > 0;
       H2.regard = sourire > 0 ? Math.atan2(Math.sin(Math.atan2(regard.x - etat.x, regard.z - etat.z) - cap), Math.cos(Math.atan2(regard.x - etat.x, regard.z - etat.z) - cap)) : null;
       // (le temps qu'il fait sur son visage : expressions.js, creerHumeur)
-      Object.assign(H2.air, { pluie: dedans ? 0 : E.pluie, neige: dedans ? 0 : E.neige, froid: !dedans && E.saison === 'hiver', nuit: R.nuit });
+      airDe(H2.air, dedans);
       return H2;
     },
+    /** Le temps qu'il fait à un endroit, pour le visage de qui s'y tient (visages.js) : { pluie, neige, froid, nuit, vent }, écrit dans o. */
+    airA(o, x, z, y, temps) { const dedans = alAbri(x, z, y); airDe(o, dedans); o.vent = dedans ? 0 : Math.max(0, Math.min(1, (Math.hypot(...vie.ventSur(0, x, z, temps)) - 0.8) / 0.35)); return o; },
     densite(k) { pluie.densite(k); },
     /** La nuit (ou le jour) tout de suite, parce que quelqu'un l'a proposé : le cadran tourne en deux secondes et demie. */
     nuit: (oui) => new Promise((ok) => {

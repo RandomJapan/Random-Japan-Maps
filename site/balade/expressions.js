@@ -4,6 +4,7 @@
 //  expression n'est qu'une suite de nombres (EXPRESSIONS) ; on passe de l'une à l'autre en glissant, les sourcils d'abord, puis les yeux, puis la
 //  bouche. Ses sommets ne sont recalculés que quand quelque chose bouge (environ 400 : quelques centièmes de milliseconde).
 //  Il ne passe pas par les ateliers : ni les ouvriers du chantier (chantier.js) ni la page n'ont à s'accorder sur lui.
+//  Trois autres se prêtent aux habitants les plus proches (visages.js, 2027-01-02) : habiller leur donne la peau, les sourcils et la bouche de chacun.
 // ================================================================
 import { R, CY, YEUX } from './formes.js';
 
@@ -27,6 +28,8 @@ const NEUTRE = {
 const de = (o) => ({ ...NEUTRE, ...o });
 export const EXPRESSIONS = {
   normal: NEUTRE,
+  // (le sourire fermé des habitants qui n'ont pas la bouche ouverte : formes.js, traits)
+  clos: de({ large: 0.03, ouverte: 0, coins: 2.1, basse: 0.01 }),
   // le sourire fermé : on se repose, on écoute
   doux: de({ large: 0.036, ouverte: 0, coins: 1.7 }),
   serein: de({ large: 0.034, ouverte: 0, coins: 1.7, paupiere: 0.07, haut: 0.006, monte: 0.25 }),
@@ -74,15 +77,19 @@ export const POUR_PHOTO = ['joie', 'rire', 'clin', 'emerveille', 'surprise', 'te
 const COLS = 16, RANGS = 3, OEIL = (COLS + 1) * (RANGS + 1), ROND = 12, ECLAT = ROND + 1, SCOLS = 10, SOURCIL = (SCOLS + 1) * 3, BCOLS = 18, BOUCHE = (BCOLS + 1) * 3, LCOLS = 12, LANGUE = (LCOLS + 1) * 3, DENTS = (LCOLS + 1) * 2, JR = 16, JOUE = 1 + JR * 3;
 const ROUGEUR = '#ff6a6b';
 
+/** Les yeux d'un ancien, plissés d'un sourire : ils ne s'ouvrent que pour ces expressions-là. */
+const GRANDS_YEUX = new Set(['surprise', 'emerveille', 'peur']);
+
 /**
- * Le visage d'un voyageur, à accrocher à sa tête. o : { fille, peau (la couleur de sa peau), sourcils, joue, materiel }.
+ * Le visage d'un voyageur, à accrocher à sa tête. o : { fille, peau (la couleur de sa peau), sourcils, joue, materiel,
+ * os : il suit cet os d'un squelette qu'on lui donnera (les habitants, faits d'un seul maillage : même matière et même point d'ombre que leur tête) }.
  */
-export function creerVisage(THREE, { fille, peau, sourcils, joue = '#ff9f98', noir = '#2a1d20', eclat = '#ffffff', fonce = '#8c2f38', langue = '#f2918f', dents = '#fffaf2', materiel }) {
+export function creerVisage(THREE, { fille, peau, sourcils, joue = '#ff9f98', noir = '#2a1d20', eclat = '#ffffff', fonce = '#8c2f38', langue = '#f2918f', dents = '#fffaf2', materiel, os = -1 }) {
   const total = 2 * (OEIL + 2 * ECLAT + SOURCIL + JOUE) + BOUCHE + LANGUE + DENTS;
   const P = new Float32Array(total * 3), N = new Float32Array(total * 3), C = new Float32Array(total * 3), index = [];
-  const rgb = (h) => { const c = new THREE.Color(h); return [c.r, c.g, c.b]; }, PEAU = rgb(peau), JOUES = rgb(joue), ROUGE = rgb(ROUGEUR);
+  const rgb = (h) => { const c = new THREE.Color(h); return [c.r, c.g, c.b]; }, JOUES = rgb(joue), ROUGE = rgb(ROUGEUR);
   const debut = {};
-  let n = 0;
+  let n = 0, PEAU = rgb(peau);
   const grille = (nom, cols, rangs, c) => {
     debut[nom] = n;
     for (let j = 0; j < cols; j++) for (let k = 0; k < rangs; k++) { const a = n + j * (rangs + 1) + k, b = a + rangs + 1; index.push(a, a + 1, b, a + 1, b + 1, b); }
@@ -152,11 +159,11 @@ export function creerVisage(THREE, { fille, peau, sourcils, joue = '#ff9f98', no
   };
 
   // (le garçon : au-dessus de l'œil ; la fille : juste sous sa frange, plus fins)
-  const HAUT_S = fille ? 0.003 : 0.026, LONG_S = fille ? 0.029 : 0.033, EP_S = fille ? 0.0046 : 0.0062;
+  let S = { haut: fille ? 0.003 : 0.026, long: fille ? 0.029 : 0.033, ep: fille ? 0.0046 : 0.0062, leve: fille ? 0.62 : 1, arche: 1, pente: 0 };
   const sourcil = (s, e) => {
-    const cote = s ? 1 : -1, cx = cote * YEUX.x, cy = HAUT_S + e.haut * (fille ? 0.62 : 1) + (cote > 0 ? e.ecart : -0.3 * e.ecart), i0 = debut[`sourcil${s}`], a = e.pente * cote, ca = cos(a), sa = sin(a), plat = sqrt(1 - (cx / R) ** 2);
+    const cote = s ? 1 : -1, cx = cote * YEUX.x, cy = S.haut + e.haut * S.leve + (cote > 0 ? e.ecart : -0.3 * e.ecart), i0 = debut[`sourcil${s}`], a = (e.pente + S.pente) * cote, ca = cos(a), sa = sin(a), plat = sqrt(1 - (cx / R) ** 2);
     for (let j = 0; j <= SCOLS; j++) {
-      const b = (j / SCOLS) * PI, u = -cos(b), v = sin(b), x = LONG_S * u, y = 0.0125 * e.arche * (1 - u * u) - 0.005, ep = EP_S * e.trait * v ** 0.5 * (1 - 0.22 * u * cote);
+      const b = (j / SCOLS) * PI, u = -cos(b), v = sin(b), x = S.long * u, y = 0.0125 * e.arche * S.arche * (1 - u * u) - 0.005, ep = S.ep * e.trait * v ** 0.5 * (1 - 0.22 * u * cote);
       for (let k = 0; k <= 2; k++) { const r = 1 - k, Y = y + ep * r; poser(i0 + j * 3 + k, cx + (x * ca - Y * sa) * plat, cy + x * sa + Y * ca, 0.002 + 0.0062 * (1 - r * r) * v ** 0.5, 0, r * 0.45); }
     }
   };
@@ -201,13 +208,20 @@ export function creerVisage(THREE, { fille, peau, sourcils, joue = '#ff9f98', no
   const geo = new THREE.BufferGeometry(), aP = new THREE.BufferAttribute(P, 3), aN = new THREE.BufferAttribute(N, 3), aC = new THREE.BufferAttribute(C, 3);
   geo.setAttribute('position', aP); geo.setAttribute('normal', aN); geo.setAttribute('color', aC); geo.setIndex(index);
   geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, CY, 0.12), 0.3);
-  const objet = new THREE.Mesh(geo, materiel);
+  if (os >= 0) {
+    const I = new Uint16Array((P.length / 3) * 4), W = new Float32Array(I.length);
+    for (let i = 0; i < I.length; i += 4) { I[i] = os; W[i] = 1; }
+    geo.setAttribute('skinIndex', new THREE.BufferAttribute(I, 4)); geo.setAttribute('skinWeight', new THREE.BufferAttribute(W, 4));
+  }
+  const objet = os >= 0 ? new THREE.SkinnedMesh(geo, materiel) : new THREE.Mesh(geo, materiel);
   objet.receiveShadow = objet.castShadow = false;
 
   // ---------------------------------------------------------------- La vie
   // e : ce qui est affiché ; cible : l'expression voulue ; reaction : celle d'un instant, qui passe devant le fond ; vu : où vont les yeux, et la paupière qui cligne
   const e = { ...NEUTRE }, dessine = { ...NEUTRE }, vu = { x: 0, y: 0, cligne: 0 }, dit = { x: 9, y: 9, cligne: 9 };
   let fond = 'normal', impose = null, reaction = null, reste = 0, geste = null, machoire = null, lx = 0, ly = 0, plisse = 0, prochain = 1 + Math.random() * 3, clignement = -1, encore = 0, saut = false, t = 0;
+  // (un habitant : ancien, ses yeux plissés ; petite, sa bouche un peu plus petite ; parole : la bouche qui parle, de 0 à 1, ou null)
+  let ancien = false, petite = 1, parole = null;
   const dessiner = () => {
     for (const s of [0, 1]) { joues(s, e); oeil(s, e, vu); sourcil(s, e); }
     bouche(e);
@@ -230,6 +244,17 @@ export function creerVisage(THREE, { fille, peau, sourcils, joue = '#ff9f98', no
     machoire(l, h) { machoire = [l, h]; },
     /** Où vont ses yeux : de côté et en hauteur (−1 à 1). */
     regarder(x, y) { lx = x; ly = y; },
+    /** Il parle : sa bouche s'ouvre de k (0 à 1), sur l'expression du moment ; null : il se tait. */
+    parler(k) { parole = k; },
+    /** Le visage d'un autre (visages.js) : { peau, sourcils, levres, trait : ses sourcils { haut, long, ep, leve, arche, pente }, ancien, bouche }, tout de suite, avec l'expression nom. */
+    habiller(q, nom) {
+      const peindre = (ou, nb, c) => { for (let i = 0; i < nb; i++) C.set(c, (debut[ou] + i) * 3); };
+      PEAU = rgb(q.peau); S = q.trait; ancien = !!q.ancien; petite = q.bouche || 1;
+      for (const s of [0, 1]) peindre(`sourcil${s}`, SOURCIL, rgb(q.sourcils));
+      peindre('bouche', BOUCHE, rgb(q.levres || fonce));
+      fond = nom; impose = reaction = geste = machoire = parole = null; lx = ly = plisse = 0; vu.x = vu.y = vu.cligne = 0; clignement = -1; prochain = 1.2 + Math.random() * 3; saut = true;
+      V.maj(0); dessiner();
+    },
     /** Les yeux qui se plissent (0 à 1) : une bourrasque. */
     plisser(k) { plisse = k; },
     get nom() { return impose || geste || reaction || fond; },
@@ -242,6 +267,9 @@ export function creerVisage(THREE, { fille, peau, sourcils, joue = '#ff9f98', no
       let bouge = 0;
       for (const k of CLES) {
         let v = c[k];
+        if (ancien && !GRANDS_YEUX.has(nom)) { if (k === 'ferme') v = 1; else if (k === 'arc' && !c.ferme) v = 1.15; else if (k === 'clin' || k === 'paupiere' || k === 'pommette') v = 0; }
+        if (petite !== 1 && (k === 'large' || k === 'ouverte')) v *= petite;
+        if (parole !== null) { if (k === 'ouverte') v = max(0, 0.5 * v * parole + 0.034 * parole); else if (k === 'large') v = mele(max(v, 0.028), 0.03, 0.45 * parole); else if (k === 'ronde') v = mele(v, 0.45, 0.5 * parole); else if (k === 'dents') v = max(v, 0.25 * parole); }
         if (machoire) { if (k === 'large') v *= machoire[0]; else if (k === 'ouverte') v *= machoire[1]; }
         if (plisse > 0.01 && k === 'ferme' && !c.ferme) v = 0.62 * plisse;
         // (ce qui respire, tremble, bâille)
@@ -249,7 +277,7 @@ export function creerVisage(THREE, { fille, peau, sourcils, joue = '#ff9f98', no
         else if ((nom === 'froid' || nom === 'peur') && k === 'biais') v = 0.5 * sin(t * 34);
         else if (nom === 'rire' && k === 'ouverte') v *= 0.86 + 0.16 * sin(t * 13);
         else if (nom === 'mache') { if (k === 'biais') v = 0.9 * sin(t * 11); else if (k === 'basse') v = 0.003 + 0.003 * sin(t * 22); }
-        const p = e[k], a = saut || dt <= 0 && saut ? v : p + (v - p) * (1 - exp(-dt * (machoire && (k === 'large' || k === 'ouverte') ? 30 : RYTHME[k])));
+        const p = e[k], a = saut || dt <= 0 && saut ? v : p + (v - p) * (1 - exp(-dt * ((machoire || parole !== null) && (k === 'large' || k === 'ouverte') ? 30 : RYTHME[k])));
         e[k] = abs(a - v) < 1e-5 ? v : a;
         const f = k === 'large' || k === 'ouverte' || k === 'haut' || k === 'ecart' || k === 'basse' ? 25 : 1;
         bouge = max(bouge, abs(e[k] - dessine[k]) * f);

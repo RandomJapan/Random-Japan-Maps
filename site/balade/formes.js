@@ -114,6 +114,12 @@ export const COIFFURES = {
   garcon: { raie: 0.3, haut: FRONT(0.13), meches: [[-0.95, 0.26, -0.03], [-0.55, 0.3, 0.03], [-0.1, 0.32, 0.055], [0.34, 0.28, 0.06], [0.74, 0.3, 0.01], [1.17, 0.2, -0.08], [-1.2, 0.2, -0.09], [2.02, 0.3, -0.1], [2.5, 0.3, -0.15], [-2.02, 0.3, -0.1], [-2.5, 0.3, -0.15], [PI, 0.34, -0.165]] },
 };
 
+/** Une joue : un rond rose fondu dans la peau. */
+const pommette = (a, s, { joue, peau }) => {
+  const q = surVisage(s * 0.178, -0.135, 0.004);
+  return a.ovale(0.05, joue, { ...q, sx: 1.12, sy: 0.74, sz: 0.2, trait: false, parSommet: (x, y) => [joue, peau, doux01(0.35, 1, Math.hypot((x - q.x) / 0.053, (y - q.y) / 0.036)) * 0.75] }, 12);
+};
+
 /** La peau de la tête : ronde, un peu plus large que haute, des joues pleines, un menton doux ; les oreilles ; le nez. */
 export function visage(THREE, a, { peau, nez, joue, oreilles = true, joues = true, k = 1 }) {
   a.ovale(R, peau, {
@@ -124,10 +130,8 @@ export function visage(THREE, a, { peau, nez, joue, oreilles = true, joues = tru
   }, 26);
   for (const s of [-1, 1]) {
     if (oreilles) a.ovale(0.066, peau, { x: s * 0.316, y: CY - 0.075, z: 0.008, sx: 0.62, sz: 0.8 }, 12).ovale(0.036, joue, { x: s * 0.346, y: CY - 0.078, z: 0.02, sx: 0.32, sz: 0.72, trait: false }, 8);
-    // les joues : deux ronds roses fondus dans la peau (celles du voyageur bougent : expressions.js)
-    if (!joues) continue;
-    const q = surVisage(s * 0.178, -0.135, 0.004);
-    a.ovale(0.05, joue, { ...q, sx: 1.12, sy: 0.74, sz: 0.2, trait: false, parSommet: (x, y) => [joue, peau, doux01(0.35, 1, Math.hypot((x - q.x) / 0.053, (y - q.y) / 0.036)) * 0.75] }, 12);
+    // (les joues du voyageur bougent : expressions.js)
+    if (joues) pommette(a, s, { joue, peau });
   }
   return a.ovale(0.013, nez, { ...surVisage(0, -0.108, 0), sx: 1.15, sy: 0.75, sz: 0.55, trait: false }, 8);
 }
@@ -392,8 +396,9 @@ export function formesHabitant({ THREE, atelier, P }, T) {
   const SAC = T.sacoche ? null : T.sac;
   const nez = clairci(T.peau, -0.1), CH = T.cheveux || '#3a2c26', femme = ['nattes', 'queue', 'chignon'].includes(T.coiffure);
   const ourlet = (c) => clairci(c, -0.14);
+  const SO = T.coiffure === 'chauve' || /^#[cdef]/i.test(T.cheveux || '') ? '#a59a8e' : CH;
   const F = {
-    hasard: h, femme, vieux,
+    hasard: h, femme, vieux, sourcils: SO,
     /** Sa façon d'attendre : 0 les bras le long du corps, 1 les mains jointes devant, 2 les mains dans le dos, 3 une main sur la hanche. */
     attente: T.sac || T.sacoche ? (h % 3 ? 0 : 3) : kimono || T.tablier || (femme && h % 2) ? 1 : vieux ? (h % 3 ? 2 : 1) : [0, 0, 3, 0, 2][h % 5],
     jambe(a, s) {
@@ -496,18 +501,21 @@ export function formesHabitant({ THREE, atelier, P }, T) {
       return tour(a, [[0.052, 0.0005], [0.046, 0.026], [0.03, 0.048], [0.005, 0.063], [-0.03, 0.07], [-0.07, 0.073], [-0.112, 0.076], [-0.13, 0.078], [-0.138, 0.074], [-0.138, 0.05]], C, { teinte: (x, y) => (y < -0.112 ? ourlet(C) : C) }, 13);
     },
     tete(a) {
-      visage(THREE, a, { peau: T.peau, nez, joue: '#ff9f98' });
-      if (T.masque) return a;
-      const SO = T.coiffure === 'chauve' || /^#[cdef]/i.test(T.cheveux || '') ? '#a59a8e' : CH;
+      visage(THREE, a, { peau: T.peau, nez, joue: '#ff9f98', joues: !!T.masque });
+      if (T.lunettes && !T.masque) {
+        for (const s of [-1, 1]) a.piece(new THREE.TorusGeometry(0.064, 0.008, 5, 20), '#4a3f44', { ...surVisage(s * 0.112, YEUX.y, 0.016), trait: false });
+        a.tube([[-0.05, CY + YEUX.y + 0.012, 0.304], [0, CY + YEUX.y + 0.02, 0.316], [0.05, CY + YEUX.y + 0.012, 0.304]], 0.007, '#4a3f44', { cotes: 5, pas: 6 });
+      }
+      return a;
+    },
+    /** Ses joues, ses sourcils, sa bouche fermée (dans le repère de la tête) : à part, avec leur os, qu'un visage vivant prend la place de tout cela (visages.js). */
+    traits(a) {
       for (const s of [-1, 1]) {
+        pommette(a, s, { joue: '#ff9f98', peau: T.peau });
         if (T.sourcils === 'epais') a.ovale(0.05, SO, { ...surVisage(s * 0.112, 0.045, 0), sx: 1, sy: 0.3, sz: 0.14, rz: s * 0.07, trait: false }, 8);
         else a.piece(new THREE.TorusGeometry(0.034, 0.006, 4, 8, PI * 0.6), SO, { ...surVisage(s * 0.114, 0.018, 0.002), rz: PI * 0.2 - s * 0.06, trait: false });
       }
       if (!F.sourit) a.piece(new THREE.TorusGeometry(0.026, 0.006, 4, 9, PI * 0.74), '#b04a42', { ...surVisage(0, -0.138, 0.002), rz: PI * 1.13, sz: 0.6, trait: false });
-      if (T.lunettes) {
-        for (const s of [-1, 1]) a.piece(new THREE.TorusGeometry(0.064, 0.008, 5, 20), '#4a3f44', { ...surVisage(s * 0.112, YEUX.y, 0.016), trait: false });
-        a.tube([[-0.05, CY + YEUX.y + 0.012, 0.304], [0, CY + YEUX.y + 0.02, 0.316], [0.05, CY + YEUX.y + 0.012, 0.304]], 0.007, '#4a3f44', { cotes: 5, pas: 6 });
-      }
       return a;
     },
     /** Les yeux (dans le repère de la tête) : ouverts, ils clignent avec leur os ; plissés d'un sourire. */

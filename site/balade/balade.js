@@ -64,6 +64,7 @@ import { creerFeux } from './feux.js';
 import { creerChutes, SAISONS } from './calendrier.js';
 import { creerPhoto } from './photo.js';
 import { POUR_PHOTO } from './expressions.js';
+import { creerVisagesHabitants } from './visages.js';
 import { carteTraversee, carteCourse, animerTraversee } from './traversee.js';
 import { installerInkami, poserToiles, montrerTableau, quandSceau, TEXTES as TEXTES_INKAMI } from './inkami.js';
 import { INFOS } from './lieux-infos.js';
@@ -244,7 +245,9 @@ function suiteDePiste(x, z) {
 }
 // la caméra voulue (le joueur la tourne) ; vue : celle qu'on a, rapprochée sous un toit ou devant un bâtiment
 const cam = { lacet: 0, tangage: 0.24, distance: 6.4 };
-const vue = { tangage: 0.24, distance: 6.4, leve: 0, parle: 0 };
+/** De combien la caméra s'approche pendant une conversation (glisserVers). */
+const PRES = 0.3;
+const vue = { tangage: 0.24, distance: 6.4, leve: 0, parle: 0, avec: null, tour: 0, cote: 0, pres: 0, en: false, elan: 0 };
 // Le nouveau cadre, au téléphone tenu droit (la V4, 2026-12-26 ; le propriétaire : « se rapprocher des rendus des planches », « avec la nouvelle caméra ») : le sol vide occupait près de la moitié de
 // l'image et l'on ne voyait pas le ciel. La caméra descend et vise plus haut : le voyageur, de la même taille, est plus bas dans l'image ; les maisons, les arbres et le ciel prennent la place du sol.
 // champ (degrés), distance (m), tangage (radians), haut (de combien de mètres elle vise au-dessus). Style doux, dans les lieux qui ont le leur (lieu.cadre) : le même
@@ -271,7 +274,7 @@ async function construire() {
   // (sortesNuit : les couleurs du lieu qui s'allument ou s'illuminent la nuit, styles.js)
   const atelier = fabriqueDe(THREE, ateliers, style, LIEUX[LIEU]), A = R.ateliersDe(atelier), maillage = pose.maillageDe(mats.corps, mats.trait, mats.profondeur, true, style.doux);
   const ctx = { THREE, atelier: A.atelier, P, peinture: style.peinture, maillage, apres: R.apres };
-  const ctxPerso = { ...ctx, atelier: A.atelierPerso, doux: style.doux, maillage: pose.maillageDe(mats.corpsPerso, mats.traitPerso), maillagePliant: pose.maillagePliantDe(mats.corpsPersoPlie), maillageUni: pose.maillageUniDe(mats.corpsPersoPlie), brute: pose.brute };
+  const ctxPerso = { ...ctx, atelier: A.atelierPerso, doux: style.doux, maillage: pose.maillageDe(mats.corpsPerso, mats.traitPerso), maillagePliant: pose.maillagePliantDe(mats.corpsPersoPlie), maillageUni: pose.maillageUniDe(mats.corpsPersoPlie), brute: pose.brute, visages: [] };
   // le joueur et son compagnon se mouillent dans l'eau : chacun sa matière (les passants restent secs)
   const mouilleJoueur = mats.persoMouille(P.peau), mouilleKon = mats.persoMouille();
   const ctxJoueur = { ...ctx, doux: style.doux, maillage: pose.maillageDe(mouilleJoueur.materiel, mats.traitPerso), maillagePliant: pose.maillagePliantDe(mouilleJoueur.materielPlie) };
@@ -467,6 +470,11 @@ async function construire() {
     carte: null, effets, lueurs, betes, mouilleJoueur, mouilleKon, feuillage: null, bruitage: creerBruitage({ oiseaux: lieu.oiseaux || [], ambiances: lieu.ambiances || [], betes: [...(lieu.betes?.chats?.length ? ['miaou', 'ronron'] : []), ...(lieu.betes?.chiens?.length ? ['ouaf'] : [])], extras: lieu.sons || [] }), musique: creerMusique(lieu.id), focale: 800,
     marchand, feux, chutes, barque, miroir, role, sac: new Set(), trace: null, saison: 'ete', flash: { v: 0, c: new THREE.Color() }, hemiBase: { intensite: 0, couleur: new THREE.Color() },
     style, jour, ctx, ctxPerso, provisions: null, eclat: null, unir: style.doux ? ctxPerso.maillageUni : null, mats, lieu, groupe, decor, decorsDedans, traitsDecor, niveaux, voyageurs, compagnons, kon: null, cadre: null, passants, daims, mouettes: null, eau, courants, ciel, nuages, soleil, hemi, etoiles, vapeurs, rais, touffes: null, finale, cible: null, sauvage: null, nuit: { v: 0, cible: 0, fin: null } };
+  // les trois habitants les plus proches ont un visage vivant (visages.js ; le style doux ; ?visages=non : sans, pour comparer)
+  if (style.doux && params.get('visages') !== 'non') {
+    for (const p of passants) if (p.perso.visage) p.perso.visage.id = p.id;
+    M.visages = creerVisagesHabitants(THREE, { gens: ctxPerso.visages, materiel: mats.corpsPersoPlie });
+  }
   // (lieu.flou : [début, fin] du lointain flou, en mètres ; 2026-10-29, Motonosumi : « le fond est un peu flou », ses falaises
   // à 50–150 m)
   if (lieu.flou) M.finale.reglerFlou(...lieu.flou);
@@ -2069,7 +2077,9 @@ function ecouter(texte) {
   else if (fin === '?' || fin === '？') reagir('curieux', 2.4, { douce: true });
   else if (fin === '…') reagir('attentif', 2.4, { douce: true });
 }
-const dialogue = creerDialogue({ boite: $('.dialogue'), nom: $('.dialogue-nom'), texte: $('.dialogue-texte'), suite: $('.dialogue-suite'), choix: $('.dialogue-choix') }, son, ecouter);
+/** Une page de dialogue : le voyageur y réagit ; celui qui la dit aussi, s'il est tout près (visages.js) ; quand c'est le compagnon qui parle, il l'écoute. */
+const aPage = (texte, qui) => { ecouter(texte); M?.visages?.dire(texte, qui === tc('nom')); };
+const dialogue = creerDialogue({ boite: $('.dialogue'), nom: $('.dialogue-nom'), texte: $('.dialogue-texte'), suite: $('.dialogue-suite'), choix: $('.dialogue-choix') }, son, aPage);
 // le carnet montre tous les lieux, dans l'ordre de LIEUX (leurs infos suffisent : pas besoin de les construire)
 const carnet = creerCarnet({ fond: $('.fond-carnet'), page: $('.carnet') }, {
   lieux: () => Object.values(LIEUX).map(({ infos: L }) => ({ id: L.id, nom: nomDe(L), nomJa: L.nomJa, tampons: L.tampons, textes: L.textes, role: L.role })),
@@ -2932,6 +2942,32 @@ function versObjectif(o) {
   if (Math.abs(ecart) < 1.3) o.objectif = ecart;
   return o;
 }
+/**
+ * Parler à un habitant (2027-01-02, avec les visages vivants : visages.js) : arrivé tout droit devant lui, le voyageur le cachait, et son visage avec. Le temps de la
+ * conversation, la caméra glisse du côté le plus dégagé, jusqu'à les voir tous les deux, et s'approche un peu ; puis elle revient où le joueur l'avait mise (dessiner).
+ */
+function glisserVers(p) {
+  const q = p.etat, monde = M.lieu.monde, ecart = (a) => Math.atan2(Math.sin(a), Math.cos(a)), face = Math.atan2(etat.x - q.x, etat.z - q.z), a0 = ecart(cam.lacet - face), D = Math.max(4.4, vue.distance) * (1 - PRES), cp = Math.cos(vue.tangage);
+  const mi = new THREE.Vector3((etat.x + q.x) / 2, etat.y + 1, (etat.z + q.z) / 2), tete = new THREE.Vector3(q.x, q.y + 1.15, q.z), moi = new THREE.Vector3(etat.x, etat.y + 1.15, etat.z), dir = new THREE.Vector3();
+  const essais = [];
+  vue.avec = null;
+  for (const a of [Math.abs(a0) > 0.7 && Math.abs(a0) < 1.9 ? a0 : 0.95, 0.95, -0.95, 0.7, -0.7, 1.25, -1.25, 1.7, -1.7]) {
+    const tour = ecart(a - a0);
+    if (Math.abs(tour) > 1.9) continue;
+    dir.set(Math.sin(face + a) * cp, Math.sin(vue.tangage), Math.cos(face + a) * cp);
+    let libre = monde.visee(mi, dir, D);
+    if (!M.lieu.dunes && !M.barque?.actif && monde.abri(etat.x, etat.z, mi.y) === Infinity) libre = surLeRelief(mi, dir, libre).distance;
+    if (libre < Math.min(D, 2.7)) continue; // (trop à l'étroit de ce côté : collée à eux, on ne verrait plus que des pointillés)
+    const de = mi.clone().addScaledVector(dir, libre);
+    let g = Math.abs(tour) + (D - libre) * 0.9 + (M.lieu.terrain(de.x, de.z) > de.y - 0.3 ? 4 : 0);
+    for (const k of M.passants) if (k !== p && k.perso.objet.visible && Math.hypot(k.etat.x - de.x, k.etat.z - de.z) < 1.9) g += 1.2;
+    essais.push({ g, tour, de });
+  }
+  // (de là, rien ne doit cacher leurs deux têtes : un pilier, une planche. Des rayons à travers tout le décor, 2 à 3 ms chacun sur un téléphone modeste : les trois meilleurs côtés, pas plus)
+  const cache = (t, de) => { const v = de.clone().sub(t), l = v.length(); rayon.set(t, v.divideScalar(l)); rayon.far = l; return rayon.intersectObjects(M.decor, false).length > 0; };
+  essais.sort((a, b) => a.g - b.g);
+  for (const q of essais.slice(0, 3)) if (q.g < 3.4 && !cache(tete, q.de) && !cache(moi, q.de)) { vue.avec = p; vue.tour = q.tour; return; }
+}
 async function agir() {
   const c = cible;
   if (!c || etat.mode !== 'jeu') return;
@@ -2943,7 +2979,7 @@ async function agir() {
   // Beppu : « des fois il est dos au truc que je regarde »)
   const [vx, vz] = c.vers || [c.x, c.z];
   etat.cap = Math.atan2(vx - etat.x, vz - etat.z);
-  if (c.p) c.p.etat.parle = true;
+  if (c.p) { c.p.etat.parle = true; if (DOUX) glisserVers(c.p); }
   if (c.kon) renard.parle = true;
   try {
     if (doux()) { enAction = { verbe: c.verbe }; await commencerGeste(c); }
@@ -4617,7 +4653,7 @@ function dessiner(dt, temps) {
     if (vx * vx + vz * vz < 9 && !p.fixe) { const a = Math.atan2(Math.sin(Math.atan2(vx, vz) - p.etat.cap), Math.cos(Math.atan2(vx, vz) - p.etat.cap)); if (Math.abs(a) < 1.7) regard = Math.max(-0.95, Math.min(0.95, a)); }
     // (le temps vivant : deux habitants qui bavardent se regardent ; chemins.js)
     else if (p.etat.avec) { const a = Math.atan2(p.etat.avec.x - p.etat.x, p.etat.avec.z - p.etat.z) - p.etat.cap; regard = Math.max(-0.95, Math.min(0.95, Math.atan2(Math.sin(a), Math.cos(a)))); }
-    const pied = p.perso.animer(dtp, p.etat.v, temps + p.x, { cap: p.etat.cap, regard, parle: p.etat.parle || p.etat.cause });
+    const pied = p.perso.animer(dtp, p.etat.v, temps + p.x, { cap: p.etat.cap, regard, parle: p.etat.parle || p.etat.cause, cause: !p.etat.parle && p.etat.cause, avec: p.etat.avec, fuit: p.etat.trajet && p.etat.v > p.etat.vitesse * 1.2 });
     // (l'hiver du calendrier : les passants aussi laissent leurs pas dans la neige)
     if (pied && p.etat.v > 0.2 && M.mats.saisons.value.z > 0.5) pasDansLaNeige(p.etat, pied);
   }
@@ -4728,16 +4764,26 @@ function dessiner(dt, temps) {
   // (la hauteur qu'elle vise, lissée : dans un escalier, les pieds montent marche par marche, le regard ne tressaute pas à chaque marche ; 2026-11-11)
   vue.y = saut || vue.y == null ? etat.y : vue.y + (etat.y - vue.y) * (1 - Math.exp(-dt * 12));
   const vise = deux ? new THREE.Vector3((etat.x + ap.x) / 2, vue.y + 1.05, (etat.z + ap.z) / 2) : new THREE.Vector3(etat.x, vue.y + 1.15, etat.z);
+  // (une conversation : de côté, un peu plus près, entre les deux ; glisserVers)
+  const A = vue.avec && etat.mode === 'dialogue' && !M.nuit.camera && !M.regardHaut && Math.hypot(vue.avec.etat.x - etat.x, vue.avec.etat.z - etat.z) < 3.4 ? vue.avec.etat : null;
+  if (!!A !== vue.en) { vue.en = !!A; vue.elan = 0; }
+  vue.elan = Math.min(4, vue.elan + dt * 6); // (elle part doucement)
+  const kA = saut ? 1 : 1 - Math.exp(-dt * vue.elan);
+  vue.pres += (+!!A - vue.pres) * kA;
+  vue.cote += ((A ? vue.tour : 0) - vue.cote) * kA;
+  if (A) { vue.ax = A.x - etat.x; vue.az = A.z - etat.z; } else if (vue.pres < 0.002) vue.pres = vue.cote = 0;
   const abri = monde.abri(etat.x, etat.z, vise.y);
+  if (vue.pres) { vise.x += vue.ax * 0.5 * vue.pres; vise.z += vue.az * 0.5 * vue.pres; vise.y -= 0.22 * vue.pres; }
   const droit = innerWidth < innerHeight, NC = deux || M.nuit.camera || etat.mode === 'photo' ? null : droit ? cadrePortrait : cadrePortrait?.large ?? null;
   let distance = cam.distance * (deux && droit ? 1.55 : NC ? NC.distance / 6.4 : 1), tangage = NC ? Math.max(-0.05, cam.tangage + NC.tangage - 0.24) : cam.tangage;
   if (abri < Infinity) {
     distance = Math.min(distance, 4.8);
     tangage = Math.min(tangage, Math.asin(Math.min(1, Math.max(-0.25, (abri - 0.4 - vise.y) / distance))));
   }
+  distance *= 1 - PRES * vue.pres;
   vue.tangage = saut ? tangage : vue.tangage + (tangage - vue.tangage) * (1 - Math.exp(-dt * 4));
   const cp = Math.cos(vue.tangage);
-  const dir = new THREE.Vector3(Math.sin(cam.lacet) * cp, Math.sin(vue.tangage), Math.cos(cam.lacet) * cp);
+  const lacet = cam.lacet + vue.cote, dir = new THREE.Vector3(Math.sin(lacet) * cp, Math.sin(vue.tangage), Math.cos(lacet) * cp);
   let libre = Math.max(1.2, monde.visee(vise, dir, distance));
   // (dans la barque : la caméra reste au-dessus de l'eau libre de la gorge, elle n'entre pas dans les parois de basalte)
   const talus = DOUX && abri === Infinity && !lieu.dunes && !M.barque?.actif ? surLeRelief(vise, dir, libre) : null;
@@ -4793,8 +4839,9 @@ function dessiner(dt, temps) {
     // (au-delà de OMBRE_PASSANT, son ombre, petite à cette distance, n'est plus dessinée : six appels de moins dans la carte
     // des ombres)
     const ombre = d < (M.ombrePassant ?? OMBRE_PASSANT);
-    if (ombre !== p.ombre) { p.ombre = ombre; p.perso.objet.traverse((m) => { if (m.isMesh && m.material !== M.mats.traitPerso) m.castShadow = ombre; }); }
+    if (ombre !== p.ombre) { p.ombre = ombre; p.perso.objet.traverse((m) => { if (m.isMesh && m.material !== M.mats.traitPerso && !m.userData.sansOmbre) m.castShadow = ombre; }); }
   }
+  M.visages?.maj(dt, Object.assign(POUR_VISAGES, { ecrit: etat.mode === 'dialogue' ? dialogue.ecrit() : -1, photo: etat.mode === 'photo' }));
   for (const [t, boite] of M.traitsDecor) t.visible = boite.distanceToPoint(camera.position) < TRAIT_DECOR;
   M.niveaux.choisir(camera, DETAIL_DECOR, rendu.domElement.height, ECART.v);
   for (const [m, d, boite] of M.decorsDedans) {
@@ -5070,6 +5117,8 @@ const image = surveillerImage(toile, {
   attente: () => { $('.chargement').hidden = false; }, echec: () => window.echecBalade?.(false),
 });
 let avant = performance.now(), temps = 0, images = 0;
+/** Ce que les visages des habitants ont besoin de savoir (visages.js). */
+const POUR_VISAGES = { camera, champ: CHAMP, joueur: etat, ecrit: -1, photo: false, air: (o, x, z, y) => M.vie?.airA(o, x, z, y, temps) };
 // ?demo : une partie jouée toute seule, image par image (window.__pas(dt, touches)), pour la filmer
 if (DEMO) {
   etat.mode = 'jeu';
