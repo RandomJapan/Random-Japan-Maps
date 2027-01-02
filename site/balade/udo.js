@@ -2314,7 +2314,7 @@ export function construire(ctx) {
     // porte-bonheur, les plaquettes en forme de lapin (兎の絵馬) ; à côté, le présentoir où on les accroche
     {
       const J = { x: -37.5, z: PLACE.z1 + 0.55 + 2.5, l: 8.0, p: 5.0 }, R = repere(J.x, J.z, PI);
-      // (le socle à fleur du sol : la miko s'y tient ; le corps en retrait, la miko dessous l'avant-toit, entre lui et le comptoir ;
+      // (le socle à fleur du sol ; le corps en retrait, la miko sous l'avant-toit, entre lui et le comptoir ;
       // son dessus 7 cm au-dessus de la route : à 4 cm, il n'était qu'à 1 à 4 cm du sol dessiné, et scintillait, 2026-10-31)
       a.boite(J.l, 0.33, J.p, P.pierreFonce, R(0, y - 0.095, 0));
       a.boite(J.l - 0.2, 2.6, 3.2, '#8a6a4e', R(0, y + 1.3, -0.85, { nuance: 0.04 }));
@@ -2323,6 +2323,9 @@ export function construire(ctx) {
       a.boite(J.l - 0.6, 1.5, 0.04, '#5a4636', R(0, y + 1.45, 0.77, { trait: false }));
       for (let k = 0; k < 24; k++) a.boite(0.16, 0.2, 0.05, ['#c8402c', '#f6f3ea', '#3a6aa8', '#e8b941', '#d86a8a', '#5a8a4a'][k % 6], R(-3.3 + (k % 12) * 0.6, y + 1.2 + Math.floor(k / 12) * 0.45, 0.8, { trait: false }));
       a.boite(J.l - 0.4, 0.95, 0.55, P.bois, R(0, y + 0.47, 2.65, { nuance: 0.04 })).boite(J.l - 0.3, 0.06, 0.7, P.boisFonce, R(0, y + 0.97, 2.68));
+      // (le plancher derrière le comptoir, 40 cm : la miko s'y tient. Debout sur le socle, son visage restait sous le comptoir et ses lapins, 2027-01-02)
+      a.boite(J.l - 0.28, 0.36, 1.7, P.bois, R(0, y + 0.22, 1.55, { nuance: 0.04, trait: false }));
+      monde.surface(J.x - J.l / 2 + 0.14, J.x + J.l / 2 - 0.14, J.z - 2.4, J.z - 0.7, y + 0.4, { sol: 'bois' });
       const COULEURS = ['#c8402c', '#f6f3ea', '#3a6aa8', '#e8b941', '#d86a8a', '#5a8a4a'];
       for (let k = 0; k < 16; k++) a.boite(0.09, 0.14, 0.015, COULEURS[k % 6], R(-3.3 + k * 0.42, y + 1.09, 2.6, { rx: -0.35, trait: false }));
       // (les plaquettes en lapin : un ovale blanc, deux oreilles, sur le comptoir)
@@ -3276,8 +3279,8 @@ export function construire(ctx) {
   const PEAU = P.peau, NOIR = '#2a2226';
   const JUYO = { x: -37.5, z: PLACE.z1 + 0.55 + 2.5 };
   const passants = [
-    // la miko du bureau des porte-bonheur, derrière son comptoir (les plaquettes en lapin)
-    { id: 'miko', x: JUYO.x + 0.6, z: JUYO.z - 1.75, cap: PI, tenue: { taille: 0.95, peau: '#f4d6c0', cheveux: NOIR, coiffure: 'queue', haut: '#f8f6f0', manches: 'kimono', col: '#f8f6f0', bas: { sorte: 'hakama', c: '#c8282c' }, chaussures: '#f4f0e6', semelle: '#c8a868' }, quand: 'jour' },
+    // la miko du bureau des porte-bonheur, sur le plancher derrière son comptoir (les plaquettes en lapin) ; pas au milieu des deux poteaux : la caméra d'une conversation la voit d'un côté
+    { id: 'miko', x: JUYO.x + 0.85, z: JUYO.z - 1.75, cap: PI, tenue: { taille: 0.95, peau: '#f4d6c0', cheveux: NOIR, coiffure: 'queue', haut: '#f8f6f0', manches: 'kimono', col: '#f8f6f0', bas: { sorte: 'hakama', c: '#c8282c' }, chaussures: '#f4f0e6', semelle: '#c8a868' }, quand: 'jour' },
     // la vendeuse des bonbons « おちちあめ », dans la rue
     { id: 'vendeuse', x: -69.75, z: RUE.z0 - 0.62, cap: 0, tenue: { taille: 0.92, peau: '#f0c8a6', cheveux: '#3a2a22', coiffure: 'chignon', chapeau: { sorte: 'foulard', c: '#c8402c' }, haut: '#f4efe2', manches: 'longues', tablier: '#c8402c', bas: { sorte: 'pantalon', c: '#3a3a44' }, chaussures: '#3a3236', semelle: '#3a3236', yeux: 'plisses' }, quand: 'jour' },
     // la marchande des boules de chance, derrière le comptoir de son échoppe

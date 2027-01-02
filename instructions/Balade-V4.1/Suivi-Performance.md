@@ -386,3 +386,5 @@ Adresse sur le même Wi-Fi que le PC : `http://ADRESSE-DU-PC:8151/`. Batterie au
 - Prochaine étape : l'avis du propriétaire ; les habitants gardent leur visage d'avant, à voir s'il en veut aussi.
 - 02/01/2027 · Où on en est : les habitants ont des expressions du visage, trois à la fois, les plus proches (demande du propriétaire : « Oui, fais-le pour les 3 habitants les plus proches »). Ajouté en plus, pour qu'on les voie : pendant une conversation, la caméra glisse sur le côté puis revient. Coût mesuré sur ce PC, processeur ralenti 4 fois : 0,58 ms par image au pire pour les trois visages. Vérifié dans les 17 lieux ; pas essayé sur un vrai téléphone.
 - Prochaine étape : l'avis du propriétaire sur les visages et sur la caméra des conversations.
+- 02/01/2027, plus tard · Où on en est : la prêtresse d'Udo est surélevée de 40 cm derrière son comptoir, et décalée de 25 cm (demande du propriétaire : « Oui, surélève la prêtresse d'Udo ») : son visage se voit depuis tout le comptoir.
+- Prochaine étape : l'avis du propriétaire sur les visages des habitants et sur la caméra des conversations.
