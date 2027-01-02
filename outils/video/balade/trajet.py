@@ -16,7 +16,7 @@ derrière lui (l'eau d'une cascade, un rideau, une lanterne restent devant), et 
 coupe net : sur une matière qui remplit l'image, ou sur le même mouvement.
 Une scène jouée (scene : du JavaScript, joué avant la première image ; temps : la vitesse du monde, pas celle de la caméra) : les attentes
 du jeu suivent alors l'horloge du film (trajet.horloge), image par image."""
-import sys, json, io, time, base64, types, math, shutil, subprocess
+import os, sys, json, io, time, base64, types, math, shutil, subprocess
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import numpy as np
@@ -29,7 +29,9 @@ sys.path.insert(0, str(ICI))
 import travelling as T  # noqa: E402
 import trajet_passages as Passages  # noqa: E402
 
-IMAGES = RACINE / 'videos' / 'balade' / 'trajet' / 'images'
+# (le film : TRAJET=annee, renard ou train dans l'environnement ; ses plans sont alors dans annee_plans.py, ses images dans videos/balade/annee)
+FILM = os.environ.get('TRAJET', 'trajet')
+IMAGES = RACINE / 'videos' / 'balade' / FILM / 'images'
 FPS = 60
 PORT = 8161
 
@@ -100,8 +102,7 @@ JS = """async () => {
 
 
 def plans():
-    import trajet_plans as P
-    return P.PLANS
+    return __import__(f'{FILM}_plans').PLANS
 
 
 def contenu(p):
@@ -120,6 +121,8 @@ def ouvrir(pw, p, l, h, facteur, sonde=False):
     pg.on('pageerror', lambda e: print(p['nom'], 'erreur page :', e, flush=True))
     pg.on('console', lambda m: print(p['nom'], ':', m.text, flush=True) if m.text.startswith('technique') else None)
     if p.get('avant_page'): pg.add_init_script(p['avant_page'])
+    # (le feu d'artifice : M.feux.poser(x, y, z, sorte), une gerbe où et quand on veut, de la couleur __teinte)
+    if p.get('feux'): pg.route('**/feux.js*', lambda q: q.fulfill(content_type='text/javascript; charset=utf-8', body=(RACINE / 'site/balade/feux.js').read_text(encoding='utf-8').replace('actif: () =>', 'poser: eclater, actif: () =>', 1).replace('const c = hasard(COULEURS)', 'const c = COULEURS[globalThis.__teinte] ?? hasard(COULEURS)', 1)))
     c, t0 = contenu(p)
     a = types.SimpleNamespace(lieu=p['lieu'], contenu=c, editeur=False, conditions=c['conditions'], port=PORT, rayon=0.25, plan=p['nom'])
     inj, gene = T.injection, T.dire_gene
@@ -200,6 +203,7 @@ def composer(P, f, base):
             m = (W.astype(np.float32) - A).max(axis=2, keepdims=True) / 128.0
             m = np.clip((m - 0.05) / 0.9, 0, 1)
             return np.clip(A + m * N, 0, 255).astype(np.uint8)
+        if p.get('gamma'): A = cv2.LUT(np.asarray(A, np.uint8), np.clip((np.arange(256) / 255) ** p['gamma'] * 255, 0, 255).astype(np.uint8))  # (un lieu trop sombre, éclairci)
         return A
     for k in (i, i - 1):
         F = Passages.fenetre(P[k]) if 0 <= k < len(P) - 1 else None
@@ -233,7 +237,7 @@ def essai(p, dossier, n=9):
         for i, tt in enumerate(temps):
             t = tt - orig; q = p.get('porte'); u = ouverture(p, tt - p['de'])
             pg.evaluate('([c, u, k]) => trajet.porte(c, u, k)', [q['coins'] if q else None, u, (q or {}).get('cote', 'centre')])
-            if p.get('scene') and i: pg.evaluate('([n, dt]) => trajet.avancer(n, dt)', [max(1, round((temps[1] - temps[0]) * 60)), p.get('temps', 1) / 60])
+            if p.get('scene') and i and not p.get('sans_cles'): pg.evaluate('([n, dt]) => trajet.avancer(n, dt)', [max(1, round((temps[1] - temps[0]) * 60)), p.get('temps', 1) / 60])
             A = lire(pg.evaluate('(a) => trajet.image(...a)', [t - t0, 1 / 30 if i else 0, False, 200, 356, 0.93])).astype(np.float32)
             if u > 0:
                 W = lire(pg.evaluate('(a) => trajet.image(...a)', [t - t0, 0, True, 200, 356, 0.93])).astype(np.float32)

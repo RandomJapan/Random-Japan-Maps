@@ -1,0 +1,116 @@
+{
+ "lignes": [
+  {
+   "nom": "an-00",
+   "debut": 0.05,
+   "fin": 1.37,
+   "texte": "When should you visit Japan?",
+   "v": 1.22
+  },
+  {
+   "nom": "an-01",
+   "debut": 2.28,
+   "fin": 4.3,
+   "texte": "mois 1",
+   "v": 1.32
+  },
+  {
+   "nom": "an-02",
+   "debut": 4.53,
+   "fin": 6.49,
+   "texte": "mois 2",
+   "v": 1.34
+  },
+  {
+   "nom": "an-03",
+   "debut": 6.78,
+   "fin": 8.8,
+   "texte": "mois 3",
+   "v": 1.23
+  },
+  {
+   "nom": "an-04",
+   "debut": 9.03,
+   "fin": 11.01,
+   "texte": "mois 4",
+   "v": 1.12
+  },
+  {
+   "nom": "an-05",
+   "debut": 11.28,
+   "fin": 13.12,
+   "texte": "mois 5",
+   "v": 1.39
+  },
+  {
+   "nom": "an-06",
+   "debut": 13.53,
+   "fin": 15.51,
+   "texte": "mois 6",
+   "v": 1.42
+  },
+  {
+   "nom": "an-07",
+   "debut": 15.78,
+   "fin": 17.82,
+   "texte": "mois 7",
+   "v": 1.09
+  },
+  {
+   "nom": "an-08",
+   "debut": 18.03,
+   "fin": 20.09,
+   "texte": "mois 8",
+   "v": 1.38
+  },
+  {
+   "nom": "an-09",
+   "debut": 20.28,
+   "fin": 22.37,
+   "texte": "mois 9",
+   "v": 1.16
+  },
+  {
+   "nom": "an-10",
+   "debut": 22.53,
+   "fin": 24.49,
+   "texte": "mois 10",
+   "v": 1.39
+  },
+  {
+   "nom": "an-11",
+   "debut": 24.78,
+   "fin": 26.852,
+   "texte": "mois 11",
+   "v": 1.21
+  },
+  {
+   "nom": "an-12",
+   "debut": 27.03,
+   "fin": 29.051,
+   "texte": "mois 12",
+   "v": 1.12
+  },
+  {
+   "nom": "an-13",
+   "debut": 29.3,
+   "fin": 30.3,
+   "texte": "Which month is yours?",
+   "v": 1.35
+  },
+  {
+   "nom": "an-14",
+   "debut": 30.42,
+   "fin": 32.02,
+   "texte": "Walk through them all in my game.",
+   "v": 0.99
+  },
+  {
+   "nom": "an-15",
+   "debut": 32.12,
+   "fin": 32.82,
+   "texte": "Link in bio.",
+   "v": 1.36
+  }
+ ]
+}

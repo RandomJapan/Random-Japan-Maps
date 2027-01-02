@@ -17,6 +17,7 @@ import { LONGUEUR as L2, Takachiho } from "./Takachiho";
 import { LONGUEUR as L1, Tour } from "./Tour";
 import { LONGUEUR as L14, Trajet, TrajetMiniature } from "./Trajet";
 import { Explorer, ExplorerMiniature, LONGUEUR as L15 } from "./Explorer";
+import { Annee, AnneeMiniature, LONGUEUR_ANNEE, LONGUEUR_RENARD, LONGUEUR_TRAIN, Renard, RenardMiniature, Train, TrainMiniature } from "./Traveling";
 import { FPS, H, W } from "./theme";
 
 export const RemotionRoot: React.FC = () => (
@@ -38,5 +39,11 @@ export const RemotionRoot: React.FC = () => (
     <Composition id="BaladeTrajetMiniature" component={TrajetMiniature} durationInFrames={1} fps={FPS} width={W} height={H} />
     <Composition id="BaladeExplorer" component={Explorer} durationInFrames={L15} fps={FPS} width={W} height={H} defaultProps={{ bgm: true }} />
     <Composition id="BaladeExplorerMiniature" component={ExplorerMiniature} durationInFrames={1} fps={FPS} width={W} height={H} />
+    <Composition id="BaladeAnnee" component={Annee} durationInFrames={LONGUEUR_ANNEE} fps={FPS} width={W} height={H} defaultProps={{ bgm: true }} />
+    <Composition id="BaladeAnneeMiniature" component={AnneeMiniature} durationInFrames={1} fps={FPS} width={W} height={H} />
+    <Composition id="BaladeRenard" component={Renard} durationInFrames={LONGUEUR_RENARD} fps={FPS} width={W} height={H} defaultProps={{ bgm: true }} />
+    <Composition id="BaladeRenardMiniature" component={RenardMiniature} durationInFrames={1} fps={FPS} width={W} height={H} />
+    <Composition id="BaladeTrain" component={Train} durationInFrames={LONGUEUR_TRAIN} fps={FPS} width={W} height={H} defaultProps={{ bgm: true }} />
+    <Composition id="BaladeTrainMiniature" component={TrainMiniature} durationInFrames={1} fps={FPS} width={W} height={H} />
   </>
 );

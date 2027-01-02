@@ -351,3 +351,21 @@ def produire(p):
         bilan[nom] = mesurer(chemin)
         print(f"  {nom:12s} {bilan[nom][0]} LUFS  crête {bilan[nom][1]} dBTP")
     (dossier / "bilan.json").write_text(json.dumps(bilan, indent=1))
+
+
+def reprendre(nom, source, t, duree, gain=0.8):
+    """Rejoue à t (s) l'accord final entendu à source (s), un peu moins fort :
+    il sonne encore quand la vidéo finit, au lieu de laisser un blanc."""
+    import soundfile as sf
+    chemin = SORTIE / f"{nom}.wav"
+    x, r = sf.read(str(chemin))
+    i, k, n = round(source * r), round(t * r), round(duree * r)
+    morceau = x[i:i + n].copy() * gain
+    a, z = round(0.004 * r), min(n, round(0.35 * r))
+    morceau[:a] *= np.linspace(0, 1, a)[:, None]
+    morceau[-z:] *= np.linspace(1, 0, z)[:, None] ** 2
+    if len(x) < k + n:
+        x = np.vstack([x, np.zeros((k + n - len(x), 2))])
+    x[k:k + n] += morceau[:len(x) - k]
+    ecrire(chemin, x)
+    print(f"accord final repris à {t:.2f} s ; {mesurer(chemin)}")

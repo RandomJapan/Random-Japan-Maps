@@ -137,7 +137,7 @@ def paquet():
     """Le montage prêt à rendre, avec seulement ses fichiers à lui (le dossier public entier pèse des gigaoctets : il serait recopié)."""
     d = TRAVAIL / 'public'; shutil.rmtree(d, ignore_errors=True)
     (PUBLIC / 'musique').mkdir(exist_ok=True); shutil.copy(RACINE / 'videos/musique' / MUSIQUE, PUBLIC / 'musique' / MUSIQUE)
-    for x in [PUBLIC / f'ui/{SIGLE}-fiche.png', PUBLIC / 'musique' / MUSIQUE, PUBLIC / f'sfx/{CODE}-sfx.wav', *(PUBLIC / 'voix/court').glob(f'{SIGLE}-*.wav'), *(PUBLIC / 'sfx-jeu' / j for j in JEU)]:
+    for x in [*(PUBLIC / 'ui').glob(f'{SIGLE}-fiche.png'), PUBLIC / 'musique' / MUSIQUE, PUBLIC / f'sfx/{CODE}-sfx.wav', *(PUBLIC / 'voix/court').glob(f'{SIGLE}-*.wav'), *(PUBLIC / 'sfx-jeu' / j for j in JEU)]:
         y = d / x.relative_to(PUBLIC); y.parent.mkdir(parents=True, exist_ok=True); shutil.copy(x, y)
     npx('bundle', f'--out-dir=out/paquet-{CODE}', f'--public-dir={d}', '--log=error')
 
